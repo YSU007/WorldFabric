@@ -22,11 +22,12 @@ type markerWatchStore interface {
 }
 
 type eventMarkerWatch struct {
-	lifetime    context.Context
-	backend     markerWatchStore
-	node        foundation.NodeID
-	budget      time.Duration
-	rosterFloor bool
+	lifetime     context.Context
+	backend      markerWatchStore
+	node         foundation.NodeID
+	budget       time.Duration
+	rosterFloor  bool
+	retainedRows int
 
 	mu             sync.Mutex
 	clusterID      uint64
@@ -66,7 +67,10 @@ func (w *WorkIndex) startMarkerWatch(ctx context.Context, store authoritykv.Stor
 		return func() {}
 	}
 	lifetime, cancel := context.WithCancel(ctx)
-	state := &eventMarkerWatch{lifetime: lifetime, backend: backend, node: node, budget: budget, rosterFloor: rosterFloor}
+	state := &eventMarkerWatch{
+		lifetime: lifetime, backend: backend, node: node, budget: budget,
+		rosterFloor: rosterFloor, retainedRows: w.markerRetentionRows(),
+	}
 	if !w.markerWatch.CompareAndSwap(nil, state) {
 		cancel()
 		return func() {}
@@ -199,7 +203,7 @@ func (watch *eventMarkerWatch) seed(ctx context.Context, prefix string, base *ev
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if base.clusterID == 0 || base.revision <= 0 || len(base.rows) > maxRetainedWorkMarkers {
+	if base.clusterID == 0 || base.revision <= 0 || len(base.rows) > watch.retainedRows {
 		return ErrWorkIndexSchema
 	}
 	if watch.clusterID != 0 && watch.clusterID != base.clusterID {
@@ -263,7 +267,7 @@ func (watch *eventMarkerWatch) sampleThrough(ctx context.Context, prefix string,
 		if err != nil {
 			return minimum, 0, 0, err
 		}
-		rows, removed, err := applyWatchedMarkers(prefix, watch.rows, watch.revision, revision, changes)
+		rows, removed, err := applyWatchedMarkers(prefix, watch.rows, watch.revision, revision, changes, watch.retainedRows)
 		if err != nil {
 			return minimum, 0, 0, err
 		}
@@ -308,7 +312,7 @@ func (watch *eventMarkerWatch) open(ctx context.Context, prefix string) error {
 		if page.Revision != position.Revision || len(page.Values) > workTickMarkerPage || (page.More && len(page.Values) == 0) {
 			return ErrWorkIndexSchema
 		}
-		if len(page.Values) > maxRetainedWorkMarkers-len(rows) {
+		if len(page.Values) > watch.retainedRows-len(rows) {
 			return authoritykv.ErrReadLimit
 		}
 		for _, value := range page.Values {
@@ -322,7 +326,7 @@ func (watch *eventMarkerWatch) open(ctx context.Context, prefix string) error {
 		if !page.More {
 			break
 		}
-		if len(rows) == maxRetainedWorkMarkers {
+		if len(rows) == watch.retainedRows {
 			return authoritykv.ErrReadLimit
 		}
 	}
@@ -335,7 +339,7 @@ func (watch *eventMarkerWatch) open(ctx context.Context, prefix string) error {
 	return nil
 }
 
-func applyWatchedMarkers(prefix string, prior []eventWorkMarker, after, through int64, events []authoritykv.PrefixWatchEvent) ([]eventWorkMarker, int, error) {
+func applyWatchedMarkers(prefix string, prior []eventWorkMarker, after, through int64, events []authoritykv.PrefixWatchEvent, retainedRows int) ([]eventWorkMarker, int, error) {
 	if len(events) == 0 {
 		return prior, 0, nil
 	}
@@ -374,7 +378,7 @@ func applyWatchedMarkers(prefix string, prior []eventWorkMarker, after, through 
 		}
 		updates[marker.id] = marker
 	}
-	if total > maxRetainedWorkMarkers {
+	if total > retainedRows {
 		return nil, 0, authoritykv.ErrReadLimit
 	}
 	changes := make([]eventWorkMarker, 0, len(updates))

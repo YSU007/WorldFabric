@@ -78,7 +78,7 @@ func TestColdRosterShardsKeepProofAndSnapshotsOnPartialReuse(t *testing.T) {
 	if !slices.Equal(current.Indexed, []foundation.EntityID{first.Authority.Entity, other.Authority.Entity, keeper.Authority.Entity, late.Authority.Entity}) ||
 		!found || !added || updated.marker != first.Revision || admitted.marker != late.Revision || cache.rowCount() != 4 ||
 		stats.MarkerRosterStampProofs != 1 || stats.MarkerRosterColdShardsShared != 1 || stats.MarkerRosterColdShardRowsCopied != 2 ||
-		proof.compactGuardSample.cache != cache || cache.bytes != encodedBytes || cache.bytes <= 0 || cache.bytes > maxWorkCacheBytes ||
+		proof.compactGuardSample.cache != cache || cache.bytes != encodedBytes || cache.bytes <= 0 || cache.bytes > baseWorkCacheBytes ||
 		stats.MarkerRosterColdCachedRows != cache.rowCount() || stats.MarkerRosterColdCachedBytes != cache.bytes ||
 		string(current.Records[0].State.Components["public"].Data) != "after" {
 		t.Fatalf("partial COW failed to preserve ordered exact results or cache accounting: %+v", stats)
@@ -103,14 +103,14 @@ func TestColdRosterShardsKeepProofAndSnapshotsOnPartialReuse(t *testing.T) {
 
 func TestColdRosterShardsRejectAdmissionBeforeCopying(t *testing.T) {
 	const id, collision = foundation.EntityID(1), foundation.EntityID(128)
-	for _, limit := range []struct{ rows, bytes int }{{1, 1}, {2, maxWorkCacheBytes}} {
+	for _, limit := range []struct{ rows, bytes int }{{1, 1}, {2, baseWorkCacheBytes}} {
 		old := &workCache{rowLimit: limit.rows, shards: &coldWorkShards{}}
 		row := cachedWorkRow{size: limit.bytes}
 		if !old.remember(id, row) || coldWorkShard(id) != coldWorkShard(collision) {
 			t.Fatal("invalid bound or split test fixture")
 		}
 		next := &workCache{rowLimit: limit.rows, shards: &coldWorkShards{}}
-		var accepted [coldWorkShardCount]uint16
+		var accepted [coldWorkShardCount]uint32
 		accepted[coldWorkShard(id)] = 1
 		shared, copied, encodedBytes := next.shards.retain(old.shards, &accepted, []foundation.EntityID{id}, nil)
 		next.bytes = encodedBytes
@@ -118,6 +118,32 @@ func TestColdRosterShardsRejectAdmissionBeforeCopying(t *testing.T) {
 			next.shards.copied != 0 || next.rowCount() != 1 || next.bytes != limit.bytes {
 			t.Fatal("a rejected admission cloned a bucket or exceeded a retention limit")
 		}
+	}
+}
+
+func TestColdRosterShardsRetainEntireExpandedCacheInOneShard(t *testing.T) {
+	const count = mesh.MaxWorkCacheRows
+	index := &WorkIndex{revisioned: true, cacheRows: count}
+	prior := &workCache{rowLimit: count, shards: &coldWorkShards{}}
+	next := &workCache{rowLimit: count, shards: &coldWorkShards{}}
+	ids := make([]foundation.EntityID, count)
+	markers := make([]eventWorkMarker, count)
+	for i := range ids {
+		// All low seven bits remain zero after the shard's shifts.
+		id := foundation.EntityID(i+1) << 21
+		ids[i], markers[i] = id, eventWorkMarker{id: id, revision: 3}
+		if coldWorkShard(id) != 0 || !prior.remember(id, cachedWorkRow{size: 1, marker: 3}) {
+			t.Fatalf("failed to seed row %d in the same shard", i)
+		}
+	}
+	result := WorkSnapshot{Indexed: ids, Records: make([]Record, count)}
+	var stats WorkTickSampleStats
+	exact, retained := index.reuseCachedWorkRows(&result, prior, next, workMarkerRevisions{roster: markers}, true, nil, &stats)
+	if len(exact) != 0 || len(retained) != 0 || next.rowCount() != count || next.bytes != count ||
+		stats.MarkerRosterColdShardsShared != 1 || stats.MarkerRosterColdShardRowsCopied != 0 ||
+		next.remember(ids[count-1]+1, cachedWorkRow{size: 1}) {
+		t.Fatalf("expanded same-shard reuse lost rows or exceeded the bound: count=%d bytes=%d stats=%+v",
+			next.rowCount(), next.bytes, stats)
 	}
 }
 

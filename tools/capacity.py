@@ -31,6 +31,7 @@ from worker_profile import PROFILE_DEFAULT_SECONDS, PROFILE_MAX_SECONDS, capture
 
 ROOT = Path(__file__).resolve().parents[1]
 NANOSECONDS_PER_MILLISECOND = 1_000_000
+MAX_WORK_CACHE_ROWS = 65_536
 MAX_HYBRID_EVENT_MS = ((1 << 63) - 1) // NANOSECONDS_PER_MILLISECOND
 
 
@@ -659,7 +660,7 @@ def main():
     parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
     parser.add_argument("--work-cache-rows", type=int, default=0,
-                        help="override the revisioned Worker cold cache row limit (1–16384, 0 uses the default)")
+                        help=f"override the revisioned Worker cold cache row limit (1–{MAX_WORK_CACHE_ROWS}, 0 uses the default)")
     parser.add_argument("--event-work-marker-delta", action="store_true",
                         help="prove complete SLG work markers using bounded deltas (requires --revisioned-work-index)")
     parser.add_argument("--event-work-marker-departures", action="store_true",
@@ -822,8 +823,8 @@ def main():
         parser.error("--sticky-motion-marker-watch requires MMO and --sticky-motion-marker-delta")
     if args.durable_sparse_projection and not args.revisioned_work_index:
         parser.error("--durable-sparse-projection requires --revisioned-work-index")
-    if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):
-        parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
+    if not 0 <= args.work_cache_rows <= MAX_WORK_CACHE_ROWS or (args.work_cache_rows and not args.revisioned_work_index):
+        parser.error(f"--work-cache-rows must be zero or 1–{MAX_WORK_CACHE_ROWS} with --revisioned-work-index")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):
         parser.error("--event-work-marker-delta requires an SLG scenario with --revisioned-work-index")
     if args.event_work_marker_departures and not args.event_work_marker_delta:

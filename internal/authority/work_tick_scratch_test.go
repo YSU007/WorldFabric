@@ -14,12 +14,12 @@ import (
 
 func TestWorkTickScratchClearsReferencesAndBoundsCapacity(t *testing.T) {
 	var scratch WorkTickScratch
-	first := scratch.sampleRecords(4)
+	first := scratch.sampleRecords(4, baseWorkTickScratchRows)
 	first[3] = Record{
 		State:  entity.Snapshot{Spec: entity.Spec{Components: map[string]entity.Component{"name": {Data: []byte("component")}}}},
 		Timers: []Timer{{ID: "timer"}}, Migration: &Migration{}, tickBase: &tickBase{},
 	}
-	second := scratch.sampleRecords(2) // A discarded prelock sample is replaced in the same Tick.
+	second := scratch.sampleRecords(2, baseWorkTickScratchRows) // A discarded prelock sample is replaced in the same Tick.
 	if &first[0] != &second[0] || len(second) != cap(second) || !reflect.DeepEqual(first[3], Record{}) {
 		t.Fatal("smaller sample discarded the array, exposed spare slots, or retained the old tail")
 	}
@@ -28,12 +28,34 @@ func TestWorkTickScratchClearsReferencesAndBoundsCapacity(t *testing.T) {
 	if len(scratch.records) != 0 || cap(scratch.records) != 4 || !reflect.DeepEqual(second[0], Record{}) {
 		t.Fatal("Reset did not discard the used references")
 	}
-	oversized := scratch.sampleRecords(mesh.MaxWorkCacheRows + 1)
-	if len(oversized) != mesh.MaxWorkCacheRows+1 || len(scratch.records) != 0 || cap(scratch.records) != 4 {
+	oversized := scratch.sampleRecords(baseWorkTickScratchRows+1, baseWorkTickScratchRows)
+	if len(oversized) != baseWorkTickScratchRows+1 || len(scratch.records) != 0 || cap(scratch.records) != 4 {
 		t.Fatal("oversized samples must keep the full result without growing retained storage")
 	}
-	if sample := scratch.sampleRecords(0); sample == nil || len(sample) != 0 {
+	if sample := scratch.sampleRecords(0, baseWorkTickScratchRows); sample == nil || len(sample) != 0 {
 		t.Fatalf("unexpected empty sample: %+v", sample)
+	}
+}
+
+func TestWorkTickScratchReusesExpandedRowsOnlyWithinLimit(t *testing.T) {
+	var scratch WorkTickScratch
+	const limit = mesh.MaxWorkCacheRows
+	first := scratch.sampleRecords(baseWorkTickScratchRows+1, limit)
+	if cap(scratch.records) != len(first) || len(first) != cap(first) {
+		t.Fatal("expanded scratch did not borrow the requested sample")
+	}
+	second := scratch.sampleRecords(len(first), limit)
+	if &first[0] != &second[0] {
+		t.Fatal("warm expanded scratch reallocated its records")
+	}
+	full := scratch.sampleRecords(limit, limit)
+	overflow := scratch.sampleRecords(limit+1, limit)
+	if len(full) != limit || len(overflow) != limit+1 || cap(scratch.records) != limit || len(scratch.records) != 0 {
+		t.Fatal("expanded scratch retained an oversized allocation or lost rows")
+	}
+	_ = scratch.sampleRecords(1, baseWorkTickScratchRows)
+	if cap(scratch.records) > baseWorkTickScratchRows {
+		t.Fatal("scratch carried its expanded allocation into the smaller limit")
 	}
 }
 

@@ -364,7 +364,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	var markerBaseline *eventWorkMarkers
 	if trackMarkers || clusterID != 0 {
 		markerBaseline = &eventWorkMarkers{node: node, revision: revision, clusterID: clusterID, rows: markerDelta.rows}
-		if !markerDelta.proved && markerCount <= maxRetainedWorkMarkers {
+		if !markerDelta.proved && markerCount <= w.markerRetentionRows() {
 			markerBaseline.rows = make([]eventWorkMarker, markerCount)
 			for i, id := range result.Indexed {
 				if i > 0 && id == result.Indexed[i-1] {
@@ -374,7 +374,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 		}
 	}
-	result.Records = scratch.sampleRecords(len(result.Indexed))
+	result.Records = scratch.sampleRecords(len(result.Indexed), max(baseWorkTickScratchRows, w.cacheRows))
 
 	var old, next *workCache
 	changed, canFilter := backend.(authoritykv.ChangedStore)
@@ -620,7 +620,8 @@ func (w *WorkIndex) reuseCachedWorkRows(result *WorkSnapshot, old, next *workCac
 	deferRows := rosterStamped && old != nil && old.rowCount() != 0 && old.rowLimit == next.rowLimit &&
 		old.timerProofs == next.timerProofs && old.settledProofs == next.settledProofs && old.incarnation == next.incarnation
 	shardReuse := deferRows && old.shards != nil && next.shards != nil
-	var reusedShards [coldWorkShardCount]uint16 // The full cache holds at most mesh.MaxWorkCacheRows.
+	// A valid ID distribution can place the entire cache in one shard.
+	var reusedShards [coldWorkShardCount]uint32
 	reusedRows := 0
 	for i, id := range result.Indexed {
 		if old != nil {

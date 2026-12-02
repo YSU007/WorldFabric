@@ -77,7 +77,7 @@ func TestWorkIndexRejectsMissingCachedCanonicalRow(t *testing.T) {
 func TestWorkIndexCacheKeepsLatestRevisionAndBoundsRetainedPayload(t *testing.T) {
 	index := &WorkIndex{}
 	ascending := &workCache{node: "owner", revision: 10}
-	if !ascending.remember(1, cachedWorkRow{size: maxWorkCacheBytes}) ||
+	if !ascending.remember(1, cachedWorkRow{size: baseWorkCacheBytes}) ||
 		ascending.remember(2, cachedWorkRow{size: 1}) {
 		t.Fatal("payload budget did not bound the cache")
 	}
@@ -165,10 +165,16 @@ func TestWorkIndexV2ExpandedColdRowsAndMarkerInvalidation(t *testing.T) {
 	sample(expanded, 0)
 }
 
-func TestWorkIndexV2ExpandedRowsKeepOriginalByteLimit(t *testing.T) {
-	cache := workCache{rowLimit: mesh.MaxWorkCacheRows}
-	if !cache.remember(1, cachedWorkRow{size: maxWorkCacheBytes}) ||
-		cache.remember(2, cachedWorkRow{size: 1}) {
-		t.Fatal("expanded row limit changed the byte budget")
+func TestWorkCacheRetainsIndependentBoundOnEncodedBytes(t *testing.T) {
+	for _, test := range []struct{ rows, bytes int }{
+		{0, 16 << 20}, {16_384, 16 << 20}, {32_768, 16 << 20},
+		{32_769, (16 << 20) + 512}, {mesh.MaxWorkCacheRows, 32 << 20},
+	} {
+		cache := workCache{rowLimit: test.rows}
+		if cache.remember(1, cachedWorkRow{size: test.bytes + 1}) ||
+			!cache.remember(1, cachedWorkRow{size: test.bytes}) ||
+			cache.remember(2, cachedWorkRow{size: 1}) || cache.bytes != test.bytes {
+			t.Fatalf("rows=%d admitted records outside its %d byte budget", test.rows, test.bytes)
+		}
 	}
 }

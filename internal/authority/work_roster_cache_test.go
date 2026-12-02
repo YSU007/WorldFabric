@@ -174,7 +174,7 @@ func testWorkRosterStampConcurrentSamples(t *testing.T, sharded bool) {
 func TestWorkRosterSharedRowsRejectInsertionWithoutCloningOutsideBudget(t *testing.T) {
 	for _, limit := range []struct{ rows, bytes int }{
 		{rows: 1, bytes: 1},
-		{rows: 2, bytes: maxWorkCacheBytes},
+		{rows: 2, bytes: baseWorkCacheBytes},
 	} {
 		old := &workCache{rowLimit: limit.rows}
 		if !old.remember(1, cachedWorkRow{size: limit.bytes}) {

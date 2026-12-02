@@ -1,6 +1,6 @@
 package authority
 
-import "distributed_world_engine/protocol/mesh"
+const baseWorkTickScratchRows = 16_384
 
 // WorkTickScratch holds the record backing array for one synchronous Worker
 // Tick. A caller owns it exclusively and must not copy it after first use.
@@ -16,15 +16,18 @@ func (s *WorkTickScratch) Reset() {
 	s.records = s.records[:0]
 }
 
-func (s *WorkTickScratch) sampleRecords(count int) []Record {
+func (s *WorkTickScratch) sampleRecords(count, limit int) []Record {
 	if s != nil {
 		s.Reset()
+		if cap(s.records) > limit {
+			s.records = nil
+		}
 	}
-	if s == nil || count == 0 || count > mesh.MaxWorkCacheRows {
+	if s == nil || count == 0 || count > limit {
 		return make([]Record, count)
 	}
 	if count > cap(s.records) {
-		capacity := min(mesh.MaxWorkCacheRows, max(count, cap(s.records)*2))
+		capacity := min(limit, max(count, cap(s.records)*2))
 		s.records = make([]Record, count, capacity)
 	} else {
 		s.records = s.records[:count]

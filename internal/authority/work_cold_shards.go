@@ -45,7 +45,7 @@ func (s *coldWorkShards) add(id foundation.EntityID, entry cachedWorkRow) {
 // retain shares only buckets whose every row independently passed the same
 // sample's marker and lifecycle checks. Exact indices are sorted and include
 // all misses, so the second pass copies only accepted rows in changed buckets.
-func (s *coldWorkShards) retain(previous *coldWorkShards, accepted *[coldWorkShardCount]uint16,
+func (s *coldWorkShards) retain(previous *coldWorkShards, accepted *[coldWorkShardCount]uint32,
 	ids []foundation.EntityID, exact []int,
 ) (shared, copied, encodedBytes int) {
 	var partial [coldWorkShardCount]bool

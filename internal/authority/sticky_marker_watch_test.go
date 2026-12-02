@@ -171,17 +171,34 @@ func TestStickyMarkerWatchFencesClusterOrRevisionChange(t *testing.T) {
 }
 
 func TestStickyMarkerWatchRespectsRetentionLimit(t *testing.T) {
+	for _, limit := range []struct {
+		name    string
+		rows    int
+		markers int
+	}{
+		{"default", 0, baseWorkMarkerRows},
+		{"expanded", mesh.MaxWorkCacheRows, mesh.MaxWorkCacheRows},
+	} {
+		t.Run(limit.name, func(t *testing.T) {
+			testStickyMarkerWatchRespectsRetentionLimit(t, limit.rows, limit.markers)
+		})
+	}
+}
+
+func testStickyMarkerWatchRespectsRetentionLimit(t *testing.T, rows, limit int) {
+	t.Helper()
 	ctx := context.Background()
 	backend := newStickyWatchTestStore()
 	store, work, source, _ := stickyMotionDeltaFixture(t, backend, 1)
+	work.cacheRows = rows
 	stop := work.StartStickyMarkerWatch(ctx, source.Node, time.Second)
 	t.Cleanup(stop)
 	base := &eventWorkMarkers{node: source.Node, clusterID: testStickyCluster, revision: 2,
-		rows: make([]eventWorkMarker, maxRetainedWorkMarkers)}
+		rows: make([]eventWorkMarker, limit)}
 	for i := range base.rows {
 		base.rows[i] = eventWorkMarker{id: foundation.EntityID(i + 1), revision: base.revision}
 	}
-	backend.events = []authoritykv.PrefixWatchEvent{markerWatchPut(store.workKey(source.Node, maxRetainedWorkMarkers+1), base.revision+1)}
+	backend.events = []authoritykv.PrefixWatchEvent{markerWatchPut(store.workKey(source.Node, foundation.EntityID(limit+1)), base.revision+1)}
 	var stats WorkTickSampleStats
 	got, err := work.readStickyMarkerWatch(ctx, store.workPrefix(source.Node), base, nil, eventMarkerRead{}, &stats)
 	if err != nil || got.proved || got.minimum != backend.anchor.Revision || stats.MarkerWatchFallbacks != 1 || !backend.streams[0].closed {

@@ -11,6 +11,7 @@ import subprocess
 import sys
 from uuid import uuid4
 
+from capacity import MAX_WORK_CACHE_ROWS
 import etcd_compaction
 
 
@@ -517,7 +518,7 @@ def main():
         parser.error("durations must contain whole positive workload rounds")
     if not (0 < args.mmo_observers <= args.mmo_entities and 0 < args.mmo_movers <= args.mmo_entities
             and 1 <= args.mmo_parallelism <= 256 and args.mmo_setup_budget_seconds >= 1
-            and 0 <= args.mmo_work_cache_rows <= 16_384):
+            and 0 <= args.mmo_work_cache_rows <= MAX_WORK_CACHE_ROWS):
         parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
     if args.mmo_large_page_guard_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")

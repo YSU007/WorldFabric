@@ -13,9 +13,13 @@ import (
 )
 
 const (
-	maxEventMarkerChanges  = 512
-	maxRetainedWorkMarkers = 32_768
+	maxEventMarkerChanges = 512
+	baseWorkMarkerRows    = 32_768
 )
+
+func (w *WorkIndex) markerRetentionRows() int {
+	return max(baseWorkMarkerRows, w.cacheRows)
+}
 
 type eventWorkMarker struct {
 	id       foundation.EntityID
@@ -173,7 +177,7 @@ func (w *WorkIndex) validateWorkMarkerDelta(prefix string, base *eventWorkMarker
 			return result, ErrWorkIndexSchema
 		}
 	}
-	if snapshot.Total > maxRetainedWorkMarkers {
+	if snapshot.Total > int64(w.markerRetentionRows()) {
 		stats.MarkerDeltaFallbacks++
 		return result, nil
 	}

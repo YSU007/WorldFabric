@@ -9,8 +9,9 @@ import (
 )
 
 const (
-	maxWorkCacheRows  = 8192
-	maxWorkCacheBytes = 16 << 20 // Sum of encoded canonical record lengths.
+	maxWorkCacheRows     = 8192
+	baseWorkCacheBytes   = 16 << 20
+	workCacheBytesPerRow = 512
 )
 
 // Cache at most one owner's reusable state per handle. The revision names the
@@ -115,7 +116,9 @@ func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {
 	if rowLimit == 0 {
 		rowLimit = maxWorkCacheRows
 	}
-	if c.rowCount() >= rowLimit || entry.size > maxWorkCacheBytes-c.bytes {
+	// Count encoded canonical records independently of decoded heap usage.
+	byteLimit := max(baseWorkCacheBytes, rowLimit*workCacheBytesPerRow)
+	if c.rowCount() >= rowLimit || entry.size > byteLimit-c.bytes {
 		return false
 	}
 	if c.shards != nil {

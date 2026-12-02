@@ -1,13 +1,17 @@
 package authority
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
+	"sort"
 	"testing"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 type workWatchBackend struct {
@@ -61,7 +65,7 @@ func TestMarkerWatchAppliesExactMixedPutAndDeleteInventory(t *testing.T) {
 		markerWatchPut("p/2", 9),
 		markerWatchDelete("p/10", 10), markerWatchPut("p/4", 10),
 	}
-	visible, deleted, err := applyWatchedMarkers("p/", original, 7, 10, events)
+	visible, deleted, err := applyWatchedMarkers("p/", original, 7, 10, events, baseWorkMarkerRows)
 	want := []eventWorkMarker{{id: 2, revision: 9}, {id: 4, revision: 10}}
 	if err != nil || deleted != 2 || !slices.Equal(visible, want) {
 		t.Fatalf("watched inventory %v, deletions %d, error %v", visible, deleted, err)
@@ -73,7 +77,7 @@ func TestMarkerWatchAppliesExactMixedPutAndDeleteInventory(t *testing.T) {
 		markerWatchDelete("p/3", 8), markerWatchPut("p/4", 7),
 		markerWatchPut("p/4", 11), markerWatchPut("outside/4", 8),
 	} {
-		if rows, _, err := applyWatchedMarkers("p/", original, 7, 10, []authoritykv.PrefixWatchEvent{invalid}); rows != nil ||
+		if rows, _, err := applyWatchedMarkers("p/", original, 7, 10, []authoritykv.PrefixWatchEvent{invalid}, baseWorkMarkerRows); rows != nil ||
 			!errors.Is(err, ErrWorkIndexSchema) {
 			t.Fatalf("accepted invalid marker %+v: %v, %v", invalid, rows, err)
 		}
@@ -131,7 +135,7 @@ func TestMarkerWatchPinsCompleteSeedAndIndependentCursor(t *testing.T) {
 			return stream, nil
 		},
 	}
-	watch := eventMarkerWatch{lifetime: ctx, backend: backend, budget: time.Second}
+	watch := eventMarkerWatch{lifetime: ctx, backend: backend, budget: time.Second, retainedRows: baseWorkMarkerRows}
 	for i, tick := range []struct {
 		revision        int64
 		deletes, events int
@@ -187,7 +191,7 @@ func TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster(t *testing.T) {
 				t.Fatal(err)
 			}
 			index := &WorkIndex{store: store, revisioned: true}
-			state := &eventMarkerWatch{lifetime: ctx, backend: backend, node: "node", budget: time.Second,
+			state := &eventMarkerWatch{lifetime: ctx, backend: backend, node: "node", budget: time.Second, retainedRows: baseWorkMarkerRows,
 				stream: stream, clusterID: 7, revision: 8, rows: []eventWorkMarker{{id: 2, revision: 8}}}
 			index.markerWatch.Store(state)
 			var stats WorkTickSampleStats
@@ -202,5 +206,105 @@ func TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster(t *testing.T) {
 				t.Fatalf("next attempt leaked failed proof: %+v, %v, stats %+v", got, err, stats)
 			}
 		})
+	}
+}
+
+func TestMarkerWatchExpandedRetentionPinsCompletePages(t *testing.T) {
+	const prefix, cluster, revision = "p/", 53, 7
+	const count = baseWorkMarkerRows + 1
+	values := make([]authoritykv.Value, count)
+	for i := range values {
+		values[i] = markerWatchPut(prefix+idPart(foundation.EntityID(i+1)), revision).Value
+	}
+	slices.SortFunc(values, func(a, b authoritykv.Value) int { return cmp.Compare(a.Key, b.Key) })
+	for _, test := range []struct {
+		name      string
+		cacheRows int
+		foreign   bool
+		want      error
+	}{
+		{"legacy bound", 16_384, false, authoritykv.ErrReadLimit},
+		{"expanded complete", mesh.MaxWorkCacheRows, false, nil},
+		{"foreign last page", mesh.MaxWorkCacheRows, true, errEventMarkerWatchCluster},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			index := WorkIndex{cacheRows: test.cacheRows}
+			pages, openings := 0, 0
+			stream := &workMarkerTestStream{
+				through: func(target authoritykv.PrefixWatchPosition) ([]authoritykv.PrefixWatchEvent, error) {
+					if target.ClusterID != cluster || target.Revision != revision+1 {
+						t.Fatalf("unexpected target: %+v", target)
+					}
+					return []authoritykv.PrefixWatchEvent{
+						markerWatchDelete(prefix+idPart(1), revision+1),
+						markerWatchPut(prefix+idPart(count+1), revision+1),
+					}, nil
+				},
+			}
+			backend := &workWatchBackend{
+				page: func(got, after string, pinned int64, limit int) (authoritykv.SnapshotPage, error) {
+					offset := sort.Search(len(values), func(i int) bool { return values[i].Key > after })
+					if got != prefix || limit != workTickMarkerPage || offset != pages*workTickMarkerPage ||
+						(pages == 0 && (pinned != 0 || after != "")) || (pages != 0 && pinned != revision) {
+						t.Fatalf("non-pinned pagination: offset=%d pages=%d revision=%d", offset, pages, pinned)
+					}
+					pages++
+					end := min(offset+limit, len(values))
+					id := uint64(cluster)
+					if end == len(values) && test.foreign {
+						id++
+					}
+					return authoritykv.SnapshotPage{Values: values[offset:end], More: end < len(values), Revision: revision, ClusterID: id}, nil
+				},
+				open: func(got string, after authoritykv.PrefixWatchPosition) (authoritykv.PrefixWatch, error) {
+					openings++
+					if got != prefix || after.ClusterID != cluster || after.Revision != revision {
+						t.Fatalf("watch did not start on the pinned snapshot: %+v", after)
+					}
+					return stream, nil
+				},
+			}
+			ctx := context.Background()
+			watch := eventMarkerWatch{lifetime: ctx, backend: backend, retainedRows: index.markerRetentionRows()}
+			defer watch.close()
+			if err := watch.open(ctx, prefix); !errors.Is(err, test.want) {
+				t.Fatalf("open error = %v, want %v", err, test.want)
+			}
+			if test.want != nil {
+				if openings != 0 || watch.rows != nil {
+					t.Fatal("published a stream on a partial or foreign seed")
+				}
+				return
+			}
+			original := watch.rows
+			proof, deletes, changes, err := watch.sampleThrough(ctx, prefix, authoritykv.PrefixChangesSnapshot{
+				ClusterID: cluster, Revision: revision + 1,
+			})
+			if err != nil || openings != 1 || pages != baseWorkMarkerRows/workTickMarkerPage+1 ||
+				!proof.proved || len(proof.rows) != count || proof.rows[0].id != 2 || proof.rows[count-1].id != count+1 ||
+				deletes != 1 || changes != 2 || original[0].id != 1 {
+				t.Fatalf("incomplete expanded watch proof: %d pages, %d rows, %v", pages, len(proof.rows), err)
+			}
+		})
+	}
+}
+
+func TestMarkerDeltaExpandedLimitPreservesCompleteProof(t *testing.T) {
+	const count = baseWorkMarkerRows + 1
+	prior := &eventWorkMarkers{revision: 7, rows: make([]eventWorkMarker, count)}
+	for i := range prior.rows {
+		prior.rows[i] = eventWorkMarker{id: foundation.EntityID(i + 1), revision: 7}
+	}
+	snapshot := authoritykv.PrefixChangesSnapshot{Revision: 8, Total: count}
+	for _, cacheRows := range []int{0, mesh.MaxWorkCacheRows} {
+		index := WorkIndex{cacheRows: cacheRows}
+		var stats WorkTickSampleStats
+		sample, err := index.validateWorkMarkerDelta("p/", prior, snapshot, nil, nil, &stats, nil)
+		if err != nil || sample.proved != (cacheRows != 0) || sample.minimum != snapshot.Revision {
+			t.Fatalf("rows=%d returned inconsistent proof: %v %v", cacheRows, sample.proved, err)
+		}
+		if sample.proved && len(sample.rows) != count || !sample.proved && (sample.rows != nil || stats.MarkerDeltaFallbacks != 1) {
+			t.Fatal("delta truncated a complete or rejected marker inventory")
+		}
 	}
 }

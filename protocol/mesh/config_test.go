@@ -412,7 +412,8 @@ func TestConfigBoundsRevisionedCacheRows(t *testing.T) {
 		valid      bool
 	}{
 		{0, false, true}, {1, false, false}, {-1, true, false}, {0, true, true},
-		{1, true, true}, {MaxWorkCacheRows, true, true}, {MaxWorkCacheRows + 1, true, false},
+		{1, true, true}, {16_384, true, true}, {16_385, true, true}, {32_769, true, true},
+		{MaxWorkCacheRows, true, true}, {MaxWorkCacheRows + 1, true, false},
 	} {
 		checked := config
 		checked.ScopedWorkIndex, checked.RevisionedWorkIndex = tc.revisioned, tc.revisioned

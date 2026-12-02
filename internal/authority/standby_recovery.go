@@ -403,7 +403,8 @@ func (s *Store) scanStandbyPage(ctx context.Context, live topologySnapshot, memb
 		}
 		// Storage can reject a compact page after translating logical
 		// writes into physical base, work and cohort guard mutations.
-		if len(rows) < 2 || (!errors.Is(err, ErrTopologyLimit) && !errors.Is(err, authoritykv.ErrTransactionLimit)) {
+		if len(rows) < 2 || errors.Is(err, authoritykv.ErrResultUnknown) ||
+			(!errors.Is(err, ErrTopologyLimit) && !errors.Is(err, authoritykv.ErrTransactionLimit)) {
 			return revision, err
 		}
 		if timing != nil {
@@ -553,7 +554,7 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 	}
 	singleRecord := len(rows) == 1 && len(writes) != 0
 	writes = append(writes, write)
-	applied, revision, err := s.commitStandbyPage(ctx, checks, writes, singleRecord, proofs, timing)
+	applied, revision, err := s.commitStandbyPage(ctx, checks, writes, singleRecord, proofs, maxMotionOperationsPerList, timing)
 	if err != nil {
 		return 0, err
 	}
@@ -639,7 +640,7 @@ func (s *Store) stageStandbyRecords(ctx context.Context, live topologySnapshot, 
 }
 
 func (s *Store) commitStandbyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
-	singleRecord bool, proofs map[string]motionRecordValue, timing *standbyTiming,
+	singleRecord bool, proofs map[string]motionRecordValue, operationLimit int, timing *standbyTiming,
 ) (bool, int64, error) {
 	if len(proofs) == 0 {
 		if timing != nil {
@@ -662,7 +663,7 @@ func (s *Store) commitStandbyPage(ctx context.Context, checks []authoritykv.Chec
 	}
 	// Leave room for placement admission, the affected cohorts and roster
 	// writes. Etcd bounds the compare and success lists individually.
-	if len(checks)+1 > maxMotionOperationsPerList || len(writes)+len(stamps) > maxMotionOperationsPerList {
+	if len(checks)+1 > operationLimit || len(writes)+len(stamps) > operationLimit {
 		return false, 0, ErrTopologyLimit
 	}
 	if !singleRecord {

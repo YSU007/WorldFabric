@@ -42,7 +42,7 @@ class FaultPlan:
     voters: tuple[str, ...]
 
 
-def fault_plan(test_world, mesh, topology, target):
+def exported_fault_plan(test_world, mesh, topology, target):
     if (not isinstance(test_world, str) or not test_world or mesh["world"] != test_world
             or topology["world"] != test_world or not mesh["space"] or topology["space"] != mesh["space"]):
         raise ValueError("test World and Space must match the private Mesh and exported topology")
@@ -77,16 +77,22 @@ def fault_plan(test_world, mesh, topology, target):
             or len({workers[node][0] for node in assigned.values()}) != 3
             or any(workers[node][0] == workers[fallback[cell]][0] for cell, node in assigned.items())):
         raise ValueError("three Cells need separate primaries and a standby outside each primary domain")
-    if resolve_stores(declared) != declared:
-        raise ValueError("a role DNS origin does not resolve to its declared domain address")
     cell, = [cell for cell, node in assigned.items() if workers[node][0] == target]
     source, successor = assigned[cell], fallback[cell]
     failed_workers = {node: api for node, (domain, api) in workers.items() if domain == target}
     unaffected_cells = {key: assigned[key] for key in sorted(assigned) if key != cell}
-    return FaultPlan(cell, source, workers[source][1], successor, workers[successor][1], voters[target],
+    plan = FaultPlan(cell, source, workers[source][1], successor, workers[successor][1], voters[target],
                      gateways[target], failed_workers, declared[voters[target]][0], unaffected_cells,
                      tuple(url for domain, url in gateways.items() if domain != target),
                      {url: declared[url] for url in gateways.values()}, tuple(voters.values()))
+    return plan, declared
+
+
+def fault_plan(test_world, mesh, topology, target):
+    plan, declared = exported_fault_plan(test_world, mesh, topology, target)
+    if resolve_stores(declared) != declared:
+        raise ValueError("a role DNS origin does not resolve to its declared domain address")
+    return plan
 
 
 def quorum_receipt_scope(evidence):

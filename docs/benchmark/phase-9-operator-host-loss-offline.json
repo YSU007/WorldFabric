@@ -1,0 +1,174 @@
+{
+  "scope": "single_mac_logical_docker_namespaces",
+  "physical_host_verification": "not_observed",
+  "capture_commit": "507ae98b5b4802c353d3e0a578927c1b4dea15fd",
+  "verifier_sha256": "df90792858e7cf7ac55516a5486ae6a8aaa0801c2929aeb943870d48d03e81b2",
+  "positive": {
+    "a": {
+      "status": "verified",
+      "scope": "operator_observed_domain_endpoint_outage",
+      "physical_host_verification": "not_observed",
+      "world": "dwe-domain-op-a-18e51b90296a4796953bd061c2e9903d",
+      "space": "overworld",
+      "failed_domain": "a",
+      "offline_target_roles": [
+        "gateway",
+        "voter",
+        "worker:spare-east",
+        "worker:west"
+      ],
+      "surviving_voters": {
+        "https://etcd-b.dwe.example:2379": "17218516133854757662",
+        "https://etcd-c.dwe.example:2379": "9997680106190267662"
+      },
+      "verified_cells": [
+        "east",
+        "middle",
+        "west"
+      ],
+      "post_fault_sessions": 4,
+      "unchanged_lost_gateway_receipts": 2,
+      "timings": {
+        "client_recovery_upper_bound_ns": 7747678377,
+        "fresh_input_from_permit_ns": 7747678377,
+        "fresh_view_from_permit_ns": 7734509843,
+        "observed_view_gap_ns": 7618599846
+      },
+      "sha256": {
+        "host-loss.json": "624c73f75163989fb4eeabdce40cbac0f6f0842831192649f2745b889911dfc8",
+        "quorum-before.json": "aeaad1c91ddfe0b2fe10678527ec271e064685f882aba490e4590a9135c01c0a",
+        "quorum-armed.json": "8786b461fcdd768339e5910a519ada3d77e31aeebb079f52b709db358d875f15",
+        "quorum-after.json": "57565e9d38d59f5a5a63fd07d6c63ba086c3fe5877bc7d0bc756004853d2e276",
+        "quorum-final.json": "36b7efa7f1dba3d5c40bb3f0df47f6c6a67549e538eddf00d5bf06df1fd2edf3",
+        "gateway-fault/recovery.json": "59973c21302bfea39548399c6043bb888f4303b6cba3cd7d868f4acc89f810f0",
+        "gateway-fault/armed.json": "a7e55d7882554357e63afe6e1ca8267a6c8f5b65284bce119a3bc7585f44e90a",
+        "gateway-fault/fault-permit.json": "07278b07a395b5a8896744f7be726c8492805ee4f776934ee354f99c1e8c8eda",
+        "gateway-fault/fault-request": "b0c96eac8ea08e1cabbed4d5b2574865e1673738b2b7209039af8352b049f3a3",
+        "gateway-fault/fault-applied": "b0c96eac8ea08e1cabbed4d5b2574865e1673738b2b7209039af8352b049f3a3",
+        "gateway-fault/client-probes.jsonl": "47128d75177afd6c8f84cfd3ec1ce0f69287ae407dae7429c07985040e11f441"
+      }
+    },
+    "b": {
+      "status": "verified",
+      "scope": "operator_observed_domain_endpoint_outage",
+      "physical_host_verification": "not_observed",
+      "world": "dwe-domain-op-b-2a060bc3d01d4ca7908299c32ad7da67",
+      "space": "overworld",
+      "failed_domain": "b",
+      "offline_target_roles": [
+        "gateway",
+        "voter",
+        "worker:middle",
+        "worker:spare-west"
+      ],
+      "surviving_voters": {
+        "https://etcd-a.dwe.example:2379": "14969743264473694437",
+        "https://etcd-c.dwe.example:2379": "4905436200768583135"
+      },
+      "verified_cells": [
+        "east",
+        "middle",
+        "west"
+      ],
+      "post_fault_sessions": 4,
+      "unchanged_lost_gateway_receipts": 2,
+      "timings": {
+        "client_recovery_upper_bound_ns": 7300393293,
+        "fresh_input_from_permit_ns": 7300393293,
+        "fresh_view_from_permit_ns": 7289236001,
+        "observed_view_gap_ns": 7173124372
+      },
+      "sha256": {
+        "host-loss.json": "a5c375c72fe3cb48334f8c78057795d9c427776e441374f3788a89a5015d3bdf",
+        "quorum-before.json": "93631b56cbb624d14c59468030f91950120df5df55e33a0d0b7140db13325995",
+        "quorum-armed.json": "6e640f5a78fe17d66ad9f32ff209c83325f31e864bbdd59bcea32f03b85a00f9",
+        "quorum-after.json": "1d28b45d88242a541f7b755402b39a4415eec401320646ae9d91153db8819346",
+        "quorum-final.json": "cc3a8c598fc11005271e36365c6a3458f4bdab055f87540acdd3c372bfa83f04",
+        "gateway-fault/recovery.json": "37eb68ab33225e3bad7e8fac200f9ac2053ca623b142ca9c7befa3993a185922",
+        "gateway-fault/armed.json": "c9d9f9705d70ae3bfc77fc1fd943fde16c729e5872f25159d156eca67306840e",
+        "gateway-fault/fault-permit.json": "605c709cadb7fe91e453149b86d41330fda19099e9e189561d14bd206360ecfa",
+        "gateway-fault/fault-request": "092a0e6c52836f2fc3dc95c6e04633f2f8361de05017e98c71a0f4483eed425d",
+        "gateway-fault/fault-applied": "092a0e6c52836f2fc3dc95c6e04633f2f8361de05017e98c71a0f4483eed425d",
+        "gateway-fault/client-probes.jsonl": "21fdd7cee7c2224031bd5b01ac6f65926bdbca6998c939685cc79de03dbd61a5"
+      }
+    },
+    "c": {
+      "status": "verified",
+      "scope": "operator_observed_domain_endpoint_outage",
+      "physical_host_verification": "not_observed",
+      "world": "dwe-domain-op-c-2c1ba7719d204e61b4404e6b7feaa64d",
+      "space": "overworld",
+      "failed_domain": "c",
+      "offline_target_roles": [
+        "gateway",
+        "voter",
+        "worker:east",
+        "worker:spare-middle"
+      ],
+      "surviving_voters": {
+        "https://etcd-a.dwe.example:2379": "14382373647361694285",
+        "https://etcd-b.dwe.example:2379": "790447938204275704"
+      },
+      "verified_cells": [
+        "east",
+        "middle",
+        "west"
+      ],
+      "post_fault_sessions": 4,
+      "unchanged_lost_gateway_receipts": 2,
+      "timings": {
+        "client_recovery_upper_bound_ns": 7578780782,
+        "fresh_input_from_permit_ns": 7578780782,
+        "fresh_view_from_permit_ns": 7567795859,
+        "observed_view_gap_ns": 7564464235
+      },
+      "sha256": {
+        "host-loss.json": "d19e25cb04d20b5cd226ccf9d65f0457b982ca48034956fbd05965f519a13502",
+        "quorum-before.json": "c88e0a57b12edbcbd29903be03c25e57c7d9e33f8455deb35c69e07b20cbfecd",
+        "quorum-armed.json": "0f68122d81b8f8633017fedec8d32d93bc4acce782b362e43819a4803133f285",
+        "quorum-after.json": "c57698c49c462f7cbb8a7c6e64eef59255b77c4d7846d4925260e9025ba5abf6",
+        "quorum-final.json": "3a2fa77132c6110509b9acc3d9d214165c5935d874ab79019edf4b54419cc6ca",
+        "gateway-fault/recovery.json": "65fc38c8ccd94d5e26815c0bcdd92272ff87a264e8bf928541237078ea10da28",
+        "gateway-fault/armed.json": "77febb8837ce3e3c8db685a9d3c372b3d16207d6c4dc297d2311adb4c9117f4a",
+        "gateway-fault/fault-permit.json": "2788b2b98a85fbc48a29f9ea1ff9f27bb8c5c7df03e3e601b2cfd07673f859a0",
+        "gateway-fault/fault-request": "792a26cad3364aa839b2b2c89d30834ffce9b1fcfcecfb77566514eb2c2cff2f",
+        "gateway-fault/fault-applied": "792a26cad3364aa839b2b2c89d30834ffce9b1fcfcecfb77566514eb2c2cff2f",
+        "gateway-fault/client-probes.jsonl": "8486f370da541ebe5a51a717fc1dfb149892fe1da087e4120ea0ef8b75505c36"
+      }
+    }
+  },
+  "negative": {
+    "partial": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: host-loss capture did not pass with the expected scope"
+    },
+    "missing-spare": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: outage boundary must cover the Gateway, voter and both Workers"
+    },
+    "outage-witness-too-late": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: complete target role outage must be observed before source health and recovery probes"
+    },
+    "changed-membership": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: the original voting membership or cluster identity changed"
+    },
+    "old-voter-in-receipt": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: Gateway receipt read used a different original voter"
+    },
+    "wrong-unaffected-owner": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: Gateway input acknowledgements lack ordered applied receipts at the expected authority"
+    },
+    "wrong-receipt-cluster": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: Gateway receipt read came from a different scope, cluster or selection"
+    },
+    "wrong-receipt-world": {
+      "exit_code": 1,
+      "reason": "Host loss evidence: Gateway receipt read came from a different scope, cluster or selection"
+    }
+  }
+}

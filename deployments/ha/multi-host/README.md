@@ -244,6 +244,16 @@ python3 -B tools/host_loss_acceptance.py \
 
 成功结果写入 `host-loss.json`，同目录保留完整的投票基线、许可前和两次故障后观测，以及 `gateway-fault/` 下的客户端时间与回执。工具从每个存活投票成员读回失效入口的原确认回执和三个 Cell 的新回执。可使用 `--max-recovery-ms` 检查项目指定的客户端恢复上界。`physical_host_verification` 记录为 `not_observed`。独立设施记录与应用结果一同归档。分别选择 `b`、`c` 并使用新目录复验。
 
+采集结束后，在离线机器上复核每轮产物。保留生成时的拓扑和 Mesh。复核只读取 Mesh 中的 `world`、`space`、`assignments` 和 `standby`，可提供仅包含这四个字段的副本。输出包含原始产物的 SHA-256、经核对的原投票成员、可写 Cell 和会话恢复上界。
+
+~~~sh
+python3 -B tools/verify_host_loss_acceptance.py ./host-loss-a \
+    --topology "$bundle/topology.json" --mesh "$bundle/a/etc/dwe/gateway/mesh.json" \
+    > ./host-loss-a-verified.json
+~~~
+
+将 `host-loss-a-verified.json` 与原始目录、拓扑、Mesh 的最小副本及独立的设施时间记录一起保留。对 B、C 使用各自的采集目录。离线结果同样将 `physical_host_verification` 记录为 `not_observed`，实际整机隔离由设施记录证明。 [原始演练离线复核](../../../docs/benchmark/phase-9-operator-host-loss.md#现场产物离线复核)
+
 ### 记录故障前后的投票成员
 
 从目标故障域之外的验收机执行。将 `a`、`b`、`c` 设置为各投票成员实际公布的 HTTPS 客户端地址。下例选 A 即 `failed=$a`，B 和 C 的轮次使用各自的新证据目录并重新采集故障前基线。见证过程保留三成员配置，等待原存活成员完成选主。

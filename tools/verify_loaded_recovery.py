@@ -17,7 +17,7 @@ from container_host_loss import exact_receipt, verify_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_modes import (
     LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PLACEMENT_TIMER_SECONDS,
-    SEED, STICKY_10K_MODE, STICKY_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
+    SEED, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
 )
 from multihost_tls_probe import quorum_result
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
@@ -748,8 +748,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     fence = verify_fence(operator, snapshots)
     metrics = (directory / 'source-at-permit.prom').read_text().splitlines()
     source_real = [int(line.split()[1]) for line in metrics if line.startswith('dwe_world_real_entities ')]
-    require(len(source_real) == 1 and source_real[0] == operator['source_real_entities_at_fault'] and source_real[0] >= 2,
-            'source scrape did not prove background entities alongside the held actor')
+    minimum_source_reals = MODES[operator['mode']].minimum_source_reals
+    require(len(source_real) == 1 and source_real[0] == operator['source_real_entities_at_fault'] and
+            source_real[0] >= minimum_source_reals, f'source scrape did not prove {minimum_source_reals} real entities')
     verify_worker_identity(metrics, recovery, 'source')
     compact = verify_compact_motion_policy(operator, metrics, sticky_motion_pages, guarded_motion_v2=guarded_motion_v2)
     limit = recovery['allowed_client_recovery_ms']
@@ -771,7 +772,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
-    if operator['mode'] == STICKY_10K_MODE:
+    if operator['mode'] in STRICT_OFFER_MODES:
         placement['unaffected_worker_cadence'] = summarize_unaffected_worker_cadence(
             rows(directory / 'worker-ticks.jsonl'), raw_bot, operator)
     resources = optional_resources(directory, membership, timing, bot['window_unix_ns'])
@@ -811,7 +812,7 @@ def main():
     parser.add_argument('--mmo-round-recovery', action='store_true',
                         help='verify opt-in logical recovery and separate replay counters in the two-fault fixture')
     parser.add_argument('--require-complete-offer', action='store_true',
-                        help='require all 10k MMO operations, slots and unaffected Worker cadence to pass')
+                        help='require the complete loaded MMO offer and unaffected Worker cadence to pass')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -822,8 +823,8 @@ def main():
     if args.mmo_round_recovery and not args.leader_first:
         parser.error('--mmo-round-recovery requires --leader-first')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
-    if args.require_complete_offer and (modes != [STICKY_10K_MODE] or not args.mmo_round_recovery):
-        parser.error('--require-complete-offer requires the 10k two-fault MMO round recovery mode')
+    if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
+        parser.error('--require-complete-offer requires 10k or 25k two-fault MMO round recovery evidence')
     if args.sticky_motion_pages and set(modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
     require(modes and len(set(modes)) == len(modes) and all(re.fullmatch('[a-z0-9_-]+', mode) for mode in modes),
@@ -854,11 +855,12 @@ def main():
                 and layouts[0] == layouts[1], 'placement comparison arms do not share one build, host, layout and live offer')
     args.output.write_text(json.dumps({'builds': builds, 'cases': cases}, separators=(',', ':')) + '\n')
     if args.require_complete_offer:
-        issues = verify_complete_offer(cases[STICKY_10K_MODE])
-        if issues:
-            for issue in issues:
-                print(f'{STICKY_10K_MODE}: {issue}', file=sys.stderr)
-            return 1
+        failed = False
+        for mode, result in cases.items():
+            for issue in verify_complete_offer(result):
+                print(f'{mode}: {issue}', file=sys.stderr)
+                failed = True
+        return int(failed)
     return 0
 
 

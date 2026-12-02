@@ -222,8 +222,8 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
             source_metrics = capacity.fetch_worker_metrics(workers[source].metrics)
             (output / "source-at-permit.prom").write_bytes(source_metrics)
             values = [line.split()[1] for line in source_metrics.decode().splitlines() if line.startswith("dwe_world_real_entities ")]
-            if len(values) != 1 or int(values[0]) < 2:
-                raise ValueError("source Worker did not own the held player and background entities")
+            if len(values) != 1 or int(values[0]) < workload.minimum_source_reals:
+                raise ValueError(f"source Worker did not prove {workload.minimum_source_reals} real entities at the fault")
             operator["source_real_entities_at_fault"] = int(values[0])
             mark(rec_dir / "fault-request", armed["nonce"])
             permit = read_nonce(rec_dir / "fault-permit.json", probe, source)
@@ -268,14 +268,15 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
         output / "worker-ticks.jsonl", workers, 250, lambda member: capacity.fetch_worker_metrics(workers[member].metrics)
     ), collect_resources(marker, targets, 2000, 0) as capture:
         operator["bot_pid"] = bot.pid
-        beginning = wait_file(marker, bot, lambda text: int(text.strip()), 80)
+        workload = MODES[operator["mode"]]
+        beginning = wait_file(marker, bot, lambda text: int(text.strip()), workload.setup_timeout_seconds)
         operator["bot_start_marker_unix_ns"] = beginning
         try:
             inject_fault(output, operator, workers, config, settings, recovery, bot, beginning,
                          voters=targets if leader_first else ())
         except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as err:
             failure = err
-        operator["bot_exit_code"] = bot.wait(timeout=MODES[operator["mode"]].duration_seconds + 15)
+        operator["bot_exit_code"] = bot.wait(timeout=workload.duration_seconds + 15)
         operator["bot_exited_monotonic_ns"] = time.monotonic_ns()
     operator["clock_after"] = clock_pair()
     report = json.loads((output / "bot-report.json").read_text())

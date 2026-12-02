@@ -11,7 +11,7 @@ from uuid import UUID
 
 import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
-from loaded_recovery_modes import LEADER_FAULT_SECONDS, MODES, PLACEMENT_TIMER_SECONDS
+from loaded_recovery_modes import LEADER_FAULT_SECONDS, MODES, PLACEMENT_TIMER_SECONDS, STICKY_25K_MODE
 import verify_loaded_recovery as verify
 
 
@@ -36,7 +36,12 @@ class LoadedModeTests(unittest.TestCase):
                          "incomplete_observation_offer", "node-3: 17.5 successful Tick Hz below 18"])
         self.assertEqual(bot["issues"], ["overran_slots"])
 
-    def test_driver_and_fixture_enable_the_exact_10k_offer(self):
+    def test_driver_and_fixture_enable_both_strict_offers(self):
+        for mode, entities, process_timeout in ((MODE, 10_000, 330), (STICKY_25K_MODE, 25_000, 365)):
+            with self.subTest(mode=mode):
+                self.assert_driver_and_fixture_offer(mode, entities, process_timeout)
+
+    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout):
         token = "dwe-loaded-recovery-" + "1" * 32
         with TemporaryDirectory() as temp:
             directory = Path(temp)
@@ -44,10 +49,11 @@ class LoadedModeTests(unittest.TestCase):
                   patch.object(driver, "check", side_effect=lambda argv, **_: argv[-1] if argv[2] == "create" else token),
                   patch.object(driver, "cleanup"), patch.object(driver.subprocess, "run") as docker):
                 docker.return_value.returncode = 0
-                self.assertEqual(driver.run_case(directory / "fixture", directory, MODE, **OPTIONS), 0)
+                self.assertEqual(driver.run_case(directory / "fixture", directory, mode, **OPTIONS), 0)
+                self.assertEqual(docker.call_args.kwargs["timeout"], process_timeout)
             command = json.loads((directory / "command.json").read_text())
-            self.assertEqual(command[-8:], ["--mode", MODE, "--output", "/evidence", *FLAGS])
-            verify.verify_placement_command(command, MODE, True, guarded_motion_v2=True,
+            self.assertEqual(command[-8:], ["--mode", mode, "--output", "/evidence", *FLAGS])
+            verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
                                             leader_first=True, mmo_round_recovery=True)
 
             (directory / "storage-layout.json").write_text(json.dumps({
@@ -76,7 +82,7 @@ class LoadedModeTests(unittest.TestCase):
                   patch.object(fixture.capacity, "start_etcd", return_value=["http://127.0.0.1:2379"]),
                   patch.object(fixture.capacity, "process", process), patch.object(fixture.capacity, "wait_ready"),
                   patch.object(fixture, "measure", measure)):
-                fixture.run(MODE, directory, operator, **OPTIONS)
+                fixture.run(mode, directory, operator, **OPTIONS)
             self.assertEqual(captured["worlds"], [*(f"node-{i}" for i in range(8)), "standby"])
             self.assertEqual((operator["source"], operator["cell"], operator["source_pid"]), ("node-4", "cell-4", 104))
             self.assertEqual(operator["placement_fixture"]["mode"], "sticky")
@@ -85,10 +91,10 @@ class LoadedModeTests(unittest.TestCase):
             self.assertEqual(captured["settings"]["tick_interval"], 50_000_000)
             self.assertTrue(captured["settings"]["sticky_motion_page_wire_v2"])
             args = captured["command"]
-            expected = {"-entities": "10000", "-movers": "1000", "-observers": "1000", "-duration": "120s",
+            expected = {"-entities": str(entities), "-movers": "1000", "-observers": "1000", "-duration": "120s",
                         "-round-interval": "5s", "-parallelism": "64", "-seed": "42", "-distribution": "cross-all"}
             self.assertEqual({key: args[args.index(key) + 1] for key in expected}, expected)
-            self.assertEqual((LEADER_FAULT_SECONDS, MODES[MODE].worker_fault_seconds, PLACEMENT_TIMER_SECONDS),
+            self.assertEqual((LEADER_FAULT_SECONDS, MODES[mode].worker_fault_seconds, PLACEMENT_TIMER_SECONDS),
                              (20, 40, 90))
 
     def test_verifier_rejects_mismatched_10k_workload_counts_and_clock(self):
@@ -99,6 +105,9 @@ class LoadedModeTests(unittest.TestCase):
         }
         progress = {"proof": "ticks_and_motion_during_outage"}
         verify.verify_placement_workload(MODE, config, progress)
+        verify.verify_placement_workload(STICKY_25K_MODE, {**config, "entities_spawned": 25_000}, progress)
+        with self.assertRaisesRegex(ValueError, "fixed live MMO offer"):
+            verify.verify_placement_workload(STICKY_25K_MODE, config, progress)
         for key, value in config.items():
             if isinstance(value, int):
                 with self.subTest(key=key), self.assertRaisesRegex(ValueError, "fixed live MMO offer"):

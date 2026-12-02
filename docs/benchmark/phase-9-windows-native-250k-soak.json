@@ -1,0 +1,139 @@
+{
+  "windows_native_binary_commit": "513fcadabf978ad078fac7db8a4c65ee0d5d712c",
+  "go_version": "go1.27.1",
+  "host_system": "windows",
+  "host_architecture": "amd64",
+  "durable_etcd_members": 3,
+  "window_ns": 600000000000,
+  "entities_requested": 250000,
+  "entities_spawned": 250000,
+  "setup_elapsed_ns": 122337670500,
+  "setup_errors": 0,
+  "movers": 2500,
+  "observers": 2500,
+  "parallelism": 256,
+  "round_schedule": {
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 600000000000,
+    "rounds_requested": 120,
+    "rounds_completed": 120,
+    "started": 120,
+    "missed": 0,
+    "interrupted": 0,
+    "overran_slot": 0,
+    "max_start_lag_ns": 910300,
+    "max_allowed_start_lag_ms": 250,
+    "failures": [],
+    "expected_input_attempts": 300000,
+    "input_attempts": 300000
+  },
+  "supplier_snapshots": 120,
+  "operations": {
+    "input": {
+      "attempts": 300000,
+      "errors": 0,
+      "successful_per_second": 500,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 112002800,
+        "p95": 251631600,
+        "p99": 320107300,
+        "p99_9": 411119500,
+        "max": 500464900
+      }
+    },
+    "observation_frame": {
+      "attempts": 120,
+      "errors": 0,
+      "successful_per_second": 0.2,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 1078174900,
+        "p95": 1132329800,
+        "p99": 1201635000,
+        "p99_9": 1234344200,
+        "max": 1234344200
+      }
+    },
+    "observe": {
+      "attempts": 300000,
+      "errors": 0,
+      "successful_per_second": 500,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 0,
+        "p95": 507300,
+        "p99": 572300,
+        "p99_9": 8704600,
+        "max": 37101800
+      }
+    },
+    "profile_tick": {
+      "attempts": 120,
+      "errors": 0,
+      "successful_per_second": 0.2,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 17700,
+        "p99_9": 21800,
+        "max": 21800
+      }
+    }
+  },
+  "workers": {
+    "node-0": {
+      "samples": 2306,
+      "covered_ns": 599666105400,
+      "attempts": 11197,
+      "successes": 11197,
+      "failures": 0,
+      "success_hz": 18.67205749861613,
+      "scrape_errors": 0
+    },
+    "node-1": {
+      "samples": 2306,
+      "covered_ns": 599659027800,
+      "attempts": 11613,
+      "successes": 11613,
+      "failures": 0,
+      "success_hz": 19.366005449138676,
+      "scrape_errors": 0
+    },
+    "node-2": {
+      "samples": 2306,
+      "covered_ns": 599653846900,
+      "attempts": 11677,
+      "successes": 11677,
+      "failures": 0,
+      "success_hz": 19.472901008416763,
+      "scrape_errors": 0
+    },
+    "node-3": {
+      "samples": 2306,
+      "covered_ns": 599641789400,
+      "attempts": 11312,
+      "successes": 11312,
+      "failures": 0,
+      "success_hz": 18.86459583031856,
+      "scrape_errors": 0
+    }
+  },
+  "minimum_hz": 18.67205749861613,
+  "verified": true,
+  "issues": [],
+  "capacity_exit": 0,
+  "disk_cleanup": [
+    "I:",
+    "H:"
+  ],
+  "sha256": {
+    "report.json": "621294d5715c20e868b682dce35a943882ac72cb6543b6132134b267d947d0ab",
+    "worker-cadence.json": "f8cbeabe336a958b476d67feaca33c51559dd0133b7b09bd5650573d3bc0219f",
+    "worker-ticks.jsonl": "dd5df116b6e801fbb844357740d8cbc48548b440649a8cd2a908892ebb95ce5c",
+    "resource-samples.jsonl": "59f7411311bdc0c8992d47e4fc2c9aa574f87f16d4ea50ddbb2b419d000e1f3b",
+    "bot-schedule.json": "1d5c67300780b8606c6b9de4450e527e370ce33c4544288ef9ff62a79901c242"
+  },
+  "windows_archive_sha256": "fa85e667c7d5efa8d1a20b58b8d6682c7eab044250af0246a0ac0fb348829e41"
+}

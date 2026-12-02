@@ -174,6 +174,8 @@ Mac 与两台 Windows 各部署一个投票成员、一个 Gateway 和两个 Wor
 
 Mac 与 Windows 各四个原生 Worker 建齐 1,000,000 实体。已建立 AOI 的首个正式帧完成八路增量，120 秒窗口完成 13/24 轮，最慢 Worker 为 8.312729 Hz，容量未通过。窗口中三个同步投票成员部署于 Windows。计数和节拍已用两种方式验证。 [双物理宿主实测](../benchmark/phase-9-native-split-million.md#正式窗口)
 
+Windows 原生四 Worker 的 250,000 实体档已通过 600 秒验收。完成 120/120 轮，输入和观察各 300,000 次，零错误，最慢 Worker 为 18.672057 Hz。运行三个同步投票成员，后端与 WAL 分盘。数据已用两种方式验证。 [十分钟容量](../benchmark/phase-9-windows-native-250k.md#十分钟验收)
+
 ## 发布边界
 
 - 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。三台物理宿主已完成逐组停机。整机断电或全部外部链路隔离，以及恢复后三个原投票端一致读回，仍须按现场流程实测。 [三宿主运行手册](../../deployments/ha/multi-host/README.md#执行端到端故障验收)

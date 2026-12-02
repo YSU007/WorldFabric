@@ -28,3 +28,9 @@ MMO Gateway 可启用请求端显式订阅。相同入口 Worker 按远端权威
 `foundation.GridBounds` 输出等价于半开网格归属的可表示闭区间。局部索引逐盒获取候选，客户端可见性继续由观察策略判断。Mesh 优先发送独立子区域。矩形数超出协议预算且网格跨度能装进 Chunk 位图时，普通、分页和保留观察复用位图。Worker 将 Cell 半开空间与请求外包络取交集，再确认位图对应范围内是否有被选中的 Chunk。空选区供应者无需参与读取或保留订阅。固定独立权威以及可能投影到视野的全局实体类型仍需访问对应的全部权威供应者。过宽 Chunk 位图或旧协议使用外包络加精确过滤，此时可能访问间隙中的 Worker。 [跨进程 Chunk 集合回归](../../tests/distributed/chunk_set_aoi_test.go)
 
 `Space.QueryIntersectingCells` 使用当前已提交的布局，对闭查询区域应用半开 Cell 归属。`Space.QueryNeighbors` 查询边界上有正长度公共线段的 Cell，支持 T 型交会并排除仅角点接触。两者按 CellID 顺序返回，各调用独立读取一次已提交布局。 [分区切换回归](../../engine/world/chunk_set_test.go)
+
+## 无状态副本查询并发
+
+Worker 可将 `replica_query_parallelism` 配置为 2–16，限制单个无状态查询的并发 Cell 拉取数。缺省和显式设置为 1 时按 Cell 串行读取。分页快照可复用此路径。保留观察继续按会话顺序管理订阅生命周期。
+
+并发拉取共享请求开始时的一份拓扑和成员快照。每个供应者的身份、Cell 和复制世代经过原有校验。结果按原 Cell 顺序合并，同一实体仍由权威代次及版本决定取舍。查询在向客户端发布前重读当前拓扑修订，拓扑发生变更时拒绝整帧。在途拉取共享原请求截止时间，失败时收回剩余请求。 [并发、取消和拓扑回归](../../internal/meshnode/query_parallel_test.go)

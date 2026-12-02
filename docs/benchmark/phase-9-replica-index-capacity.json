@@ -1,0 +1,3567 @@
+{
+  "source_builds": {
+    "index_comparison": {
+      "commit": "f10b81e8c12585fa6e6feff42de8ae0a4580b123",
+      "sha256": {
+        "worldd": "012ced5165323d9b7f0752138b2ebbb074e650c71af49b8a134b23fe1d8975dd",
+        "bot": "b91c348a1799a0f2d3e5c8d97397e86fa8ecc35aedcd25d64871bcf572d12d85",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "gomaxprocs": 4,
+      "fixture_goarch": "arm64",
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      }
+    },
+    "paged_retest": {
+      "commit": "6277a5ac51b9f0993c1ae1bd3964dee122ac7b59",
+      "sha256": {
+        "worldd": "98df7291b7739e4e5951378ac23cc3f00a4d89c3d51dcaf8f7d7f9e204180c1e",
+        "bot": "6b7aaa92fd8d94823504b750df1cd7012c54b952d156d1f856fa07219840dc80",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "gomaxprocs": 4,
+      "fixture_goarch": "arm64",
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      }
+    }
+  },
+  "focused_camera_snapshot_percent_change": {
+    "p50": "-25.58551332139254901476909876",
+    "max": "11.76101290396918210577318340"
+  },
+  "cases": {
+    "focused-scan": {
+      "started_at": "2026-12-02T14:33:07.072209+08:00",
+      "source_commit": "f10b81e8c12585fa6e6feff42de8ae0a4580b123",
+      "driver_argv": [
+        "--source",
+        "{source}",
+        "--etcd",
+        "{etcd}",
+        "--output",
+        "{output}",
+        "--mode",
+        "durable-slg",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--event-work-marker-departures",
+        "--slg-size",
+        "intermediate",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--slg-chunk-coverage",
+        "--slg-focused-cameras"
+      ],
+      "verifier_argv": [
+        "{output}",
+        "{output}-verified.json",
+        "--slg-size",
+        "intermediate",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--slg-chunk-coverage",
+        "--slg-focused-cameras"
+      ],
+      "capacity_argv": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "slg",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "11000",
+        "--observers",
+        "5000",
+        "--movers",
+        "1000",
+        "--duration",
+        "180s",
+        "--round-interval",
+        "60s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "600",
+        "--slg-distribution",
+        "zoom",
+        "--etcd-sample-ms",
+        "2000",
+        "--process-sample-ms",
+        "2000",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-work-marker-departures",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--event-deadline-work-index",
+        "--worker-tick-catchup",
+        "--durable-event-timer-target-finalize",
+        "--event-deadline-paged-projection",
+        "--slg-chunk-coverage",
+        "--slg-focused-cameras"
+      ],
+      "driver_exit": 0,
+      "verifier_exit": 0,
+      "passed": true,
+      "issues": [],
+      "capacity_exit": 0,
+      "query_http_requests": {
+        "/internal/v3/query/candidates 2xx": 3
+      },
+      "storage": {
+        "leader": "capacity-1",
+        "histograms": {
+          "wal_fsync": {
+            "mean_seconds": "0.0025949645222684225059382422802850356294536817102138",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ]
+          },
+          "backend_commit": {
+            "mean_seconds": "0.0059771088022857142857142857142857142857142857142857",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ]
+          }
+        }
+      },
+      "workload": {
+        "expected_shape": {
+          "scenario": "slg",
+          "backend": "mesh",
+          "distribution": "zoom",
+          "simulation_mode": "event",
+          "os": "linux",
+          "architecture": "arm64",
+          "gomaxprocs": 4,
+          "seed": 42,
+          "parallelism": 1,
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "world_nodes": 8,
+          "cells": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 11000,
+          "movers": 1000,
+          "observers": 5000,
+          "batch_aoi": true,
+          "paced": true,
+          "tick_interval_ns": 50000000,
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3
+        },
+        "setup_operations": {
+          "discover": [
+            1,
+            0
+          ],
+          "spawn_city": [
+            5000,
+            0
+          ],
+          "spawn_resource": [
+            5000,
+            0
+          ],
+          "spawn_troop": [
+            1000,
+            0
+          ]
+        },
+        "setup_elapsed_ns": 67641260975,
+        "entities_spawned": 11000,
+        "round_schedule": {
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3,
+          "rounds_completed": 3,
+          "started": 3,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 30428828,
+          "max_allowed_start_lag_ms": 250,
+          "failures": []
+        },
+        "operations": {
+          "arrival_poll": [
+            3000,
+            0
+          ],
+          "camera_lod0": [
+            5000,
+            0
+          ],
+          "camera_lod1": [
+            5000,
+            0
+          ],
+          "camera_lod2": [
+            5000,
+            0
+          ],
+          "camera_snapshot": [
+            3,
+            0
+          ],
+          "march": [
+            1421,
+            0
+          ]
+        },
+        "window_unix_ns": [
+          1796193261990000121,
+          1796193441990000121
+        ],
+        "arrivals_observed": 956,
+        "marches_pending_at_bot": 465,
+        "slg_phase_rounds": [
+          {
+            "round": 0,
+            "started_unix_ns": 1796193261990070535,
+            "elapsed_ns": 3325599941,
+            "launch": {
+              "started_unix_ns": 1796193261990265319,
+              "elapsed_ns": 3171606951,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796193265161873395,
+              "elapsed_ns": 109732092,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0,
+              "arrivals": 1
+            },
+            "cameras": {
+              "started_unix_ns": 1796193265271605737,
+              "elapsed_ns": 44064530,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 1,
+            "started_unix_ns": 1796193322012022412,
+            "elapsed_ns": 233908260,
+            "launch": {
+              "started_unix_ns": 1796193322012820463,
+              "elapsed_ns": 11965218,
+              "planned": 1,
+              "attempts": 1,
+              "confirmed": 1,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796193322024789348,
+              "elapsed_ns": 178732393,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0,
+              "arrivals": 420
+            },
+            "cameras": {
+              "started_unix_ns": 1796193322203522033,
+              "elapsed_ns": 42403473,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 2,
+            "started_unix_ns": 1796193382020547156,
+            "elapsed_ns": 833282241,
+            "launch": {
+              "started_unix_ns": 1796193382021395233,
+              "elapsed_ns": 673501987,
+              "planned": 420,
+              "attempts": 420,
+              "confirmed": 420,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796193382694903720,
+              "elapsed_ns": 127567929,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0,
+              "arrivals": 535
+            },
+            "cameras": {
+              "started_unix_ns": 1796193382822471941,
+              "elapsed_ns": 31357081,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          }
+        ],
+        "latency_ns": {
+          "march": {
+            "p50": 16868281,
+            "p95": 40166606,
+            "p99": 210109027,
+            "p99_9": 300378665,
+            "max": 303218299
+          },
+          "arrival_poll": {
+            "p50": 822410,
+            "p95": 3040750,
+            "p99": 4521565,
+            "p99_9": 6848928,
+            "max": 7621146
+          },
+          "camera_snapshot": {
+            "p50": 36146146,
+            "p95": 36815494,
+            "p99": 36815494,
+            "p99_9": 36815494,
+            "max": 36815494
+          },
+          "camera_lod0": {
+            "p50": 250,
+            "p95": 750,
+            "p99": 2125,
+            "p99_9": 6958,
+            "max": 1993002
+          },
+          "camera_lod1": {
+            "p50": 84,
+            "p95": 416,
+            "p99": 1458,
+            "p99_9": 3958,
+            "max": 8000
+          },
+          "camera_lod2": {
+            "p50": 1875,
+            "p95": 4292,
+            "p99": 7166,
+            "p99_9": 35750,
+            "max": 1191743
+          }
+        }
+      },
+      "replica_selections": {
+        "enabled": false,
+        "status": "measured",
+        "workers": {
+          "node-0": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262117643981,
+              1796193441766017908
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 3,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 3
+            }
+          },
+          "node-1": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262118958927,
+              1796193441767273023
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-2": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262119778519,
+              1796193441768520596
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-3": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262120226958,
+              1796193441769996543
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-4": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262120918305,
+              1796193441771399448
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-5": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262121360829,
+              1796193441772777979
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-6": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262121752271,
+              1796193441774275258
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-7": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796193262122161171,
+              1796193441775290958
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          }
+        },
+        "totals": {
+          "reset_index": 0,
+          "reset_scan": 21,
+          "local_index": 0,
+          "local_scan": 3
+        },
+        "issues": []
+      },
+      "surrounding_prometheus_selection_totals": {
+        "reset_scan": 21,
+        "reset_index": 0,
+        "local_scan": 3,
+        "local_index": 0
+      },
+      "cadence": {
+        "node-0": {
+          "success_hz": "19.972498586963885584523592575200950226711309113496",
+          "attempts": 3588,
+          "failures": 0,
+          "covered_ns": 179647027355,
+          "coverage": "0.99803904086111111111111111111111111111111111111111"
+        },
+        "node-1": {
+          "success_hz": "19.978031090034017335769005809903813816936249802938",
+          "attempts": 3589,
+          "failures": 0,
+          "covered_ns": 179647332804,
+          "coverage": "0.9980407378"
+        },
+        "node-2": {
+          "success_hz": "19.989096633905962330199646580233656441720006650437",
+          "attempts": 3591,
+          "failures": 0,
+          "covered_ns": 179647938362,
+          "coverage": "0.99804410201111111111111111111111111111111111111111"
+        },
+        "node-3": {
+          "success_hz": "19.988983031200558874994677551272966377755268451978",
+          "attempts": 3591,
+          "failures": 0,
+          "covered_ns": 179648959349,
+          "coverage": "0.99804977416111111111111111111111111111111111111111"
+        },
+        "node-4": {
+          "success_hz": "19.983345700789137590847976107337784776563756968631",
+          "attempts": 3590,
+          "failures": 0,
+          "covered_ns": 179649596907,
+          "coverage": "0.99805331615"
+        },
+        "node-5": {
+          "success_hz": "19.983236240684607810039909369688016325624689934363",
+          "attempts": 3590,
+          "failures": 0,
+          "covered_ns": 179650580955,
+          "coverage": "0.99805878308333333333333333333333333333333333333333"
+        },
+        "node-6": {
+          "success_hz": "19.988679510718038079544950112902432537549128974295",
+          "attempts": 3591,
+          "failures": 0,
+          "covered_ns": 179651687250,
+          "coverage": "0.99806492916666666666666666666666666666666666666667"
+        },
+        "node-7": {
+          "success_hz": "19.977464354372415428567346091542585155203162786041",
+          "attempts": 3589,
+          "failures": 0,
+          "covered_ns": 179652429174,
+          "coverage": "0.99806905096666666666666666666666666666666666666667"
+        }
+      },
+      "lowest_success_hz": "19.972498586963885584523592575200950226711309113496",
+      "raw_sha256": {
+        "report.json": "aaba65b80b2cef2c2ae9f6316f388f3811c10457395755008eb61b4b67a0144f",
+        "worker-ticks.jsonl": "e9da717eebb825b34266a2fc89df2a56519939baf910e07a0077822b8a875693",
+        "verified.json": "1f858ef91a0c3c381c152e140d4d437d13f9cc04b153d840febae0a50af491df",
+        "command.json": "3b90a81af0e96d6a40f7fdd7012dd0222373ec6bce3af9d25445793446f20015",
+        "volumes-cleaned.txt": "a560c8ab78d652af1f68d9b4fa7082c8754b1472ce4d8fd661bd65154e3ce62b",
+        "bot-schedule.json": "c75467b650adb78a869e598aabdebd963b95ede4e65372e54f3f24b07baa8677",
+        "worker-cadence.json": "bab2002da610c9676ce63acd5edff0186b2cd87566d01f8682aae0c3c434c9e1",
+        "etcd-layout.json": "781bd328d7ea0da4bb383eee4dcc96c0b49db288a602315717df6acd3e533d25",
+        "worker-0-before.prom": "6cabf202a1057f516423aabb4d2103998afc8206aaf86685e215aaa169825cfe",
+        "worker-0-after.prom": "e5e6966430d3df7181ce9d978b5d2b205c44c1196541d8eb00b2b0cfd81349ea",
+        "worker-1-before.prom": "a9883603cdb77941fded0ec944a4995fd4dcf8f2e49f10c36d13fa9aa4dd26fb",
+        "worker-1-after.prom": "44c3f11d64e4537bd801947bd91ad04283afa4592ac69919cf83225601b8a113",
+        "worker-2-before.prom": "454fc4258888e9326bf291e1bab087054c54d403cc85f12f91d4f89edde75160",
+        "worker-2-after.prom": "432fc42aeedfa873a8800b7c76c85661f97fea15dbbfc92bff77abe07072411f",
+        "worker-3-before.prom": "98130cc49e202ab10e0911c97b9883785cdbdc9dd9fc730dfe21a0fa77b4a678",
+        "worker-3-after.prom": "ec567ae39a0f137d8d54ad062d5ca2d6f65844d61cc2a12336dc0b1868ebc039",
+        "worker-4-before.prom": "7ab293b449fe17b25c277de1af83688e020fae0ce07d68991959902c1aaf4fc6",
+        "worker-4-after.prom": "5199119a25afb38c5651059e057e88329af7f7ecc5ab9168ba24e61d5a05c9f9",
+        "worker-5-before.prom": "518b33448f38f3132368e56795a0607052d3f87d43f47b0618a7ae80be1cb8d8",
+        "worker-5-after.prom": "dca8573997028cee28ac05eaa7260bbcf6589b8d4ad0a5fcefb915a597c3f67a",
+        "worker-6-before.prom": "7ce23c2d9bcc4d70ce416c9b1eff7e7de590d19847f0eeb52e405f517a1f3e80",
+        "worker-6-after.prom": "c399b44a6b081102cee25098ab5e88e266ffcc0d4da7fa06c089b64b6db2c514",
+        "worker-7-before.prom": "fb91c93f0e6ed361c4afd0a101b764752dcd674b142e435be99c4880ea00b9ed",
+        "worker-7-after.prom": "d84883859cb0fd6e0e2fd5edc92e4fea221f9d47f871a450013b3534a3cca5ad"
+      }
+    },
+    "focused-index": {
+      "started_at": "2026-12-02T14:37:25.580087+08:00",
+      "source_commit": "f10b81e8c12585fa6e6feff42de8ae0a4580b123",
+      "driver_argv": [
+        "--source",
+        "{source}",
+        "--etcd",
+        "{etcd}",
+        "--output",
+        "{output}",
+        "--mode",
+        "durable-slg",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--event-work-marker-departures",
+        "--slg-size",
+        "intermediate",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--slg-chunk-coverage",
+        "--slg-focused-cameras",
+        "--replica-spatial-index"
+      ],
+      "verifier_argv": [
+        "{output}",
+        "{output}-verified.json",
+        "--slg-size",
+        "intermediate",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--slg-chunk-coverage",
+        "--slg-focused-cameras",
+        "--replica-spatial-index"
+      ],
+      "capacity_argv": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "slg",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "11000",
+        "--observers",
+        "5000",
+        "--movers",
+        "1000",
+        "--duration",
+        "180s",
+        "--round-interval",
+        "60s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "600",
+        "--slg-distribution",
+        "zoom",
+        "--etcd-sample-ms",
+        "2000",
+        "--process-sample-ms",
+        "2000",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-work-marker-departures",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--event-deadline-work-index",
+        "--worker-tick-catchup",
+        "--durable-event-timer-target-finalize",
+        "--event-deadline-paged-projection",
+        "--replica-spatial-index",
+        "--slg-chunk-coverage",
+        "--slg-focused-cameras"
+      ],
+      "driver_exit": 0,
+      "verifier_exit": 0,
+      "passed": true,
+      "issues": [],
+      "capacity_exit": 0,
+      "query_http_requests": {
+        "/internal/v3/query/candidates 2xx": 3
+      },
+      "storage": {
+        "leader": "capacity-2",
+        "histograms": {
+          "wal_fsync": {
+            "mean_seconds": "0.0022805013539953363689776733254994124559341950646298",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ]
+          },
+          "backend_commit": {
+            "mean_seconds": "0.0052916073737024156862745098039215686274509803921569",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ]
+          }
+        }
+      },
+      "workload": {
+        "expected_shape": {
+          "scenario": "slg",
+          "backend": "mesh",
+          "distribution": "zoom",
+          "simulation_mode": "event",
+          "os": "linux",
+          "architecture": "arm64",
+          "gomaxprocs": 4,
+          "seed": 42,
+          "parallelism": 1,
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "world_nodes": 8,
+          "cells": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 11000,
+          "movers": 1000,
+          "observers": 5000,
+          "batch_aoi": true,
+          "paced": true,
+          "tick_interval_ns": 50000000,
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3
+        },
+        "setup_operations": {
+          "discover": [
+            1,
+            0
+          ],
+          "spawn_city": [
+            5000,
+            0
+          ],
+          "spawn_resource": [
+            5000,
+            0
+          ],
+          "spawn_troop": [
+            1000,
+            0
+          ]
+        },
+        "setup_elapsed_ns": 54095223687,
+        "entities_spawned": 11000,
+        "round_schedule": {
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3,
+          "rounds_completed": 3,
+          "started": 3,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 29779153,
+          "max_allowed_start_lag_ms": 250,
+          "failures": []
+        },
+        "operations": {
+          "arrival_poll": [
+            3000,
+            0
+          ],
+          "camera_lod0": [
+            5000,
+            0
+          ],
+          "camera_lod1": [
+            5000,
+            0
+          ],
+          "camera_lod2": [
+            5000,
+            0
+          ],
+          "camera_snapshot": [
+            3,
+            0
+          ],
+          "march": [
+            1427,
+            0
+          ]
+        },
+        "window_unix_ns": [
+          1796193504789613282,
+          1796193684789613282
+        ],
+        "arrivals_observed": 956,
+        "marches_pending_at_bot": 471,
+        "slg_phase_rounds": [
+          {
+            "round": 0,
+            "started_unix_ns": 1796193504789735824,
+            "elapsed_ns": 2004481914,
+            "launch": {
+              "started_unix_ns": 1796193504790027865,
+              "elapsed_ns": 1833009698,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796193506623038646,
+              "elapsed_ns": 125312937,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0
+            },
+            "cameras": {
+              "started_unix_ns": 1796193506748351708,
+              "elapsed_ns": 45865822,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 1,
+            "started_unix_ns": 1796193564816663161,
+            "elapsed_ns": 203182722,
+            "launch": {
+              "started_unix_ns": 1796193564817559869,
+              "elapsed_ns": 4166,
+              "planned": 0,
+              "attempts": 0,
+              "confirmed": 0,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796193564817582285,
+              "elapsed_ns": 170761551,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0,
+              "arrivals": 427
+            },
+            "cameras": {
+              "started_unix_ns": 1796193564988344045,
+              "elapsed_ns": 31501296,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 2,
+            "started_unix_ns": 1796193624819572935,
+            "elapsed_ns": 1095229543,
+            "launch": {
+              "started_unix_ns": 1796193624822548562,
+              "elapsed_ns": 930206257,
+              "planned": 427,
+              "attempts": 427,
+              "confirmed": 427,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796193625752755736,
+              "elapsed_ns": 131961220,
+              "planned": 1000,
+              "attempts": 1000,
+              "confirmed": 1000,
+              "errors": 0,
+              "arrivals": 529
+            },
+            "cameras": {
+              "started_unix_ns": 1796193625884717248,
+              "elapsed_ns": 30084938,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          }
+        ],
+        "latency_ns": {
+          "march": {
+            "p50": 14062094,
+            "p95": 27762843,
+            "p99": 36819818,
+            "p99_9": 78482284,
+            "max": 91853643
+          },
+          "arrival_poll": {
+            "p50": 776750,
+            "p95": 3486496,
+            "p99": 5497452,
+            "p99_9": 8932865,
+            "max": 10017321
+          },
+          "camera_snapshot": {
+            "p50": 26897969,
+            "p95": 41145369,
+            "p99": 41145369,
+            "p99_9": 41145369,
+            "max": 41145369
+          },
+          "camera_lod0": {
+            "p50": 250,
+            "p95": 625,
+            "p99": 1333,
+            "p99_9": 4959,
+            "max": 275500
+          },
+          "camera_lod1": {
+            "p50": 84,
+            "p95": 292,
+            "p99": 541,
+            "p99_9": 3292,
+            "max": 251042
+          },
+          "camera_lod2": {
+            "p50": 1791,
+            "p95": 3667,
+            "p99": 6750,
+            "p99_9": 18250,
+            "max": 50125
+          }
+        }
+      },
+      "replica_selections": {
+        "enabled": true,
+        "status": "measured",
+        "workers": {
+          "node-0": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504883152882,
+              1796193684668442910
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 3
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 0,
+              "local_index": 3,
+              "local_scan": 0
+            }
+          },
+          "node-1": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504884306547,
+              1796193684672576204
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 3,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 3,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-2": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504884821172,
+              1796193684674711997
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 3,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 3,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-3": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504886102462,
+              1796193684677705208
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 3,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 3,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-4": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504886813086,
+              1796193684679201584
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 3,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 3,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-5": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504887336502,
+              1796193684680770169
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 3,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 3,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-6": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504887841418,
+              1796193684682480628
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 3,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 3,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-7": {
+            "samples": 716,
+            "window_unix_ns": [
+              1796193504888317167,
+              1796193684684271879
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 3,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 3,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          }
+        },
+        "totals": {
+          "reset_index": 21,
+          "reset_scan": 0,
+          "local_index": 3,
+          "local_scan": 0
+        },
+        "issues": []
+      },
+      "surrounding_prometheus_selection_totals": {
+        "reset_scan": 0,
+        "reset_index": 21,
+        "local_scan": 0,
+        "local_index": 3
+      },
+      "cadence": {
+        "node-0": {
+          "success_hz": "20.001967480626736700164068606244538014146575712342",
+          "attempts": 3596,
+          "failures": 0,
+          "covered_ns": 179782314089,
+          "coverage": "0.99879063382777777777777777777777777777777777777778"
+        },
+        "node-1": {
+          "success_hz": "20.001539927792232125546202678786813892125834818337",
+          "attempts": 3596,
+          "failures": 0,
+          "covered_ns": 179786157115,
+          "coverage": "0.99881198397222222222222222222222222222222222222222"
+        },
+        "node-2": {
+          "success_hz": "19.990181969966029026161844993632668336303420451213",
+          "attempts": 3594,
+          "failures": 0,
+          "covered_ns": 179788258326,
+          "coverage": "0.99882365736666666666666666666666666666666666666667"
+        },
+        "node-3": {
+          "success_hz": "20.001057645805416721202107480961992709732102777168",
+          "attempts": 3596,
+          "failures": 0,
+          "covered_ns": 179790492267,
+          "coverage": "0.99883606815"
+        },
+        "node-4": {
+          "success_hz": "20.000953345663701075280203743428451693383874504930",
+          "attempts": 3596,
+          "failures": 0,
+          "covered_ns": 179791429831,
+          "coverage": "0.99884127683888888888888888888888888888888888888889"
+        },
+        "node-5": {
+          "success_hz": "20.000840471469409549636873648171429954675320235986",
+          "attempts": 3596,
+          "failures": 0,
+          "covered_ns": 179792444479,
+          "coverage": "0.99884691377222222222222222222222222222222222222222"
+        },
+        "node-6": {
+          "success_hz": "20.000699104191763013271340977502600205695678204575",
+          "attempts": 3596,
+          "failures": 0,
+          "covered_ns": 179793715273,
+          "coverage": "0.99885397373888888888888888888888888888888888888889"
+        },
+        "node-7": {
+          "success_hz": "20.000575957075282694530499911246067621360141571256",
+          "attempts": 3596,
+          "failures": 0,
+          "covered_ns": 179794822295,
+          "coverage": "0.99886012386111111111111111111111111111111111111111"
+        }
+      },
+      "lowest_success_hz": "19.990181969966029026161844993632668336303420451213",
+      "raw_sha256": {
+        "report.json": "417915b1ab0e63974ad2255af2ecb4e571833d22b3fafc178803d1e5b21c3060",
+        "worker-ticks.jsonl": "e647816a8dda12a945ae3dbfd3ed05c5908fac8fa2cda976a900e545721a97c2",
+        "verified.json": "1fa9a3eb1f8f08d364ed7199725bb5467023cef9ceb5224b0f53cbdb8cf59555",
+        "command.json": "86734d7977443ec1fe02c041ec1e70870f945de53b7126e6522233f6bf440679",
+        "volumes-cleaned.txt": "9ea96eb07e1a5b7e1acec371d153b5c2a97ccc0f449df8559d0d6a0553aa1824",
+        "bot-schedule.json": "9a16c054eb7225ac2534f03c7844135c436207e11f6916b30fb33e50301fc42d",
+        "worker-cadence.json": "f2126bc7805b37a6cd2dacefccf72e131909b52e02877f785eb0bb06ff9762e7",
+        "etcd-layout.json": "819183494da0137464473e6ef67b262454a3e7a22db60a929ee346935c4d6f75",
+        "worker-0-before.prom": "f42f2731e2b26c1828c39cade68c6a4fc5dd036b72b14a9102b9176c8ea2662e",
+        "worker-0-after.prom": "dd59ca91a00fecba851fb622abdc308ff90f5b3d417e822be09c08c7c27fb502",
+        "worker-1-before.prom": "41ce0a0e36b42ada9064dba94e4de2e075bf7a181726cf7b6a070d4fa89fee9b",
+        "worker-1-after.prom": "e257487d61b358edf7464ac9d41a847860a81eb5e44521c40973ea1801503de3",
+        "worker-2-before.prom": "a8842904fba2172f14f61b08b81300661ee8216bdc86eaf22447f383793e36b5",
+        "worker-2-after.prom": "9984f646d98af1f7a6a3cc2a2347eb3bd4fbf27958024385ea71d883849da36a",
+        "worker-3-before.prom": "957359b8a224f8a5676fd731223652020f6b0282de8f1c6aef79365362fe1ab4",
+        "worker-3-after.prom": "84eee8c730e8133b9a41c2516d787b58239f5b5ec9d2b88ffd4edcde891d3c26",
+        "worker-4-before.prom": "bc05773e33ea00e4560fb7a7838a766a89bedecd264a0f488da7027d1d97061f",
+        "worker-4-after.prom": "ec70d777f2f7b995bfda2c1bcd062d15b31b7eb4808924569fa87d36360fc905",
+        "worker-5-before.prom": "e947e79b4e523e4a2cc6d1cd54d790f7966634186fca4d04ac1373bebab33fe4",
+        "worker-5-after.prom": "da3fed4762e3702bad2445a71a43cfe779a73c8d15081676c0e89e94a5c919a3",
+        "worker-6-before.prom": "2e1ef1547745697de09676408c7ca64b8be8f00e1ece3250a1b759942d056a54",
+        "worker-6-after.prom": "021db614f66f02120789eb633da14a2df8db1f5129ad129508ef27578e96a552",
+        "worker-7-before.prom": "7ee308ec9bf04b32fae16872e35b74f03baa1995d2602b2ed0453e0bb93c7546",
+        "worker-7-after.prom": "c5c74d749939cb2e084c4d4aed44b2bda4e4f1f592eac3a917c2f7fe7a8c9cf3"
+      }
+    },
+    "standard-index": {
+      "started_at": "2026-12-02T14:41:29.072196+08:00",
+      "source_commit": "f10b81e8c12585fa6e6feff42de8ae0a4580b123",
+      "driver_argv": [
+        "--source",
+        "{source}",
+        "--etcd",
+        "{etcd}",
+        "--output",
+        "{output}",
+        "--mode",
+        "durable-slg",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--event-work-marker-departures",
+        "--slg-size",
+        "standard",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--replica-spatial-index"
+      ],
+      "verifier_argv": [
+        "{output}",
+        "{output}-verified.json",
+        "--slg-size",
+        "standard",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--replica-spatial-index"
+      ],
+      "capacity_argv": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "slg",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "110000",
+        "--observers",
+        "5000",
+        "--movers",
+        "10000",
+        "--duration",
+        "180s",
+        "--round-interval",
+        "60s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "3600",
+        "--slg-distribution",
+        "zoom",
+        "--etcd-sample-ms",
+        "2000",
+        "--process-sample-ms",
+        "2000",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-work-marker-departures",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--event-deadline-work-index",
+        "--worker-tick-catchup",
+        "--durable-event-timer-target-finalize",
+        "--event-deadline-paged-projection",
+        "--replica-spatial-index"
+      ],
+      "driver_exit": 0,
+      "verifier_exit": 1,
+      "passed": false,
+      "issues": [
+        "capacity exited 1",
+        "node-0: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-1: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-2: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-3: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-4: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-5: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-6: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-7: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-0: 15.838 successful Tick Hz below 18",
+        "node-1: 15.943 successful Tick Hz below 18",
+        "node-2: 16.266 successful Tick Hz below 18",
+        "node-3: 16.211 successful Tick Hz below 18",
+        "node-4: 16.122 successful Tick Hz below 18",
+        "node-5: 16.133 successful Tick Hz below 18",
+        "node-6: 15.933 successful Tick Hz below 18",
+        "node-7: 15.799 successful Tick Hz below 18"
+      ],
+      "capacity_exit": 1,
+      "query_http_requests": {
+        "/v1/query 5xx": 3,
+        "/v2/query/page 2xx": 12
+      },
+      "storage": {
+        "leader": "capacity-1",
+        "histograms": {
+          "wal_fsync": {
+            "mean_seconds": "0.0029657578357838843205574912891986062717770034843206",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ]
+          },
+          "backend_commit": {
+            "mean_seconds": "0.010136434209907061919504643962848297213622291021672",
+            "p99_bucket_seconds": [
+              "0.064",
+              "0.128"
+            ]
+          }
+        }
+      },
+      "workload": {
+        "expected_shape": {
+          "scenario": "slg",
+          "backend": "mesh",
+          "distribution": "zoom",
+          "simulation_mode": "event",
+          "os": "linux",
+          "architecture": "arm64",
+          "gomaxprocs": 4,
+          "seed": 42,
+          "parallelism": 1,
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "world_nodes": 8,
+          "cells": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 110000,
+          "movers": 10000,
+          "observers": 5000,
+          "batch_aoi": true,
+          "paced": true,
+          "tick_interval_ns": 50000000,
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3
+        },
+        "setup_operations": {
+          "discover": [
+            1,
+            0
+          ],
+          "spawn_city": [
+            50000,
+            0
+          ],
+          "spawn_resource": [
+            50000,
+            0
+          ],
+          "spawn_troop": [
+            10000,
+            0
+          ]
+        },
+        "setup_elapsed_ns": 603780023639,
+        "entities_spawned": 110000,
+        "round_schedule": {
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3,
+          "rounds_completed": 3,
+          "started": 3,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 12272635,
+          "max_allowed_start_lag_ms": 250,
+          "failures": []
+        },
+        "operations": {
+          "arrival_poll": [
+            30000,
+            0
+          ],
+          "camera_lod0": [
+            5000,
+            0
+          ],
+          "camera_lod1": [
+            5000,
+            0
+          ],
+          "camera_lod2": [
+            5000,
+            0
+          ],
+          "camera_snapshot": [
+            3,
+            0
+          ],
+          "march": [
+            13899,
+            0
+          ]
+        },
+        "window_unix_ns": [
+          1796194297886867969,
+          1796194477886867969
+        ],
+        "arrivals_observed": 10196,
+        "marches_pending_at_bot": 3703,
+        "slg_phase_rounds": [
+          {
+            "round": 0,
+            "started_unix_ns": 1796194297887527116,
+            "elapsed_ns": 36513217910,
+            "launch": {
+              "started_unix_ns": 1796194297887841670,
+              "elapsed_ns": 30589135044,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796194328477022918,
+              "elapsed_ns": 3296315318,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 615,
+              "overdue_observed": 2
+            },
+            "cameras": {
+              "started_unix_ns": 1796194331773338652,
+              "elapsed_ns": 2627404375,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 1,
+            "started_unix_ns": 1796194357887609591,
+            "elapsed_ns": 19265943900,
+            "launch": {
+              "started_unix_ns": 1796194357889498707,
+              "elapsed_ns": 3346680396,
+              "planned": 615,
+              "attempts": 615,
+              "confirmed": 615,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796194361236197892,
+              "elapsed_ns": 13295063542,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 3284,
+              "overdue_observed": 11
+            },
+            "cameras": {
+              "started_unix_ns": 1796194374531261893,
+              "elapsed_ns": 2622289932,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 2,
+            "started_unix_ns": 1796194417899207852,
+            "elapsed_ns": 26715258053,
+            "launch": {
+              "started_unix_ns": 1796194417899856199,
+              "elapsed_ns": 20739104861,
+              "planned": 3284,
+              "attempts": 3284,
+              "confirmed": 3284,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796194438639015266,
+              "elapsed_ns": 3822028796,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 6297,
+              "overdue_observed": 2
+            },
+            "cameras": {
+              "started_unix_ns": 1796194442461044603,
+              "elapsed_ns": 2153419511,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          }
+        ],
+        "latency_ns": {
+          "march": {
+            "p50": 23507652,
+            "p95": 71210519,
+            "p99": 171070024,
+            "p99_9": 507433258,
+            "max": 737453459
+          },
+          "arrival_poll": {
+            "p50": 2324160,
+            "p95": 17771851,
+            "p99": 42242164,
+            "p99_9": 146770634,
+            "max": 352782772
+          },
+          "camera_snapshot": {
+            "p50": 2441899209,
+            "p95": 2502982292,
+            "p99": 2502982292,
+            "p99_9": 2502982292,
+            "max": 2502982292
+          },
+          "camera_lod0": {
+            "p50": 7292,
+            "p95": 18915,
+            "p99": 33289,
+            "p99_9": 141820,
+            "max": 2113179
+          },
+          "camera_lod1": {
+            "p50": 1541,
+            "p95": 4332,
+            "p99": 12708,
+            "p99_9": 59578,
+            "max": 668480
+          },
+          "camera_lod2": {
+            "p50": 62706,
+            "p95": 108365,
+            "p99": 177400,
+            "p99_9": 621442,
+            "max": 3448639
+          }
+        }
+      },
+      "replica_selections": {
+        "enabled": true,
+        "status": "measured",
+        "workers": {
+          "node-0": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297891398299,
+              1796194477654728992
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 6,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 6
+            }
+          },
+          "node-1": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297892390373,
+              1796194477655374214
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-2": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297893123680,
+              1796194477655915148
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-3": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297897933817,
+              1796194477656546996
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-4": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297898649584,
+              1796194477657014017
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-5": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297899610245,
+              1796194477657484164
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-6": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297900069619,
+              1796194477658039306
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-7": {
+            "samples": 715,
+            "window_unix_ns": [
+              1796194297900497454,
+              1796194477658521744
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          }
+        },
+        "totals": {
+          "reset_index": 0,
+          "reset_scan": 21,
+          "local_index": 0,
+          "local_scan": 6
+        },
+        "issues": []
+      },
+      "surrounding_prometheus_selection_totals": {
+        "reset_scan": 21,
+        "reset_index": 0,
+        "local_scan": 6,
+        "local_index": 0
+      },
+      "cadence": {
+        "node-0": {
+          "success_hz": "15.837567939113262459388342084842096695709678061782",
+          "attempts": 2847,
+          "failures": 0,
+          "covered_ns": 179762449067,
+          "coverage": "0.99868027259444444444444444444444444444444444444444"
+        },
+        "node-1": {
+          "success_hz": "15.943273941594753048755244971859758819761945352574",
+          "attempts": 2866,
+          "failures": 0,
+          "covered_ns": 179762325511,
+          "coverage": "0.99867958617222222222222222222222222222222222222222"
+        },
+        "node-2": {
+          "success_hz": "16.266119110874610768554542669089075706422243974858",
+          "attempts": 2924,
+          "failures": 0,
+          "covered_ns": 179760149306,
+          "coverage": "0.99866749614444444444444444444444444444444444444444"
+        },
+        "node-3": {
+          "success_hz": "16.210669553777449625979006011787646877979295361425",
+          "attempts": 2914,
+          "failures": 0,
+          "covered_ns": 179758151897,
+          "coverage": "0.99865639942777777777777777777777777777777777777778"
+        },
+        "node-4": {
+          "success_hz": "16.121703704966158828614055746467802859977139628421",
+          "attempts": 2898,
+          "failures": 0,
+          "covered_ns": 179757676548,
+          "coverage": "0.9986537586"
+        },
+        "node-5": {
+          "success_hz": "16.132851298046201379130714195234087244758460462069",
+          "attempts": 2900,
+          "failures": 0,
+          "covered_ns": 179757436948,
+          "coverage": "0.99865242748888888888888888888888888888888888888889"
+        },
+        "node-6": {
+          "success_hz": "15.932572370270956779491307554032133972708791008411",
+          "attempts": 2864,
+          "failures": 0,
+          "covered_ns": 179757539049,
+          "coverage": "0.99865299471666666666666666666666666666666666666667"
+        },
+        "node-7": {
+          "success_hz": "15.799053785352916527578461207267137919810845500113",
+          "attempts": 2840,
+          "failures": 0,
+          "covered_ns": 179757600587,
+          "coverage": "0.99865333659444444444444444444444444444444444444444"
+        }
+      },
+      "lowest_success_hz": "15.799053785352916527578461207267137919810845500113",
+      "raw_sha256": {
+        "report.json": "fa8688a32db60b4793d1fedd1b7a684aabea115e05d7576049d9ceead10f6a7c",
+        "worker-ticks.jsonl": "1cd94281500cd91f765f0bdd84666e084f6d0fd6d88b768235c2c65843946928",
+        "verified.json": "c001886d686707e3b273138fbeb870fbf78c6abcbf84850daf5946771b2672fc",
+        "command.json": "d28177a93d48a53b608c58d9fe2b069fe601a19abf40971009307102442939de",
+        "volumes-cleaned.txt": "b5ad68e25790e98aaf468f877cc197482ae6eefb6f362115a3f0fa6d0c8a942f",
+        "bot-schedule.json": "bf8b94a0e8a1f5e4f931926aec786c40b7e2d9e30acd776ffdcecaf42848c25d",
+        "worker-cadence.json": "8f98c63dff702bb720597a1b4d0cd1c49bda3f06c0df0670342739b912feb736",
+        "etcd-layout.json": "cf551c0e38ca5af71db8e5f7375373fdceb25fb09a7eb155486719fbef497710",
+        "worker-0-before.prom": "65d11f804ba3fdbdf3bf041c3cd69a900246beaa74c7a8413416c06af76e9cbd",
+        "worker-0-after.prom": "c4f1b08378dd8ff9be7326ede51b2435f8004b55c5f056ed8f7c1144ebfea86a",
+        "worker-1-before.prom": "c7de9b01f0175470b8ffe5f7b4d8b0355e609c4b81db455448595f067250a98a",
+        "worker-1-after.prom": "78b1243d9bfb664d13872dbedbddbb463f3ec9e4d2c898657c0e4d108208279a",
+        "worker-2-before.prom": "e392a53e8dbe7491363eae7d559d5840f42e27b32487332a9884f841b2ccefd4",
+        "worker-2-after.prom": "2d232626c546182e8a4d33577eadf666f7b9f592b8759884ca8ac8e41e96a558",
+        "worker-3-before.prom": "388f2501320e95225f0292c833eccada289019170c4b99143fb09076f6e4261d",
+        "worker-3-after.prom": "33c1249409b4b5d8901dce3b265452c934e9bb5dd056b2c234e027d04c50b048",
+        "worker-4-before.prom": "cc22803925d6a5c6fdef1c16b367aa730ecec03485ad5ead267860fcf89e7b16",
+        "worker-4-after.prom": "2e8bec3de529bd1dcae57934a689e5e5412ba9e3ae27ccf13f1dafb390ef847a",
+        "worker-5-before.prom": "08131610c336e8912a771d1c1048e0744b62b37a997ae7d1f3d85ba4ec4a2915",
+        "worker-5-after.prom": "a6d8cb5c5d925fefe5eb2228e6d93236c83de7b4186c399d3eb038f73f1419ed",
+        "worker-6-before.prom": "4cbc7772b55d4acc138dd656167f3766a75a64df826ca1d073befbff6c9ab646",
+        "worker-6-after.prom": "a0ef93588f7fb3c88528945d36bdb1023d9e20c40919a7760f9b3d257c8e0f86",
+        "worker-7-before.prom": "e1e375081c400fd244d7d6885e8843421a83689f65454f77f536e3213879d5ae",
+        "worker-7-after.prom": "61304fdb217fb929a20cee6ec4f8a581e85635bcff2b7a3bdea00fac7cb01588"
+      }
+    },
+    "standard-scan": {
+      "started_at": "2026-12-02T14:55:03.564040+08:00",
+      "source_commit": "f10b81e8c12585fa6e6feff42de8ae0a4580b123",
+      "driver_argv": [
+        "--source",
+        "{source}",
+        "--etcd",
+        "{etcd}",
+        "--output",
+        "{output}",
+        "--mode",
+        "durable-slg",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--event-work-marker-departures",
+        "--slg-size",
+        "standard",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection"
+      ],
+      "verifier_argv": [
+        "{output}",
+        "{output}-verified.json",
+        "--slg-size",
+        "standard",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection"
+      ],
+      "capacity_argv": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "slg",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "110000",
+        "--observers",
+        "5000",
+        "--movers",
+        "10000",
+        "--duration",
+        "180s",
+        "--round-interval",
+        "60s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "3600",
+        "--slg-distribution",
+        "zoom",
+        "--etcd-sample-ms",
+        "2000",
+        "--process-sample-ms",
+        "2000",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-work-marker-departures",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--event-deadline-work-index",
+        "--worker-tick-catchup",
+        "--durable-event-timer-target-finalize",
+        "--event-deadline-paged-projection"
+      ],
+      "driver_exit": 0,
+      "verifier_exit": 1,
+      "passed": false,
+      "issues": [
+        "capacity exited 1",
+        "node-0: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-1: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-2: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-3: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-4: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-5: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-6: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-7: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-0: 15.715 successful Tick Hz below 18",
+        "node-1: 15.571 successful Tick Hz below 18",
+        "node-2: 15.142 successful Tick Hz below 18",
+        "node-3: 15.432 successful Tick Hz below 18",
+        "node-4: 15.298 successful Tick Hz below 18",
+        "node-5: 15.615 successful Tick Hz below 18",
+        "node-6: 15.482 successful Tick Hz below 18",
+        "node-7: 15.660 successful Tick Hz below 18"
+      ],
+      "capacity_exit": 1,
+      "query_http_requests": {
+        "/v1/query 5xx": 3,
+        "/v2/query/page 2xx": 12
+      },
+      "storage": {
+        "leader": "capacity-0",
+        "histograms": {
+          "wal_fsync": {
+            "mean_seconds": "0.0029642736775412671456564337034617896799477465708687",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ]
+          },
+          "backend_commit": {
+            "mean_seconds": "0.011794446039873426582278481012658227848101265822785",
+            "p99_bucket_seconds": [
+              "0.128",
+              "0.256"
+            ]
+          }
+        }
+      },
+      "workload": {
+        "expected_shape": {
+          "scenario": "slg",
+          "backend": "mesh",
+          "distribution": "zoom",
+          "simulation_mode": "event",
+          "os": "linux",
+          "architecture": "arm64",
+          "gomaxprocs": 4,
+          "seed": 42,
+          "parallelism": 1,
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "world_nodes": 8,
+          "cells": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 110000,
+          "movers": 10000,
+          "observers": 5000,
+          "batch_aoi": true,
+          "paced": true,
+          "tick_interval_ns": 50000000,
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3
+        },
+        "setup_operations": {
+          "discover": [
+            1,
+            0
+          ],
+          "spawn_city": [
+            50000,
+            0
+          ],
+          "spawn_resource": [
+            50000,
+            0
+          ],
+          "spawn_troop": [
+            10000,
+            0
+          ]
+        },
+        "setup_elapsed_ns": 699244177751,
+        "entities_spawned": 110000,
+        "round_schedule": {
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3,
+          "rounds_completed": 3,
+          "started": 3,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 3233852,
+          "max_allowed_start_lag_ms": 250,
+          "failures": []
+        },
+        "operations": {
+          "arrival_poll": [
+            30000,
+            0
+          ],
+          "camera_lod0": [
+            5000,
+            0
+          ],
+          "camera_lod1": [
+            5000,
+            0
+          ],
+          "camera_lod2": [
+            5000,
+            0
+          ],
+          "camera_snapshot": [
+            3,
+            0
+          ],
+          "march": [
+            13969,
+            0
+          ]
+        },
+        "window_unix_ns": [
+          1796195207475377976,
+          1796195387475377976
+        ],
+        "arrivals_observed": 10099,
+        "marches_pending_at_bot": 3870,
+        "slg_phase_rounds": [
+          {
+            "round": 0,
+            "started_unix_ns": 1796195207476354880,
+            "elapsed_ns": 53140748950,
+            "launch": {
+              "started_unix_ns": 1796195207476926633,
+              "elapsed_ns": 41822305641,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796195249299299931,
+              "elapsed_ns": 8538126044,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 1347,
+              "overdue_observed": 13
+            },
+            "cameras": {
+              "started_unix_ns": 1796195257837426391,
+              "elapsed_ns": 2779676356,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 1,
+            "started_unix_ns": 1796195267478697994,
+            "elapsed_ns": 21745576003,
+            "launch": {
+              "started_unix_ns": 1796195267480126866,
+              "elapsed_ns": 8871285273,
+              "planned": 1347,
+              "attempts": 1347,
+              "confirmed": 1347,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796195276351469680,
+              "elapsed_ns": 10187754455,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 2622,
+              "overdue_observed": 6
+            },
+            "cameras": {
+              "started_unix_ns": 1796195286539224510,
+              "elapsed_ns": 2685047153,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 2,
+            "started_unix_ns": 1796195327477001326,
+            "elapsed_ns": 20612402336,
+            "launch": {
+              "started_unix_ns": 1796195327477673716,
+              "elapsed_ns": 13473960519,
+              "planned": 2622,
+              "attempts": 2622,
+              "confirmed": 2622,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796195340951674733,
+              "elapsed_ns": 5092410157,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 6130,
+              "overdue_observed": 2
+            },
+            "cameras": {
+              "started_unix_ns": 1796195346044085348,
+              "elapsed_ns": 2045316605,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          }
+        ],
+        "latency_ns": {
+          "march": {
+            "p50": 29357743,
+            "p95": 70909245,
+            "p99": 146757844,
+            "p99_9": 598279086,
+            "max": 919009569
+          },
+          "arrival_poll": {
+            "p50": 3966025,
+            "p95": 17114250,
+            "p99": 35151873,
+            "p99_9": 167846968,
+            "max": 463447584
+          },
+          "camera_snapshot": {
+            "p50": 2538621051,
+            "p95": 2615269119,
+            "p99": 2615269119,
+            "p99_9": 2615269119,
+            "max": 2615269119
+          },
+          "camera_lod0": {
+            "p50": 7166,
+            "p95": 17789,
+            "p99": 36370,
+            "p99_9": 534341,
+            "max": 2219812
+          },
+          "camera_lod1": {
+            "p50": 1500,
+            "p95": 3875,
+            "p99": 9916,
+            "p99_9": 28249,
+            "max": 390654
+          },
+          "camera_lod2": {
+            "p50": 61583,
+            "p95": 124691,
+            "p99": 215375,
+            "p99_9": 550756,
+            "max": 1792579
+          }
+        }
+      },
+      "replica_selections": {
+        "enabled": false,
+        "status": "measured",
+        "workers": {
+          "node-0": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207649493553,
+              1796195387413982883
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 6,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 6
+            }
+          },
+          "node-1": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207650954264,
+              1796195387414639231
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-2": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207651935084,
+              1796195387415523611
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-3": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207653411918,
+              1796195387416501030
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-4": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207654969032,
+              1796195387418201335
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-5": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207656934922,
+              1796195387418973720
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-6": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207659065581,
+              1796195387420383829
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-7": {
+            "samples": 711,
+            "window_unix_ns": [
+              1796195207660095727,
+              1796195387421046177
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          }
+        },
+        "totals": {
+          "reset_index": 0,
+          "reset_scan": 21,
+          "local_index": 0,
+          "local_scan": 6
+        },
+        "issues": []
+      },
+      "surrounding_prometheus_selection_totals": {
+        "reset_scan": 21,
+        "reset_index": 0,
+        "local_scan": 6,
+        "local_index": 0
+      },
+      "cadence": {
+        "node-0": {
+          "success_hz": "15.715109053460753407388309307497612935375366874691",
+          "attempts": 2825,
+          "failures": 0,
+          "covered_ns": 179763308698,
+          "coverage": "0.99868504832222222222222222222222222222222222222222"
+        },
+        "node-1": {
+          "success_hz": "15.570508687992643644713523322299096649373826021080",
+          "attempts": 2799,
+          "failures": 0,
+          "covered_ns": 179762913087,
+          "coverage": "0.99868285048333333333333333333333333333333333333333"
+        },
+        "node-2": {
+          "success_hz": "15.142204860925372267338616832119118393893668256235",
+          "attempts": 2722,
+          "failures": 0,
+          "covered_ns": 179762460289,
+          "coverage": "0.99868033493888888888888888888888888888888888888889"
+        },
+        "node-3": {
+          "success_hz": "15.431512578760926951379607698718969374945021265911",
+          "attempts": 2774,
+          "failures": 0,
+          "covered_ns": 179762028242,
+          "coverage": "0.99867793467777777777777777777777777777777777777778"
+        },
+        "node-4": {
+          "success_hz": "15.298051828028768762847082764024746163861479036379",
+          "attempts": 2750,
+          "failures": 0,
+          "covered_ns": 179761451387,
+          "coverage": "0.99867472992777777777777777777777777777777777777778"
+        },
+        "node-5": {
+          "success_hz": "15.615210134543214373177597695742894995977859874389",
+          "attempts": 2807,
+          "failures": 0,
+          "covered_ns": 179760629272,
+          "coverage": "0.99867016262222222222222222222222222222222222222222"
+        },
+        "node-6": {
+          "success_hz": "15.481705271881432226155683013720089408686390662613",
+          "attempts": 2783,
+          "failures": 0,
+          "covered_ns": 179760559391,
+          "coverage": "0.99866977439444444444444444444444444444444444444444"
+        },
+        "node-7": {
+          "success_hz": "15.659751131676385630164331365349628267112851794789",
+          "attempts": 2815,
+          "failures": 0,
+          "covered_ns": 179760200295,
+          "coverage": "0.99866777941666666666666666666666666666666666666667"
+        }
+      },
+      "lowest_success_hz": "15.142204860925372267338616832119118393893668256235",
+      "raw_sha256": {
+        "report.json": "e6c7797cbf0966c96bd933768b5a4087ac8203e463933495c8bba6052ed04417",
+        "worker-ticks.jsonl": "30a09725c9484317176ef71601d2e867029258a77196236f11c6faa787ff944b",
+        "verified.json": "b6bac48ff194f97b0986cbc38ba7f1cfab92347e27b9434ad07aa814cf5536c8",
+        "command.json": "0a18dbbb626fa931cf21c36d304e93851d81cb217bd8f363f7719cf400b4137c",
+        "volumes-cleaned.txt": "fe32e611eec27fe7418deea8370460d87e4bf7a482e1863fa1672c2a291bf8e9",
+        "bot-schedule.json": "3345d926d9e626e31453ede5c69e23752b9c471bb2b9e039708c8a5c94f70d22",
+        "worker-cadence.json": "949d24a1c606b0d232f5aff8a8930362f939d050dfef28693e7bed2389eb68de",
+        "etcd-layout.json": "455d5e767505bea1927221cb4985cc390dbd60d48164ca5ba539c1302cb8316f",
+        "worker-0-before.prom": "86ba8c480ed38a5e89e507f09109e5da86fb16b6f28cc60c4c8cd7fe8e85fa60",
+        "worker-0-after.prom": "f032a7366d7b5707aeeca6c01f15547d9759dbcd3b5ec8a95361493a1365d7cf",
+        "worker-1-before.prom": "e90b36ed76acd5252388fcc45cc599f961ae20ca8372312d3ad50dc8b0afced7",
+        "worker-1-after.prom": "ff090ee07a34ef5f60cec5450aa9262320784564eddfedcd86bfc030bd3ffc46",
+        "worker-2-before.prom": "2718ef74c66c581cf9c9c7594970989eca4138d61c8e48e0203ba669c30a8256",
+        "worker-2-after.prom": "d97c9538e6e1307ee810bc1839636e83c76968cc1d3e4c87706ce4013594b400",
+        "worker-3-before.prom": "b6e09d7f82b810bdc8ddca222b3d49513f598b2a131188205f1da40611727cc8",
+        "worker-3-after.prom": "13eb9e68ead18db4b463e3dcafe855818d037819761eeac9e2b85e813b4c6bc4",
+        "worker-4-before.prom": "256bac3eb6f2204fed986925d43e038b5e314e59b332c7e45dc2090285936356",
+        "worker-4-after.prom": "7919df7a8daaf2b72af29af6b9a1a251e4978f7de1af0aab2734859692e2f3e4",
+        "worker-5-before.prom": "bc063c6e3b31babdd7b762f586283e7ad1a079c2e677f9a369e49d2351789479",
+        "worker-5-after.prom": "c392831ebd9702460774a0260db0321b8fd86e0a0160e0ecaf482687e4ac7e60",
+        "worker-6-before.prom": "34640f81f2faca9ced7fd0be927054694fcd3fbcc5dd477a2161277a31177c10",
+        "worker-6-after.prom": "bd89e86264330cd9a80d5ab69d171a74628ec6237f3446390f701d9b008c4204",
+        "worker-7-before.prom": "9a8a62dad4ab149e3a13a0b04b76cc14fb56d33e4919b7d7bb05c4346cd37aaa",
+        "worker-7-after.prom": "56d3ee92253b5fb64bca354e82e2c2ae0047585a0fea20bf767b4c25cf775845"
+      }
+    },
+    "standard-paged-index": {
+      "started_at": "2026-12-02T15:12:19.263056+08:00",
+      "source_commit": "6277a5ac51b9f0993c1ae1bd3964dee122ac7b59",
+      "driver_argv": [
+        "--source",
+        "{source}",
+        "--etcd",
+        "{etcd}",
+        "--output",
+        "{output}",
+        "--mode",
+        "durable-slg",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--event-work-marker-departures",
+        "--slg-size",
+        "standard",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--replica-spatial-index"
+      ],
+      "verifier_argv": [
+        "{output}",
+        "{output}-verified.json",
+        "--slg-size",
+        "standard",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--event-deadline-work-index",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--durable-event-timer-target-finalize",
+        "--worker-tick-catchup",
+        "--event-deadline-paged-projection",
+        "--replica-spatial-index"
+      ],
+      "capacity_argv": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "slg",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "110000",
+        "--observers",
+        "5000",
+        "--movers",
+        "10000",
+        "--duration",
+        "180s",
+        "--round-interval",
+        "60s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "3600",
+        "--slg-distribution",
+        "zoom",
+        "--etcd-sample-ms",
+        "2000",
+        "--process-sample-ms",
+        "2000",
+        "--work-cache-rows",
+        "16384",
+        "--event-work-marker-delta",
+        "--slg-troop-parallelism",
+        "8",
+        "--event-work-marker-departures",
+        "--event-timer-work-cache",
+        "--event-settled-work-cache",
+        "--durable-event-timer-transfer",
+        "--durable-event-timer-activation",
+        "--event-work-marker-watch",
+        "--event-anchored-plans",
+        "--event-deadline-work-index",
+        "--worker-tick-catchup",
+        "--durable-event-timer-target-finalize",
+        "--event-deadline-paged-projection",
+        "--replica-spatial-index"
+      ],
+      "driver_exit": 0,
+      "verifier_exit": 1,
+      "passed": false,
+      "issues": [
+        "capacity exited 1",
+        "node-0: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-1: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-2: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-3: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-4: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-5: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-6: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-7: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-0: 16.180 successful Tick Hz below 18",
+        "node-1: 15.830 successful Tick Hz below 18",
+        "node-2: 15.830 successful Tick Hz below 18",
+        "node-3: 16.008 successful Tick Hz below 18",
+        "node-4: 15.963 successful Tick Hz below 18",
+        "node-5: 16.225 successful Tick Hz below 18",
+        "node-6: 15.808 successful Tick Hz below 18",
+        "node-7: 16.069 successful Tick Hz below 18",
+        "storage: capacity-0 role, leadership or process changed during workload"
+      ],
+      "capacity_exit": 1,
+      "query_http_requests": {
+        "/v2/query/page 2xx": 12
+      },
+      "storage": {
+        "gate_issue": "storage: capacity-0 role, leadership or process changed during workload",
+        "sampled_leader_change_counters": {
+          "capacity-0": [
+            1,
+            2
+          ],
+          "capacity-1": [
+            1,
+            2
+          ],
+          "capacity-2": [
+            1,
+            2
+          ]
+        },
+        "capacity_0_raft_log": [
+          {
+            "utc": "2026-12-02T07:24:00.918171Z",
+            "at_ns": 18475843174,
+            "event": "raft.node: f67a942917fafa7 lost leader 6ed79c6676513c96 at term 2"
+          },
+          {
+            "utc": "2026-12-02T07:24:02.266601Z",
+            "at_ns": 19824273174,
+            "event": "raft.node: f67a942917fafa7 elected leader 6ed79c6676513c96 at term 4"
+          }
+        ],
+        "resource_samples_sha256": "cd22a502bb6d74c214206beae8038247950f2eb06b82e0ab9276953dee4dd644",
+        "capacity_0_log_sha256": "77a0ad25d850ec5d6eae7f4352fdc363ec784ac3ed444dec36ad772a2a9d300e"
+      },
+      "workload": {
+        "expected_shape": {
+          "scenario": "slg",
+          "backend": "mesh",
+          "distribution": "zoom",
+          "simulation_mode": "event",
+          "os": "linux",
+          "architecture": "arm64",
+          "gomaxprocs": 4,
+          "seed": 42,
+          "parallelism": 1,
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "world_nodes": 8,
+          "cells": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 110000,
+          "movers": 10000,
+          "observers": 5000,
+          "batch_aoi": true,
+          "paced": true,
+          "tick_interval_ns": 50000000,
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3
+        },
+        "setup_operations": {
+          "discover": [
+            1,
+            0
+          ],
+          "spawn_city": [
+            50000,
+            0
+          ],
+          "spawn_resource": [
+            50000,
+            0
+          ],
+          "spawn_troop": [
+            10000,
+            0
+          ]
+        },
+        "setup_elapsed_ns": 676705983413,
+        "entities_spawned": 110000,
+        "round_schedule": {
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3,
+          "rounds_completed": 3,
+          "started": 3,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 12930115,
+          "max_allowed_start_lag_ms": 250,
+          "failures": []
+        },
+        "operations": {
+          "arrival_poll": [
+            30000,
+            0
+          ],
+          "camera_lod0": [
+            5000,
+            0
+          ],
+          "camera_lod1": [
+            5000,
+            0
+          ],
+          "camera_lod2": [
+            5000,
+            0
+          ],
+          "camera_snapshot": [
+            3,
+            0
+          ],
+          "march": [
+            13680,
+            0
+          ]
+        },
+        "window_unix_ns": [
+          1796196222442327826,
+          1796196402442327826
+        ],
+        "arrivals_observed": 10374,
+        "marches_pending_at_bot": 3306,
+        "slg_phase_rounds": [
+          {
+            "round": 0,
+            "started_unix_ns": 1796196222442440408,
+            "elapsed_ns": 47023402018,
+            "launch": {
+              "started_unix_ns": 1796196222442780113,
+              "elapsed_ns": 40036461778,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796196262479939176,
+              "elapsed_ns": 5157321112,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 1093,
+              "overdue_observed": 4
+            },
+            "cameras": {
+              "started_unix_ns": 1796196267637260497,
+              "elapsed_ns": 1828579804,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 1,
+            "started_unix_ns": 1796196282445503336,
+            "elapsed_ns": 16957550081,
+            "launch": {
+              "started_unix_ns": 1796196282446438953,
+              "elapsed_ns": 5703500596,
+              "planned": 1093,
+              "attempts": 1093,
+              "confirmed": 1093,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796196288149953257,
+              "elapsed_ns": 9428437921,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 2587,
+              "overdue_observed": 15
+            },
+            "cameras": {
+              "started_unix_ns": 1796196297578399844,
+              "elapsed_ns": 1824652740,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 2,
+            "started_unix_ns": 1796196342455296483,
+            "elapsed_ns": 25987885362,
+            "launch": {
+              "started_unix_ns": 1796196342457387883,
+              "elapsed_ns": 19742362352,
+              "planned": 2587,
+              "attempts": 2587,
+              "confirmed": 2587,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796196362199783860,
+              "elapsed_ns": 4842425657,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 6694,
+              "overdue_observed": 4
+            },
+            "cameras": {
+              "started_unix_ns": 1796196367042209975,
+              "elapsed_ns": 1400970203,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          }
+        ],
+        "latency_ns": {
+          "march": {
+            "p50": 26958213,
+            "p95": 83131445,
+            "p99": 162896724,
+            "p99_9": 1593323572,
+            "max": 2486735060
+          },
+          "arrival_poll": {
+            "p50": 3253054,
+            "p95": 15375882,
+            "p99": 24549152,
+            "p99_9": 54036877,
+            "max": 194598769
+          },
+          "camera_snapshot": {
+            "p50": 1658054311,
+            "p95": 1709247558,
+            "p99": 1709247558,
+            "p99_9": 1709247558,
+            "max": 1709247558
+          },
+          "camera_lod0": {
+            "p50": 6958,
+            "p95": 14958,
+            "p99": 29041,
+            "p99_9": 82207,
+            "max": 977326
+          },
+          "camera_lod1": {
+            "p50": 1417,
+            "p95": 3709,
+            "p99": 8750,
+            "p99_9": 28166,
+            "max": 151416
+          },
+          "camera_lod2": {
+            "p50": 59916,
+            "p95": 99166,
+            "p99": 177707,
+            "p99_9": 719453,
+            "max": 3784264
+          }
+        }
+      },
+      "replica_selections": {
+        "enabled": true,
+        "status": "measured",
+        "workers": {
+          "node-0": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222451127704,
+              1796196402426315743
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 3,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 0,
+              "local_index": 0,
+              "local_scan": 3
+            }
+          },
+          "node-1": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222451845531,
+              1796196402426860573
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-2": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222452377151,
+              1796196402427381235
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-3": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222452931688,
+              1796196402427943314
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-4": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222453675139,
+              1796196402428418811
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-5": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222454102052,
+              1796196402428857307
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-6": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222454773087,
+              1796196402429707801
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          },
+          "node-7": {
+            "samples": 713,
+            "window_unix_ns": [
+              1796196222457723936,
+              1796196402430210464
+            ],
+            "first": {
+              "reset_scan": 0,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "last": {
+              "reset_scan": 3,
+              "reset_index": 0,
+              "local_scan": 0,
+              "local_index": 0
+            },
+            "delta": {
+              "reset_index": 0,
+              "reset_scan": 3,
+              "local_index": 0,
+              "local_scan": 0
+            }
+          }
+        },
+        "totals": {
+          "reset_index": 0,
+          "reset_scan": 21,
+          "local_index": 0,
+          "local_scan": 3
+        },
+        "issues": []
+      },
+      "surrounding_prometheus_selection_totals": {
+        "reset_scan": 21,
+        "reset_index": 0,
+        "local_scan": 3,
+        "local_index": 0
+      },
+      "cadence": {
+        "node-0": {
+          "success_hz": "16.180074525873330058751842552868288637292934312059",
+          "attempts": 2912,
+          "failures": 0,
+          "covered_ns": 179974449150,
+          "coverage": "0.99985805083333333333333333333333333333333333333333"
+        },
+        "node-1": {
+          "success_hz": "15.830019414324142495421481804001461108080447041416",
+          "attempts": 2849,
+          "failures": 0,
+          "covered_ns": 179974510797,
+          "coverage": "0.99985839331666666666666666666666666666666666666667"
+        },
+        "node-2": {
+          "success_hz": "15.830021039681852856021234341282360610703706421887",
+          "attempts": 2849,
+          "failures": 0,
+          "covered_ns": 179974492318,
+          "coverage": "0.99985829065555555555555555555555555555555555555556"
+        },
+        "node-3": {
+          "success_hz": "16.007820446754653994430367594179296853269976709372",
+          "attempts": 2881,
+          "failures": 0,
+          "covered_ns": 179974532422,
+          "coverage": "0.99985851345555555555555555555555555555555555555556"
+        },
+        "node-4": {
+          "success_hz": "15.963389054536358856204901190497777743157874624452",
+          "attempts": 2873,
+          "failures": 0,
+          "covered_ns": 179974314363,
+          "coverage": "0.99985730201666666666666666666666666666666666666667"
+        },
+        "node-5": {
+          "success_hz": "16.224544920862183998766959478466955338896558502917",
+          "attempts": 2920,
+          "failures": 0,
+          "covered_ns": 179974231280,
+          "coverage": "0.99985684044444444444444444444444444444444444444444"
+        },
+        "node-6": {
+          "success_hz": "15.807907462965810550928761811867770704356249042978",
+          "attempts": 2845,
+          "failures": 0,
+          "covered_ns": 179973219521,
+          "coverage": "0.99985121956111111111111111111111111111111111111111"
+        },
+        "node-7": {
+          "success_hz": "16.069178514324828016270455110134315687895647013124",
+          "attempts": 2892,
+          "failures": 0,
+          "covered_ns": 179971863367,
+          "coverage": "0.99984368537222222222222222222222222222222222222222"
+        }
+      },
+      "lowest_success_hz": "15.807907462965810550928761811867770704356249042978",
+      "raw_sha256": {
+        "report.json": "0f4d5191b09266cf77f7f6a154a03013a6e78cd6df642cf904496ceedd35e961",
+        "worker-ticks.jsonl": "8db0df28d6183aeb196a5d4199f576234b4b59f17eb0ce14b920a0fb29175c79",
+        "verified.json": "b5cf40d4878653b5ff50496066efd6ea0a524655c93fb47c97b4bd9ff75005f4",
+        "command.json": "bcc056160de8b3f2e989be00659f9af8175ac85c9ce692d44da776d2902cf5a0",
+        "volumes-cleaned.txt": "2f4aa977fa00fcc7c7085436487a7752d1650bdef603f9c65fd07eec086e6036",
+        "bot-schedule.json": "f198ecf5cf688b0878079f284732da57e5763888ff614d625014936a12e828ae",
+        "worker-cadence.json": "5aca54234d75d55bcea36d7cf5dfb6738277f1b4474e9af07a06cca095a31a15",
+        "etcd-layout.json": "e8e1ff569e14e7432ad30420283e87ff5b579d2defb51c094aa4a0cf4f04e5bf",
+        "worker-0-before.prom": "219856216fe854bde267453c0f780e4969b5e37407807f80b245943ce9c9a4c8",
+        "worker-0-after.prom": "ec831c97c6f8d43002a772e08197608ba7cc4a6da8def0428f4a70f23fa684c9",
+        "worker-1-before.prom": "db017701ea155ffcdd011c0d18b9af811b4223088eb7f7bb7646790d4616c844",
+        "worker-1-after.prom": "d4f9f2a709e2e17e6438728af492e38d439504aa857b9deb5721344a24ab214c",
+        "worker-2-before.prom": "9d6a9c9e99db5d37a9d752f4ba577e2757e23107a90665ebb640d09aec921360",
+        "worker-2-after.prom": "1c1d5f684aabb7bff7cc306aaad5434d2f6fe8848988c48a8f5867b8d0448b63",
+        "worker-3-before.prom": "d2934e3b6e28198a393e1300c7905ed46f5ec576d81f32fac7c7f20a7bdf1270",
+        "worker-3-after.prom": "d8d5abd2d10043a12ac44e831612741d7a9f350931f6f601ce3fcd67215505d8",
+        "worker-4-before.prom": "c89e021e59406eeeadc63dc231b8526c2165b39a536bfca93f599875e0a64f50",
+        "worker-4-after.prom": "c6fa1b8d71ca1f27b8bdf4adf0c3d17709f74ed5934e821190b74361f6ca680a",
+        "worker-5-before.prom": "48e666210121af8f946b529163abb459ca768854b2b67d2fae5534b49b79221e",
+        "worker-5-after.prom": "7700f93e3b99b5cef9c30f66b1f021581ddfc39a98b9a84936ffe23e4a8316a2",
+        "worker-6-before.prom": "953e00cc3daa82fb58fc490c8030ced937f7b8812c3a1eacc078e29f840f7c76",
+        "worker-6-after.prom": "a345566d3e4e730e32a2730b25b79ecb134862a4509d5ec0443c3b17cb76202e",
+        "worker-7-before.prom": "ac2dceaa2ae84d1e107a6b7cc54e8ad16abcd36fe9ac87c07608eb70ece86089",
+        "worker-7-after.prom": "c0e1a13ce2d0459552d74d3046683030127b038ccba38e99dd908ed4e484c2d1"
+      }
+    }
+  }
+}

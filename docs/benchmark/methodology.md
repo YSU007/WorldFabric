@@ -55,7 +55,7 @@ Worker 暴露 `dwe_world_motion_lock_wait_seconds` 时，同一次抓取会保�
 
 相同窗口可附带 `durable_tick_stages`、`handoff_batch_stages` 与 `handoff_batch_prepare` 的样本增量及均值。各阶段使用各自的事件次数。批量移交 Prepare 的分段指标分别测分段锁等待和锁内存储工作。旧 Worker 缺少可选指标时省略相应组。
 
-持久 SLG 的副本索引对照在驱动和验收器使用相同的场景选项。两组可同时设置 `--slg-focused-cameras --slg-chunk-coverage`，使摄像机在启动布局的跨区点附近取样并发送有界位图。聚焦沿用各轮摄像机的随机输入和缩放序列，维持原行军与实体分布。每轮焦点平移一个 Chunk。对照组只在 Worker 的 `--replica-spatial-index` 开关上有差异。
+持久 SLG 的副本索引对照在驱动和验收器使用相同的场景选项。两组可同时设置 `--slg-focused-cameras --slg-chunk-coverage`，使摄像机在启动布局的跨区点附近取样并发送有界位图。聚焦沿用各轮摄像机的随机输入和缩放序列，维持原行军与实体分布。焦点在相邻三个 Chunk 间循环。对照组只在 Worker 的 `--replica-spatial-index` 开关上有差异。
 
 验收从 `worker-ticks.jsonl` 的正式窗口同时计算本地投影和远端重置的索引与扫描数。开关状态与启动参数及 Bot 报告分别核对。宽域工况允许出现零索引命中，计数作为实际查询路径的证据。对照回退或索引命中时，使用 Worker 前后 Prometheus 快照核对窗口外活动。
 

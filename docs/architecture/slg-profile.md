@@ -30,7 +30,7 @@ go run ./examples/slg_world -plan-route
 
 摄像机可以使用矩形和 Chunk 集合订阅。战争迷雾谓词在实体投影及 Chunk 聚合前执行。配置为不同缩放层级指定允许显示的实体、细节字段和聚合方式。轨迹中的当前位置由读取时的时钟计算，摄像机在调度事件之间仍可发现移动部队。
 
-用 `Game.CameraBatch` 或 `Game.CaptureCameras` 共享一批已知镜头的采集。Mesh 按矩形与 Chunk 包络并集选取静态候选，从每个权威 Cell 同时取得部队候选，覆盖尚未更新锚点的长程行军。快照以同一时刻插值部队，再按稳定 Chunk 编址。每个摄像机独立应用精确矩形、Chunk 集合、战争迷雾和 LOD。无预定镜头的 `Game.CameraSnapshot` 保留可在任意视口复用的全域快照。跨节点读取的一致性由 Runtime 决定。
+用 `Game.CameraBatch` 或 `Game.CaptureCameras` 共享一批已知镜头的采集。Mesh 按矩形与 Chunk 包络并集选取静态候选，从每个权威 Cell 同时取得部队候选，覆盖尚未更新锚点的长程行军。快照以同一时刻插值部队，再按稳定 Chunk 编址。每个摄像机独立应用精确矩形、Chunk 集合、战争迷雾和 LOD。无预定镜头的 `Game.CameraSnapshot` 保留可在任意视口复用的全域快照。跨节点读取的一致性由 Runtime 决定。全域采集优先使用 Runtime 的完整快照接口，Mesh 走有界分页。缺少分页能力的旧端点沿用原查询。
 
 本地 Runtime 使用相同候选契约。Space 在同一读锁内查询视口或 Chunk 位图覆盖的位置，再合并按实体类别维护的部队索引，以 EntityID 去重。生成公开视图前应用存储位置筛选。视口外的部队仍能在轨迹插值后进入摄像机视野。
 

@@ -54,6 +54,9 @@ func TestStampedColdLayoutRequiresCurrentStampAndMatchingIncarnation(t *testing.
 		!next.Records[cold].BeforeMotion(time.Now()) {
 		t.Fatalf("cold reuse omitted required work or current stamp: %+v", stats)
 	}
+	if start, end := next.NextPreMotionSpan(0); start != cold || end != len(next.Records) {
+		t.Fatalf("normal cached sample classified span [%d, %d)", start, end)
+	}
 	if _, writer, err := proof.Topology(ctx, true); err != nil || writer == nil {
 		t.Fatalf("reused cold rows bypassed topology/writer proof: %v", err)
 	}
@@ -112,6 +115,19 @@ func TestStampedColdLayoutRequiresCurrentStampAndMatchingIncarnation(t *testing.
 	advance(t, store, actor, id, migration.ID, Frozen)
 	advance(t, store, actor, id, migration.ID, Transferring)
 	advance(t, store, target, id, migration.ID, TargetReady)
+	inFlight, _, _ := read()
+	readySeen := false
+	for start, end := inFlight.NextPreMotionSpan(0); start < end; start, end = inFlight.NextPreMotionSpan(end) {
+		if slices.ContainsFunc(inFlight.Records[start:end], func(row Record) bool {
+			return row.Authority.Entity == id && row.Migration != nil && row.Migration.Stage == TargetReady
+		}) {
+			readySeen = true
+			break
+		}
+	}
+	if !readySeen {
+		t.Fatal("a previously cold row became ready for handoff but vanished from classification")
+	}
 	advance(t, store, actor, id, migration.ID, Committing)
 	advance(t, store, target, id, migration.ID, Committed)
 	departed, _, stats := read()
@@ -131,6 +147,9 @@ func TestStampedColdLayoutRequiresCurrentStampAndMatchingIncarnation(t *testing.
 	if stats.StampedColdRowsReused != 0 || recovery.StampedColdLayout() != nil ||
 		recovery.Records[0].Authority.Incarnation != actor.Incarnation || recovery.Records[0].State.Components == nil {
 		t.Fatal("member replacement did not retain full old-incarnation recovery candidates")
+	}
+	if start, end := recovery.NextPreMotionSpan(0); start != 0 || end != len(recovery.Records) {
+		t.Fatalf("replacement classified recovery span [%d, %d)", start, end)
 	}
 	if _, writer, err := proof.Topology(ctx, true); err != nil || writer == nil {
 		t.Fatalf("replacement did not establish its own current writer: %v", err)

@@ -434,7 +434,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		// inventory was captured much earlier. Projection-only ticks take
 		// the exact locked path to validate current member and topology.
 		now = time.Now()
-		adopted = n.hasLocalMotion(inventory.records, now)
+		adopted = n.hasLocalMotion(inventory.work, now)
 	}
 	if adopted {
 		n.load.motionPrelock[prelockAdopted].observe(readElapsed)
@@ -458,7 +458,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 	// Both candidate selection and execution use the same cutoff.
 	topologyAttempted := err == nil
 	if topologyAttempted {
-		withMotion := adopted || integrate && n.hasLocalMotion(records, now)
+		withMotion := adopted || integrate && n.hasLocalMotion(work, now)
 		top, writer, err = n.sampledTopology(sampleCtx, before, inventory.revision, revisioned, withMotion, inventory.topology)
 	}
 	if inventory.stats.MarkerAttempted && pass != tickEvents {
@@ -597,54 +597,62 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
 		return nil, failures
 	}
-	for i, record := range records {
-		if err := ctx.Err(); err != nil {
-			return abortMotion(err)
-		}
-		if record.Deleted {
-			continue
-		}
-		if record.Authority.Node != n.member.Node {
-			if n.canResumeIncoming(record) {
-				jobs = append(jobs, i)
+	// The queue above still sees the complete inventory. Its cold writes run
+	// after this scan, so cached stationary slots cannot yet have changed.
+	for start, end := work.NextPreMotionSpan(0); start < end; start, end = work.NextPreMotionSpan(end) {
+		for offset, record := range records[start:end] {
+			if err := ctx.Err(); err != nil {
+				return abortMotion(err)
 			}
-			continue
-		}
-		if writer != nil && writer.Accepts(record, now, step) {
-			if size == batchSize {
-				count := size
-				if !n.config.StickyMotionPageGuards {
-					count = writer.FittingBatch(pending[:size])
-				} else if n.config.StickyMotionGuardedStopBatch {
-					count = writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
-				} else if len(claimedVelocities) != 0 {
-					// Applying an input advances the whole page's base guard.
-					// Carry the tail page when following rows share that guard.
-					boundary := writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
-					for _, request := range claimedVelocities {
-						if _, found := findTickVelocityCandidate(pending[boundary:size], request.input.Command.Target); found {
-							count = boundary
-							break
+			i := start + offset
+			if record.Deleted {
+				continue
+			}
+			if record.Authority.Node != n.member.Node {
+				if n.canResumeIncoming(record) {
+					jobs = append(jobs, i)
+				}
+				continue
+			}
+			if writer != nil && writer.Accepts(record, now, step) {
+				if size == batchSize {
+					count := size
+					if !n.config.StickyMotionPageGuards {
+						count = writer.FittingBatch(pending[:size])
+					} else if n.config.StickyMotionGuardedStopBatch {
+						count = writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
+					} else if len(claimedVelocities) != 0 {
+						// Applying an input advances the whole page's base guard.
+						// Carry the tail page when following rows share that guard.
+						boundary := writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
+						for _, request := range claimedVelocities {
+							if _, found := findTickVelocityCandidate(pending[boundary:size], request.input.Command.Target); found {
+								count = boundary
+								break
+							}
 						}
 					}
+					flush(count)
 				}
-				flush(count)
+				pending[size], indices[size] = record, i
+				size++
+				continue
 			}
-			pending[size], indices[size] = record, i
-			size++
-			continue
-		}
-		if !n.owns(record) || (record.Migration != nil && unfinished(record.Migration.Stage)) {
-			jobs = append(jobs, i)
-			continue
-		}
-		if record.HasDueTimer(now) {
-			if pass&tickEvents != 0 {
+			if !n.owns(record) || (record.Migration != nil && unfinished(record.Migration.Stage)) {
+				jobs = append(jobs, i)
+				continue
+			}
+			if record.HasDueTimer(now) {
+				if pass&tickEvents != 0 {
+					jobs = append(jobs, i)
+				}
+			} else if integrate && record.State.Velocity != (foundation.Vec2{}) {
 				jobs = append(jobs, i)
 			}
-		} else if integrate && record.State.Velocity != (foundation.Vec2{}) {
-			jobs = append(jobs, i)
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return abortMotion(err)
 	}
 	for size != 0 {
 		if err := ctx.Err(); err != nil {
@@ -746,15 +754,19 @@ func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate b
 		sample.records, sample.revision = sample.work.Records, sample.work.Revision
 	} else {
 		sample.records, sample.revision, err = n.store.ListTickRevision(ctx, integrate)
+		sample.work.Records = sample.records
 	}
 	return sample, err
 }
 
-func (n *Node) hasLocalMotion(records []authority.Record, now time.Time) bool {
-	for i := range records {
-		record := &records[i]
-		if record.State.Velocity != (foundation.Vec2{}) && n.owns(*record) && record.BeforeMotion(now) {
-			return true
+func (n *Node) hasLocalMotion(work authority.WorkSnapshot, now time.Time) bool {
+	for start, end := work.NextPreMotionSpan(0); start < end; start, end = work.NextPreMotionSpan(end) {
+		span := work.Records[start:end]
+		for i := range span {
+			record := &span[i]
+			if record.State.Velocity != (foundation.Vec2{}) && n.owns(*record) && record.BeforeMotion(now) {
+				return true
+			}
 		}
 	}
 	return false

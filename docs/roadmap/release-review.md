@@ -4,6 +4,8 @@
 
 ## 当前组合验证
 
+**双机扩展 MMO 通过严格容量验收。** 100,000 实体，10,000 移动者和 10,000 观察者。600 秒内 120/120 轮，输入和观察各 1,200,000 次，零超时隙、应用、Tick 和采样错误。最慢 Worker 的完整窗口保守节拍为 19.183333 Hz，最大轮次启动延迟 2.157083 ms。相同配置前一窗有一次 9.849250 ms 超时。两轮已用两种方式验证。 [正式复跑](../benchmark/phase-9-native-split-causal-clock-10k-recheck.json) · [配置及复现](../benchmark/phase-9-windows-native-mmo.md#扩展-mmo-容量通过)
+
 独立发布候选 `3075f41` 组合已验收的 MMO 与 SLG 代码路径，已通过原生持久恢复、真实 Worker 移交和全库短竞态。同一 Linux arm64 构建的标准 SLG 正式窗口通过，最慢 Worker 为 19.511421 Hz。100,000 实体 MMO 十分钟窗口完成全部供给，节拍与时隙未通过，最慢为 16.719725 Hz。两个结果已用两种方式验证。同引擎及发压的 NOCOW 组完成 118/120 轮，最慢 13.625068 Hz，未通过。 [候选及核验](../benchmark/phase-9-composed-mmo-slg.md)
 
 Windows 原生 NTFS 通过三投票硬重启恢复及 100,000 实体 MMO 十分钟严格复跑。复跑完成 120/120 轮，无应用或 Tick 错误，最慢 Worker 为 19.731572 Hz。相同源码的 Linux arm64 构建通过正式 SLG 工况。两次 Windows 窗口的实际差异已归档。合并树与正式验收的 Go 源码和模块一致，并通过全库短竞态、静态检查、273 项工具测试及原生 etcd 定向回归。 [Windows 原生验收](../benchmark/phase-9-windows-native-mmo.md)

@@ -324,3 +324,12 @@ Leader 的 WAL 同步 P99 桶上界全窗为 4–8 ms，H 盘逐分钟平均写�
 夹具 `a2d3deb` 以原 Mac Bot 标记和结束前的应答确定 Windows 本地单调采样区间。Windows 保留原始资源行和摘要，独立验证器从前后记录重算区间及样本。窗口边缘的错误同样检查。最慢节拍另外用可确认的成功 Tick 数除以原发压时长。仍要求完整供给、零时隙超时、最大起始延迟 250 ms 和每 Worker 至少 18 Hz。原绝对偏差时钟模式保留。
 
 双机冒烟完成三轮、48 次输入及观察，错误为零。按完整 15 秒作分母，最低为 19.133333 Hz。正式 600 秒窗完成 120/120 轮，输入和观察各 1,200,000 次，应用、Tick 和采样错误为零。全窗保守最低为 19.263333 Hz。可明确纳入的 Windows 区间为 599.6059331 秒。所有 Worker 的守卫权威路由读取均为零。第 117 轮超过时隙 9.849250 ms，最大轮次起始延迟为 9.850750 ms。严格验收仅因一轮超时失败。数据已用两种方式验证。 [完整时钟取证和正式结果](phase-9-native-split-causal-clock-10k.json)
+
+
+### 扩展 MMO 容量通过
+
+同一因果夹具、二进制和工作负载在 2026-12-02 08:44:04.217511 至 08:54:04.217511（北京时间）复跑。100,000 个实体全部就绪，10,000 个移动者和 10,000 个观察者完成 120/120 个五秒时隙。输入及观察各 1,200,000 次，零应用、Tick 或采样错误，零超时隙。最大起始滞后 2.157083 ms。八个 Worker 按原完整 600 秒作分母，最低为 19.183333 Hz，超过 18 Hz 门槛。可纳入的 Windows 样本区间为 599.6133927 秒。原始采样、取样身份、计数及节拍已用两种方式验证。 [正式复跑及哈希](phase-9-native-split-causal-clock-10k-recheck.json)
+
+复跑配置以 `research/mmo-native-t-edges-causal-clock` 的 `a2d3deb` 为准。Mac 和 Windows 的 Worker 使用 `research/bdd-native-etcd-kv` 的 `47f928e`，用 `etcdgrpc.mod` 和 `etcdgrpc` 构建。Mac Bot 使用 `research/sticky-guard-hints16k-bot` 的 `78b0793`。配置保留 30 秒历史、1,500 项压缩批量和 10 ms 间隔，三个同步投票成员的 WAL 位于 Windows H 盘，后端位于 I 盘。
+
+按 `tools/capacity_native_split.py run --help` 提供两侧私有输出目录、固定 SSH 主机密钥、实际二进制与存储包。实测启用 `--mode formal-10k-t-edges --worker-placement mac-six --persistent-samplers --wal-on-h --etcd-native-kv --mac-bot-guard-hints16k --mac-bot-causal-clock`，并通过 `--mac-bot` 指定固定 Darwin 二进制。实机冒烟将模式改为 `smoke-t-edges`。离线 `verify` 使用相同选择，提供 `--mac-bot` 角色开关、`--mac-evidence` 和 `--windows-evidence`。两轮因果正式窗各有一次执行，首轮记录一轮 9.849250 ms 超时，复跑通过。整机故障多数派验收另有部署条件。

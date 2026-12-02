@@ -2839,3 +2839,17 @@
 | Known Limitations | 首个完整因果窗口仍保留一轮尾延迟失败。 |
 | Risks | 五秒时隙内输入和观察尾延迟仍可能叠加超限。 |
 | Next Phase | 固定同一构建、场景与门槛复测。 |
+
+
+### Phase 9 · 双机扩展 MMO 容量验收通过
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 双机原生固定扩展档完成严格 600 秒容量验收。 |
+| Code Changes | 主线包含 16K 守卫路由及选配原生 KV。正式夹具和验收二进制的源码版本另行固定。 |
+| Architecture Decisions | H/I 持久存储分盘、三同步投票、六 Mac 与两 Windows Worker、Mac 16K Bot。 |
+| Test Results | 定向竞态、全库默认回归、默认与原生模块静态检查通过。实机正式复跑的供给、身份、原生传输和采样门槛通过。 |
+| Benchmark Results | 100,000 实体，10,000 移动者和 10,000 观察者。120/120 轮，输入和观察各 1,200,000 次，零超时隙与错误，最低 19.183333 Hz。最大启动延迟 2.157083 ms。已用两种方式验证。 [复跑证据](../benchmark/phase-9-native-split-causal-clock-10k-recheck.json) |
+| Known Limitations | 同配置两次完整因果窗中首轮有一次超时。结果对应固定构建、布局和硬件。 |
+| Risks | 生产环境的物理投票故障域及持续尾延迟受部署约束。 |
+| Next Phase | 任意物理宿主退出后的持续写入，需要第三个独立投票故障域及实机证据。 |

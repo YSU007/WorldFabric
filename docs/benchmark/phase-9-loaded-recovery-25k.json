@@ -1,0 +1,1228 @@
+{
+  "mode": "sticky-cross-25k",
+  "trials": {
+    "baseline": {
+      "commit": "742e9d5ff54aa4a9f7a1d3e3f1a0ba65760b68d7",
+      "sha256": {
+        "worldd": "0065f7f1e4ee97f7f897ba5afe90d2818937977348906d16da3257c6e2c235c4",
+        "bot": "490c8271b6657ebaff1d0b31fcc190665106fe0bc7fbb232c0d2069cea54ef9d",
+        "gatewayd": "c47d0e152ad1c3b4fa3cde6afcef673c214265bdf30ee0010a9d30556ff0761a",
+        "worldctl": "56bb411d1b8b12cacdd02da47fa30763f410681505ac50675e9e69ea77c808bd",
+        "loadedrecovery": "1b6d13e811c0076ceca193068dd306bebe0f3380104d47d28718f8b6a4616e44",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+      },
+      "fixture_sha256": {
+        "loaded_recovery_experiment.py": "fe52206f040dfa9029714b45b216b041fd73f40a1aa110d9f43dd23e31aed2b6",
+        "wal_media_experiment.py": "71d4c32904ed2efe487f860541268933948e0c122d40ae07352dab85574dbd05",
+        "loaded_recovery_modes.py": "6f0c68ed8a833ef0344df5287a1487f4fc6e7ba3a7fec70cbfca2aa1d7e88242",
+        "loaded_recovery_fixture.py": "56a7ad5ba8461ffc442d1fd29fcbccb0b8ed1b0813a264d5c843d45b4bd739b1",
+        "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+        "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+        "verify_loaded_recovery.py": "4ee26521fbf841c271a6c772552866c6216b26a2a2652b84a0a14d72d136e040",
+        "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+        "loaded_recovery_cadence.py": "05fc6534b055e913d3bc9095e21ffef3edb5a2a952d8daf5d8ccc0087bcbb674",
+        "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+        "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+        "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6"
+      },
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      },
+      "offer": {
+        "entities_spawned": 25000,
+        "world_nodes": 8,
+        "movers": 1000,
+        "observers": 1000,
+        "distribution": "cross-all",
+        "parallelism": 64,
+        "duration_requested_ns": 120000000000,
+        "round_interval_ns": 5000000000,
+        "tick_interval_ns": 50000000,
+        "seed": 42
+      },
+      "placement": "sticky",
+      "storage": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 96368328704,
+        "backend_bytes": 96368328704,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 1,
+        "overran_slot": 1
+      },
+      "rounds_completed": 23,
+      "operation_counts": {
+        "input": {
+          "attempts": 24000,
+          "errors": 102
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 1
+        },
+        "observe": {
+          "attempts": 23000,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0
+        }
+      },
+      "errors": 103,
+      "fixture_exit_code": 0,
+      "source_real_entities": 3104,
+      "recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 6092519268,
+        "fresh_input_from_permit_ns": 6092519268,
+        "fresh_view_from_permit_ns": 107293290,
+        "observed_view_gap_ns": 105128337
+      },
+      "input_latency_ns": {
+        "p50": 42453984,
+        "p95": 70909209,
+        "p99": 1155575795,
+        "p99_9": 4497269298,
+        "max": 4572378997
+      },
+      "observe_latency_ns": {
+        "p50": 71292,
+        "p95": 10155276,
+        "p99": 29777950,
+        "p99_9": 51459213,
+        "max": 53590750
+      },
+      "cadence": {
+        "workload_ns": 120000000000,
+        "workers": {
+          "node-0": {
+            "samples": 479,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119988770755,
+            "coverage": 0.9999064229583333,
+            "max_sample_gap_ns": 255173686,
+            "attempts": 2374,
+            "failures": 0,
+            "successes": 2374,
+            "sampled_success_hz": 19.785184772393162,
+            "success_hz": 19.783333333333335
+          },
+          "node-1": {
+            "samples": 479,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119988894377,
+            "coverage": 0.9999074531416666,
+            "max_sample_gap_ns": 260730347,
+            "attempts": 2373,
+            "failures": 0,
+            "successes": 2373,
+            "sampled_success_hz": 19.77683028351053,
+            "success_hz": 19.775
+          },
+          "node-2": {
+            "samples": 479,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119989002083,
+            "coverage": 0.9999083506916666,
+            "max_sample_gap_ns": 265041837,
+            "attempts": 2374,
+            "failures": 1,
+            "successes": 2373,
+            "sampled_success_hz": 19.77681253118952,
+            "success_hz": 19.775
+          },
+          "node-3": {
+            "samples": 479,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119989075790,
+            "coverage": 0.9999089649166667,
+            "max_sample_gap_ns": 268933161,
+            "attempts": 2376,
+            "failures": 1,
+            "successes": 2375,
+            "sampled_success_hz": 19.793468566727093,
+            "success_hz": 19.791666666666668
+          },
+          "node-5": {
+            "samples": 479,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119981124766,
+            "coverage": 0.9998427063833333,
+            "max_sample_gap_ns": 273106006,
+            "attempts": 2373,
+            "failures": 1,
+            "successes": 2372,
+            "sampled_success_hz": 19.76977632628572,
+            "success_hz": 19.766666666666666
+          },
+          "node-6": {
+            "samples": 479,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119980691761,
+            "coverage": 0.9998390980083334,
+            "max_sample_gap_ns": 274848460,
+            "attempts": 2375,
+            "failures": 1,
+            "successes": 2374,
+            "sampled_success_hz": 19.786517023330532,
+            "success_hz": 19.783333333333335
+          },
+          "node-7": {
+            "samples": 479,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119980739155,
+            "coverage": 0.9998394929583333,
+            "max_sample_gap_ns": 278402452,
+            "attempts": 2379,
+            "failures": 0,
+            "successes": 2379,
+            "sampled_success_hz": 19.828182562924802,
+            "success_hz": 19.825
+          }
+        },
+        "gate": {
+          "min_success_hz": 18,
+          "min_coverage": 0.8,
+          "failures": []
+        }
+      },
+      "strict_offer_issues": [
+        "interrupted_rounds",
+        "overran_slots",
+        "workload_errors",
+        "bot_exit_code",
+        "incomplete_observation_offer"
+      ],
+      "pass": false,
+      "independent_recount": {
+        "source": "742e9d5ff54aa4a9f7a1d3e3f1a0ba65760b68d7",
+        "rounds": {
+          "requested": 24,
+          "completed": 23,
+          "overruns": 1
+        },
+        "operation_counts": {
+          "input": {
+            "attempts": 24000,
+            "errors": 102
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 23000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "total_errors": 103,
+        "worker_successes": {
+          "node-0": 2374,
+          "node-1": 2373,
+          "node-2": 2373,
+          "node-3": 2375,
+          "node-5": 2372,
+          "node-6": 2374,
+          "node-7": 2379
+        },
+        "window_ns": 120000000000,
+        "source_entities": 3104,
+        "fresh_write_ns": 6092519268,
+        "quorum_ns": 1237317543,
+        "evidence_sha256": {
+          "build.json": "961df283b106ca9295acf91ea9992d987e582dad370080dc5473c0c203096994",
+          "binary-sha256.json": "9e95712a482c5563d3dd12eddc25ef515807a65c096597afa7ad37da833cf752",
+          "operator.json": "f97229b35d7a81283eb35afb806948d4290b55c2db7f55fac14c35aba533021c",
+          "bot-report.json": "a13ec45b02b68bed281bc45212fe07af3dbb55571acb1b88b7f73ea998636619",
+          "worker-ticks.jsonl": "e6e97cd808b18a482819b9d3525c8a7e8c87e003fe1d4e4381b6ad39052e13a8",
+          "leader-fault.json": "f96db57a55b28a84303c4f2c85b51a89e2b449d6e2ec24e2e3d854d296e874d3",
+          "standby.log": "15a418e2ee143db4c0125a10cc55fdbe043a96ed0f0477d80df25e1848353d5c",
+          "recovery/recovery.json": "4eee47df75e53a2a6d872e20d6d9bea551da0510e411fd1f8e24341e9b5bb948",
+          "recovery/client-probes.jsonl": "de5a1f4d06d628d84abca46da8967896eb472242ec0dca709e2e0c0084c23afc"
+        }
+      },
+      "successor_real_entities": 3104,
+      "raw_sha256": {
+        "binary-sha256.json": "9e95712a482c5563d3dd12eddc25ef515807a65c096597afa7ad37da833cf752",
+        "bot-report.json": "a13ec45b02b68bed281bc45212fe07af3dbb55571acb1b88b7f73ea998636619",
+        "bot-schedule.json": "d7266870ddb71f9e678456570dea169c6bfebbf01ccfa733d8462b37a38f3a0d",
+        "build.json": "961df283b106ca9295acf91ea9992d987e582dad370080dc5473c0c203096994",
+        "command.json": "372a8559650c803f6448ba3d81349369184c082312ecd05d46140fc9ff8cfd87",
+        "etcd-capacity-0.log": "bffc3ae39bcaf6026602a72bf02ba9f79ffe9ef61aa75051e49bf9e012c9e152",
+        "etcd-capacity-1.log": "cbf19b275b59422855c240aa461b95ff7536ebc5832ccfc19c7fe372b1d32a3e",
+        "etcd-capacity-2.log": "cd7d0c2db9921309c3fab2191e089ec148cdeb303ef0219106b2fbffa9f2b2ea",
+        "etcd-layout.json": "034913b2d2216c28cf81f7b2c914203160248db3c51c2a7fb551629106253e7b",
+        "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "leader-fault.json": "f96db57a55b28a84303c4f2c85b51a89e2b449d6e2ec24e2e3d854d296e874d3",
+        "operator.json": "f97229b35d7a81283eb35afb806948d4290b55c2db7f55fac14c35aba533021c",
+        "recovery/armed.json": "ad333f2cd73b4cae0dfc822b347a0abd043c7dbc47ab80c9c02fd2cbc20f2687",
+        "recovery/client-probes.jsonl": "de5a1f4d06d628d84abca46da8967896eb472242ec0dca709e2e0c0084c23afc",
+        "recovery/fault-applied": "9b68933819f969020466e1cc43e8e5fc00c99c81f9e07f79226f2e40e0cf92d5",
+        "recovery/fault-permit.json": "de54e49262e0f9c4dcd45a5fcabbb3e31c9688d899a694fcbbba711257ce2ac5",
+        "recovery/fault-request": "9b68933819f969020466e1cc43e8e5fc00c99c81f9e07f79226f2e40e0cf92d5",
+        "recovery/recovery.json": "4eee47df75e53a2a6d872e20d6d9bea551da0510e411fd1f8e24341e9b5bb948",
+        "resource-observation.json": "cb50660fc1d1fc2e2e585718ae9cc65520169835d59854f21b8f98e2993698d5",
+        "resource-samples.jsonl": "4b37112ab0b605376fbfb0e9f106301794024f259082f5ee8fc195412ebc9213",
+        "source-at-permit.prom": "c7f394ca7905d3871b309700ac41dc25fa6d373ea127bb384fd72a520a00d504",
+        "storage-layout.json": "833adcf211ff727922b18ce39dc756d37b8b343303f22d15d53606381716c79c",
+        "successor-after-recovery.prom": "0685545e9237c6c11200644a46bcc0dc6e85008cd6774eabd58066aed3cf1cb2",
+        "worker-ticks.jsonl": "e6e97cd808b18a482819b9d3525c8a7e8c87e003fe1d4e4381b6ad39052e13a8",
+        "standby.log": "15a418e2ee143db4c0125a10cc55fdbe043a96ed0f0477d80df25e1848353d5c"
+      },
+      "promotion_duration_ns": 2686847998
+    },
+    "candidate": {
+      "commit": "5f9fe081351fb3466a6123041da69ac4de002c94",
+      "sha256": {
+        "worldd": "d8c78f780afc5fd530d06947db88a626732f96bcc2ddcc5e0282270d577f388f",
+        "bot": "bce68c58fb106fca45bc546effff9e00490d61403ee6dae4d08615b2810ab910",
+        "gatewayd": "23df4d45fda5f28c1909a85cc44579d7e18a4fa6989a1d7fc165ce590ee2c0a7",
+        "worldctl": "49dd492cc332cb20f6d98467a6dceff1fa1e91026776e14cf82d107af8402439",
+        "loadedrecovery": "c30838995ab028953615bb0f9204fbfd4732eed6713981a14cc83086b941e9a7",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+      },
+      "fixture_sha256": {
+        "loaded_recovery_experiment.py": "fe52206f040dfa9029714b45b216b041fd73f40a1aa110d9f43dd23e31aed2b6",
+        "wal_media_experiment.py": "71d4c32904ed2efe487f860541268933948e0c122d40ae07352dab85574dbd05",
+        "loaded_recovery_modes.py": "6f0c68ed8a833ef0344df5287a1487f4fc6e7ba3a7fec70cbfca2aa1d7e88242",
+        "loaded_recovery_fixture.py": "56a7ad5ba8461ffc442d1fd29fcbccb0b8ed1b0813a264d5c843d45b4bd739b1",
+        "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+        "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+        "verify_loaded_recovery.py": "66f52b584faa3ba3fc5d7b518561d04f219ebcdf73186e3ecce43d09c74c907c",
+        "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+        "loaded_recovery_cadence.py": "05fc6534b055e913d3bc9095e21ffef3edb5a2a952d8daf5d8ccc0087bcbb674",
+        "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+        "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+        "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6"
+      },
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      },
+      "offer": {
+        "entities_spawned": 25000,
+        "world_nodes": 8,
+        "movers": 1000,
+        "observers": 1000,
+        "distribution": "cross-all",
+        "parallelism": 64,
+        "duration_requested_ns": 120000000000,
+        "round_interval_ns": 5000000000,
+        "tick_interval_ns": 50000000,
+        "seed": 42
+      },
+      "placement": "sticky",
+      "storage": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 96234110976,
+        "backend_bytes": 96234110976,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 13,
+        "overran_slot": 13
+      },
+      "rounds_completed": 11,
+      "operation_counts": {
+        "input": {
+          "attempts": 24000,
+          "errors": 12105
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 13
+        },
+        "observe": {
+          "attempts": 11000,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0
+        }
+      },
+      "errors": 12118,
+      "fixture_exit_code": 1,
+      "source_real_entities": 3104,
+      "recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 7963354469,
+        "fresh_input_from_permit_ns": 7963354469,
+        "fresh_view_from_permit_ns": 139815551,
+        "observed_view_gap_ns": 107094722
+      },
+      "input_latency_ns": {
+        "p50": 2682659755,
+        "p95": 4722661321,
+        "p99": 4750490410,
+        "p99_9": 4752800938,
+        "max": 4753263802
+      },
+      "observe_latency_ns": {
+        "p50": 76250,
+        "p95": 10370069,
+        "p99": 29783291,
+        "p99_9": 50663470,
+        "max": 52159550
+      },
+      "cadence": {
+        "workload_ns": 120000000000,
+        "workers": {
+          "node-0": {
+            "samples": 468,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119687651149,
+            "coverage": 0.9973970929083333,
+            "max_sample_gap_ns": 2688586830,
+            "attempts": 2252,
+            "failures": 1168,
+            "successes": 1084,
+            "sampled_success_hz": 9.05690762241228,
+            "success_hz": 9.033333333333333
+          },
+          "node-1": {
+            "samples": 468,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119686547617,
+            "coverage": 0.9973878968083333,
+            "max_sample_gap_ns": 2688484350,
+            "attempts": 2289,
+            "failures": 1168,
+            "successes": 1121,
+            "sampled_success_hz": 9.366131969878758,
+            "success_hz": 9.341666666666667
+          },
+          "node-2": {
+            "samples": 468,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119686174757,
+            "coverage": 0.9973847896416667,
+            "max_sample_gap_ns": 2688576955,
+            "attempts": 2286,
+            "failures": 1165,
+            "successes": 1121,
+            "sampled_success_hz": 9.366161148319572,
+            "success_hz": 9.341666666666667
+          },
+          "node-3": {
+            "samples": 468,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119686088316,
+            "coverage": 0.9973840693,
+            "max_sample_gap_ns": 2688336267,
+            "attempts": 2288,
+            "failures": 1166,
+            "successes": 1122,
+            "sampled_success_hz": 9.374523102782428,
+            "success_hz": 9.35
+          },
+          "node-5": {
+            "samples": 468,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119685470063,
+            "coverage": 0.9973789171916667,
+            "max_sample_gap_ns": 2931266150,
+            "attempts": 2289,
+            "failures": 1166,
+            "successes": 1123,
+            "sampled_success_hz": 9.382926761359384,
+            "success_hz": 9.358333333333333
+          },
+          "node-6": {
+            "samples": 468,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119684015437,
+            "coverage": 0.9973667953083334,
+            "max_sample_gap_ns": 2931447629,
+            "attempts": 2288,
+            "failures": 1168,
+            "successes": 1120,
+            "sampled_success_hz": 9.357974796471902,
+            "success_hz": 9.333333333333334
+          },
+          "node-7": {
+            "samples": 468,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119682436507,
+            "coverage": 0.9973536375583333,
+            "max_sample_gap_ns": 2931402608,
+            "attempts": 2295,
+            "failures": 1165,
+            "successes": 1130,
+            "sampled_success_hz": 9.441652701763875,
+            "success_hz": 9.416666666666666
+          }
+        },
+        "gate": {
+          "min_success_hz": 18,
+          "min_coverage": 0.8,
+          "failures": [
+            "node-0: 9.033 successful Tick Hz below 18",
+            "node-1: 9.342 successful Tick Hz below 18",
+            "node-2: 9.342 successful Tick Hz below 18",
+            "node-3: 9.350 successful Tick Hz below 18",
+            "node-5: 9.358 successful Tick Hz below 18",
+            "node-6: 9.333 successful Tick Hz below 18",
+            "node-7: 9.417 successful Tick Hz below 18"
+          ]
+        }
+      },
+      "strict_offer_issues": null,
+      "pass": false,
+      "independent_recount": {
+        "rounds": 11,
+        "overrun_slots": 13,
+        "errors": 12118,
+        "observations": 11000,
+        "fresh_write_ns": 7963354469,
+        "operator_status": "failed",
+        "expired_workers": [
+          "node-2",
+          "node-3",
+          "node-1",
+          "node-0",
+          "node-5",
+          "node-7",
+          "node-6",
+          "standby"
+        ],
+        "slow_fsync": [
+          [
+            "etcd-capacity-0.log",
+            "2026-12-02T03:19:19.521297Z",
+            "2.886826297s"
+          ]
+        ]
+      },
+      "raw_sha256": {
+        "build.json": "b378669a99ccce833f12d3764a8684afa202ffd0598389a0b49d8f8f8666819b",
+        "command.json": "3839a20c06d6c9a5047d271dd750c3bd3636e06950dc56ecff5bafa958c26348",
+        "fixture.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "fixture.log": "8fe17ed3e11e7d3761f3449c0f46a357de98c3a0ecce358f6cc3e872aa95ac86",
+        "operator.json": "011d7d011d1c1f2fb6273ef202202d43649b471bc2cd15825e5e425eb84df4bd",
+        "storage-layout.json": "e9738055fc541fa5dec261e8f133169452c6943046026f54787144ca707641eb",
+        "bot-report.json": "c51fbf809ecd2d782b9aef9756e2388c905db35c2ef6f25afa8e54b4c9166992",
+        "worker-ticks.jsonl": "d9ae682e7fabbbbdd6340a86b9d9e349791c468f9846e6038768cfa2edf8ba14",
+        "leader-fault.json": "48d3fc4215e12cd9593de9e1b81d46c02472bbe9a2dc0b845232cbb8cc22868e",
+        "recovery/recovery.json": "729015ee2c8e98b014a9646a1f009bb745064cd10b63ebddd891aae060de864c",
+        "recovery/client-probes.jsonl": "3aa9afdaa4ccaf021524717e23ac1217fc32d387cf7996e7322c05c90ab5b8a1",
+        "standby.log": "00baeae8c03b03902832951c65aed97fae2a0297209f1d7947a135875f9988e7",
+        "node-2.log": "2d2084364dada85639fc8e1f250384ffc32a125630e0131068e3d12fbe9ccd40",
+        "node-3.log": "fc1aac6c23ebadbb7d676a4e785f5b804dc3e7022b4ef6f622fb0d896b5c24d7",
+        "node-1.log": "ce614b7be63509fd3ab877eb60856c7a75bf2755fe457f29db8e5d7fe73f91ab",
+        "node-0.log": "9a6dac03744ea044e38802f6a71467a1981d1219591a888be24ecee7e4990dc0",
+        "node-4.log": "96e5489c296eba6b0c2ac783be979615fbecbe925be573d455c46d58c6be5ece",
+        "node-5.log": "b463784f43303e8978b856b61e7f390f2a2a386a5a6e884f6b48bfde1ba95294",
+        "node-7.log": "fdc2edcd111b1d9f64a725433f95fcfe674996e7253f67fb9734383287b2e578",
+        "node-6.log": "49a27d44e2ef357bad4658f07bc1b1b6d9b329655e346438344b6e7bf210bce0",
+        "etcd-capacity-2.log": "6934b4789067b29113c79d3e598c624b4ec4e6de5886e834cbbe298c38d35bc4",
+        "etcd-capacity-1.log": "6233e6947a97e51abcadea8880a8a51ab9c33a7cf9cd010a63fa75d4d01b966d",
+        "etcd-capacity-0.log": "5149b9b1286805f372b844ddd86903b2453a37213e5568c8408b07a407b1cd24"
+      }
+    },
+    "nocow": {
+      "commit": "9a7b7728f0ddd77c123538a7aaef8f0feece2463",
+      "sha256": {
+        "worldd": "f232e9c9714b7b543f5bf625c5f051701a8cfe3248dd54c397ed1e6d8e040375",
+        "bot": "029b54f3fde9199dd8623c717daa096642915fa59a1799cec04e80c45811379a",
+        "gatewayd": "697e4853110cfdf3e3610f47c04a6c755c9810134d4a94af412df9dfff2d9b01",
+        "worldctl": "77a61a7182add5e221c252f5ced7d31220bcaf58ed03be2cbce69eb4282b837f",
+        "loadedrecovery": "d4699813f64c1ec2b1ad24b0a6e507c6ba67d478adb8c1c1a3c742518f2b5c5f",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+      },
+      "fixture_sha256": {
+        "loaded_recovery_experiment.py": "06865e32ef3ac2b709b0821bd175cad4ae61e6420e0daf531fac20393e10ff63",
+        "wal_media_experiment.py": "71d4c32904ed2efe487f860541268933948e0c122d40ae07352dab85574dbd05",
+        "loaded_recovery_modes.py": "6f0c68ed8a833ef0344df5287a1487f4fc6e7ba3a7fec70cbfca2aa1d7e88242",
+        "loaded_recovery_fixture.py": "56a7ad5ba8461ffc442d1fd29fcbccb0b8ed1b0813a264d5c843d45b4bd739b1",
+        "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+        "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+        "verify_loaded_recovery.py": "d6c250636e2e05a574023c2385bf0267f1c7ff7af2f1e8ef89a705eee85ad160",
+        "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+        "loaded_recovery_cadence.py": "05fc6534b055e913d3bc9095e21ffef3edb5a2a952d8daf5d8ccc0087bcbb674",
+        "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+        "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+        "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6"
+      },
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      },
+      "mount_initializer_sha256": "f6f57de3a1d3d7c99eb08b1fb613660c892de04846b6ecf22586abd17817a751",
+      "offer": {
+        "entities_spawned": 25000,
+        "world_nodes": 8,
+        "movers": 1000,
+        "observers": 1000,
+        "distribution": "cross-all",
+        "parallelism": 64,
+        "duration_requested_ns": 120000000000,
+        "round_interval_ns": 5000000000,
+        "tick_interval_ns": 50000000,
+        "seed": 42
+      },
+      "placement": "sticky",
+      "storage": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 95563022336,
+        "backend_bytes": 95563022336,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+        "btrfs_nocow": {
+          "wal": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          },
+          "backend": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          }
+        }
+      },
+      "schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 1,
+        "overran_slot": 1
+      },
+      "rounds_completed": 23,
+      "operation_counts": {
+        "input": {
+          "attempts": 24000,
+          "errors": 94
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 1
+        },
+        "observe": {
+          "attempts": 23000,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0
+        }
+      },
+      "errors": 95,
+      "fixture_exit_code": 0,
+      "source_real_entities": 3104,
+      "recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 5759616183,
+        "fresh_input_from_permit_ns": 5759616183,
+        "fresh_view_from_permit_ns": 141580424,
+        "observed_view_gap_ns": 137531093
+      },
+      "input_latency_ns": {
+        "p50": 43302000,
+        "p95": 68736779,
+        "p99": 1075260617,
+        "p99_9": 4462033103,
+        "max": 4557225418
+      },
+      "observe_latency_ns": {
+        "p50": 65909,
+        "p95": 7357040,
+        "p99": 26240698,
+        "p99_9": 35504635,
+        "max": 43182430
+      },
+      "cadence": {
+        "workload_ns": 120000000000,
+        "workers": {
+          "node-0": {
+            "samples": 477,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119564957187,
+            "coverage": 0.996374643225,
+            "max_sample_gap_ns": 312437544,
+            "attempts": 2330,
+            "failures": 0,
+            "successes": 2330,
+            "sampled_success_hz": 19.487315136623785,
+            "success_hz": 19.416666666666668
+          },
+          "node-1": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119816741773,
+            "coverage": 0.9984728481083334,
+            "max_sample_gap_ns": 318774101,
+            "attempts": 2305,
+            "failures": 1,
+            "successes": 2304,
+            "sampled_success_hz": 19.22936616291124,
+            "success_hz": 19.2
+          },
+          "node-2": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119817160672,
+            "coverage": 0.9984763389333333,
+            "max_sample_gap_ns": 322166788,
+            "attempts": 2336,
+            "failures": 0,
+            "successes": 2336,
+            "sampled_success_hz": 19.496372530432517,
+            "success_hz": 19.466666666666665
+          },
+          "node-3": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119817272954,
+            "coverage": 0.9984772746166667,
+            "max_sample_gap_ns": 328532866,
+            "attempts": 2337,
+            "failures": 0,
+            "successes": 2337,
+            "sampled_success_hz": 19.504700302244537,
+            "success_hz": 19.475
+          },
+          "node-5": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119817246642,
+            "coverage": 0.99847705535,
+            "max_sample_gap_ns": 529086987,
+            "attempts": 2337,
+            "failures": 0,
+            "successes": 2337,
+            "sampled_success_hz": 19.504704585498317,
+            "success_hz": 19.475
+          },
+          "node-6": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119817238884,
+            "coverage": 0.9984769907,
+            "max_sample_gap_ns": 532484872,
+            "attempts": 2338,
+            "failures": 0,
+            "successes": 2338,
+            "sampled_success_hz": 19.513051892837506,
+            "success_hz": 19.483333333333334
+          },
+          "node-7": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119817285538,
+            "coverage": 0.9984773794833334,
+            "max_sample_gap_ns": 535566251,
+            "attempts": 2346,
+            "failures": 0,
+            "successes": 2346,
+            "sampled_success_hz": 19.579812624414423,
+            "success_hz": 19.55
+          }
+        },
+        "gate": {
+          "min_success_hz": 18,
+          "min_coverage": 0.8,
+          "failures": []
+        }
+      },
+      "strict_offer_issues": [
+        "interrupted_rounds",
+        "overran_slots",
+        "workload_errors",
+        "bot_exit_code",
+        "incomplete_observation_offer"
+      ],
+      "pass": false,
+      "independent_recount": {
+        "source": "9a7b7728f0ddd77c123538a7aaef8f0feece2463",
+        "rounds": {
+          "requested": 24,
+          "completed": 23,
+          "overruns": 1
+        },
+        "operation_counts": {
+          "input": {
+            "attempts": 24000,
+            "errors": 94
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 23000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "total_errors": 95,
+        "worker_successes": {
+          "node-0": 2330,
+          "node-1": 2304,
+          "node-2": 2336,
+          "node-3": 2337,
+          "node-5": 2337,
+          "node-6": 2338,
+          "node-7": 2346
+        },
+        "window_ns": 120000000000,
+        "source_entities": 3104,
+        "fresh_write_ns": 5759616183,
+        "quorum_ns": 1588924708,
+        "evidence_sha256": {
+          "build.json": "c6edec38b02145ec0ae20f34cb209db1a00f808e9739511a898a41cec3016cd7",
+          "binary-sha256.json": "8a4eef2729e3e167c5ee814d5212e783801e0b648c4c023157b3dcb55ca081b6",
+          "operator.json": "bbbf144e383b69639c3f7b5a3e0fe849fd750b4f7eb27146767e701b591c28e9",
+          "bot-report.json": "ef3de02e15c90d59468c0d726ba7d06e9885fffb98f9a8c04122764f18a04112",
+          "worker-ticks.jsonl": "fd88916646599078b0228f2235bd22b1d6603160223f30a82c5518e653cc1d28",
+          "leader-fault.json": "26deaa93fdc7784c0d4da89a97bd71bbfae72a6595b48657eb2d1a90b964f69a",
+          "standby.log": "39881d16216734edaeaeba4566e5d881dc24a80bc1c1f58b0d7765a6ebea9e0d",
+          "recovery/recovery.json": "3795487100522bd8b2f08d534d946c0500d9a4de9818e8708735b407138698e4",
+          "recovery/client-probes.jsonl": "b7f126d8a287e68cfa68c17c6a295b50948a7b7c76e7ad95f6d830ff7273ce6f"
+        }
+      },
+      "successor_real_entities": 3104,
+      "raw_sha256": {
+        "binary-sha256.json": "8a4eef2729e3e167c5ee814d5212e783801e0b648c4c023157b3dcb55ca081b6",
+        "bot-report.json": "ef3de02e15c90d59468c0d726ba7d06e9885fffb98f9a8c04122764f18a04112",
+        "bot-schedule.json": "5fbd252a21dcbf55bc85f3259eaa386fce3551e8352f1ff800d3ff5441acb17d",
+        "build.json": "c6edec38b02145ec0ae20f34cb209db1a00f808e9739511a898a41cec3016cd7",
+        "command.json": "3d03e80fa671b8885a56ef36f403f5221d009e3ff85c0ef9da974ae5e0bfd827",
+        "etcd-capacity-0.log": "f88bf1ae30cd0efb1beb63ee135c57d151e85766738cf3405c7638fc178272eb",
+        "etcd-capacity-1.log": "7507dd20841fdc2a4640b59d4bbb2260b38a413daae9a97621127eb2a8fa3da4",
+        "etcd-capacity-2.log": "44213d70a892ded4c7b1814c092efb91d665a0179e1e03c6ef4b5c5e21797b4b",
+        "etcd-layout.json": "daa7240abe3aa65941480858cf442e7082adb1cfbfb2e30fdd7078dfcdfb7d3e",
+        "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "leader-fault.json": "26deaa93fdc7784c0d4da89a97bd71bbfae72a6595b48657eb2d1a90b964f69a",
+        "operator.json": "bbbf144e383b69639c3f7b5a3e0fe849fd750b4f7eb27146767e701b591c28e9",
+        "recovery/armed.json": "d7b719a7d3a2d79c7604131749d3b677f6c2a8cdf929d676a60828e3c0491e27",
+        "recovery/client-probes.jsonl": "b7f126d8a287e68cfa68c17c6a295b50948a7b7c76e7ad95f6d830ff7273ce6f",
+        "recovery/fault-applied": "ce57150f07072b81dc4ec925a12c8fde78f9950e0bee4e6e00157f9c666e8c72",
+        "recovery/fault-permit.json": "bf6cfcea69eecc5dac9da4038b398fccfb16adfe37122015f4146ed7a2ad0e89",
+        "recovery/fault-request": "ce57150f07072b81dc4ec925a12c8fde78f9950e0bee4e6e00157f9c666e8c72",
+        "recovery/recovery.json": "3795487100522bd8b2f08d534d946c0500d9a4de9818e8708735b407138698e4",
+        "resource-observation.json": "d057b48d366520177e585770b387aa493764e4063fc360bac1d1485eae94c645",
+        "resource-samples.jsonl": "981f1361078cdfa43e06bc1041cb50b15883fdca06144df8336a003f34b880c7",
+        "source-at-permit.prom": "3ed6a43dd52b44efb15c08c101363c30c58d89d6117a96829e8e9ffb6eb647cd",
+        "storage-layout.json": "97954cc9dc798d8b5de800a09e02be711c5ce8771984949c001243c1c4c29707",
+        "successor-after-recovery.prom": "f444453bd95ef2cf37e58d2c9664e5c75230187dfb507f6076249e2d14903cc9",
+        "worker-ticks.jsonl": "fd88916646599078b0228f2235bd22b1d6603160223f30a82c5518e653cc1d28",
+        "standby.log": "39881d16216734edaeaeba4566e5d881dc24a80bc1c1f58b0d7765a6ebea9e0d"
+      },
+      "promotion_duration_ns": 2687260997
+    },
+    "native-retry": {
+      "commit": "8b82df1a710cdf403335444bd1abc79fbc727d14",
+      "sha256": {
+        "worldd": "84930c646abd73c3883b5e3bad2c49fd55f4a14fedd994b529bfce0262322b81",
+        "bot": "7b57ea58dc5e64c8c2498a0739f0432dc4d65c17dabd6759ea2e379acdc29c1a",
+        "gatewayd": "559a494b8e0d94caf2fa3a3f3422536fcfe28db51a7e43991a7e86f01e1e6620",
+        "worldctl": "845123b3e8552c3d5c2f2ac9f969ae853edadbe9666456fed3b3647103c55da4",
+        "loadedrecovery": "8183c369d4b4a1efef3f72d1adf9bc56606155677d905eb77294fa028a891524",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+      },
+      "fixture_sha256": {
+        "loaded_recovery_experiment.py": "90275356ac772aa9af722b728c96673590cb7496f84312cd4c7c474bf89b4f8d",
+        "wal_media_experiment.py": "a7dd272f6ffb1787cef4c0effeb8cd3f2e347df0245ef03844ea12a7a506026c",
+        "loaded_recovery_modes.py": "6f0c68ed8a833ef0344df5287a1487f4fc6e7ba3a7fec70cbfca2aa1d7e88242",
+        "loaded_recovery_fixture.py": "2ee46ff4567c4097e55fb7e27fa15ebfa7c92d5b4eb154aa4e7eb379ef3c6b6d",
+        "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+        "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+        "verify_loaded_recovery.py": "95a8e1a9452cb7d02a4e763c7b72b7781c231b1b62699ae01da6c31724dcfbe0",
+        "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+        "loaded_recovery_cadence.py": "05fc6534b055e913d3bc9095e21ffef3edb5a2a952d8daf5d8ccc0087bcbb674",
+        "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+        "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+        "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6"
+      },
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      },
+      "mount_initializer_sha256": "f6f57de3a1d3d7c99eb08b1fb613660c892de04846b6ecf22586abd17817a751",
+      "offer": {
+        "entities_spawned": 25000,
+        "world_nodes": 8,
+        "movers": 1000,
+        "observers": 1000,
+        "distribution": "cross-all",
+        "parallelism": 64,
+        "duration_requested_ns": 120000000000,
+        "round_interval_ns": 5000000000,
+        "tick_interval_ns": 50000000,
+        "seed": 42
+      },
+      "placement": "sticky",
+      "storage": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 95965675520,
+        "backend_bytes": 95965675520,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+        "btrfs_nocow": {
+          "wal": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          },
+          "backend": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          }
+        }
+      },
+      "schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 1,
+        "overran_slot": 1
+      },
+      "rounds_completed": 23,
+      "operation_counts": {
+        "input": {
+          "attempts": 24000,
+          "errors": 113
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 1
+        },
+        "observe": {
+          "attempts": 23000,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0
+        }
+      },
+      "errors": 114,
+      "fixture_exit_code": 0,
+      "source_real_entities": 3104,
+      "recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 6894863635,
+        "fresh_input_from_permit_ns": 6894863635,
+        "fresh_view_from_permit_ns": 104766322,
+        "observed_view_gap_ns": 102905843
+      },
+      "input_latency_ns": {
+        "p50": 44142920,
+        "p95": 90819854,
+        "p99": 1942069828,
+        "p99_9": 4557618167,
+        "max": 4642673502
+      },
+      "observe_latency_ns": {
+        "p50": 75374,
+        "p95": 10997418,
+        "p99": 31065692,
+        "p99_9": 49844439,
+        "max": 138149197
+      },
+      "cadence": {
+        "workload_ns": 120000000000,
+        "workers": {
+          "node-0": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119787965206,
+            "coverage": 0.9982330433833333,
+            "max_sample_gap_ns": 259660248,
+            "attempts": 2356,
+            "failures": 2,
+            "successes": 2354,
+            "sampled_success_hz": 19.651389819935698,
+            "success_hz": 19.616666666666667
+          },
+          "node-1": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119770064054,
+            "coverage": 0.9980838671166666,
+            "max_sample_gap_ns": 261216126,
+            "attempts": 2354,
+            "failures": 1,
+            "successes": 2353,
+            "sampled_success_hz": 19.64597763710903,
+            "success_hz": 19.608333333333334
+          },
+          "node-2": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119751956445,
+            "coverage": 0.997932970375,
+            "max_sample_gap_ns": 267752471,
+            "attempts": 2353,
+            "failures": 1,
+            "successes": 2352,
+            "sampled_success_hz": 19.64059769729301,
+            "success_hz": 19.6
+          },
+          "node-3": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119749909863,
+            "coverage": 0.997915915525,
+            "max_sample_gap_ns": 270252380,
+            "attempts": 2314,
+            "failures": 2,
+            "successes": 2312,
+            "sampled_success_hz": 19.306903885314366,
+            "success_hz": 19.266666666666666
+          },
+          "node-5": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119747417517,
+            "coverage": 0.997895145975,
+            "max_sample_gap_ns": 293081558,
+            "attempts": 2353,
+            "failures": 1,
+            "successes": 2352,
+            "sampled_success_hz": 19.641342158097874,
+            "success_hz": 19.6
+          },
+          "node-6": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119745468184,
+            "coverage": 0.9978789015333334,
+            "max_sample_gap_ns": 294606625,
+            "attempts": 2356,
+            "failures": 2,
+            "successes": 2354,
+            "sampled_success_hz": 19.658363992388097,
+            "success_hz": 19.616666666666667
+          },
+          "node-7": {
+            "samples": 478,
+            "scrape_errors": 0,
+            "status": "measured",
+            "covered_ns": 119741807059,
+            "coverage": 0.9978483921583333,
+            "max_sample_gap_ns": 294956350,
+            "attempts": 2375,
+            "failures": 0,
+            "successes": 2375,
+            "sampled_success_hz": 19.83434239329438,
+            "success_hz": 19.791666666666668
+          }
+        },
+        "gate": {
+          "min_success_hz": 18,
+          "min_coverage": 0.8,
+          "failures": []
+        }
+      },
+      "strict_offer_issues": [
+        "interrupted_rounds",
+        "overran_slots",
+        "workload_errors",
+        "bot_exit_code",
+        "incomplete_observation_offer"
+      ],
+      "pass": false,
+      "independent_recount": {
+        "source": "8b82df1a710cdf403335444bd1abc79fbc727d14",
+        "rounds": {
+          "requested": 24,
+          "completed": 23,
+          "overruns": 1
+        },
+        "operation_counts": {
+          "input": {
+            "attempts": 24000,
+            "errors": 113
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 23000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "total_errors": 114,
+        "worker_successes": {
+          "node-0": 2354,
+          "node-1": 2353,
+          "node-2": 2352,
+          "node-3": 2312,
+          "node-5": 2352,
+          "node-6": 2354,
+          "node-7": 2375
+        },
+        "window_ns": 120000000000,
+        "source_entities": 3104,
+        "fresh_write_ns": 6894863635,
+        "quorum_ns": 1089202669,
+        "evidence_sha256": {
+          "build.json": "1f07044389232697654430c4a86c89312e3d380b672344b667d5090643fa6e91",
+          "binary-sha256.json": "3b45604f41489fab86bbf9cd1fe2010557ffdd7595be7085c3623a2da10bb0c3",
+          "operator.json": "2369a2235a6ca180287f7af70bad3036210a3fe877975e22c07effdefa8322e0",
+          "bot-report.json": "06a6bf0f007ebe8413e290ef97fa7d6a7f2e01030f9d44475da75700fdf3f88e",
+          "worker-ticks.jsonl": "f964c561f342f6d8b9681b2d2975d0151a0db28cbbf84ad045164efcf60d9c78",
+          "leader-fault.json": "eac226c027cb3d93013648c571425d8a7ab671822ee64bfd656cf6eefa12f901",
+          "standby.log": "e7017a0b3ad04f90916b92fe5280ee0d2048ade1ec958403cedfe4e6b41d68e0",
+          "recovery/recovery.json": "f559c02438fa9963fcd2c068a747c165592ff9d4fb16c7da16c5796e8b74e110",
+          "recovery/client-probes.jsonl": "caccfcc7f333b0107c9fa95bb5090535cf57ed82839e541d602b236cb680c642"
+        }
+      },
+      "successor_real_entities": 3104,
+      "raw_sha256": {
+        "binary-sha256.json": "3b45604f41489fab86bbf9cd1fe2010557ffdd7595be7085c3623a2da10bb0c3",
+        "bot-report.json": "06a6bf0f007ebe8413e290ef97fa7d6a7f2e01030f9d44475da75700fdf3f88e",
+        "bot-schedule.json": "9bf38b95c09d5f51c0cc8e56c70c3aaabcf7f06d68d06b24be114c48f873e299",
+        "build.json": "1f07044389232697654430c4a86c89312e3d380b672344b667d5090643fa6e91",
+        "command.json": "7eb6069f7d8318626e14ff1cd23b25b8bd8b51c953c7be885604abf51f37939c",
+        "etcd-capacity-0.log": "9b27a1ea55bcfae7aaf65b301ac7997d8d9ddd68913919a28b688318825a3dd9",
+        "etcd-capacity-1.log": "d2c557aef14b520db79245604fd50b0f2d1e1870f72dc348d643348030b17e13",
+        "etcd-capacity-2.log": "99b43b9cfcfce02d8efd328b1f7770f6a8203cb084ca06f4bbdddc052cda13ba",
+        "etcd-layout.json": "36d4c3fc9b25d2557b1ad258a6a8ab37a9e9cec756b58c48f9be5da4fdf6a4f2",
+        "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "leader-fault.json": "eac226c027cb3d93013648c571425d8a7ab671822ee64bfd656cf6eefa12f901",
+        "operator.json": "2369a2235a6ca180287f7af70bad3036210a3fe877975e22c07effdefa8322e0",
+        "recovery/armed.json": "27f6a90986aec95054abdd0409b147505fba5af28342c5d255b27e62b7fabb02",
+        "recovery/client-probes.jsonl": "caccfcc7f333b0107c9fa95bb5090535cf57ed82839e541d602b236cb680c642",
+        "recovery/fault-applied": "7f59bad9ab32a1572a1d1581b5011708e64d5eeac535c3287f2968aff68433e1",
+        "recovery/fault-permit.json": "4e6e3d12ba1997b92aeef21815d2542e9f843b03af62ed42609f6a6ed1522e6b",
+        "recovery/fault-request": "7f59bad9ab32a1572a1d1581b5011708e64d5eeac535c3287f2968aff68433e1",
+        "recovery/recovery.json": "f559c02438fa9963fcd2c068a747c165592ff9d4fb16c7da16c5796e8b74e110",
+        "resource-observation.json": "855be1588f6923b9c55f58c84a24ff2e6c208ce1c7de44d0a9a9963d5a84bb54",
+        "resource-samples.jsonl": "8d0080e7f4cbca83c0f26ac847758cbeb8545ee2168e17ad70174d7faf0dab8b",
+        "source-at-permit.prom": "0063656ae3178a691d7e5dcff37d82c34f51eb009fbc4d628ceaca95226491d8",
+        "storage-layout.json": "243fef56384aa05876559ac9c19b2d83fc336a797f5cb532fde4eb9550a6f472",
+        "successor-after-recovery.prom": "7e519f9d11365af5a59cc288ec4bd76961595f5633e28a98da898bf632b7cf6a",
+        "worker-ticks.jsonl": "f964c561f342f6d8b9681b2d2975d0151a0db28cbbf84ad045164efcf60d9c78",
+        "standby.log": "e7017a0b3ad04f90916b92fe5280ee0d2048ade1ec958403cedfe4e6b41d68e0"
+      },
+      "native_kv": {
+        "source": {
+          "exact_read": 14492,
+          "write": 4019
+        },
+        "successor": {
+          "exact_read": 260,
+          "write": 1129
+        }
+      },
+      "promotion_duration_ns": 3986194550
+    }
+  },
+  "status": "strict_gate_failed",
+  "research_branch": "research/phase9-loaded-recovery-25k",
+  "fixed_fault_plan_seconds": {
+    "leader": 20,
+    "owner": 40,
+    "timer": 90
+  }
+}

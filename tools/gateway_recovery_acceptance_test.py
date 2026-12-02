@@ -1,4 +1,5 @@
 import copy
+import errno
 import io
 import json
 from pathlib import Path
@@ -238,6 +239,20 @@ class RecoveryTests(unittest.TestCase):
                 invalid = mock.Mock(side_effect=wrap(tls_invalid))
                 with self.assertRaises((ssl.SSLCertVerificationError, URLError)):
                     timed_probe(invalid, "source_health", capture)
+
+    def test_route_unreachable_reports_transport_loss_and_other_socket_errors_fail(self):
+        for wrap in (lambda error: error, URLError):
+            for errnum in (errno.EHOSTUNREACH, errno.EHOSTDOWN, errno.ENETUNREACH, errno.ENETDOWN):
+                with self.subTest(wrap=wrap, errnum=errnum):
+                    capture = io.StringIO()
+                    denied = mock.Mock(side_effect=wrap(OSError(errnum, "no route to target")))
+                    self.assertEqual(timed_probe(denied, "source_health", capture)[0], "transport_unavailable")
+                    self.assertEqual(json.loads(capture.getvalue())["outcome"], "transport_unavailable")
+            for unexpected in (errno.EINVAL, errno.EACCES):
+                with self.subTest(wrap=wrap, unexpected=unexpected):
+                    invalid = mock.Mock(side_effect=wrap(OSError(unexpected, "local probe error")))
+                    with self.assertRaises(OSError):
+                        timed_probe(invalid, "source_health", io.StringIO())
 
     def test_local_fixture_moves_the_held_actor_then_registers_the_exact_deadline(self):
         west = {"cell": "west", "bounds": {"Min": {"X": -10, "Y": 0}, "Max": {"X": 0, "Y": 10}}}

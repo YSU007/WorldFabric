@@ -5,6 +5,7 @@ import argparse
 import base64
 from dataclasses import dataclass
 from datetime import UTC, datetime
+import errno
 import hashlib
 import json
 import math
@@ -27,6 +28,7 @@ from remote_acceptance import (
 
 ZERO = {"X": 0, "Y": 0}
 TEMPORARY_STATUS = {502, 503, 504}
+UNREACHABLE_ROUTE = {errno.EHOSTUNREACH, errno.EHOSTDOWN, errno.ENETUNREACH, errno.ENETDOWN}
 SESSION_BUSY = "session_busy"
 GATEWAY_ERROR_CODES = ("conflict", "join_claim_required", "resync_required", SESSION_BUSY, "session_exhausted", "unavailable")
 SNAPSHOT_STATE = ("entity", "deleted", "version", "view_version", "position", "velocity")
@@ -209,11 +211,11 @@ def timed_probe(call, phase, samples, *, after_permit=False):
                 rejection = err
         elif err.status not in TEMPORARY_STATUS:
             rejection = err
-    except URLError as err:
-        if not isinstance(err.reason, (TimeoutError, ConnectionError, socket.gaierror, ssl.SSLEOFError)):
+    except OSError as err:
+        reason = err.reason if isinstance(err, URLError) else err
+        if not (isinstance(reason, (TimeoutError, ConnectionError, socket.gaierror, ssl.SSLEOFError))
+                or isinstance(reason, OSError) and reason.errno in UNREACHABLE_ROUTE):
             raise
-        outcome = "transport_unavailable"
-    except (TimeoutError, ConnectionError, ssl.SSLEOFError):
         outcome = "transport_unavailable"
     end = time.monotonic_ns()
     sample = {"phase": phase, "start_ns": start, "end_ns": end, "outcome": outcome}

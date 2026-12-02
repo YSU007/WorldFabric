@@ -19,9 +19,11 @@ from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majori
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, fixture_platform, mount
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, SEED, SOAK_COMPACTION_LIMIT_FLAG,
+    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, SEED, SETUP_BUDGET_FLAG,
+    SOAK_COMPACTION_LIMIT_FLAG,
     STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
-    WORKER_FAULT_TIME_PAIRS, soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing,
+    WORKER_FAULT_TIME_PAIRS, recovery_process_timeout, setup_budget, setup_wait_elapsed, soak_compaction_tuning,
+    validate_precise_fault_mode, validate_precise_fault_timing,
 )
 from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
@@ -179,6 +181,34 @@ def verify_bot(bot, build, operator, offered, *, mmo_round_recovery=False):
 def clock_offset(pair):
     require(positive(pair['monotonic_ns']) and positive(pair['unix_ns']), 'missing paired kernel clock observation')
     return pair['unix_ns'] - pair['monotonic_ns']
+
+
+def verify_setup_offer(build, operator, override):
+    budget_fields = ('setup_budget_seconds', 'process_timeout_seconds')
+    setup_budget(operator['mode'], override)
+    if override is None:
+        require(all(key not in build for key in budget_fields) and
+                'setup_budget_seconds' not in operator and 'setup_wait' not in operator,
+                'setup budget evidence does not match the default fixture')
+        return
+    offered = (override, recovery_process_timeout(operator['mode'], override))
+    require(all(type(build.get(key)) is int and build[key] == value
+                for key, value in zip(budget_fields, offered, strict=True)) and
+            type(operator.get('setup_budget_seconds')) is int and operator['setup_budget_seconds'] == override,
+            'setup budget manifest or operator differs from the selected fixture')
+
+
+def verify_setup_wait(operator, bot_window, override):
+    evidence = operator['setup_wait']
+    started, observed = evidence['started'], evidence['marker_observed']
+    elapsed = setup_wait_elapsed(evidence, bot_window[0], override)
+    offsets = [clock_offset(pair) for pair in (operator['clock_before'], started, observed, operator['clock_after'])]
+    require(max(offsets) - min(offsets) <= CLOCK_TOLERANCE_NS and
+            operator['clock_before']['monotonic_ns'] <= started['monotonic_ns'] <= observed['monotonic_ns'] <=
+            operator['bot_exited_monotonic_ns'] <= operator['clock_after']['monotonic_ns'] and
+            observed['unix_ns'] < bot_window[1], 'setup wait did not share the Bot workload clock')
+    return {'budget_seconds': override, 'observed_wait_ns': elapsed,
+            'process_timeout_seconds': recovery_process_timeout(operator['mode'], override), **evidence}
 
 
 def verify_clock(operator, timeline, client, bot_window):
@@ -626,7 +656,8 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
                              mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False,
-                             compaction_batch_limit=None, precise_worker_fault=False):
+                             compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None):
+    setup_budget(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
@@ -651,6 +682,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
     expected.extend(etcd_compaction.capacity_args(compaction))
     if precise_worker_fault:
         expected.append(PRECISE_WORKER_FAULT_FLAG)
+    if setup_budget_seconds is not None:
+        expected.extend((SETUP_BUDGET_FLAG, str(setup_budget_seconds)))
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
@@ -660,6 +693,7 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
             sum(arg.split('=', 1)[0] == '--standby-leader-writes' for arg in command) == int(standby_leader_writes) and
             sum(arg.split('=', 1)[0] == SOAK_COMPACTION_LIMIT_FLAG for arg in command) == int(bool(compaction)) and
             sum(arg.split('=', 1)[0] == PRECISE_WORKER_FAULT_FLAG for arg in command) == int(precise_worker_fault) and
+            sum(arg.split('=', 1)[0] == SETUP_BUDGET_FLAG for arg in command) == int(setup_budget_seconds is not None) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -870,9 +904,10 @@ def verify_nocow_command(command, build, storage):
 
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
-                compaction_batch_limit=None, precise_worker_fault=False):
+                compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
+    verify_setup_offer(build, operator, setup_budget_seconds)
     soak_compaction_tuning(operator['mode'], compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(operator['mode'], precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     require(operator.get('precise_worker_fault', False) is precise_worker_fault and
@@ -919,6 +954,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     verify_fixture_platform(directory, build, raw_bot)
     bot = verify_bot(raw_bot, build, operator, read(directory / 'bot-schedule.json'),
                      mmo_round_recovery=mmo_round_recovery)
+    setup = {}
+    if setup_budget_seconds is not None:
+        setup['setup_wait'] = verify_setup_wait(operator, bot['window_unix_ns'], setup_budget_seconds)
     evidence = directory / 'recovery'
     recovery = read(evidence / 'recovery.json')
     require(recovery['status'] == 'passed' and operator['recovery_exit_code'] == 0 and
@@ -965,7 +1003,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                  guarded_motion_v2=guarded_motion_v2, leader_first=leader_first,
                                  mmo_round_recovery=mmo_round_recovery, etcd_native_kv=etcd_native_kv,
                                  standby_leader_writes=standby_leader_writes,
-                                 compaction_batch_limit=compaction_batch_limit, precise_worker_fault=precise_worker_fault)
+                                 compaction_batch_limit=compaction_batch_limit, precise_worker_fault=precise_worker_fault,
+                                 setup_budget_seconds=setup_budget_seconds)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -1006,7 +1045,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
                                           guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow,
                                           standby_leader_writes=standby_leader_writes),
-            **placement, **gateway_proof}
+            **placement, **gateway_proof, **setup}
 
 
 def verify_complete_offer(result):
@@ -1045,6 +1084,7 @@ def main():
                         help='require this native batch limit in every voter launch in a 600s soak')
     parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action='store_true',
                         help='require recorded pre-fault preparation and SIGKILL at the original slot boundary')
+    parser.add_argument(SETUP_BUDGET_FLAG, type=int, help='require this separate setup budget for the 600s soak')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -1063,6 +1103,7 @@ def main():
         for mode in modes:
             soak_compaction_tuning(mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
             validate_precise_fault_mode(mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
+            setup_budget(mode, args.setup_budget_seconds)
     except ValueError as err:
         parser.error(str(err))
     if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
@@ -1081,7 +1122,7 @@ def main():
                                  mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
                                  etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
                                  compaction_batch_limit=args.etcd_compaction_batch_limit,
-                                 precise_worker_fault=args.precise_worker_fault)
+                                 precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

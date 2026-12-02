@@ -21,9 +21,9 @@ from gateway_recovery_acceptance import preflight
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, collect_gateway_majority
 from loaded_quorum_fault import stop_leader
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, SEED, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE,
-    STICKY_MODES, TICK_HZ, WORKER_FAULT_PREPARE_NS, soak_compaction_tuning, validate_precise_fault_mode,
-    validate_precise_fault_timing,
+    LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, SEED, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG,
+    STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ, WORKER_FAULT_PREPARE_NS, setup_budget, setup_wait_elapsed,
+    soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing,
 )
 from remote_acceptance import save_json
 from worker_cadence import collect_worker_ticks
@@ -335,6 +335,19 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
                 save_json(output / GATEWAY_MAJORITY_FILE, receipts)
 
 
+def wait_for_load_start(marker, bot, operator):
+    override = operator.get("setup_budget_seconds")
+    seconds = setup_budget(operator["mode"], override)
+    evidence = None
+    if override is not None:
+        evidence = operator["setup_wait"] = {"started": clock_pair()}
+    beginning = wait_file(marker, bot, lambda text: int(text.strip()), seconds)
+    if evidence is not None:
+        evidence["marker_observed"] = clock_pair()
+        setup_wait_elapsed(evidence, beginning, seconds)
+    return beginning
+
+
 def measure(output, operator, workers, config, recovery, marker, targets, bot_args, *, leader_first=False):
     settings = json.loads(config.read_text())
     operator["clock_before"] = clock_pair()
@@ -344,7 +357,7 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
     ), collect_resources(marker, targets, 2000, 0) as capture:
         operator["bot_pid"] = bot.pid
         workload = MODES[operator["mode"]]
-        beginning = wait_file(marker, bot, lambda text: int(text.strip()), workload.setup_timeout_seconds)
+        beginning = wait_for_load_start(marker, bot, operator)
         operator["bot_start_marker_unix_ns"] = beginning
         try:
             inject_fault(output, operator, workers, config, settings, recovery, bot, beginning,
@@ -364,7 +377,8 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
         mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None,
-        precise_worker_fault=False):
+        precise_worker_fault=False, setup_budget_seconds=None):
+    setup_budget(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
@@ -385,6 +399,8 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         operator["standby_leader_writes"] = True
     if precise_worker_fault:
         operator["precise_worker_fault"] = True
+    if setup_budget_seconds is not None:
+        operator["setup_budget_seconds"] = setup_budget_seconds
     workload = MODES[mode]
     active = [f"node-{i}" for i in range(workload.workers)]
     # These strips share edges of equal length. The hotspot workload chooses
@@ -484,10 +500,12 @@ def main():
     parser.add_argument("--standby-leader-writes", action="store_true")
     parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int)
     parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action="store_true")
+    parser.add_argument(SETUP_BUDGET_FLAG, type=int)
     args = parser.parse_args()
     try:
         soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
         validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
+        setup_budget(args.mode, args.setup_budget_seconds)
     except ValueError as err:
         parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
@@ -509,7 +527,7 @@ def main():
             guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
             mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv,
             standby_leader_writes=args.standby_leader_writes, compaction_batch_limit=args.etcd_compaction_batch_limit,
-            precise_worker_fault=args.precise_worker_fault)
+            precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

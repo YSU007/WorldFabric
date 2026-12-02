@@ -15,7 +15,7 @@ from uuid import UUID
 import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
 from loaded_recovery_modes import (
-    MODES, PRECISE_WORKER_FAULT_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
+    MODES, PRECISE_WORKER_FAULT_FLAG, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
     WORKER_FAULT_MAX_LAG_NS, WORKER_FAULT_PREPARE_NS,
 )
 import verify_loaded_recovery as verify
@@ -93,7 +93,10 @@ class LoadedModeTests(unittest.TestCase):
                   patch.object(driver, "run_case", return_value=0) as launch):
                 self.assertEqual(driver.main(), 0)
             self.assertEqual(launch.call_args.kwargs["fixture_goarch"], "amd64")
-            self.assertEqual(json.loads((output / "pilot" / "build.json").read_text())["fixture_goarch"], "amd64")
+            metadata = json.loads((output / "pilot" / "build.json").read_text())
+            self.assertEqual(metadata["fixture_goarch"], "amd64")
+            self.assertNotIn("setup_budget_seconds", metadata)
+            self.assertNotIn("process_timeout_seconds", metadata)
 
     def test_nocow_run_is_bound_to_its_private_volume_pair(self):
         token = "dwe-loaded-recovery-" + "1" * 32
@@ -155,11 +158,62 @@ class LoadedModeTests(unittest.TestCase):
                     fixture.run(mode, root, {}, **options)
                 self.assertEqual(list(root.iterdir()), [])
 
+    def test_25k_soak_setup_budget_changes_only_the_setup_and_outer_deadlines(self):
+        self.assert_driver_and_fixture_offer(STICKY_25K_SOAK_MODE, 25_000, 1065, False,
+                                             600, 420, (240, 360, 480), True, batch_limit=1500, precise=True,
+                                             setup_seconds=420)
+        for mode, seconds in ((STICKY_25K_MODE, 420), (STICKY_25K_SOAK_MODE, 0), (STICKY_25K_SOAK_MODE, 601)):
+            with self.subTest(mode=mode, seconds=seconds), TemporaryDirectory() as temp:
+                root = Path(temp)
+                choices = {"setup_budget_seconds": seconds, **OPTIONS}
+                with self.assertRaisesRegex(ValueError, "--setup-budget-seconds"):
+                    driver.run_case(root / "fixture", root, mode, **choices)
+                with self.assertRaisesRegex(ValueError, "--setup-budget-seconds"):
+                    fixture.run(mode, root, {}, **choices)
+                self.assertEqual(list(root.iterdir()), [])
+
+    def test_setup_marker_hard_budget_evidence_and_legacy_default(self):
+        billion = 1_000_000_000
+        offset = 1_700_000_000 * billion
+        wait_start = 10 * billion
+        marker = offset + wait_start + (420 * billion - 1)
+        with patch.object(fixture, "wait_file", return_value=marker) as wait, patch.object(fixture, "clock_pair") as clock:
+            old = {"mode": STICKY_25K_SOAK_MODE}
+            self.assertEqual(fixture.wait_for_load_start(Path("start"), object(), old), marker)
+            self.assertEqual(wait.call_args.args[-1], 200)
+            self.assertNotIn("setup_wait", old)
+            clock.assert_not_called()
+            verify.verify_setup_offer({}, old, None)
+
+            chosen = {"mode": STICKY_25K_SOAK_MODE, "setup_budget_seconds": 420}
+            start = {"unix_ns": offset + wait_start, "monotonic_ns": wait_start}
+            observed = {"unix_ns": offset + wait_start + 420 * billion, "monotonic_ns": wait_start + 420 * billion}
+            clock.side_effect = [start, observed]
+            self.assertEqual(fixture.wait_for_load_start(Path("start"), object(), chosen), marker)
+            self.assertEqual(wait.call_args.args[-1], 420)
+            manifest = {"setup_budget_seconds": 420, "process_timeout_seconds": 1065}
+            verify.verify_setup_offer(manifest, chosen, 420)
+            with self.assertRaisesRegex(ValueError, "manifest or operator"):
+                verify.verify_setup_offer({**manifest, "process_timeout_seconds": 845}, chosen, 420)
+            with self.assertRaisesRegex(ValueError, "default fixture"):
+                verify.verify_setup_offer(manifest, chosen, None)
+            chosen.update(clock_before={"monotonic_ns": wait_start - 1, "unix_ns": start["unix_ns"] - 1},
+                          bot_exited_monotonic_ns=1031 * billion,
+                          clock_after={"monotonic_ns": 1032 * billion, "unix_ns": offset + 1032 * billion})
+            window = [marker, marker + 600 * billion]
+            self.assertEqual(verify.verify_setup_wait(chosen, window, 420)["observed_wait_ns"], 420 * billion)
+            observed["monotonic_ns"] += 1
+            with self.assertRaisesRegex(ValueError, "within its setup budget"):
+                verify.verify_setup_wait(chosen, window, 420)
+            clock.side_effect = [start, observed]
+            with self.assertRaisesRegex(ValueError, "within its setup budget"):
+                fixture.wait_for_load_start(Path("start"), object(), chosen)
+
     def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred,
-                                        batch_limit=None, precise=False):
+                                        batch_limit=None, precise=False, setup_seconds=None):
         token = "dwe-loaded-recovery-" + "1" * 32
         options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
-                       precise_worker_fault=precise)
+                       precise_worker_fault=precise, setup_budget_seconds=setup_seconds)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
@@ -178,11 +232,13 @@ class LoadedModeTests(unittest.TestCase):
                 suffix.extend((SOAK_COMPACTION_LIMIT_FLAG, str(batch_limit)))
             if precise:
                 suffix.append(PRECISE_WORKER_FAULT_FLAG)
+            if setup_seconds is not None:
+                suffix.extend((SETUP_BUDGET_FLAG, str(setup_seconds)))
             self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
                                             leader_first=True, mmo_round_recovery=True, etcd_native_kv=native,
                                             standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
-                                            precise_worker_fault=precise)
+                                            precise_worker_fault=precise, setup_budget_seconds=setup_seconds)
             choices = {key: value for key, value in options.items() if key != "sticky_motion_pages"}
             if batch_limit is not None:
                 option = command.index(SOAK_COMPACTION_LIMIT_FLAG)
@@ -192,9 +248,15 @@ class LoadedModeTests(unittest.TestCase):
                         verify.verify_placement_command(forged, mode, True, **choices)
             if precise:
                 with self.assertRaisesRegex(ValueError, "recorded command"):
-                    verify.verify_placement_command(command[:-1], mode, True, **choices)
+                    verify.verify_placement_command([part for part in command if part != PRECISE_WORKER_FAULT_FLAG],
+                                                    mode, True, **choices)
                 with self.assertRaisesRegex(ValueError, "recorded command"):
                     verify.verify_placement_command([PRECISE_WORKER_FAULT_FLAG, *command], mode, True, **choices)
+            if setup_seconds is not None:
+                flag = command.index(SETUP_BUDGET_FLAG)
+                wrong = [*command[:flag + 1], "200", *command[flag + 2:]]
+                with self.assertRaisesRegex(ValueError, "recorded command"):
+                    verify.verify_placement_command(wrong, mode, True, **choices)
 
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
@@ -243,6 +305,7 @@ class LoadedModeTests(unittest.TestCase):
             self.assertEqual(overrides, ["standby"] if preferred else [])
             self.assertIs(operator.get("standby_leader_writes", False), preferred)
             self.assertIs(operator.get("precise_worker_fault", False), precise)
+            self.assertEqual(operator.get("setup_budget_seconds"), setup_seconds)
             if preferred:
                 recorded = json.loads((directory / "worker-commands.json").read_text())
                 self.assertEqual(recorded, dict(zip(captured["worlds"], launched[:-1])))

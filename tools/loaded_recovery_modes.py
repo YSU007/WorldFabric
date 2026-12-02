@@ -17,6 +17,7 @@ STICKY_25K_MODE = "sticky-cross-25k"
 STICKY_25K_SOAK_MODE = "sticky-cross-25k-soak"
 SOAK_COMPACTION_LIMIT_FLAG = "--etcd-compaction-batch-limit"
 PRECISE_WORKER_FAULT_FLAG = "--precise-worker-fault"
+SETUP_BUDGET_FLAG = "--setup-budget-seconds"
 WORKER_FAULT_PREPARE_NS = 750_000_000
 WORKER_FAULT_MAX_LAG_NS = 50_000_000
 WORKER_FAULT_TIME_PAIRS = ("preparation_started", "permit_received", "prekill")
@@ -32,6 +33,27 @@ def soak_compaction_tuning(mode, batch_limit, *, guarded_motion_v2):
 def validate_precise_fault_mode(mode, enabled, *, mmo_round_recovery):
     if enabled and (mode != STICKY_25K_SOAK_MODE or not mmo_round_recovery):
         raise ValueError(f"{PRECISE_WORKER_FAULT_FLAG} requires {STICKY_25K_SOAK_MODE} and --mmo-round-recovery")
+
+
+def setup_budget(mode, override):
+    if override is None:
+        return MODES[mode].setup_timeout_seconds
+    if mode != STICKY_25K_SOAK_MODE or type(override) is not int or not 1 <= override <= 600:
+        raise ValueError(f"{SETUP_BUDGET_FLAG} requires {STICKY_25K_SOAK_MODE} and an integer from 1 to 600")
+    return override
+
+
+def recovery_process_timeout(mode, override):
+    return max(330, setup_budget(mode, override) + MODES[mode].duration_seconds + 45)
+
+
+def setup_wait_elapsed(record, marker_unix_ns, seconds):
+    started, observed = (record[key] for key in ("started", "marker_observed"))
+    elapsed = observed["monotonic_ns"] - started["monotonic_ns"]
+    if (not 0 <= elapsed <= seconds * 1_000_000_000
+            or not started["unix_ns"] <= marker_unix_ns <= observed["unix_ns"]):
+        raise ValueError("Bot start marker was not witnessed within its setup budget")
+    return elapsed
 
 
 def validate_precise_fault_timing(observation, scheduled, permit):

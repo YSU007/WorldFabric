@@ -15,8 +15,9 @@ import uuid
 import etcd_compaction
 import wal_media_experiment
 from loaded_recovery_modes import (
-    MODES, PRECISE_WORKER_FAULT_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE, STICKY_MODES,
-    STRICT_OFFER_MODES, soak_compaction_tuning, validate_precise_fault_mode,
+    MODES, PRECISE_WORKER_FAULT_FLAG, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE,
+    STICKY_MODES, STRICT_OFFER_MODES, recovery_process_timeout, setup_budget, soak_compaction_tuning,
+    validate_precise_fault_mode,
 )
 from wal_media_experiment import BACKEND, BTRFS_NOCOW_TREATMENT, PYTHON, WAL, check, stage_fixture
 
@@ -77,8 +78,10 @@ def cleanup(token, volumes, evidence):
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
              mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
-             compaction_batch_limit=None, precise_worker_fault=False, fixture_goarch="arm64"):
+             compaction_batch_limit=None, precise_worker_fault=False, fixture_goarch="arm64",
+             setup_budget_seconds=None):
     platform = fixture_platform(fixture_goarch)
+    process_timeout = recovery_process_timeout(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
@@ -127,6 +130,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
     argv.extend(etcd_compaction.capacity_args(compaction))
     if precise_worker_fault:
         argv.append(PRECISE_WORKER_FAULT_FLAG)
+    if setup_budget_seconds is not None:
+        argv.extend((SETUP_BUDGET_FLAG, str(setup_budget_seconds)))
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -137,10 +142,9 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
             if created != name or actual_owner != token:
                 raise RuntimeError("unexpected recovery volume identity")
         with (evidence / "fixture.log").open("w") as log:
-            workload = MODES[mode]
             try:
                 done = subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT,
-                                      timeout=max(330, workload.setup_timeout_seconds + workload.duration_seconds + 45))
+                                      timeout=process_timeout)
             except subprocess.TimeoutExpired:
                 (evidence / "fixture.exit").write_text("timeout\n")
                 raise
@@ -171,11 +175,13 @@ def main():
     parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int, help="bound native etcd compaction batches in the 600s soak")
     parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action="store_true",
                         help="prepare the Worker fault before its original 600s soak slot boundary")
+    parser.add_argument(SETUP_BUDGET_FLAG, type=int, help="allow this many seconds for the 25k soak Bot start marker")
     args = parser.parse_args()
     try:
         compaction = soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit,
                                             guarded_motion_v2=args.guarded_motion_v2)
         validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
+        setup_budget(args.mode, args.setup_budget_seconds)
     except ValueError as err:
         parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
@@ -233,13 +239,16 @@ def main():
         }
         if args.btrfs_nocow:
             metadata["mount_initializer_sha256"] = hashlib.sha256((fixture / "mounts.py").read_bytes()).hexdigest()
+        if args.setup_budget_seconds is not None:
+            metadata["setup_budget_seconds"] = args.setup_budget_seconds
+            metadata["process_timeout_seconds"] = recovery_process_timeout(args.mode, args.setup_budget_seconds)
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                         mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
                         etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
                         compaction_batch_limit=args.etcd_compaction_batch_limit, precise_worker_fault=args.precise_worker_fault,
-                        fixture_goarch=metadata["fixture_goarch"])
+                        fixture_goarch=metadata["fixture_goarch"], setup_budget_seconds=args.setup_budget_seconds)
 
 
 if __name__ == "__main__":

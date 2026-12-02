@@ -11,7 +11,7 @@ type standbyTiming struct {
 	started                         time.Time
 	control, reserve, retarget      time.Duration
 	markers, records, stage, commit time.Duration
-	publish                         time.Duration
+	publish, window, checkpoint     time.Duration
 	markerReads, recordReads        int
 	stageAttempts, commitAttempts   int
 	acknowledgedPages, preparedRows int
@@ -29,7 +29,8 @@ func (t *standbyTiming) log(source, target foundation.NodeID, err error) {
 		"reserve_ns", t.reserve.Nanoseconds(), "retarget_ns", t.retarget.Nanoseconds(),
 		"marker_ns", t.markers.Nanoseconds(), "record_ns", t.records.Nanoseconds(),
 		"plan_ns", (t.stage - t.commit).Nanoseconds(), "commit_ns", t.commit.Nanoseconds(),
-		"publish_ns", t.publish.Nanoseconds(), "marker_reads", t.markerReads, "record_reads", t.recordReads,
+		"publish_ns", t.publish.Nanoseconds(), "window_ns", t.window.Nanoseconds(), "checkpoint_ns", t.checkpoint.Nanoseconds(),
+		"marker_reads", t.markerReads, "record_reads", t.recordReads,
 		"stage_attempts", t.stageAttempts, "commit_attempts", t.commitAttempts,
 		"acknowledged_pages", t.acknowledgedPages, "prepared_rows", t.preparedRows, "budget_splits", t.budgetSplits)
 }

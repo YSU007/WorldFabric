@@ -1,0 +1,358 @@
+{
+  "mode": "sticky-cross-25k-soak",
+  "build": {
+    "commit": "d9234615d418c1f7e010fa178c1a4c2f90ae6044",
+    "sha256": {
+      "worldd": "116d1185d23bd30b1d16646523b315fa7f9dcd3287e10c960d6b0754509f4764",
+      "bot": "30a11166d5119460ef6ddb451cbd29ea6dcda44b62da5a1b6086eba7f9142bff",
+      "gatewayd": "afefdf77259423080369565878081016cdfae9240071a592586a1d8cffbb5f7e",
+      "worldctl": "dafb8ba9438efb6abc10b75468355a256e203a222f54562965ee31172b42b4ca",
+      "loadedrecovery": "72a064a378d7a9ee99b2ca6b06d93ece3788a4fbb60e1dfb0e768cfb2684bfc0",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+      "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+    },
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    },
+    "fixture_sha256": {
+      "loaded_recovery_experiment.py": "0823df8a8683c8cacafdc231abbe98b5be0b7314ef8403a542bb32a050c3af35",
+      "wal_media_experiment.py": "a7dd272f6ffb1787cef4c0effeb8cd3f2e347df0245ef03844ea12a7a506026c",
+      "loaded_recovery_modes.py": "f706a7d087eb8a3362b0e3996a263580d48b311d00440ed3a8a8dfe613078c61",
+      "loaded_recovery_fixture.py": "cff26bd2748bf045461a1a7c1a6a59ecc9ec4ecccf11a792abafaeed7e506d1f",
+      "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+      "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+      "verify_loaded_recovery.py": "5eab396f48adb9f7d1eb2f41380c7f687d827e731e8353678eb2e7236dc32dc4",
+      "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+      "loaded_recovery_cadence.py": "05fc6534b055e913d3bc9095e21ffef3edb5a2a952d8daf5d8ccc0087bcbb674",
+      "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+      "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+      "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6"
+    }
+  },
+  "storage": {
+    "wal_mount": "/bench-wal",
+    "backend_mount": "/bench-data",
+    "wal_fs": "btrfs",
+    "backend_fs": "btrfs",
+    "wal_bytes": 94556389376,
+    "backend_bytes": 94556389376,
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "system": "Linux",
+    "machine": "aarch64",
+    "python_version": "3.13.18",
+    "gomaxprocs": "4",
+    "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+    "btrfs_nocow": {
+      "wal": {
+        "root_flags": "---------------C----",
+        "child_flags": "---------------C----",
+        "file_flags": "---------------C----"
+      },
+      "backend": {
+        "root_flags": "---------------C----",
+        "child_flags": "---------------C----",
+        "file_flags": "---------------C----"
+      }
+    }
+  },
+  "workload": {
+    "entities_spawned": 25000,
+    "world_nodes": 8,
+    "movers": 1000,
+    "observers": 1000,
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 600000000000,
+    "seed": 42,
+    "tick_interval_ns": 50000000,
+    "parallelism": 64,
+    "distribution": "cross-all"
+  },
+  "start_lag_ns": 17834761,
+  "strict_issues": [
+    "interrupted_rounds",
+    "overran_slots",
+    "workload_errors",
+    "bot_exit_code",
+    "incomplete_observation_offer"
+  ],
+  "recount": {
+    "source": "d9234615d418c1f7e010fa178c1a4c2f90ae6044",
+    "rounds": {
+      "requested": 120,
+      "completed": 119,
+      "overruns": 1
+    },
+    "operation_counts": {
+      "input": {
+        "attempts": 120000,
+        "errors": 63
+      },
+      "observation_frame": {
+        "attempts": 120,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 119000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 120,
+        "errors": 0
+      }
+    },
+    "total_errors": 64,
+    "worker_successes": {
+      "node-0": 11360,
+      "node-1": 11396,
+      "node-2": 11410,
+      "node-3": 11412,
+      "node-5": 11430,
+      "node-6": 11403,
+      "node-7": 11764
+    },
+    "window_ns": 600000000000,
+    "source_entities": 3104,
+    "fresh_write_ns": 5912645134,
+    "quorum_ns": 1157568187,
+    "schedule_elapsed_ns": {
+      "leader": 240357706543,
+      "worker": 360582390675,
+      "timer": 480000000000
+    },
+    "evidence_sha256": {
+      "build.json": "67a0b480787b3168123e291ab40de7fe23e7a626ecf0ecdd2de72c5563a60614",
+      "binary-sha256.json": "88127f3c8a8285ce317ea9180c90e4a897b48f5cbe7ba5ed9a01f365b3c281aa",
+      "operator.json": "0ef63c65ab53874f36022d8a59e1542e1509842aef361dcdeaa249a9a93804ab",
+      "bot-report.json": "e26d1a1fa49dfb8c1fb49a91e53511bfaaf67c2f752d2bf75a90a188ef28d324",
+      "worker-ticks.jsonl": "9101a8ee339847e3c0122b5babbc780cb7047081ee0ed9762d02a3a68951a032",
+      "leader-fault.json": "056dd4f043f2821d63668d06629eb3c2faf5c9f7611879eaf16f5d5aa79ff684",
+      "standby.log": "3e2238a05bfd2a710cfa5fb4627b0d8ad431428a4aef57ba34ab4abb8591097d",
+      "recovery/recovery.json": "8ac852d1b8d9f6a66a79611d44febc664c6d61fecc94ef1926531009855057af",
+      "recovery/client-probes.jsonl": "5125c3235bee48220545caabbaac5ac5ed502e9f4cf296017a1c03e576a522fd"
+    }
+  },
+  "standby_phases": {
+    "attempts": [
+      {
+        "source": "node-4",
+        "target": "standby",
+        "error": "<nil>",
+        "total_ns": 1714312363,
+        "control_ns": 53928568,
+        "reserve_ns": 147078355,
+        "retarget_ns": 0,
+        "marker_ns": 315138325,
+        "record_ns": 1457879512,
+        "plan_ns": 90024657,
+        "commit_ns": 2301171294,
+        "publish_ns": 7760712,
+        "window_ns": 1492720070,
+        "checkpoint_ns": 52263710,
+        "marker_reads": 23,
+        "record_reads": 87,
+        "stage_attempts": 88,
+        "commit_attempts": 88,
+        "acknowledged_pages": 88,
+        "prepared_rows": 3104,
+        "budget_splits": 0
+      }
+    ],
+    "totals": {
+      "acknowledged_pages": 88,
+      "budget_splits": 0,
+      "checkpoint_ns": 52263710,
+      "commit_attempts": 88,
+      "commit_ns": 2301171294,
+      "control_ns": 53928568,
+      "marker_ns": 315138325,
+      "marker_reads": 23,
+      "plan_ns": 90024657,
+      "prepared_rows": 3104,
+      "publish_ns": 7760712,
+      "record_ns": 1457879512,
+      "record_reads": 87,
+      "reserve_ns": 147078355,
+      "retarget_ns": 0,
+      "stage_attempts": 88,
+      "total_ns": 1714312363,
+      "window_ns": 1492720070
+    }
+  },
+  "tick_gate": {
+    "min_success_hz": 18,
+    "min_coverage": 0.8,
+    "failures": []
+  },
+  "unaffected_worker_tick_hz": {
+    "node-0": 18.933333333333334,
+    "node-1": 18.993333333333332,
+    "node-2": 19.016666666666666,
+    "node-3": 19.02,
+    "node-5": 19.05,
+    "node-6": 19.005,
+    "node-7": 19.606666666666666
+  },
+  "minute_tick_diagnostic": {
+    "interval_ns": 60000000000,
+    "successful_ticks": [
+      {
+        "node-0": 1156,
+        "node-1": 1153,
+        "node-2": 1156,
+        "node-3": 1156,
+        "node-5": 1159,
+        "node-6": 1155,
+        "node-7": 1178
+      },
+      {
+        "node-0": 1171,
+        "node-1": 1171,
+        "node-2": 1170,
+        "node-3": 1172,
+        "node-5": 1170,
+        "node-6": 1171,
+        "node-7": 1181
+      },
+      {
+        "node-0": 1170,
+        "node-1": 1170,
+        "node-2": 1167,
+        "node-3": 1166,
+        "node-5": 1172,
+        "node-6": 1167,
+        "node-7": 1179
+      },
+      {
+        "node-0": 1172,
+        "node-1": 1171,
+        "node-2": 1167,
+        "node-3": 1170,
+        "node-5": 1169,
+        "node-6": 1169,
+        "node-7": 1180
+      },
+      {
+        "node-0": 1037,
+        "node-1": 1083,
+        "node-2": 1081,
+        "node-3": 1078,
+        "node-5": 1086,
+        "node-6": 1080,
+        "node-7": 1148
+      },
+      {
+        "node-0": 964,
+        "node-1": 970,
+        "node-2": 978,
+        "node-3": 972,
+        "node-5": 973,
+        "node-6": 971,
+        "node-7": 1117
+      },
+      {
+        "node-0": 1114,
+        "node-1": 1110,
+        "node-2": 1118,
+        "node-3": 1123,
+        "node-5": 1120,
+        "node-6": 1113,
+        "node-7": 1171
+      },
+      {
+        "node-0": 1170,
+        "node-1": 1168,
+        "node-2": 1170,
+        "node-3": 1168,
+        "node-5": 1174,
+        "node-6": 1171,
+        "node-7": 1184
+      },
+      {
+        "node-0": 1176,
+        "node-1": 1174,
+        "node-2": 1175,
+        "node-3": 1178,
+        "node-5": 1176,
+        "node-6": 1178,
+        "node-7": 1189
+      },
+      {
+        "node-0": 1189,
+        "node-1": 1188,
+        "node-2": 1187,
+        "node-3": 1188,
+        "node-5": 1189,
+        "node-6": 1187,
+        "node-7": 1193
+      }
+    ]
+  },
+  "unchanged_gateway_receipts": {
+    "acknowledged_before": 2,
+    "changed": 0,
+    "lost": 0,
+    "retained": 2
+  },
+  "successor_real_entities_after_timer": 3104,
+  "timer_settled_replayed_once": true,
+  "canonical_sha256": "c3a4dad2d2d86430c64a663213ba4edcd7cf9050df2c608ace31be93325ebfad",
+  "raw_sha256": {
+    "binary-sha256.json": "88127f3c8a8285ce317ea9180c90e4a897b48f5cbe7ba5ed9a01f365b3c281aa",
+    "bot-report.json": "e26d1a1fa49dfb8c1fb49a91e53511bfaaf67c2f752d2bf75a90a188ef28d324",
+    "bot-schedule.json": "a6ac1b3b4edc7bbd2accecf8c6368866ecf413c0ed469ba0205a33aa71b008ed",
+    "build.json": "67a0b480787b3168123e291ab40de7fe23e7a626ecf0ecdd2de72c5563a60614",
+    "command.json": "252ba19e17551845f1c07a3c8c9a17fd04a4f9ca1a82864ad4fb28fc365181cd",
+    "etcd-capacity-0.log": "39919ff322c0dcacb584b8a72de23f6896c076ee055baf831569a08ba3758b19",
+    "etcd-capacity-1.log": "980545d9d2bcb400aa0de63ae9f82b88a4ca753c1919479d31f0205e159a0ae7",
+    "etcd-capacity-2.log": "424c04ba952249391b8bd65e639c3b492728289c950106613be84c5294971c44",
+    "etcd-layout.json": "b2cf11d67dda296b074ac97b7839948923d8c39f238cc15765dc65002a199b08",
+    "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "leader-fault.json": "056dd4f043f2821d63668d06629eb3c2faf5c9f7611879eaf16f5d5aa79ff684",
+    "operator.json": "0ef63c65ab53874f36022d8a59e1542e1509842aef361dcdeaa249a9a93804ab",
+    "recovery/armed.json": "7f1935d668a9eb8d04f29f3645550ef3f3791975a233f8419e24804ed1669094",
+    "recovery/client-probes.jsonl": "5125c3235bee48220545caabbaac5ac5ed502e9f4cf296017a1c03e576a522fd",
+    "recovery/fault-applied": "458ab45a093a2abe913c923d692c3e2db33ea37d26971e576e38769e30817c24",
+    "recovery/fault-permit.json": "038c4ddbc77be38755b3646729342b962e7d1b393bb5ee5f05513601719c0faf",
+    "recovery/fault-request": "458ab45a093a2abe913c923d692c3e2db33ea37d26971e576e38769e30817c24",
+    "recovery/recovery.json": "8ac852d1b8d9f6a66a79611d44febc664c6d61fecc94ef1926531009855057af",
+    "resource-observation.json": "a4a55d7c6d31ea41372ab1259377f25f545200c1f0c7dad1ca1a405dd9b73b5f",
+    "resource-samples.jsonl": "21c5a7ac8371631a58cb0149458a2a66aac0665bb81c1d79881e2d4c0a76a78d",
+    "source-at-permit.prom": "b693143c5b15baaca526f09816459f97199561a52a9157f6f9bf5eab62130565",
+    "storage-layout.json": "88b64e8fbb6c59dc01a99c59ca704e572f0e932effbd499583f6524962400e3d",
+    "successor-after-recovery.prom": "9bf169307ad917d08e42ff3af17c777e70cb28e55b2ed86568ea2bc29e89eb0c",
+    "worker-ticks.jsonl": "9101a8ee339847e3c0122b5babbc780cb7047081ee0ed9762d02a3a68951a032"
+  },
+  "overlapping_backend_compaction": [
+    {
+      "member": "capacity-0",
+      "finished_utc": "2026-12-02T04:18:50.036468Z",
+      "duration": "3.524471028s",
+      "revision": 70171
+    },
+    {
+      "member": "capacity-1",
+      "finished_utc": "2026-12-02T04:18:50.158307Z",
+      "duration": "3.613810354s",
+      "revision": 70171
+    }
+  ],
+  "round_overruns": [
+    {
+      "round_index": 72,
+      "start_lag_ns": 988414,
+      "cost_ns": 4999783944,
+      "overrun_ns": 772358,
+      "input_ns": 4750330273,
+      "observe_ns": 249437630
+    }
+  ]
+}

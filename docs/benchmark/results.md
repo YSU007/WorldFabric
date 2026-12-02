@@ -252,3 +252,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 · 25,000 实体备用接管计时与严格通过样本](phase-9-standby-phases.md)
 
 [Phase 9 · Worker 租约失效后的自动重启](phase-9-worker-lease-restart.md)
+
+[Phase 9 · 25,000 实体十分钟双故障与严格供给复核](phase-9-recovery-25k-soak.md)

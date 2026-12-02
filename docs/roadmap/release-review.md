@@ -44,6 +44,8 @@ V2 带载组合已在本机硬停 etcd Leader，再硬停主 Worker。原投票�
 
 25,000 实体档的源 Cell 持有 3,104 个权威实体。早期四轮完整供给均未通过。合并检查点的后续构建完成 24/24 轮，输入与观察各 24,000 次，应用错误与超时轮为零。原 Gateway 会话写入恢复上界为 3.874731974 秒，原多数派、接管计数、旧权威围栏和定时器核验通过。 [早期对照](../benchmark/phase-9-loaded-recovery-25k.md) · [严格通过证据](../benchmark/phase-9-standby-phases.md)
 
+同负载延长为 600 秒后，首次样本通过多数派、原 Gateway 会话、权威计数和定时器核验，完成 119/120 轮。源 Worker 故障所在轮超过固定时隙。全窗最低成功 Tick 仍达到 18 Hz，完整供给未通过。 [长窗实测](../benchmark/phase-9-recovery-25k-soak.md)
+
 早期一个普通卷样本出现存活 Worker 租约集体到期。本机真实三成员 etcd 验证单个 Worker 确认失去租约后的自动恢复。Compose 重启同一容器，新 incarnation 加载原权威 Cell，Epoch 只增加一次，旧路由被拒，原回执仍可重放。进程回归同时覆盖失去多数派时保持存活与恢复存储连接后退出。 [租约失效与自动重启](../benchmark/phase-9-worker-lease-restart.md)
 
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)

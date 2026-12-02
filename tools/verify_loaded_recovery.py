@@ -20,13 +20,15 @@ from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majori
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_experiment import DURABLE_ENTRYPOINT, NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, fixture_platform, mount
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD,
+    GUARDED_BACKUP_ACKS, GUARDED_BACKUP_ROUTE_EVIDENCE, GUARDED_BACKUP_ROUTE_FIELD, GUARDED_BACKUP_ROUTE_FLAG,
+    GUARDED_INPUT_ENDPOINTS, LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD,
     REPLICA_QUERY_PARALLELISM_FLAG, SEED, SETUP_BUDGET_FLAG,
     SOAK_COMPACTION_LIMIT_FLAG,
     STANDBY_COLD_READ_BATCHES, STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS, STANDBY_COLD_READ_FIELD,
     STANDBY_COLD_READ_FLAG, STANDBY_COLD_READ_GAUGE, STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
     WORKER_FAULT_TIME_PAIRS, recovery_process_timeout, setup_budget, setup_wait_elapsed, soak_compaction_tuning,
-    validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism, validate_standby_cold_read,
+    validate_guarded_backup_route, validate_precise_fault_mode, validate_precise_fault_timing,
+    validate_replica_query_parallelism, validate_standby_cold_read,
 )
 from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
@@ -723,7 +725,8 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
                              mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False,
                              compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
-                             replica_query_parallelism=None, standby_cold_read_parallelism=None):
+                             replica_query_parallelism=None, standby_cold_read_parallelism=None, guarded_backup_route=False):
+    validate_guarded_backup_route(mode, guarded_backup_route, guarded_motion_v2=guarded_motion_v2)
     validate_replica_query_parallelism(mode, replica_query_parallelism)
     validate_standby_cold_read(mode, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
     setup_budget(mode, setup_budget_seconds)
@@ -757,6 +760,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
         expected.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(replica_query_parallelism)))
     if standby_cold_read_parallelism is not None:
         expected.extend((STANDBY_COLD_READ_FLAG, str(standby_cold_read_parallelism)))
+    if guarded_backup_route:
+        expected.append(GUARDED_BACKUP_ROUTE_FLAG)
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
@@ -771,6 +776,7 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
             int(replica_query_parallelism is not None) and
             sum(arg.split('=', 1)[0] == STANDBY_COLD_READ_FLAG for arg in command) ==
             int(standby_cold_read_parallelism is not None) and
+            sum(arg.split('=', 1)[0] == GUARDED_BACKUP_ROUTE_FLAG for arg in command) == int(guarded_backup_route) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -1022,8 +1028,54 @@ def verify_cold_read_samples(directory, operator, recovery, timing, leader_fault
             'primary_samples_without_opt_in': active, 'passive_standby_samples': before_samples,
             'activated_standby_samples': activated_samples}
 
+def verify_guarded_backup_offer(directory, build, operator, bot, enabled, *, guarded_motion_v2):
+    validate_guarded_backup_route(operator['mode'], enabled, guarded_motion_v2=guarded_motion_v2)
+    present = (directory / GUARDED_BACKUP_ROUTE_EVIDENCE).is_file()
+    acknowledgements = bot.get(GUARDED_BACKUP_ACKS, 0)
+    chosen = (build, operator)
+    if enabled:
+        require(present and all(evidence.get(GUARDED_BACKUP_ROUTE_FIELD) is True for evidence in chosen),
+                'guarded backup route does not match the staged and observed opt-in')
+        inputs = bot['workload']['operations'].get('input', {})
+        successful = inputs.get('attempts', 0) - inputs.get('errors', 0)
+        require(type(acknowledgements) is int and 0 < acknowledgements <= successful,
+                'Bot did not report a positive guarded backup route count within successful inputs')
+    else:
+        require(not present and all(GUARDED_BACKUP_ROUTE_FIELD not in evidence for evidence in chosen) and
+                type(acknowledgements) is int and acknowledgements == 0,
+                'guarded backup route evidence requires the explicit fixture option')
+    return acknowledgements
+
+
+def verify_guarded_backup_bindings(directory, operator, recovery, bot, acknowledgements):
+    evidence = read(directory / GUARDED_BACKUP_ROUTE_EVIDENCE)
+    source, standby = operator['source'], operator['successor']
+    nodes = [f"node-{index}" for index in range(MODES[operator['mode']].workers)]
+    commands = read(directory / 'worker-commands.json')
+    shared = Path(commands[source][2])
+    gateway, offered = (evidence[role] for role in ('gateway', 'bot'))
+    regular = [commands[node][8] for node in nodes]
+    successor_url = recovery['endpoints']['successor']
+    require(evidence.keys() == {'version', 'gateway', 'bot', 'service_meshes', GUARDED_INPUT_ENDPOINTS} and
+            type(evidence['version']) is int and evidence['version'] == 1 and
+            shared.is_absolute() and shared.name == 'mesh.json' and
+            gateway == {'binary': '/fixture/bin/gatewayd', 'mesh': str(shared), 'ingress': regular} and
+            offered == {'binary': '/fixture/bin/bot', 'mesh': str(shared.with_name('bot-mesh.json')), 'ingress': regular},
+            'guarded backup route must use a distinct Bot config and unchanged normal ingress')
+    service_paths = {argv[2] for argv in commands.values()} | {str(shared)}
+    require(evidence['service_meshes'] == dict.fromkeys(service_paths) and offered['mesh'] not in service_paths,
+            'guarded backup endpoints were also configured on a Worker or Gateway')
+    require(set(commands) == {*nodes, standby} and len(set(regular)) == len(nodes) and
+            type(bot.get('ingress_endpoints')) is int and bot['ingress_endpoints'] == len(nodes) and
+            successor_url not in regular and commands[standby][8] == successor_url and
+            evidence[GUARDED_INPUT_ENDPOINTS] == [successor_url],
+            'guarded input allowlist does not identify only the armed standby outside normal ingress')
+    return {'endpoint': successor_url, 'normal_ingress_endpoints': len(regular), 'acknowledged': acknowledgements}
+
+
 def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False,
-                     btrfs_nocow=False, standby_leader_writes=False, durable_backing=False, standby_cold_read=False):
+                     btrfs_nocow=False, standby_leader_writes=False, durable_backing=False, standby_cold_read=False,
+                     guarded_backup_route=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
@@ -1034,12 +1086,14 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += ('successor-after-recovery.prom',)
     if leader_first:
         required += ('leader-fault.json', 'resource-observation.json')
-    if standby_leader_writes or standby_cold_read:
+    if standby_leader_writes or standby_cold_read or guarded_backup_route:
         required += ('worker-commands.json',)
     if standby_leader_writes:
         required += ('standby-writes-before.prom', 'standby-writes-after.prom')
     if standby_cold_read:
         required += (STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS)
+    if guarded_backup_route:
+        required += (GUARDED_BACKUP_ROUTE_EVIDENCE,)
     if durable_backing:
         required += (durable_volumes.JOURNAL, durable_volumes.CLEANUP, 'resource-samples.jsonl')
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl',
@@ -1148,7 +1202,8 @@ def verify_durable_volumes(directory, build, operator, storage, root):
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
                 compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
-                replica_query_parallelism=None, durable_volume_root=None, standby_cold_read_parallelism=None):
+                replica_query_parallelism=None, durable_volume_root=None, standby_cold_read_parallelism=None,
+                guarded_backup_route=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     verify_setup_offer(build, operator, setup_budget_seconds)
@@ -1199,6 +1254,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     if 'boot_id' in storage:
         require(storage['boot_id'] == operator['boot_id'], 'storage evidence was recorded in a different boot')
     raw_bot = read(directory / 'bot-report.json')
+    backup_acknowledgements = verify_guarded_backup_offer(directory, build, operator, raw_bot, guarded_backup_route,
+                                                         guarded_motion_v2=guarded_motion_v2)
     verify_fixture_platform(directory, build, raw_bot)
     bot = verify_bot(raw_bot, build, operator, read(directory / 'bot-schedule.json'),
                      mmo_round_recovery=mmo_round_recovery)
@@ -1254,7 +1311,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                  compaction_batch_limit=compaction_batch_limit, precise_worker_fault=precise_worker_fault,
                                  setup_budget_seconds=setup_budget_seconds,
                                  replica_query_parallelism=replica_query_parallelism,
-                                 standby_cold_read_parallelism=standby_cold_read_parallelism)
+                                 standby_cold_read_parallelism=standby_cold_read_parallelism,
+                                 guarded_backup_route=guarded_backup_route)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -1289,6 +1347,11 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             placement[STANDBY_COLD_READ_FIELD] = verify_cold_read_samples(
                 directory, operator, recovery, timing, placement['leader_fault'], bot['window_unix_ns'],
                 standby_cold_read_parallelism, standby_writes=standby_leader_writes)
+        if guarded_backup_route:
+            if not standby_leader_writes and standby_cold_read_parallelism is None:
+                verify_worker_commands(directory, operator, recovery, placement['leader_fault'], standby_writes=False)
+            placement[GUARDED_BACKUP_ROUTE_FIELD] = verify_guarded_backup_bindings(
+                directory, operator, recovery, raw_bot, backup_acknowledgements)
     if replica_query_parallelism is not None:
         metric = 'dwe_world_replica_query_parallelism'
         successor_metrics = (directory / 'successor-after-recovery.prom').read_text().splitlines()
@@ -1312,7 +1375,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
                                           guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow,
                                           standby_leader_writes=standby_leader_writes, durable_backing=external_storage is not None,
-                                          standby_cold_read=standby_cold_read_parallelism is not None),
+                                          standby_cold_read=standby_cold_read_parallelism is not None,
+                                          guarded_backup_route=guarded_backup_route),
             **placement, **gateway_proof, **setup}
 
 
@@ -1358,6 +1422,8 @@ def main():
     parser.add_argument(durable_volumes.FLAG, type=Path, help='require this exact external ext4 mount root')
     parser.add_argument(STANDBY_COLD_READ_FLAG, type=int,
                         help="verify guarded cold-read parallelism on the activated standby Worker")
+    parser.add_argument(GUARDED_BACKUP_ROUTE_FLAG, action='store_true',
+                        help="verify the Bot-only standby route and successful guarded input acknowledgements")
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -1379,6 +1445,7 @@ def main():
             setup_budget(mode, args.setup_budget_seconds)
             validate_replica_query_parallelism(mode, args.replica_query_parallelism)
             validate_standby_cold_read(mode, args.standby_cold_read_parallelism, guarded_motion_v2=args.guarded_motion_v2)
+            validate_guarded_backup_route(mode, args.guarded_backup_route, guarded_motion_v2=args.guarded_motion_v2)
             durable_volumes.volume_root(mode, args.durable_volume_root, btrfs_nocow=args.btrfs_nocow)
     except ValueError as err:
         parser.error(str(err))
@@ -1401,7 +1468,8 @@ def main():
                                  precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
                                  replica_query_parallelism=args.replica_query_parallelism,
                                  durable_volume_root=args.durable_volume_root,
-                                 standby_cold_read_parallelism=args.standby_cold_read_parallelism)
+                                 standby_cold_read_parallelism=args.standby_cold_read_parallelism,
+                                 guarded_backup_route=args.guarded_backup_route)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

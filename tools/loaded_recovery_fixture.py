@@ -21,12 +21,13 @@ from gateway_recovery_acceptance import preflight
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, collect_gateway_majority
 from loaded_quorum_fault import stop_leader
 from loaded_recovery_modes import (
+    GUARDED_BACKUP_ROUTE_EVIDENCE, GUARDED_BACKUP_ROUTE_FIELD, GUARDED_BACKUP_ROUTE_FLAG, GUARDED_INPUT_ENDPOINTS,
     LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
     SEED, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS,
     STANDBY_COLD_READ_FIELD, STANDBY_COLD_READ_FLAG,
     STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ, WORKER_FAULT_PREPARE_NS, setup_budget, setup_wait_elapsed,
     soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism,
-    validate_standby_cold_read,
+    validate_guarded_backup_route, validate_standby_cold_read,
 )
 from remote_acceptance import save_json, scrub
 from worker_cadence import collect_worker_ticks
@@ -385,7 +386,8 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
         mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None,
         precise_worker_fault=False, setup_budget_seconds=None, replica_query_parallelism=None,
-        standby_cold_read_parallelism=None):
+        standby_cold_read_parallelism=None, guarded_backup_route=False):
+    validate_guarded_backup_route(mode, guarded_backup_route, guarded_motion_v2=guarded_motion_v2)
     validate_replica_query_parallelism(mode, replica_query_parallelism)
     validate_standby_cold_read(mode, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
     setup_budget(mode, setup_budget_seconds)
@@ -483,20 +485,27 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
             process = services.enter_context(capacity.process(command, output / f"{node}.log"))
             workers[node] = Worker(process, publics[node], metrics[node])
             ready.append((process, publics[node] + "/readyz"))
-        if standby_leader_writes or standby_cold_read_parallelism is not None:
+        if standby_leader_writes or standby_cold_read_parallelism is not None or guarded_backup_route:
             save_json(output / "worker-commands.json", commands)
         join = secrets.token_urlsafe(32)
         token = data / "join-token"
         token.write_text(join)
         ingress = ",".join(publics[node] for node in active)
-        gateway_proc = services.enter_context(capacity.process(
-            [str(BIN / "gatewayd"), "-mesh", str(config), "-worlds", ingress, "-listen", ports[6],
-             "-join-token", join], output / "gateway.log"))
+        gateway_args = [str(BIN / "gatewayd"), "-mesh", str(config), "-worlds", ingress, "-listen", ports[6],
+                        "-join-token", join]
+        gateway_proc = services.enter_context(capacity.process(gateway_args, output / "gateway.log"))
         ready.append((gateway_proc, gateway + "/healthz"))
         capacity.wait_ready(ready)
         operator["source_pid"] = workers[source].process.pid
         marker = data / "load-start"
-        bot_args = [str(BIN / "bot"), "-mesh", str(config), "-worlds", ingress,
+        bot_config = config
+        if guarded_backup_route:
+            if GUARDED_INPUT_ENDPOINTS in settings:
+                raise ValueError("the shared mesh already declares guarded input endpoints")
+            operator[GUARDED_BACKUP_ROUTE_FIELD] = True
+            bot_config = data / "bot-mesh.json"
+            bot_config.write_text(json.dumps(settings | {GUARDED_INPUT_ENDPOINTS: [publics[successor]]}))
+        bot_args = [str(BIN / "bot"), "-mesh", str(bot_config), "-worlds", ingress,
                     "-scenario", "mmo", "-distribution", workload.distribution, "-entities", str(workload.entities),
                     "-observers", str(workload.observers), "-movers", str(workload.movers),
                     "-duration", f"{workload.duration_seconds}s", "-round-interval", f"{workload.slot_seconds}s",
@@ -505,6 +514,17 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         if mmo_round_recovery:
             bot_args.append("-mmo-round-recovery")
             operator["mmo_round_recovery"] = True
+        if guarded_backup_route:
+            launches = {role: {"binary": argv[0], "mesh": argv[argv.index("-mesh") + 1],
+                               "ingress": argv[argv.index("-worlds") + 1].split(",")}
+                        for role, argv in (("bot", bot_args), ("gateway", gateway_args))}
+            service_meshes = {argv[2] for argv in commands.values()} | {launches["gateway"]["mesh"]}
+            save_json(output / GUARDED_BACKUP_ROUTE_EVIDENCE, {
+                "version": 1, **launches,
+                GUARDED_INPUT_ENDPOINTS: json.loads(bot_config.read_text())[GUARDED_INPUT_ENDPOINTS],
+                "service_meshes": {path: json.loads(Path(path).read_text()).get(GUARDED_INPUT_ENDPOINTS)
+                                   for path in sorted(service_meshes)},
+            })
         recovery = recovery_command(config, settings, output / "recovery", stores, gateway, token, source, successor, publics,
                                     arm_timeout_seconds=workload.arm_timeout_seconds)
         measure(output, operator, workers, config, recovery, marker, targets, bot_args, leader_first=leader_first)
@@ -526,12 +546,14 @@ def main():
     parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int)
     parser.add_argument(STANDBY_COLD_READ_FLAG, type=int,
                         help="use guarded cold-read parallelism on the configured standby Worker")
+    parser.add_argument(GUARDED_BACKUP_ROUTE_FLAG, action="store_true")
     args = parser.parse_args()
     try:
         soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
         validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
         setup_budget(args.mode, args.setup_budget_seconds)
         validate_replica_query_parallelism(args.mode, args.replica_query_parallelism)
+        validate_guarded_backup_route(args.mode, args.guarded_backup_route, guarded_motion_v2=args.guarded_motion_v2)
         validate_standby_cold_read(args.mode, args.standby_cold_read_parallelism,
                                    guarded_motion_v2=args.guarded_motion_v2)
     except ValueError as err:
@@ -557,7 +579,8 @@ def main():
             standby_leader_writes=args.standby_leader_writes, compaction_batch_limit=args.etcd_compaction_batch_limit,
             precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
             replica_query_parallelism=args.replica_query_parallelism,
-            standby_cold_read_parallelism=args.standby_cold_read_parallelism)
+            standby_cold_read_parallelism=args.standby_cold_read_parallelism,
+            guarded_backup_route=args.guarded_backup_route)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

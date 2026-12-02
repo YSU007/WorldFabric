@@ -15,7 +15,8 @@ from uuid import UUID
 import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
 from loaded_recovery_modes import (
-    MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
+    GUARDED_BACKUP_ACKS, GUARDED_BACKUP_ROUTE_EVIDENCE, GUARDED_BACKUP_ROUTE_FIELD, GUARDED_BACKUP_ROUTE_FLAG,
+    GUARDED_INPUT_ENDPOINTS, MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
     SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
     WORKER_FAULT_MAX_LAG_NS, WORKER_FAULT_PREPARE_NS,
 )
@@ -252,12 +253,20 @@ class LoadedModeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "recovered standby"):
                 verify.verify_replica_query_samples([*captures[:2], misplaced], operator, timing, window, 4)
 
+    def test_25k_soak_guarded_backup_route_is_bot_only(self):
+        mode = STICKY_25K_SOAK_MODE
+        self.assert_driver_and_fixture_offer(mode, 25_000, 1065, False, 600, 420, (240, 360, 480), True,
+                                             batch_limit=1500, precise=True, setup_seconds=420, backup_route=True)
+        for rejected_mode, flags in ((MODE, OPTIONS), (mode, {})):
+            with self.subTest(mode=rejected_mode, flags=flags), self.assertRaisesRegex(ValueError, GUARDED_BACKUP_ROUTE_FLAG):
+                driver.run_case(Path(), Path(), rejected_mode, guarded_backup_route=True, **flags)
+
     def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred,
-                                        batch_limit=None, precise=False, setup_seconds=None, query_parallelism=None):
+                                        batch_limit=None, precise=False, setup_seconds=None, query_parallelism=None, backup_route=False):
         token = "dwe-loaded-recovery-" + "1" * 32
         options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
                        precise_worker_fault=precise, setup_budget_seconds=setup_seconds,
-                       replica_query_parallelism=query_parallelism)
+                       replica_query_parallelism=query_parallelism, guarded_backup_route=backup_route)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
@@ -280,12 +289,14 @@ class LoadedModeTests(unittest.TestCase):
                 suffix.extend((SETUP_BUDGET_FLAG, str(setup_seconds)))
             if query_parallelism is not None:
                 suffix.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(query_parallelism)))
+            if backup_route:
+                suffix.append(GUARDED_BACKUP_ROUTE_FLAG)
             self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
                                             leader_first=True, mmo_round_recovery=True, etcd_native_kv=native,
                                             standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
                                             precise_worker_fault=precise, setup_budget_seconds=setup_seconds,
-                                            replica_query_parallelism=query_parallelism)
+                                            replica_query_parallelism=query_parallelism, guarded_backup_route=backup_route)
             choices = {key: value for key, value in options.items() if key != "sticky_motion_pages"}
             if batch_limit is not None:
                 option = command.index(SOAK_COMPACTION_LIMIT_FLAG)
@@ -313,6 +324,12 @@ class LoadedModeTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "recorded command"):
                         verify.verify_placement_command(forged, mode, True, **choices)
 
+            if backup_route:
+                for forged in (command[:-1], [*command, GUARDED_BACKUP_ROUTE_FLAG],
+                               [*command[:-1], GUARDED_BACKUP_ROUTE_FLAG + "=true"]):
+                    with self.assertRaisesRegex(ValueError, "recorded command"):
+                        verify.verify_placement_command(forged, mode, True, **choices)
+
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
             }))
@@ -333,7 +350,8 @@ class LoadedModeTests(unittest.TestCase):
 
             def measure(_output, _operator, workers, config, recovery, _marker, _targets, command, *, leader_first):
                 captured.update(worlds=list(workers), settings=json.loads(config.read_text()),
-                                command=command, recovery=recovery, leader_first=leader_first)
+                                command=command, recovery=recovery, leader_first=leader_first,
+                                bot_settings=json.loads(Path(command[2]).read_text()))
 
             operator = {}
             with (patch.object(Path, "read_text", read), patch.object(fixture, "BIN", directory),
@@ -366,6 +384,43 @@ class LoadedModeTests(unittest.TestCase):
             if preferred:
                 recorded = json.loads((directory / "worker-commands.json").read_text())
                 self.assertEqual(recorded, dict(zip(captured["worlds"], launched[:-1])))
+
+            evidence_path = directory / GUARDED_BACKUP_ROUTE_EVIDENCE
+            if backup_route:
+                proof = json.loads(evidence_path.read_text())
+                successor_url = launched[-2][8]
+                required_endpoints = [successor_url]
+                self.assertEqual(captured["bot_settings"], captured["settings"] | {GUARDED_INPUT_ENDPOINTS: required_endpoints})
+                self.assertEqual(proof[GUARDED_INPUT_ENDPOINTS], required_endpoints)
+                for role, name in (("bot", "bot"), ("gateway", "gatewayd")):
+                    self.assertEqual(proof[role]["binary"], str(directory / name))
+                    proof[role]["binary"] = f"/fixture/bin/{name}"
+                evidence_path.write_text(json.dumps(proof))
+                self.assertNotIn(launched[-1][-1], evidence_path.read_text())  # Gateway private join token.
+                self.assertNotIn(GUARDED_INPUT_ENDPOINTS, captured["settings"])
+                raw_bot = {"ingress_endpoints": 8, GUARDED_BACKUP_ACKS: 3,
+                           "workload": {"operations": {"input": {"attempts": 8, "errors": 1}}}}
+                selected = {GUARDED_BACKUP_ROUTE_FIELD: True}
+                recovery = {"endpoints": {"successor": successor_url}}
+                self.assertEqual(verify.verify_guarded_backup_offer(directory, selected, operator, raw_bot, True,
+                                                                   guarded_motion_v2=True), 3)
+                self.assertEqual(verify.verify_guarded_backup_bindings(directory, operator, recovery, raw_bot, 3),
+                                 {"endpoint": successor_url, "normal_ingress_endpoints": 8, "acknowledged": 3})
+                for false_count in (0, 8, True, 3.5):
+                    with self.assertRaisesRegex(ValueError, "positive guarded backup"):
+                        verify.verify_guarded_backup_offer(directory, selected, operator, {**raw_bot, GUARDED_BACKUP_ACKS: false_count},
+                                                          True, guarded_motion_v2=True)
+                for wrong in ({**proof, GUARDED_INPUT_ENDPOINTS: [launched[0][8]]},
+                              {**proof, "bot": {**proof["bot"], "ingress": [*proof["bot"]["ingress"], successor_url]}},
+                              {**proof, "service_meshes": {proof["gateway"]["mesh"]: required_endpoints}}):
+                    evidence_path.write_text(json.dumps(wrong))
+                    with self.assertRaisesRegex(ValueError, "guarded"):
+                        verify.verify_guarded_backup_bindings(directory, operator, recovery, raw_bot, 3)
+            else:
+                self.assertFalse(evidence_path.exists())
+                self.assertEqual(captured["bot_settings"], captured["settings"])
+                self.assertEqual(verify.verify_guarded_backup_offer(directory, {}, operator, {}, False,
+                                                                   guarded_motion_v2=True), 0)
 
             self.assertEqual(operator.get("etcd_native_kv", False), native)
             args = captured["command"]

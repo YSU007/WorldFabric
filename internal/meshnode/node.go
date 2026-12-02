@@ -82,6 +82,8 @@ type Node struct {
 	routes    map[foundation.EntityID]route
 
 	supplierSnapshotCluster uint64 // Immutable authority lineage, pinned when this incarnation attaches.
+
+	setupProjectedRevision atomic.Int64 // Successful complete setup projection watermark.
 }
 
 func (n *Node) cadence() mesh.CellCadence {
@@ -358,7 +360,7 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
 		}
-		if config.ReplicaSupplierSnapshot {
+		if config.ReplicaSupplierSnapshot || config.DurableSetupSpawnBatch {
 			_, clusterID, suppliers, err := node.store.ReadSnapshotSuppliers(ctx, []foundation.NodeID{node.member.Node})
 			if err == nil && suppliers[0].Member != node.member {
 				err = ErrStaleAuthority

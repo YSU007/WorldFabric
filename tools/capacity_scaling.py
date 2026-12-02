@@ -11,7 +11,7 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from capacity import MAX_WORK_CACHE_ROWS
+from capacity import MAX_SETUP_SPAWN_ROWS, MAX_WORK_CACHE_ROWS
 import etcd_compaction
 
 
@@ -133,6 +133,8 @@ def make_plan(args, wal):
         first.append("--sticky-motion-lossless-pages")
     if args.mmo_scalar_cold_inventory:
         first.append("--sticky-motion-scalar-cold-inventory")
+    if args.mmo_setup_spawn_batch:
+        first.append("--mmo-setup-spawn-batch")
     second = wal.slg_capacity_args(
         "intermediate", event_work_marker_delta=True, event_timer_work_cache=True,
         event_settled_work_cache=True, event_work_marker_watch=True, event_anchored_plans=True,
@@ -349,6 +351,20 @@ def verify_arm(root, name, arm, build, verify, schedules):
         snapshots = run.get("supplier_snapshots")
         if type(snapshots) is not int or snapshots != rounds:
             issues.append("complete supplier snapshot count differs from fixed-offer rounds")
+    if "--mmo-setup-spawn-batch" in argv:
+        setup = run["setup"]
+        revision = run.get("mmo_setup_projection_revision")
+        players = max(movers, observers)
+        batches = (entities - players + MAX_SETUP_SPAWN_ROWS - 1) // MAX_SETUP_SPAWN_ROWS
+        expected_setup = {"discover": 1, "setup_reservation": 1, "join_player": players,
+                          "spawn_npc_batch": batches, "setup_projection_barrier": 1}
+        if (run.get("mmo_setup_spawn_batch") is not True or type(revision) is not int or revision <= 0 or
+                {key: row["attempts"] for key, row in setup["operations"].items()} != expected_setup or
+                setup["attempts"] != sum(expected_setup.values()) or
+                any(row["errors"] for row in setup["operations"].values())):
+            issues.append("setup batch or projection evidence differs from the planned MMO offer")
+    elif run.get("mmo_setup_spawn_batch") or "mmo_setup_projection_revision" in run:
+        issues.append("unplanned MMO spawn batching")
     if attempts != expected_ops:
         issues.append("operation counts differ from complete fixed-offer rounds")
     if (sum(attempts.values()) != run["workload"]["attempts"] or
@@ -489,6 +505,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-cold-velocity-batch", action="store_true")
     parser.add_argument("--mmo-cold-guard-rebase", action="store_true")
     parser.add_argument("--mmo-scalar-cold-inventory", action="store_true")
+    parser.add_argument("--mmo-setup-spawn-batch", action="store_true")
     parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
                         help="runtime work cache row bound, 0 uses the existing default")
     parser.add_argument("--mmo-setup-budget-seconds", type=int, default=180,
@@ -520,6 +537,8 @@ def main():
             and 1 <= args.mmo_parallelism <= 256 and args.mmo_setup_budget_seconds >= 1
             and 0 <= args.mmo_work_cache_rows <= MAX_WORK_CACHE_ROWS):
         parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
+    if args.mmo_setup_spawn_batch and ("mmo" not in args.profiles or args.mmo_entities <= max(args.mmo_movers, args.mmo_observers)):
+        parser.error("--mmo-setup-spawn-batch requires an MMO arm with stationary NPCs")
     if args.mmo_large_page_guard_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")
     if args.mmo_worker_tick_catchup and "mmo" not in args.profiles:

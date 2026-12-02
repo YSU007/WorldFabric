@@ -89,6 +89,9 @@ func (n *Node) Handler() http.Handler {
 	n.topologyHandlers(mux)
 	n.profileHandlers(mux)
 	n.keyedSpawnHandlers(mux)
+	if n.config.DurableSetupSpawnBatch {
+		n.setupSpawnHandlers(mux)
+	}
 	n.pendingJoinHandlers(mux)
 	n.planHandlers(mux)
 	n.chunkHandlers(mux)

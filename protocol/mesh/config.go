@@ -159,6 +159,8 @@ type Config struct {
 
 	// DurableStickyOwnership configures authority to stay with its worker as entities move.
 	DurableStickyOwnership bool `json:"durable_sticky_ownership,omitempty"`
+	// DurableSetupSpawnBatch enables trusted ordered stationary setup in a fixed world.
+	DurableSetupSpawnBatch bool `json:"durable_setup_spawn_batch,omitempty"`
 	// StickyMotionMarkerDelta opts sticky motion into a proved work inventory.
 	StickyMotionMarkerDelta bool `json:"sticky_motion_marker_delta,omitempty"`
 	// StickyMotionMarkerWatch uses a revisioned Watch to avoid reading marker ranges on each motion Tick.
@@ -406,6 +408,11 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.RevisionedWorkIndex && !c.ScopedWorkIndex {
 		return nil, errors.New("revisioned_work_index requires scoped_work_index")
+	}
+	if c.DurableSetupSpawnBatch && (!c.DurableStickyOwnership || !c.RevisionedWorkIndex ||
+		c.SimulationMode == simulation.EventDriven || c.DurableStickyGeometry || c.DurableStickyResize ||
+		c.DurableStickyBalance || len(c.Standby) != 0 || c.AdminToken == "") {
+		return nil, errors.New("durable_setup_spawn_batch requires fixed sticky ownership, revisioned Tick work indexing and a distinct admin token")
 	}
 	if c.WorkCacheRows < 0 || c.WorkCacheRows > MaxWorkCacheRows || (c.WorkCacheRows != 0 && !c.RevisionedWorkIndex) {
 		return nil, fmt.Errorf("work_cache_rows must be zero or 1 to %d with revisioned_work_index enabled", MaxWorkCacheRows)

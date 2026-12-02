@@ -323,6 +323,9 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authorit
 	if publishErr == nil {
 		n.collectCosts(sample.records, sample.topologyRevision)
 		n.markProjectedTopology(sample.topologyRevision)
+		if n.config.DurableSetupSpawnBatch && sample.work.Revision > n.setupProjectedRevision.Load() {
+			n.setupProjectedRevision.Store(sample.work.Revision)
+		}
 	}
 	endPublish(publishErr)
 	n.observePassStage(pass, tickStagePublish, publishStart, publishErr)

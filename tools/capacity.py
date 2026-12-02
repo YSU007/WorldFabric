@@ -32,6 +32,7 @@ from worker_profile import PROFILE_DEFAULT_SECONDS, PROFILE_MAX_SECONDS, capture
 ROOT = Path(__file__).resolve().parents[1]
 NANOSECONDS_PER_MILLISECOND = 1_000_000
 MAX_WORK_CACHE_ROWS = 131_072
+MAX_SETUP_SPAWN_ROWS = 24  # protocol/mesh.MaxSetupSpawnRows
 MAX_HYBRID_EVENT_MS = ((1 << 63) - 1) // NANOSECONDS_PER_MILLISECOND
 
 
@@ -255,6 +256,9 @@ def mesh_config(count, scenario, args):
     }
     if getattr(args, "durable_sticky_ownership", False):
         config["durable_sticky_ownership"] = True
+    if scenario == "mmo" and getattr(args, "mmo_setup_spawn_batch", False):
+        config["durable_setup_spawn_batch"] = True
+        config["admin_token"] = secrets.token_urlsafe(32)
     if getattr(args, "durable_sparse_projection", False):
         config["durable_sparse_projection"] = True
     for policy in ("etcd_leader_read_preference", "etcd_leader_write_preference"):
@@ -474,6 +478,8 @@ def run_case(args, scenario, workers, binaries):
                 bot.extend(("-aoi-limit", str(args.aoi_limit)))
             if args.npc_patrol:
                 bot.append("-npc-patrol")
+            if getattr(args, "mmo_setup_spawn_batch", False):
+                bot.append("-mmo-setup-spawn-batch")
         else:
             if args.slg_focused_cameras:
                 bot.append("-slg-focused-cameras")
@@ -657,6 +663,8 @@ def main():
     parser.add_argument("--aoi-limit", type=int, default=0, help="maximum authorized entities per MMO observer")
     parser.add_argument("--parallelism", type=int, default=1, help="maximum concurrent MMO inputs or observations per phase (1–256)")
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
+    parser.add_argument("--mmo-setup-spawn-batch", action="store_true",
+                        help="batch stationary NPCs into bounded durable transactions in a fresh fixed MMO world")
     parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
     parser.add_argument("--work-cache-rows", type=int, default=0,
@@ -825,6 +833,10 @@ def main():
         parser.error("--durable-sparse-projection requires --revisioned-work-index")
     if not 0 <= args.work_cache_rows <= MAX_WORK_CACHE_ROWS or (args.work_cache_rows and not args.revisioned_work_index):
         parser.error(f"--work-cache-rows must be zero or 1–{MAX_WORK_CACHE_ROWS} with --revisioned-work-index")
+    if args.mmo_setup_spawn_batch and ("mmo" not in args.scenarios or not args.revisioned_work_index or
+                                      not args.durable_sticky_ownership or args.npc_patrol or
+                                      args.entities <= max(args.observers, args.movers)):
+        parser.error("--mmo-setup-spawn-batch requires stationary NPCs, MMO, fixed sticky ownership and revisioned work indexing")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):
         parser.error("--event-work-marker-delta requires an SLG scenario with --revisioned-work-index")
     if args.event_work_marker_departures and not args.event_work_marker_delta:

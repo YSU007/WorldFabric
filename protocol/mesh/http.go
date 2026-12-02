@@ -108,6 +108,12 @@ func call(ctx context.Context, client *http.Client, endpoint, path, secret strin
 func callWithResponseHeader(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any,
 	header string, value *string,
 ) (int, error) {
+	return callHTTP(ctx, client, endpoint, path, secret, input, output, nil, header, value)
+}
+
+func callHTTP(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any,
+	requestHeaders http.Header, header string, value *string,
+) (int, error) {
 	if !ValidEndpoint(endpoint) || !strings.HasPrefix(path, "/") {
 		return 0, errors.New("invalid mesh endpoint")
 	}
@@ -124,6 +130,11 @@ func callWithResponseHeader(ctx context.Context, client *http.Client, endpoint, 
 	}
 	req.Header.Set("Authorization", "Bearer "+secret)
 	req.Header.Set("Content-Type", "application/json")
+	for key, values := range requestHeaders {
+		for _, value := range values {
+			req.Header.Add(key, value)
+		}
+	}
 
 	response, err := client.Do(req)
 	if err != nil {

@@ -3,6 +3,8 @@ package workload
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"math"
 	"slices"
@@ -13,6 +15,7 @@ import (
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/profiles/mmo"
+	"distributed_world_engine/protocol/mesh"
 )
 
 type mmoScenario struct {
@@ -147,28 +150,35 @@ func (s *mmoScenario) seed(ctx context.Context) error {
 	if s.config.NPCPatrol {
 		spawnNPC = s.game.AddNPC
 	}
-	for i := range s.config.Entities {
+	serial := s.config.Entities
+	var setupRuntime profile.SetupSpawnRuntime
+	var setupRun string
+	var setupCluster uint64
+	if s.config.MMOSetupSpawnBatch {
+		var ok bool
+		setupRuntime, ok = s.runtime.(profile.SetupSpawnRuntime)
+		if !ok {
+			return errors.New("ordered batch setup runtime unavailable")
+		}
+		start := time.Now()
+		var nonce [16]byte
+		if _, err := rand.Read(nonce[:]); err != nil {
+			return err
+		}
+		setupRun = hex.EncodeToString(nonce[:])
+		cluster, err := setupRuntime.PrepareSetupSpawn(ctx, setupRun, len(s.players), s.config.Entities)
+		s.setup.record("setup_reservation", time.Since(start), err)
+		if err != nil {
+			return err
+		}
+		setupCluster = cluster
+		serial = len(s.players)
+	}
+	for i := range serial {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		position := s.point()
-		switch {
-		case (s.config.Distribution == "cross" || s.config.Distribution == "cross-all") && i < len(s.players):
-			edge, speed := s.crossingAt(i)
-			position = edge.center
-			spread := (s.random.Float64() - .5) * min(edge.span, 28) * .75
-			displacement := speed * s.config.tick.Seconds() / 2
-			if edge.alongX {
-				position.X -= displacement
-				position.Y += spread
-			} else {
-				position.Y -= displacement
-				position.X += spread
-			}
-			position = clip(s.config.bounds, position)
-		case s.config.Distribution == "hotspot":
-			position = s.near(s.baseEdge.center, math.Min(11, s.baseEdge.span/3))
-		}
+		position := s.seedPosition(i)
 		name := "bot-" + strconv.Itoa(i)
 		if i < len(s.players) {
 			id, err := measure(&s.setup, "join_player", func() (foundation.EntityID, error) {
@@ -176,6 +186,9 @@ func (s *mmoScenario) seed(ctx context.Context) error {
 			})
 			if err != nil {
 				return err
+			}
+			if s.config.MMOSetupSpawnBatch && id != foundation.EntityID(i+1) {
+				return errors.New("batched setup requires an empty world with one seeding bot")
 			}
 			s.players[i] = id
 			if i < s.config.Movers {
@@ -188,7 +201,63 @@ func (s *mmoScenario) seed(ctx context.Context) error {
 		}
 		s.report.Spawned++
 	}
+	if s.config.MMOSetupSpawnBatch {
+		return s.seedStaticNPCBatches(ctx, setupRuntime, setupRun, setupCluster)
+	}
 	return nil
+}
+
+func (s *mmoScenario) seedPosition(i int) foundation.Vec2 {
+	position := s.point()
+	switch {
+	case (s.config.Distribution == "cross" || s.config.Distribution == "cross-all") && i < len(s.players):
+		edge, speed := s.crossingAt(i)
+		position = edge.center
+		spread := (s.random.Float64() - .5) * min(edge.span, 28) * .75
+		displacement := speed * s.config.tick.Seconds() / 2
+		if edge.alongX {
+			position.X -= displacement
+			position.Y += spread
+		} else {
+			position.Y -= displacement
+			position.X += spread
+		}
+		return clip(s.config.bounds, position)
+	case s.config.Distribution == "hotspot":
+		return s.near(s.baseEdge.center, math.Min(11, s.baseEdge.span/3))
+	default:
+		return position
+	}
+}
+
+func (s *mmoScenario) seedStaticNPCBatches(ctx context.Context, runtime profile.SetupSpawnRuntime, run string, clusterID uint64) error {
+	after := foundation.EntityID(len(s.players))
+	spawns := make([]mmo.StaticSpawn, 0, mesh.MaxSetupSpawnRows)
+	var lastRevision int64
+	for first := len(s.players); first < s.config.Entities; first += mesh.MaxSetupSpawnRows {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		spawns = spawns[:0]
+		for i := first; i < min(first+mesh.MaxSetupSpawnRows, s.config.Entities); i++ {
+			spawns = append(spawns, mmo.StaticSpawn{Name: "bot-" + strconv.Itoa(i), Position: s.seedPosition(i)})
+		}
+		start := time.Now()
+		through, revision, err := s.game.SeedStaticNPCs(ctx, runtime, run, clusterID, after, spawns)
+		s.setup.record("spawn_npc_batch", time.Since(start), err)
+		if err != nil {
+			return err
+		}
+		after, lastRevision = through, revision
+		s.report.Spawned += len(spawns)
+	}
+	_, err := measure(&s.setup, "setup_projection_barrier", func() (struct{}, error) {
+		return struct{}{}, runtime.WaitSetupProjection(ctx, run, clusterID, lastRevision)
+	})
+	if err == nil {
+		s.report.MMOSetupProjectionRevision = lastRevision
+	}
+	return err
 }
 
 func (s *mmoScenario) step(ctx context.Context, round int) {

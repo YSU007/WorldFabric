@@ -38,6 +38,8 @@ type Runtime struct {
 	guardRetry           []atomic.Int64
 	relayRetry           []atomic.Int64
 	guardedBackupAcks    atomic.Uint64
+	setupSpawnCells      map[foundation.NodeID]foundation.CellID
+	setupAdmin           string
 }
 
 var (
@@ -74,6 +76,15 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	if len(config.GuardedInputEndpoints) != 0 {
 		guardedEndpoints = slices.Concat(ingress, config.GuardedInputEndpoints)
 	}
+	var setupSpawnCells map[foundation.NodeID]foundation.CellID
+	var setupAdmin string
+	if config.DurableSetupSpawnBatch {
+		setupAdmin = config.AdminToken
+		setupSpawnCells = make(map[foundation.NodeID]foundation.CellID, len(config.Assignments))
+		for _, assignment := range config.Assignments {
+			setupSpawnCells[assignment.Node] = assignment.Cell
+		}
+	}
 	return &Runtime{
 		world: config.World, space: config.Space,
 		supplierSnapshot: config.ReplicaSupplierSnapshot && config.DurableStickyOwnership, worldBounds: config.Bounds,
@@ -82,6 +93,7 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 		ownerHints: make(ownerHintCache, hints), guardClient: &guardClient,
 		stickyGuardRouteHint: stickyGuardRouteHint,
 		guardRetry:           make([]atomic.Int64, len(guardedEndpoints)), relayRetry: make([]atomic.Int64, len(ingress)),
+		setupSpawnCells: setupSpawnCells, setupAdmin: setupAdmin,
 	}, nil
 }
 

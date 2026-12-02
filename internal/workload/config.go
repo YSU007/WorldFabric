@@ -47,6 +47,8 @@ type Config struct {
 	BalancedCrossing bool
 	// MMORoundRecovery enables bounded replay in independently paced mesh MMO rounds.
 	MMORoundRecovery bool
+	// MMOSetupSpawnBatch batches only stationary NPC creation after serial player joins.
+	MMOSetupSpawnBatch bool
 
 	// SLGChunkCoverage enables coarse candidates for large SLG camera batches.
 	SLGChunkCoverage bool
@@ -146,6 +148,10 @@ func (c Config) prepare() (runConfig, error) {
 		}
 	} else if err := p.configureLocal(); err != nil {
 		return p, err
+	}
+	if p.MMOSetupSpawnBatch && (p.Scenario != "mmo" || p.NPCPatrol || !p.mesh.DurableSetupSpawnBatch ||
+		p.Entities <= max(p.Movers, p.Observers) || len(p.Worlds) != len(p.mesh.Assignments)) {
+		return p, fmt.Errorf("mmo-setup-spawn-batch requires stationary NPCs and all Workers of an opted-in fixed durable MMO mesh")
 	}
 	if p.tick > time.Hour {
 		return p, fmt.Errorf("tick interval exceeds one hour")

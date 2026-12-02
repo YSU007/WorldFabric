@@ -33,6 +33,21 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual([options[x] for x in ("--timeout", "--duration", "--round-interval",
                                                 "--min-worker-tick-hz")], ["1320", "120s", "5s", "18"])
 
+    def test_mmo_setup_batches_change_only_the_explicit_setup_mode(self):
+        offer = ("--profiles", "mmo", "slg", "--workers", "2", "--tick-hz", "20")
+        control = self.plan(*offer)
+        selected = self.plan(*offer, "--mmo-setup-spawn-batch")
+        flag = "--mmo-setup-spawn-batch"
+        argv = selected["mmo-20hz-2"]["argv"]
+        self.assertEqual(argv.count(flag), 1)
+        self.assertEqual([part for part in argv if part != flag], control["mmo-20hz-2"]["argv"])
+        self.assertEqual(selected["slg-20hz-2"], control["slg-20hz-2"])
+        settings = argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20, mmo_setup_spawn_batch=True)
+        mmo = capacity.mesh_config(2, "mmo", settings)
+        self.assertTrue(mmo["durable_setup_spawn_batch"])
+        self.assertNotIn(mmo["admin_token"], (mmo["secret"], mmo["client_token"], ""))
+        self.assertNotIn("durable_setup_spawn_batch", capacity.mesh_config(2, "slg", settings))
+
     def test_million_mmo_supplier_snapshot_changes_only_the_transport_offer(self):
         offer = ("--profiles", "mmo", "slg", "--workers", "8", "--mmo-entities", "1000000",
                  "--mmo-movers", "10000", "--mmo-observers", "10000", "--mmo-work-cache-rows", "131072")

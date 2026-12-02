@@ -25,6 +25,8 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 `tools/capacity.py` 使用 Python 标准库和本机 etcd 二进制，为每个场景建立临时 KV 和独立 Worker，采集各进程的前后 Prometheus 样本。报告目录必须是新目录。物理多主机部署可用 `cmd/bot -mesh path -worlds http://worker-a:8080,http://worker-b:8080 -duration 30s`。该模式会创建测试实体，使用专用世界。报告的 Worker 数来自启动时的拓扑与成员发现。跨主机运行时在独立发压机采集同一时间窗的进程指标。
 
+`tools/capacity.py --mmo-setup-spawn-batch` 可在专用空世界中按序批量建档静止 NPC。需同时启用 `--durable-sticky-ownership` 和 `--revisioned-work-index`，并使用固定拓扑及全部 Worker 直连端点。使用 Bot 直连时，Worker 和 Bot 的 Mesh 配置需启用 `durable_setup_spawn_batch` 并配置独立的 peer 和 admin 凭证，Bot 使用 `-mmo-setup-spawn-batch`。建档入口须同时通过两种凭证校验。世界在保留操作中提交期望玩家数和实体总数，最后一批事务永久封存该次建档。建档中断后，使用新的专用空世界重测。玩家仍按顺序走原准入路径，NPC 按原随机序列和 ID 顺序分批，每批至多 24 个且规范行编码总量至多 384 KiB。Bot 等待全部 Worker 在同一存储集群确认最终封存版本已发布，再开始正式发压窗。报告单列建档批次与投影屏障，正式回合、输入、观察和 Worker 节拍门槛沿用原配置。
+
 默认每个场景使用一个 etcd 成员。增加 `--etcd-members 3` 可在同一主机启动三名投票成员，各自保存数据并监听独立的回环端点。工具等待所有成员就绪，将全部客户端端点交给每个 Worker，并把配置写入场景目录的 `etcd-layout.json`。对照多数派开销时，保持 Worker 数、场景、种子和负载参数一致。可在运行中使用 `etcdctl member list` 和 `etcdctl endpoint status` 核对实际成员与 leader。回环成员共享主机资源和故障域。
 
 临时 etcd 集群可用 `--etcd-retention-seconds` 启用固定时长的周期 MVCC 压缩。选项写入 `etcd-layout.json`，对照时应记录保留窗口、最大后端文件、实际占用和配额。用同一应用输入序列比较多个压缩周期。 [etcd 维护文档](https://etcd.io/docs/v3.7/op-guide/maintenance/#history-compaction-v3-api-key-value-database)

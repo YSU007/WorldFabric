@@ -24,6 +24,14 @@ type Runtime interface {
 	Advance(context.Context) error
 }
 
+// SetupSpawnRuntime permits a trusted setup client to create ordered,
+// stationary entities at the expected sequence and wait for projection.
+type SetupSpawnRuntime interface {
+	PrepareSetupSpawn(ctx context.Context, run string, players, total int) (uint64, error)
+	SpawnSetupBatch(ctx context.Context, run string, clusterID uint64, after foundation.EntityID, specs []entity.Spec) (foundation.EntityID, int64, error)
+	WaitSetupProjection(ctx context.Context, run string, clusterID uint64, revision int64) error
+}
+
 // SnapshotRuntime optionally reads a complete, detached shared view. Remote
 // implementations can use a bounded paged response for large regions.
 type SnapshotRuntime interface {

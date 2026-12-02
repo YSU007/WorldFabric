@@ -79,6 +79,9 @@ type Report struct {
 	SupplierSnapshots      uint64                 `json:"supplier_snapshots,omitempty"`
 	GuardedBackupAcks      uint64                 `json:"guarded_backup_acknowledgements,omitempty"`
 
+	MMOSetupSpawnBatch         bool  `json:"mmo_setup_spawn_batch,omitempty"`
+	MMOSetupProjectionRevision int64 `json:"mmo_setup_projection_revision,omitempty"`
+
 	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
 	SLGPhaseRounds        []SLGPhaseRound `json:"slg_phase_rounds,omitempty"`
 	SLGPhaseRoundsOmitted int             `json:"slg_phase_rounds_omitted,omitempty"`
@@ -146,6 +149,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		SimulationMode: string(config.mode), Bounds: config.bounds, ChunkSize: config.ChunkSize, Cells: config.Cells, WorldNodes: 1,
 		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, BalancedCrossing: config.BalancedCrossing,
 		NPCPatrol: config.NPCPatrol, BatchAOI: config.BatchAOI, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
+		MMOSetupSpawnBatch:     config.MMOSetupSpawnBatch,
 		SLGChunkCoverage:       config.SLGChunkCoverage,
 		SLGFocusedCameras:      config.SLGFocusedCameras,
 		SLGRetainedObservation: config.SLGRetainedObservation,

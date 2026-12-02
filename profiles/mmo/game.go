@@ -172,6 +172,24 @@ func (g *Game) AddStaticNPC(ctx context.Context, name string, pos foundation.Vec
 	return g.spawn(ctx, KindNPC, name, pos)
 }
 
+// StaticSpawn is the same spawn input used by AddStaticNPC.
+type StaticSpawn struct {
+	Name     string
+	Position foundation.Vec2
+}
+
+func (g *Game) SeedStaticNPCs(ctx context.Context, runtime profile.SetupSpawnRuntime, run string, clusterID uint64, after foundation.EntityID, spawns []StaticSpawn) (foundation.EntityID, int64, error) {
+	specs := make([]entity.Spec, len(spawns))
+	for i, spawn := range spawns {
+		spec, err := g.spawnSpec(KindNPC, spawn.Name, spawn.Position)
+		if err != nil {
+			return 0, 0, err
+		}
+		specs[i] = spec
+	}
+	return runtime.SpawnSetupBatch(ctx, run, clusterID, after, specs)
+}
+
 func (g *Game) spawn(ctx context.Context, kind, name string, pos foundation.Vec2) (foundation.EntityID, error) {
 	spec, err := g.spawnSpec(kind, name, pos)
 	if err != nil {

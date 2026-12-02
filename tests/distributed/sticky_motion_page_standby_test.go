@@ -116,7 +116,7 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 	id := traveler.Entity
 	var cohort []mesh.Authority
 	if guarded {
-		for range 61 {
+		for range 75 {
 			var actor mesh.Authority
 			if err := c.call(ctx, c.west, "/v1/spawn", entity.Spec{Kind: "stationary", Position: foundation.Vec2{X: -8}}, &actor); err != nil {
 				t.Fatal(err)

@@ -10,11 +10,12 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-const standbyWindowPages = 4
-
-// Normal owner changes write the base record and both work markers. Allow
-// additional cohort guards and roster stamps before splitting unusual batches.
-const standbyWindowBatchSize = 24
+const (
+	standbyWindowPages       = 4
+	standbyCheckpointWindows = 8
+	standbyWindowBatchSize   = 36
+	standbyWindowOperations  = 120
+)
 
 // scanStandbyWindow stages disjoint batches of a lost source under the same
 // durable progress revision. The reservation blocks new work on that source.
@@ -27,14 +28,49 @@ func (s *Store) scanStandbyWindow(ctx context.Context, live topologySnapshot, me
 	recovery := *progress
 	start := time.Now()
 	defer func() { timing.window += time.Since(start) }()
-	markers, more, err := authoritykv.ReadPage(ctx, s.kv, s.workPrefix(recovery.Failed),
-		recovery.After, standbyWindowPages*standbyWindowBatchSize)
-	timing.markers += time.Since(start)
-	timing.markerReads++
+	// Store progress for a bounded group after its writes are acknowledged.
+	// If a later window fails, already transferred records have no source
+	// marker. Retrying from the previous checkpoint just skips those rows.
+	for range standbyCheckpointWindows {
+		markerStart := time.Now()
+		markers, more, err := authoritykv.ReadPage(ctx, s.kv, s.workPrefix(recovery.Failed),
+			recovery.After, standbyWindowPages*standbyWindowBatchSize)
+		timing.markers += time.Since(markerStart)
+		timing.markerReads++
+		if err != nil {
+			return 0, err
+		}
+		if err := s.stageStandbyWindow(ctx, live, member, recovery, checks, markers, timing); err != nil {
+			return 0, err
+		}
+		if len(markers) != 0 {
+			recovery.After = markers[len(markers)-1].Key
+		}
+		if !more {
+			recovery.finishScanScope()
+			break
+		}
+	}
+	write, err := s.standbyRecoveryWrite(recovery)
 	if err != nil {
 		return 0, err
 	}
+	checkpoint := time.Now()
+	applied, revision, err := s.transactAuthority(ctx, checks, nil, []authoritykv.Write{write}, true)
+	timing.checkpoint += time.Since(checkpoint)
+	if err != nil {
+		return 0, err
+	}
+	if !applied {
+		return 0, ErrConflict
+	}
+	*progress = recovery
+	return revision, nil
+}
 
+func (s *Store) stageStandbyWindow(ctx context.Context, live topologySnapshot, member mesh.Member,
+	recovery standbyRecovery, checks []authoritykv.Check, markers []authoritykv.Value, timing *standbyTiming,
+) error {
 	batchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var workers sync.WaitGroup
@@ -69,31 +105,7 @@ func (s *Store) scanStandbyWindow(ctx context.Context, live topologySnapshot, me
 			failures = append(failures, failed[i])
 		}
 	}
-	if len(failures) != 0 {
-		return 0, errors.Join(failures...)
-	}
-
-	if len(markers) != 0 {
-		recovery.After = markers[len(markers)-1].Key
-	}
-	if !more {
-		recovery.finishScanScope()
-	}
-	write, err := s.standbyRecoveryWrite(recovery)
-	if err != nil {
-		return 0, err
-	}
-	checkpoint := time.Now()
-	applied, revision, err := s.transactAuthority(ctx, checks, nil, []authoritykv.Write{write}, true)
-	timing.checkpoint += time.Since(checkpoint)
-	if err != nil {
-		return 0, err
-	}
-	if !applied {
-		return 0, ErrConflict
-	}
-	*progress = recovery
-	return revision, nil
+	return errors.Join(failures...)
 }
 
 func (s *Store) stageStandbyMarkerBatch(ctx context.Context, live topologySnapshot, member mesh.Member,
@@ -121,9 +133,10 @@ func (s *Store) stageStandbyBatch(ctx context.Context, live topologySnapshot, me
 		timing.stage += time.Since(start)
 		return err
 	}
-	applied, _, err := s.commitStandbyPage(ctx, checks, writes, len(rows) == 1, proofs, timing)
+	applied, _, err := s.commitStandbyPage(ctx, checks, writes, len(rows) == 1, proofs, standbyWindowOperations, timing)
 	timing.stage += time.Since(start)
-	if len(rows) > 1 && (errors.Is(err, ErrTopologyLimit) || errors.Is(err, authoritykv.ErrTransactionLimit)) {
+	if len(rows) > 1 && !errors.Is(err, authoritykv.ErrResultUnknown) &&
+		(errors.Is(err, ErrTopologyLimit) || errors.Is(err, authoritykv.ErrTransactionLimit)) {
 		timing.budgetSplits++
 		middle := len(rows) / 2
 		if err := s.stageStandbyBatch(ctx, live, member, recovery, base, rows[:middle], proofs, timing); err != nil {

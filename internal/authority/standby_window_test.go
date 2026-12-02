@@ -51,20 +51,23 @@ func (k *standbyWindowTestKV) TransactRevision(ctx context.Context, checks []aut
 
 func TestStandbyWindowResumesAfterPartialCommit(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		want error
-		lost bool
+		name       string
+		want       error
+		lost       bool
+		faultIndex int
 	}{
-		{name: "comparison rejected", want: ErrConflict},
-		{name: "commit acknowledgement lost", want: authoritykv.ErrResultUnknown, lost: true},
+		{name: "comparison rejected", want: ErrConflict, faultIndex: standbyWindowBatchSize},
+		{name: "commit acknowledgement lost", want: authoritykv.ErrResultUnknown, lost: true, faultIndex: standbyWindowBatchSize},
+		{name: "later window acknowledgement lost", want: authoritykv.ErrResultUnknown, lost: true,
+			faultIndex: standbyWindowPages * standbyWindowBatchSize},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			testStandbyWindowResume(t, tc.want, tc.lost)
+			testStandbyWindowResume(t, tc.want, tc.lost, tc.faultIndex)
 		})
 	}
 }
 
-func testStandbyWindowResume(t *testing.T, want error, lost bool) {
+func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -131,7 +134,7 @@ func testStandbyWindowResume(t *testing.T, want error, lost bool) {
 	}
 
 	first := s.motionPages.physicalRecordKey(s.recordKey(rows[0].Authority.Entity))
-	faultRow := rows[standbyWindowBatchSize]
+	faultRow := rows[faultIndex]
 	fault := s.motionPages.physicalRecordKey(s.recordKey(faultRow.Authority.Entity))
 	firstCommitted := make(chan struct{}, 1)
 	raw.write = func(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {

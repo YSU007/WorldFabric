@@ -37,6 +37,7 @@ func newMMO(e *environment, owners map[foundation.CellID]foundation.NodeID) (*mm
 	conf := mmo.DefaultConfig()
 	conf.Bounds, conf.TickInterval = e.config.bounds, e.config.tick
 	conf.AOIMaxEntities = e.config.AOILimit
+	conf.Visibility = nil // Use the profile's built-in visibility rule.
 	game, err := mmo.New(e.runtime, conf)
 	if err != nil {
 		return nil, err

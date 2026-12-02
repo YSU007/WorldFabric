@@ -9,6 +9,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -17,13 +18,41 @@ const supplierSnapshotParallelism = 4
 var errSupplierSnapshotUnsupported = errors.New("supplier snapshot unavailable on the configured ingress")
 
 func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bounds foundation.Bounds) ([]entity.View, error) {
+	views, _, err := r.captureSupplierSnapshot(ctx, entry, bounds, false)
+	return views, err
+}
+
+// QueryIndexedSnapshot keeps the supplier payload behind detached lookups.
+// The indexed scope is the exact full world rectangle.
+func (r *Runtime) QueryIndexedSnapshot(ctx context.Context, bounds foundation.Bounds) (*profile.IndexedSnapshot, error) {
+	if r.supplierDelta == nil || !r.supplierSnapshot || bounds != r.worldBounds {
+		return nil, profile.ErrIndexedSnapshotUnsupported
+	}
+	var snapshot *profile.IndexedSnapshot
+	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
+		var err error
+		_, snapshot, err = r.captureSupplierSnapshot(ctx, endpoint, bounds, true)
+		if err == nil {
+			r.supplierReads.Add(1)
+		}
+		return err
+	})
+	if errors.Is(err, errSupplierSnapshotUnsupported) {
+		return nil, profile.ErrIndexedSnapshotUnsupported
+	}
+	return snapshot, err
+}
+
+func (r *Runtime) captureSupplierSnapshot(ctx context.Context, entry string, bounds foundation.Bounds,
+	indexed bool,
+) ([]entity.View, *profile.IndexedSnapshot, error) {
 	delta := r.supplierDelta
 	completed := false
 	if delta != nil {
 		select {
 		case delta.gate <- struct{}{}:
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
 		defer func() {
 			if !completed {
@@ -36,14 +65,14 @@ func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bound
 	var manifest mesh.SupplierSnapshot
 	err := mesh.Call(ctx, r.guardClient, entry, mesh.SupplierSnapshotPath, r.internal, request, &manifest)
 	if mesh.ObservationUnsupported(err) {
-		return nil, errSupplierSnapshotUnsupported
+		return nil, nil, errSupplierSnapshotUnsupported
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if manifest.ClusterID == 0 || manifest.TopologyVersion == 0 || manifest.TopologyRevision <= 0 ||
 		len(manifest.Suppliers) == 0 || len(manifest.Suppliers) > mesh.MaxStickyAssignments {
-		return nil, mesh.ErrObservationLimits
+		return nil, nil, mesh.ErrObservationLimits
 	}
 	endpoints := make(map[string]struct{}, len(manifest.Suppliers))
 	nodes := make(map[foundation.NodeID]struct{}, len(manifest.Suppliers))
@@ -54,12 +83,12 @@ func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bound
 		_, sameCell := cells[supplier.Cell]
 		if supplier.Revision <= 0 || supplier.Incarnation == "" || supplier.Node == "" || supplier.Cell == "" ||
 			sameEndpoint || sameNode || sameCell {
-			return nil, mesh.ErrObservationLimits
+			return nil, nil, mesh.ErrObservationLimits
 		}
 		if !slices.Contains(r.endpoints, supplier.Endpoint) {
 			// Keep this profile working with a single proxy ingress. Never
 			// send a peer credential to a discovery-only address.
-			return nil, errSupplierSnapshotUnsupported
+			return nil, nil, errSupplierSnapshotUnsupported
 		}
 		endpoints[supplier.Endpoint] = struct{}{}
 		nodes[supplier.Node] = struct{}{}
@@ -71,30 +100,41 @@ func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bound
 	if delta == nil {
 		views, err = r.pullSupplierSnapshot(ctx, bounds, manifest)
 	} else {
-		views, staged, err = r.pullSupplierDelta(ctx, bounds, manifest)
+		views, staged, err = r.pullSupplierDelta(ctx, bounds, manifest, indexed)
 		if errors.Is(err, errSupplierRetentionLimit) {
 			delta.baseline = nil
 			views, err = r.pullSupplierSnapshot(ctx, bounds, manifest)
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	var snapshot *profile.IndexedSnapshot
+	if indexed {
+		if staged != nil {
+			snapshot = staged.indexed
+		} else {
+			snapshot, err = profile.NewIndexedSnapshot(ctx, views)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	var current mesh.SupplierSnapshot
 	if err := mesh.Call(ctx, r.guardClient, entry, mesh.SupplierSnapshotPath, r.internal, request, &current); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !sameSupplierManifest(current, manifest) {
-		return nil, &mesh.HTTPError{Status: http.StatusConflict, Code: "page_stale", Message: "observation suppliers changed"}
+		return nil, nil, &mesh.HTTPError{Status: http.StatusConflict, Code: "page_stale", Message: "observation suppliers changed"}
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if delta != nil {
 		delta.publish(staged)
 	}
 	completed = true
-	return views, nil
+	return views, snapshot, nil
 }
 
 func sameSupplierManifest(a, b mesh.SupplierSnapshot) bool {

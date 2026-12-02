@@ -14,11 +14,21 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/internal/meshreplica"
 	"distributed_world_engine/protocol/mesh"
 )
 
 func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		indexed bool
+	}{{"detached", false}, {"indexed", true}} {
+		t.Run(tc.name, func(t *testing.T) { testSupplierGeneration(t, tc.indexed) })
+	}
+}
+
+func testSupplierGeneration(t *testing.T, indexed bool) {
 	ctx := context.Background()
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 10, Y: 10}}
 	config := mesh.Config{World: "world", Space: "space", Bounds: bounds, Secret: "peer", ClientToken: "client",
@@ -38,7 +48,7 @@ func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) 
 	revision.Store(20)
 	replica := func(owner foundation.CellID, id foundation.EntityID, epoch foundation.Epoch, version foundation.Version) ghost.Replica {
 		return ghost.Replica{Owner: owner, Epoch: epoch, View: entity.View{ID: id, Version: version,
-			Kind: string(owner), Position: foundation.Vec2{X: 1}, Components: map[string][]byte{"public": []byte("owned")}}}
+			Kind: string(owner), Position: foundation.Vec2{X: float64(epoch)}, Components: map[string][]byte{"public": []byte("owned")}}}
 	}
 	var endpoints []string
 	for i := range suppliers {
@@ -112,15 +122,48 @@ func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	if indexed {
+		narrow := bounds
+		narrow.Max.Y /= 2
+		if frame, err := rt.QueryIndexedSnapshot(ctx, narrow); frame != nil || !errors.Is(err, profile.ErrIndexedSnapshotUnsupported) {
+			t.Fatalf("narrow scope unexpectedly used the full-world index: %v", err)
+		}
+	}
+	firstCapture := true
+	capture := func(ctx context.Context) ([]entity.View, error) {
+		if !indexed {
+			return rt.querySupplierSnapshot(ctx, endpoints[0], bounds)
+		}
+		var frame *profile.IndexedSnapshot
+		var err error
+		if firstCapture {
+			firstCapture = false
+			frame, err = rt.QueryIndexedSnapshot(ctx, bounds)
+		} else {
+			// Isolate individual published-state transitions from ingress retries.
+			_, frame, err = rt.captureSupplierSnapshot(ctx, endpoints[0], bounds, true)
+		}
+		if err != nil {
+			return nil, err
+		}
+		views := make([]entity.View, 0, frame.Len())
+		for id := foundation.EntityID(1); id <= 4; id++ {
+			if view, found := frame.View(id); found {
+				views = append(views, view)
+			}
+		}
+		return views, nil
+	}
 	read := func() []entity.View {
 		t.Helper()
-		views, err := rt.querySupplierSnapshot(ctx, endpoints[0], bounds)
+		views, err := capture(ctx)
 		if err != nil || len(views) != 3 {
 			t.Fatalf("supplier result has %d views: %v", len(views), err)
 		}
 		return views
 	}
 	first := read()
+	original := rt.supplierDelta.baseline.indexed
 	if first[2].Kind != "cell-0" {
 		t.Fatal("initial capture chose the weaker duplicate")
 	}
@@ -129,8 +172,14 @@ func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) 
 		t.Fatal(err)
 	}
 	second := read()
-	if string(second[0].Components["public"]) != "owned" || second[2].Kind != "cell-1" {
+	if string(second[0].Components["public"]) != "owned" || second[2].Kind != "cell-1" || second[2].Position.X != 1 {
 		t.Fatal("delta dropped an alternative owner or aliased returned components")
+	}
+	if indexed {
+		old, found := original.View(3)
+		if !found || old.Kind != "cell-0" || old.Position.X != 2 || rt.supplierDelta.baseline.indexed == original {
+			t.Fatal("published previous snapshot changed with the supplier delta")
+		}
 	}
 	if frames, changes, resets, falls := rt.SupplierDeltaStats(); frames != 2 || changes != 1 || resets != 2 || falls != 0 {
 		t.Fatalf("unexpected complete delta counters: %d/%d/%d/%d", frames, changes, resets, falls)
@@ -149,7 +198,7 @@ func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) 
 	}
 	turnoverOn.Store(reads.Load() + 2)
 	var stale *mesh.HTTPError
-	if result, err := rt.querySupplierSnapshot(ctx, endpoints[0], bounds); result != nil || !errors.As(err, &stale) ||
+	if result, err := capture(ctx); result != nil || !errors.As(err, &stale) ||
 		stale.Code != "page_stale" || rt.supplierDelta.baseline != nil {
 		t.Fatalf("supplier turnover published mixed rows or kept the baseline: %+v %v", result, err)
 	}
@@ -172,7 +221,7 @@ func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) 
 	defer stop()
 	inflight := make(chan error, 1)
 	go func() {
-		_, err := rt.querySupplierSnapshot(inflightCtx, endpoints[0], bounds)
+		_, err := capture(inflightCtx)
 		inflight <- err
 	}()
 	select {
@@ -182,7 +231,7 @@ func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) 
 	}
 	waiter, done := context.WithCancel(ctx)
 	done()
-	if _, err := rt.querySupplierSnapshot(waiter, endpoints[0], bounds); !errors.Is(err, context.Canceled) {
+	if _, err := capture(waiter); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled concurrent reader advanced the shared refresh: %v", err)
 	}
 	close(release)
@@ -195,12 +244,52 @@ func TestSupplierDeltaPublishesOnlyAfterWholeManifestVerification(t *testing.T) 
 	if err := suppliers[0].feed.ApplyChanges([]mesh.ReplicaChange{{ID: 4, Replica: &newReplica}}); err != nil {
 		t.Fatal(err)
 	}
-	result, err := rt.querySupplierSnapshot(ctx, endpoints[0], bounds)
+	result, err := capture(ctx)
 	if err != nil || len(result) != 4 || result[3].ID != 4 || rt.supplierDelta.baseline != nil {
 		t.Fatalf("budget fallback returned stale results or retained the oversized cache: %+v %v", result, err)
 	}
 	if _, _, _, falls := rt.SupplierDeltaStats(); falls != 1 {
 		t.Fatal("complete uncached fallback was not recorded")
+	}
+}
+
+func TestSupplierIndexedDeltaUsesExactAuthorityAndManifestOrder(t *testing.T) {
+	ctx := context.Background()
+	left := supplierChange(7, 1, 4, "first")
+	left.Replica.View.Position.X = -3
+	right := supplierChange(7, 1, 4, "second")
+	right.Replica.View.Position.X = 3
+	runs := []supplierCachedRun{
+		{rows: packSupplierRows([]mesh.ReplicaChange{left})},
+		{rows: packSupplierRows([]mesh.ReplicaChange{right})},
+	}
+	gen1, err := indexSupplierRuns(ctx, runs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _ := gen1.View(7)
+	if first.Kind != "first" || first.Position.X != -3 {
+		t.Fatalf("exact authority tie did not use manifest order: %+v", first)
+	}
+	right.Replica.View.Version = 5
+	runs[1] = supplierCachedRun{rows: packSupplierRows([]mesh.ReplicaChange{right}), changed: []foundation.EntityID{7}}
+	gen2, err := indexSupplierRuns(ctx, runs, gen1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	winner, _ := gen2.View(7)
+	if winner.Kind != "second" || winner.Position.X != 3 {
+		t.Fatalf("newer state did not win replay at the same epoch: %+v", winner)
+	}
+	runs[1] = supplierCachedRun{changed: []foundation.EntityID{7}}
+	gen3, err := indexSupplierRuns(ctx, runs, gen2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := gen2.View(7)
+	restored, _ := gen3.View(7)
+	if restored.Kind != "first" || restored.Position.X != -3 || old.Kind != "second" || old.Position.X != 3 {
+		t.Fatal("a tombstone failed to reveal the retained second choice atomically")
 	}
 }
 

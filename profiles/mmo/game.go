@@ -77,10 +77,11 @@ func DefaultConfig() Config {
 }
 
 type Game struct {
-	runtime     profile.Runtime
-	conditioned profile.ConditionedRuntime
-	system      profile.SystemRuntime
-	config      Config
+	runtime           profile.Runtime
+	conditioned       profile.ConditionedRuntime
+	system            profile.SystemRuntime
+	config            Config
+	defaultVisibility bool
 
 	mu      sync.RWMutex
 	players map[foundation.EntityID]*player
@@ -104,7 +105,8 @@ func New(runtime profile.Runtime, conf Config) (*Game, error) {
 	if runtime == nil || !conf.valid() {
 		return nil, ErrConfig
 	}
-	if conf.Visibility == nil {
+	useDefaultVisibility := conf.Visibility == nil
+	if useDefaultVisibility {
 		conf.Visibility = defaultVisibility
 	}
 	var conditioned profile.ConditionedRuntime
@@ -117,8 +119,9 @@ func New(runtime profile.Runtime, conf Config) (*Game, error) {
 		conditioned = local
 	}
 	system, _ := runtime.(profile.SystemRuntime)
-	return &Game{runtime: runtime, conditioned: conditioned, system: system, config: conf, players: make(map[foundation.EntityID]*player),
-		npcs: make(map[foundation.EntityID]patrol)}, nil
+	return &Game{runtime: runtime, conditioned: conditioned, system: system, config: conf, defaultVisibility: useDefaultVisibility,
+		players: make(map[foundation.EntityID]*player),
+		npcs:    make(map[foundation.EntityID]patrol)}, nil
 }
 
 func (c Config) valid() bool {
@@ -294,8 +297,10 @@ func validPlayerView(view entity.View, id foundation.EntityID) bool {
 }
 
 func defaultVisibility(_ entity.View, target entity.View) bool {
-	return target.Kind == KindPlayer || target.Kind == KindNPC
+	return defaultVisibleKind(target.Kind)
 }
+
+func defaultVisibleKind(kind string) bool { return kind == KindPlayer || kind == KindNPC }
 
 func validID(id string) bool {
 	return id != "" && len(id) <= 96 && utf8.ValidString(id) && strings.TrimSpace(id) == id

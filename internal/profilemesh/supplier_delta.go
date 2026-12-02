@@ -12,6 +12,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -37,6 +38,7 @@ type supplierDeltaBaseline struct {
 	bounds   foundation.Bounds
 	expires  time.Time
 	runs     []supplierCachedRun
+	indexed  *profile.IndexedSnapshot
 }
 
 type supplierCachedRun struct {
@@ -45,6 +47,7 @@ type supplierCachedRun struct {
 	bytes    int
 	reset    bool
 	changes  int
+	changed  []foundation.EntityID
 }
 
 type supplierRetentionBudget struct{ rows, bytes int }
@@ -84,7 +87,9 @@ func (d *supplierDeltaState) publish(stage *supplierDeltaBaseline) {
 	}
 }
 
-func (r *Runtime) pullSupplierDelta(ctx context.Context, bounds foundation.Bounds, manifest mesh.SupplierSnapshot) ([]entity.View, *supplierDeltaBaseline, error) {
+func (r *Runtime) pullSupplierDelta(ctx context.Context, bounds foundation.Bounds, manifest mesh.SupplierSnapshot,
+	indexed bool,
+) ([]entity.View, *supplierDeltaBaseline, error) {
 	prior := r.supplierDelta.baseline
 	if prior != nil && (prior.bounds != bounds || !sameSupplierManifest(prior.manifest, manifest)) {
 		prior, r.supplierDelta.baseline = nil, nil
@@ -104,26 +109,71 @@ func (r *Runtime) pullSupplierDelta(ctx context.Context, bounds foundation.Bound
 		if err != nil {
 			return supplierCachedRun{}, err
 		}
-		return applySupplierFrame(before, frame)
+		run, err := applySupplierFrame(before, frame)
+		if err == nil && indexed && replay && !frame.Reset {
+			run.changed = make([]foundation.EntityID, len(frame.Changes))
+			for i, change := range frame.Changes {
+				run.changed[i] = change.ID
+			}
+		}
+		return run, err
 	}, func(run supplierCachedRun) error {
 		return budget.add(len(run.rows), run.bytes)
 	})
 	if err != nil {
 		return nil, nil, err
 	}
-	views, err := mergeDetachedSupplierRuns(ctx, cached)
-	if err != nil {
-		return nil, nil, err
+	stage := &supplierDeltaBaseline{manifest: manifest, bounds: bounds, runs: cached}
+	if !indexed {
+		views, err := mergeDetachedSupplierRuns(ctx, cached)
+		return views, stage, err
 	}
-	return views, &supplierDeltaBaseline{manifest: manifest, bounds: bounds, runs: cached}, nil
+	var previous *profile.IndexedSnapshot
+	if replay {
+		previous = prior.indexed
+	}
+	stage.indexed, err = indexSupplierRuns(ctx, cached, previous)
+	for i := range cached {
+		cached[i].changed = nil
+	}
+	return nil, stage, err
 }
 
-func mergeDetachedSupplierRuns(ctx context.Context, cached []supplierCachedRun) ([]entity.View, error) {
+func supplierRuns(cached []supplierCachedRun) [][]supplierRow {
 	runs := make([][]supplierRow, len(cached))
 	for i, source := range cached {
 		runs[i] = source.rows
 	}
-	views, err := mergeSupplierRuns(ctx, runs, false)
+	return runs
+}
+
+func indexSupplierRuns(ctx context.Context, cached []supplierCachedRun, prior *profile.IndexedSnapshot) (*profile.IndexedSnapshot, error) {
+	var touched []foundation.EntityID
+	if prior != nil {
+		for _, run := range cached {
+			if run.reset {
+				prior = nil
+				break
+			}
+			touched = append(touched, run.changed...)
+		}
+		if prior != nil && len(touched) == 0 {
+			return prior, ctx.Err()
+		}
+	}
+	views, err := mergeSupplierRuns(ctx, supplierRuns(cached), false)
+	if err != nil {
+		return nil, err
+	}
+	if prior == nil {
+		return profile.NewIndexedSnapshot(ctx, views)
+	}
+	slices.Sort(touched)
+	return prior.Update(ctx, views, slices.Compact(touched))
+}
+
+func mergeDetachedSupplierRuns(ctx context.Context, cached []supplierCachedRun) ([]entity.View, error) {
+	views, err := mergeSupplierRuns(ctx, supplierRuns(cached), false)
 	if err != nil {
 		return nil, err
 	}

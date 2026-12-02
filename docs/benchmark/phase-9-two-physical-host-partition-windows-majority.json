@@ -1,0 +1,136 @@
+{
+  "date": "2026-12-02",
+  "fault": {
+    "mac_worker_local_https_status": 200,
+    "observed_isolation_lower_bound_ns": 19550947750,
+    "original_process_identities_unchanged_during_cut": true,
+    "owned_mac_application_relay_stopped": true,
+    "role_namespace_count": 6,
+    "route_prefix_bits": 32,
+    "route_type": "unreachable"
+  },
+  "fixture_source_commit": "e367c8a457a1799d60d387bc4ecd3829feb5d339",
+  "gateway": {
+    "original_input_replay_unchanged": true,
+    "receipt_evidence": {
+      "acknowledged_before": 2,
+      "changed": 0,
+      "lost": 0,
+      "retained": 2
+    },
+    "same_session": true,
+    "source": {
+      "incarnation": "914fe12bcc0bfd344d7f3bfe82c6ae46",
+      "node": "east",
+      "topology_version": 1
+    },
+    "successor": {
+      "incarnation": "7e1f465608c6649ff0f5805c65cb3f50",
+      "node": "spare-east",
+      "topology_version": 2
+    },
+    "timings_ns": {
+      "client_recovery_upper_bound_ns": 14348735699,
+      "fresh_input_from_permit_ns": 14348735699,
+      "fresh_view_from_permit_ns": 14337530549,
+      "observed_view_gap_ns": 13330989295
+    }
+  },
+  "physical_host_power_loss": "not_observed",
+  "placement": {
+    "guest_observer_in_independent_container": true,
+    "mac_apps": [
+      "east",
+      "etcd-c"
+    ],
+    "voters_per_host": [
+      1,
+      2
+    ],
+    "windows_guest_apps": [
+      "etcd-a",
+      "etcd-b",
+      "gateway",
+      "spare-east",
+      "west"
+    ]
+  },
+  "quorum": {
+    "leader_after_restore": "etcd-b",
+    "leader_at_arm": "etcd-c",
+    "leader_during_cut": "etcd-b",
+    "mac_minority_exit_code": 1,
+    "mac_rejected_write_absent": true,
+    "majority_write_revisions": [
+      18,
+      19
+    ],
+    "original_members_after_rollback": 3,
+    "raft_terms": [
+      2,
+      3,
+      3
+    ],
+    "surviving_writers": [
+      "etcd-a",
+      "etcd-b"
+    ]
+  },
+  "rollback_and_cleanup": {
+    "application_tunnel": true,
+    "both_guest_projects_absent": true,
+    "guest_alias": true,
+    "guest_alias_absent": true,
+    "guest_compose": true,
+    "guest_image": true,
+    "guest_private_runtime_directories_removed": 2,
+    "mac_compose": true,
+    "mac_image": true,
+    "mac_network": true,
+    "relay": true
+  },
+  "runtime_source_commit": "07a94e98b9f5d114779260522dd68a98bd4f7846",
+  "scope": "two_physical_hosts_application_partition_windows_majority",
+  "status": "passed",
+  "verification": {
+    "cross_clock_subtraction_used": false,
+    "fixture_supervisor_sha256": {
+      "guest_partition.py": "3e783911b739fcb699bc5345de859388413c95e7eca7cd94b52f684df54aac6f",
+      "live-inverse.py": "3290a82aaf66ef5943c1481a5a6d53683c4d89815173c97dcda7c737fcb88f5d",
+      "relay.py": "f592a60a2837ade823f03f4f431963698c306ce9ce7392513071a44441ba0644",
+      "verify-inverse.rb": "7cce59d0f9633ba4539f6291eefa08f268c9ef91a1820b1f0bd7fcb5ffb132d5"
+    },
+    "guest_compose_sha256": "8218592363dd8125f9988dbc19eb937f9587053bbbcb9af0a56adbcf063cd949",
+    "live_python_and_offline_ruby": true,
+    "raw_evidence_sha256": {
+      "all-original-members-restored.json": "e02933cbb023e9ebbcd1f26d0a63250ea8fee62412e79ffe21d6a85b042aea55",
+      "cleanup.json": "a50f0a40cce632993091f13ff2db0209dc2f7229afedf3026b76427a90be9bdd",
+      "gateway-fault/armed.json": "57c37e3a76da2fb63f5235b560ac655ddc8cc9df5d90b7c39c29fead3cc1db68",
+      "gateway-fault/client-probes.jsonl": "801b4a5211860bbf6a4c512e80efdc98e64fd059229b07cc9e494a606252e39d",
+      "gateway-fault/fault-applied": "301c31d7bd7cf5f1ba46d40188b3ba31ed0062be6ac5bcd3c6cd7d1589eab078",
+      "gateway-fault/fault-permit.json": "7a37435ff2b47883018aa89d0407e3e760a19f38d368a2003ef2eb74e17c79aa",
+      "gateway-fault/fault-request": "301c31d7bd7cf5f1ba46d40188b3ba31ed0062be6ac5bcd3c6cd7d1589eab078",
+      "gateway-fault/recovery.json": "29019d58e6eef6e8fad74b18d6aa1c24356a1e63563c278cc944d31dca827be5",
+      "gateway-verified.json": "187188012bceff8135cdb9fd10eeaea256ac59c0ec12d66fc94fa47839827ddb",
+      "guest-base-images.json": "323a426a2f47450aef31a078e266b45a955637fbb950e8d05c25ac2a76f5baf2",
+      "guest-before.json": "46a632bec2527b6cb9f3a06d2a4c7a34f9ae77710181bb68e23550b37a8321b8",
+      "guest-cut.json": "256724621d621dbc6668833c77cb6a511df5d46118c8b18ca9e432c202929353",
+      "guest-directory-cleanup.json": "4dbff5894101e9657533d72a1af566e4422362b7abcbc8a7e10ff4b435081540",
+      "guest-during.json": "4d266bb413592cf1460a932c6656b46e8779c2fc45b9560cbb62a6c8bdb854d9",
+      "mac-before.json": "0dc8a77bebd805004c3de5c5d0e28713b3dce7fb60b4999b23223870fddca935",
+      "mac-during.json": "0dc8a77bebd805004c3de5c5d0e28713b3dce7fb60b4999b23223870fddca935",
+      "mac-local-worker.json": "59864915882f036ce1cf6c770c3acb6e733b1e89dd2cd043aa89350b5008c2c1",
+      "mac-minority-rejection.json": "6e3a867a7adacab959f44e4d97f489020c2941b8dc20d15f0a65972350c4f947",
+      "majority-writes.json": "acb846ab1cf44562274bbe672327314a5b76a9ebd2ed1782bfd54f752ae0dd30",
+      "minority-before.json": "f31771ec03c819bbcb89b77405bca22dc9990ac5937365ff0b6122729323c08f",
+      "minority-during.json": "fac5ab36e73dd55bb82d54c561c261d47b468d2b053ea8d6206347d53438d78d",
+      "quorum-baseline.json": "a30b79b8040cce043485ba37df2784164d980401794de3ca9a96a19415b6ca03",
+      "quorum-during.json": "387633198e0f671da59c5b075b8dd966c49fd21fb07864e6893e2935d70115f0",
+      "quorum-mac-leader.json": "75ef9969e11b10ea9123c830a539bfaeec3422c7ab94b3078956bbe671bf5ed2",
+      "quorum-restored.json": "ca1b0946381614d2df55d3801cf96d6deada2959c27caf7673fb19f65fa54a4c",
+      "result.json": "99fb150dc90e4851d5cbaf2b9dc8e38e179a90cbabd88b84e145bbf5c64e0726",
+      "rollback.json": "35384b3b4bef405d852568ba9e7cd0218bec9a0a56191e997659ed24a0e549e0",
+      "wall-control-monotonic.json": "9c3321f4c7c7e1bffde7ec7119d310620cacb9451b76475d3269fa0d4c3f6e54"
+    }
+  }
+}

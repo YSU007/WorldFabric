@@ -32,9 +32,10 @@ import (
 )
 
 const (
-	worldPrefix      = "dwe-linux-recovery-"
-	operationTimeout = 20 * time.Second
-	handshakeTimeout = 3 * time.Minute
+	worldPrefix         = "dwe-linux-recovery-"
+	operationTimeout    = 20 * time.Second
+	handshakeTimeout    = 3 * time.Minute
+	maxHandshakeTimeout = 10 * time.Minute
 )
 
 type armedEvidence struct {
@@ -93,8 +94,12 @@ func run(ctx context.Context, args []string, input io.Reader, output io.Writer) 
 	source := flags.String("source", "", "primary node")
 	successor := flags.String("successor", "", "configured standby node")
 	fixtureTimer := flags.String("fixture-timer", "", "optional original timer ID in the loaded placement drill")
+	handshake := flags.Duration("handshake-timeout", handshakeTimeout, "maximum wait for the operator's fault confirmation")
 	if flags.Parse(args) != nil || flags.NArg() != 0 || *configPath == "" || *id == 0 || *source == "" || *successor == "" || *source == *successor {
 		return errors.New("usage: loadedrecovery -mesh PATH -entity ID -source NODE -successor NODE")
+	}
+	if *handshake <= 0 || *handshake > maxHandshakeTimeout {
+		return errors.New("invalid fault confirmation timeout")
 	}
 	config, err := mesh.LoadConfig(*configPath)
 	if err != nil {
@@ -132,7 +137,7 @@ func run(ctx context.Context, args []string, input io.Reader, output io.Writer) 
 		return errors.New("could not publish arming evidence")
 	}
 
-	waitCtx, cancel := context.WithTimeout(ctx, handshakeTimeout)
+	waitCtx, cancel := context.WithTimeout(ctx, *handshake)
 	err = waitAfter(waitCtx, input)
 	cancel()
 	if err != nil {

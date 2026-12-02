@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 import uuid
 
 import wal_media_experiment
-from loaded_recovery_modes import MODES, STICKY_MODES, STRICT_OFFER_MODES
+from loaded_recovery_modes import MODES, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES
 from wal_media_experiment import BACKEND, BTRFS_NOCOW_TREATMENT, PYTHON, WAL, check, stage_fixture
 
 
@@ -67,6 +67,8 @@ def cleanup(token, volumes, evidence):
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
              mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False):
+    if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
+        raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
         raise ValueError("--sticky-motion-pages requires a sticky recovery mode")
     if guarded_motion_v2 and not sticky_motion_pages:

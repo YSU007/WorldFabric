@@ -17,8 +17,8 @@ from container_host_loss import exact_receipt, verify_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, mount
 from loaded_recovery_modes import (
-    LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PLACEMENT_TIMER_SECONDS,
-    SEED, STICKY_25K_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
+    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, SEED,
+    STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ,
 )
 from multihost_tls_probe import quorum_result
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
@@ -372,10 +372,18 @@ def verify_leader_fault(directory, membership, operator, timing, bot_window):
     require(high - low <= CLOCK_TOLERANCE_NS, 'Leader fault does not share the operator wall/monotonic clock')
     bounds = [started + low - CLOCK_TOLERANCE_NS, recovered + high + CLOCK_TOLERANCE_NS]
     load_start, load_end = bot_window
+    workload = MODES[operator['mode']]
+    leader_slot = load_start + workload.leader_fault_seconds * 1_000_000_000
+    worker_slot = load_start + workload.worker_fault_seconds * 1_000_000_000
     require(load_start <= bounds[0] <= wall <= bounds[1] <= load_end and
-            started + high + CLOCK_TOLERANCE_NS >= load_start + LEADER_FAULT_SECONDS * 1_000_000_000 and
-            worker_fault + high + CLOCK_TOLERANCE_NS >= load_start + WORKER_FAULT_SECONDS * 1_000_000_000,
+            started + high + CLOCK_TOLERANCE_NS >= leader_slot and
+            worker_fault + high + CLOCK_TOLERANCE_NS >= worker_slot,
             'Leader fault, quorum recovery or Worker fault does not match the loaded schedule')
+    if operator['mode'] == STICKY_25K_SOAK_MODE:
+        slot_ns = workload.slot_seconds * 1_000_000_000
+        require(bounds[0] < leader_slot + slot_ns and
+                worker_fault + low - CLOCK_TOLERANCE_NS < worker_slot + slot_ns,
+                'Leader or Worker fault missed its assigned load slot')
     between = worker_progress(directory, operator, {**timing, 'source_unavailable_ns': recovered,
         'recovered_ns': worker_fault, 'fault_completed_ns': recovered, 'offset_samples_ns': offsets})
     progressing = sorted(set(between['tick_workers']) & set(between['motion_workers']))
@@ -485,7 +493,7 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
             'fixture layout or membership lease does not match the selected placement arm')
     request = recovery['fixture_placement']
     timer_id = armed['nonce'] + '-placement-timer'
-    due = bot_window[0] + PLACEMENT_TIMER_SECONDS * 1_000_000_000
+    due = bot_window[0] + MODES[operator['mode']].placement_timer_seconds * 1_000_000_000
     require(request == armed['fixture_placement'] and request['mode'] == mode and
             request['timer_id'] == timer_id and request['timer_at_unix_ns'] == due,
             'armed account is not bound to the original placement, timer and load window')
@@ -737,6 +745,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
+    require(operator['mode'] != STICKY_25K_SOAK_MODE or mmo_round_recovery,
+            'the soak mode requires two-fault MMO round recovery evidence')
     require(not sticky_motion_pages or operator['mode'] in STICKY_MODES,
             '--sticky-motion-pages requires a sticky recovery mode')
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
@@ -816,7 +826,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         if compact:
             placement['compact_motion'] = compact
         if guarded_motion_v2:
-            expected_reals = source_real[0] if operator['mode'] == STICKY_25K_MODE else None
+            expected_reals = source_real[0] if operator['mode'] in (STICKY_25K_MODE, STICKY_25K_SOAK_MODE) else None
             compact['successor_guarded_motion_after_recovery'] = verify_guarded_successor(
                 directory, operator, recovery, timing, expected_real_entities=expected_reals, etcd_native_kv=etcd_native_kv)
             if etcd_native_kv:
@@ -911,9 +921,11 @@ def main():
                         for key in ('kernel', 'machine', 'wal_fs', 'backend_fs', 'etcd_version'))
                 and layouts[0] == layouts[1], 'placement comparison arms do not share one build, host, layout and live offer')
     args.output.write_text(json.dumps({'builds': builds, 'cases': cases}, separators=(',', ':')) + '\n')
-    if args.require_complete_offer:
+    if args.require_complete_offer or STICKY_25K_SOAK_MODE in cases:
         failed = False
         for mode, result in cases.items():
+            if not args.require_complete_offer and mode != STICKY_25K_SOAK_MODE:
+                continue
             for issue in verify_complete_offer(result):
                 print(f'{mode}: {issue}', file=sys.stderr)
                 failed = True

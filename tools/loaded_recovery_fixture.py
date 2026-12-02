@@ -19,7 +19,7 @@ import capacity
 from capacity_resources import ResourceTarget, collect_resources, write_resource_observation
 from gateway_recovery_acceptance import preflight
 from loaded_quorum_fault import stop_leader
-from loaded_recovery_modes import LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_TIMER_SECONDS, SEED, STICKY_MODES, TICK_HZ
+from loaded_recovery_modes import LEASE_SECONDS, MODES, SEED, STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ
 from remote_acceptance import save_json
 from worker_cadence import collect_worker_ticks
 from workload_schedule import summarize_bot_schedule
@@ -92,11 +92,13 @@ def mark(path, nonce):
 
 
 @contextmanager
-def fence_process(config, actor, source, successor, output, fixture):
+def fence_process(config, actor, source, successor, output, fixture, *, arm_timeout_seconds=90):
     command = [str(BIN / "loadedrecovery"), "-mesh", str(config), "-entity", str(actor),
                "-source", source, "-successor", successor]
     if fixture:
         command.extend(("-fixture-timer", fixture["timer_id"]))
+    if arm_timeout_seconds > 180:
+        command.extend(("-handshake-timeout", f"{arm_timeout_seconds}s"))
     with (output / "fence.log").open("w") as log:
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log) as proc:
             try:
@@ -153,13 +155,13 @@ def fixture_config(active_count, source, successor, cell, endpoints, sticky=Fals
     return config
 
 
-def recovery_command(config, settings, output, stores, gateway, token, source, successor, addresses):
+def recovery_command(config, settings, output, stores, gateway, token, source, successor, addresses, *, arm_timeout_seconds=90):
     return ["python3", "-B", "/fixture/tools/gateway_recovery_acceptance.py", "--local-smoke",
             "--mesh", str(config), "--test-world", settings["world"], "--output", str(output),
             "--worldctl", str(BIN / "worldctl"), "--store", ",".join(stores), "--gateway", gateway,
             "--join-token-file", str(token), "--source", source, "--source-endpoint", addresses[source],
             "--successor", successor, "--successor-endpoint", addresses[successor],
-            "--arm-timeout", "90", "--recovery-timeout", "45", "--request-timeout", "2", "--probe-ms", "100"]
+            "--arm-timeout", str(arm_timeout_seconds), "--recovery-timeout", "45", "--request-timeout", "2", "--probe-ms", "100"]
 
 
 def wait_for_load_time(at, *children):
@@ -191,7 +193,7 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
     workload = MODES[operator["mode"]]
     placement_mode = workload.placement
     if placement_mode:
-        timer_at = beginning + PLACEMENT_TIMER_SECONDS * 1_000_000_000
+        timer_at = beginning + workload.placement_timer_seconds * 1_000_000_000
         recovery = [*recovery, "--fixture-placement", placement_mode, "--fixture-timer-at-ns", str(timer_at)]
     if voters:
         # Warm the guarded workload before creating the held timer, while still
@@ -207,11 +209,12 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
         if placement_mode and (not isinstance(fixture, dict) or fixture.get("mode") != placement_mode
                                or fixture.get("timer_at_unix_ns") != timer_at):
             raise ValueError("armed placement does not match the fixture timer or policy")
-        with fence_process(config, actor, source, successor, output, fixture) as fence:
+        with fence_process(config, actor, source, successor, output, fixture,
+                           arm_timeout_seconds=workload.arm_timeout_seconds) as fence:
             operator["fence_before"] = fence_line(fence, "armed")
             fault_at = beginning + workload.worker_fault_seconds * 1_000_000_000
             if voters:
-                leader_at = beginning + LEADER_FAULT_SECONDS * 1_000_000_000
+                leader_at = beginning + workload.leader_fault_seconds * 1_000_000_000
                 wait_for_load_time(leader_at, bot, probe)
                 result = stop_leader(BIN / "etcdctl", voters, bot, clock_pair)
                 save_json(output / "leader-fault.json", result)
@@ -289,6 +292,8 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
         mmo_round_recovery=False, etcd_native_kv=False):
+    if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
+        raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
         raise ValueError("--sticky-motion-pages requires a sticky recovery mode")
     if guarded_motion_v2 and not sticky_motion_pages:
@@ -372,7 +377,8 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         if mmo_round_recovery:
             bot_args.append("-mmo-round-recovery")
             operator["mmo_round_recovery"] = True
-        recovery = recovery_command(config, settings, output / "recovery", stores, gateway, token, source, successor, publics)
+        recovery = recovery_command(config, settings, output / "recovery", stores, gateway, token, source, successor, publics,
+                                    arm_timeout_seconds=workload.arm_timeout_seconds)
         measure(output, operator, workers, config, recovery, marker, targets, bot_args, leader_first=leader_first)
 
 

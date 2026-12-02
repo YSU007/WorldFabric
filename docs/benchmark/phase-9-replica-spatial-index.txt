@@ -1,0 +1,55 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshreplica
+cpu: Apple M4
+BenchmarkFeedCandidateReset/small/scan         	    1758	    197229 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small/scan         	    2079	    192427 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small/scan         	    2118	    197584 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small/scan         	    2121	    194262 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small/scan         	    2091	    195686 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small/indexed      	   10000	     33593 ns/op	        94.00 replicas/op	   53584 B/op	     617 allocs/op
+BenchmarkFeedCandidateReset/small/indexed      	   10000	     39778 ns/op	        94.00 replicas/op	   53584 B/op	     617 allocs/op
+BenchmarkFeedCandidateReset/small/indexed      	   10000	     33286 ns/op	        94.00 replicas/op	   53584 B/op	     617 allocs/op
+BenchmarkFeedCandidateReset/small/indexed      	   10000	     33655 ns/op	        94.00 replicas/op	   53584 B/op	     617 allocs/op
+BenchmarkFeedCandidateReset/small/indexed      	   10000	     33720 ns/op	        94.00 replicas/op	   53584 B/op	     617 allocs/op
+BenchmarkFeedCandidateReset/large/scan         	     100	   4965295 ns/op	     12828 replicas/op	 7260240 B/op	   64297 allocs/op
+BenchmarkFeedCandidateReset/large/scan         	     100	   4456989 ns/op	     12828 replicas/op	 7260240 B/op	   64297 allocs/op
+BenchmarkFeedCandidateReset/large/scan         	     100	   4512838 ns/op	     12828 replicas/op	 7260240 B/op	   64297 allocs/op
+BenchmarkFeedCandidateReset/large/scan         	     100	   4510330 ns/op	     12828 replicas/op	 7260240 B/op	   64297 allocs/op
+BenchmarkFeedCandidateReset/large/scan         	     100	   4464920 ns/op	     12828 replicas/op	 7260240 B/op	   64297 allocs/op
+BenchmarkFeedCandidateReset/large/indexed      	     100	   4507736 ns/op	     12828 replicas/op	 7332816 B/op	   64306 allocs/op
+BenchmarkFeedCandidateReset/large/indexed      	     100	   4504004 ns/op	     12828 replicas/op	 7332816 B/op	   64306 allocs/op
+BenchmarkFeedCandidateReset/large/indexed      	     100	   4545284 ns/op	     12828 replicas/op	 7332816 B/op	   64306 allocs/op
+BenchmarkFeedCandidateReset/large/indexed      	     100	   4569555 ns/op	     12828 replicas/op	 7332816 B/op	   64306 allocs/op
+BenchmarkFeedCandidateReset/large/indexed      	     100	   4527731 ns/op	     12828 replicas/op	 7332816 B/op	   64306 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/scan   	    2252	    183993 ns/op	        77.00 replicas/op	   44864 B/op	     531 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/scan   	    2281	    183701 ns/op	        77.00 replicas/op	   44864 B/op	     531 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/scan   	    2250	    173458 ns/op	        77.00 replicas/op	   44864 B/op	     531 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/scan   	    2190	    173613 ns/op	        77.00 replicas/op	   44864 B/op	     531 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/scan   	    2214	    196147 ns/op	        77.00 replicas/op	   44864 B/op	     531 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/indexed         	   10000	     35484 ns/op	        77.00 replicas/op	   44984 B/op	     535 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/indexed         	   10000	     40721 ns/op	        77.00 replicas/op	   44984 B/op	     535 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/indexed         	   10000	     35859 ns/op	        77.00 replicas/op	   44984 B/op	     535 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/indexed         	   10000	     35798 ns/op	        77.00 replicas/op	   44984 B/op	     535 allocs/op
+BenchmarkFeedCandidateReset/sparse-mask/indexed         	   10000	     35831 ns/op	        77.00 replicas/op	   44984 B/op	     535 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/scan         	    2072	    218701 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/scan         	    2085	    202836 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/scan         	    2092	    201269 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/scan         	    2118	    201695 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/scan         	    2112	    208610 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/indexed      	    2043	    201150 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/indexed      	    2064	    202311 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/indexed      	    2049	    201150 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/indexed      	    2091	    202380 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidateReset/small-after-grid-overflow/indexed      	    2006	    203581 ns/op	        94.00 replicas/op	   53296 B/op	     616 allocs/op
+BenchmarkFeedCandidatePatch/scan                                   	   11992	     29983 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/scan                                   	   12090	     30172 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/scan                                   	   11616	     30215 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/scan                                   	   11961	     30228 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/scan                                   	   11844	     30117 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/indexed                                	    9400	     38149 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/indexed                                	    9747	     37845 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/indexed                                	    9643	     37389 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/indexed                                	    9688	     37901 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+BenchmarkFeedCandidatePatch/indexed                                	    9820	     38441 ns/op	        96.00 replicas/op	   53536 B/op	     387 allocs/op
+PASS

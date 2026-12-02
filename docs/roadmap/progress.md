@@ -3152,3 +3152,16 @@
 | Known Limitations | 部队候选仍覆盖整个 Space。持久容量工况在一台物理宿主上运行。 |
 | Risks | 大量全局部队会增加观察投影开销。 |
 | Next Phase | 在第三个独立物理投票故障域可用后，逐台验证物理宿主掉线后的持续写入。 |
+
+### Phase 9 · 持久 Mesh 副本选择索引
+
+| 项目 | 结果 |
+|---|---|
+| Completed | Worker 可为本地持久查询及远端重置启用空间桶与类别索引，支持矩形并集和稀疏位图。 |
+| Code Changes | Feed 在同一发布锁维护索引、快照和历史。查询预算考虑桶探测及候选行数。超出预算时使用已发布状态扫描。 |
+| Architecture Decisions | Mesh JSON 配置控制启用。全局部队候选按类别取得，Profile 继续执行轨迹插值和权限检查。 |
+| Test Results | 原生 etcd 和真实 Worker 验证远端重置、同代次增量、离开删除和摄像机跨区投影。全库短竞态、Go 1.23.0 定向测试和静态检查通过。 |
+| Benchmark Results | 13,750 副本工况的小视口从 195,686 ns/op 降至 33,655 ns/op，稀疏位图从 183,701 ns/op 降至 35,831 ns/op。跨桶批量发布增加 25.616466% 耗时。已用两种方式验证。 [测量与命令](../benchmark/phase-9-replica-spatial-index.md) |
+| Known Limitations | 宽视口回退，已发布位置超出网格坐标后该 Worker 在重启前使用扫描。 |
+| Risks | 高频跨桶移动会增加索引维护开销。 |
+| Next Phase | 在第三个独立物理投票故障域可用后，逐台验证物理宿主掉线后的持续写入。 |

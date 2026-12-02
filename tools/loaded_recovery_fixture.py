@@ -18,6 +18,7 @@ import time
 import capacity
 from capacity_resources import ResourceTarget, collect_resources, write_resource_observation
 from gateway_recovery_acceptance import preflight
+from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, collect_gateway_majority
 from loaded_quorum_fault import stop_leader
 from loaded_recovery_modes import LEASE_SECONDS, MODES, SEED, STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ
 from remote_acceptance import save_json
@@ -274,6 +275,9 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
                 operator["successor_guarded_sample"] = span
             if fence.wait(timeout=3) != 0:
                 raise ValueError("fence witness returned a failure")
+            if voters:
+                receipts = collect_gateway_majority(output, BIN / "worldctl", scope=settings)
+                save_json(output / GATEWAY_MAJORITY_FILE, receipts)
 
 
 def measure(output, operator, workers, config, recovery, marker, targets, bot_args, *, leader_first=False):

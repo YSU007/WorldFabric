@@ -195,7 +195,8 @@ def main():
             shutil.copy2(etcdctl, copied)
             with copied.open("rb") as binary:
                 metadata["sha256"]["etcdctl"] = hashlib.file_digest(binary, "sha256").hexdigest()
-            measured_scripts += ("loaded_quorum_fault.py", "container_host_loss.py", "multihost_tls_probe.py")
+            measured_scripts += ("loaded_quorum_fault.py", "loaded_gateway_majority.py",
+                                 "container_host_loss.py", "multihost_tls_probe.py")
         metadata["fixture_sha256"] = {
             name: hashlib.sha256((fixture / "tools" / name).read_bytes()).hexdigest()
             for name in measured_scripts

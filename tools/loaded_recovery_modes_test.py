@@ -212,6 +212,14 @@ class LoadedModeTests(unittest.TestCase):
                    "standby": fixture.Worker(Mock(), "target", "target-metrics")}
         operator = {"mode": STICKY_25K_SOAK_MODE, "source": "node-4", "successor": "standby", "cell": "cell-4"}
         steps = []
+        receipts = {"sample_monotonic_ns": [3, 4], "reads": {}}
+
+        def capture_receipts(directory, worldctl, *, scope):
+            self.assertEqual(worldctl, fixture.BIN / "worldctl")
+            self.assertTrue((directory / "recovery" / "fault-applied").is_file())
+            self.assertEqual(scope, {})
+            steps.append("gateway_receipts")
+            return receipts
 
         @contextmanager
         def start_gateway(command, _log):
@@ -236,13 +244,15 @@ class LoadedModeTests(unittest.TestCase):
                                                                       "fixture_placement": schedule}, {"nonce": nonce}]),
                   patch.object(fixture, "stop_leader", return_value={}),
                   patch.object(fixture, "preflight", return_value={}),
-                  patch.object(fixture, "fence_line", side_effect=lambda _fence, phase, **_: steps.append(phase))):
+                  patch.object(fixture, "fence_line", side_effect=lambda _fence, phase, **_: steps.append(phase)),
+                  patch.object(fixture, "collect_gateway_majority", side_effect=capture_receipts)):
                 popen.return_value.__enter__.return_value = fence
                 fixture.inject_fault(directory, operator, workers, directory / "mesh.json", {},
                                      ["gateway-acceptance"], bot, start, voters=("leader",))
             command = popen.call_args.args[0]
             self.assertEqual(command[command.index("-handshake-timeout") + 1], "420s")
-            self.assertEqual(steps, [8, "arm_gateway", "armed", 240, 360, "passed", "settled"])
+            self.assertEqual(steps, [8, "arm_gateway", "armed", 240, 360, "passed", "settled", "gateway_receipts"])
+            self.assertEqual(json.loads((directory / fixture.GATEWAY_MAJORITY_FILE).read_text()), receipts)
             primary.kill.assert_called_once_with()
             self.assertEqual(operator["source_real_entities_at_fault"], 3104)
             self.assertTrue(operator["bot_alive_at_timer"])
@@ -258,6 +268,17 @@ class LoadedModeTests(unittest.TestCase):
                 fixture.run(STICKY_25K_SOAK_MODE, directory, {})
             with self.assertRaisesRegex(ValueError, "requires.*MMO round recovery"):
                 verify.verify_case(directory, {})
+
+    def test_advertised_majority_capture_requires_receipt_evidence(self):
+        with TemporaryDirectory() as temp:
+            directory = Path(temp) / STICKY_25K_SOAK_MODE
+            directory.mkdir()
+            (directory / "operator.json").write_text(json.dumps({"mode": STICKY_25K_SOAK_MODE}))
+            (directory / "leader-fault.json").write_text("{}")
+            build = {"sha256": {"etcdctl": "pinned"}, "fixture_sha256": {"loaded_gateway_majority.py": "hashed"}}
+            with self.assertRaisesRegex(ValueError, "expected original-voter Gateway receipts"):
+                verify.verify_case(directory, build, sticky_motion_pages=True, guarded_motion_v2=True,
+                                   leader_first=True, mmo_round_recovery=True)
 
     def test_soak_cli_enforces_a_complete_offer_by_default(self):
         result = {

@@ -14,6 +14,7 @@ import sys
 import time
 
 from container_host_loss import exact_receipt, verify_majority
+from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, mount
 from loaded_recovery_modes import (
@@ -21,6 +22,7 @@ from loaded_recovery_modes import (
     STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ,
 )
 from multihost_tls_probe import quorum_result
+from reconcile_checkpoint_receipts import read_json
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
 from verify_wal_media import check_nocow_mounts
 from wal_media_experiment import BACKEND, MOUNTS, WAL
@@ -763,7 +765,8 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += ('leader-fault.json', 'resource-observation.json')
     if standby_leader_writes:
         required += ('worker-commands.json', 'standby-writes-before.prom', 'standby-writes-after.prom')
-    optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl')
+    optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl',
+                GATEWAY_MAJORITY_FILE)
     names = (*required, *(f'etcd-{member}.log' for member in members),
              *(name for name in optional if name not in required and (directory / name).is_file()))
     return {name: sha256(directory / name) for name in sorted(names)}
@@ -822,6 +825,10 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     require(not leader_first or 'etcdctl' in build['sha256'], 'missing pinned etcdctl build identity for the Leader fault')
     require((directory / 'leader-fault.json').is_file() == leader_first,
             'Leader fault evidence must be present only with --leader-first')
+    majority_receipts = directory / GATEWAY_MAJORITY_FILE
+    majority_proof_required = leader_first and 'loaded_gateway_majority.py' in build.get('fixture_sha256', {})
+    require(not majority_proof_required or majority_receipts.is_file(), 'expected original-voter Gateway receipts')
+    require(leader_first or not majority_receipts.is_file(), 'Gateway majority receipts require Leader fault evidence')
     exit_code = (directory / 'fixture.exit').read_text().strip()
     if exit_code != '0' or operator['status'] != 'passed':
         raise ValueError(f'fixture did not pass (exit {exit_code}, recovery exit {operator.get("recovery_exit_code")}); '
@@ -846,6 +853,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     gateway_proof = {}
     if 'evidence_version' in recovery:
         gateway_proof['gateway_evidence'] = verify_gateway_run(evidence)
+    require(not majority_receipts.is_file() or 'gateway_evidence' in gateway_proof,
+            'Gateway majority receipts require full original session evidence')
     armed, permission = (read(evidence / path) for path in ('armed.json', 'fault-permit.json'))
     nonce = armed['nonce']
     require(re.fullmatch('[0-9a-f]{32}', nonce) and permission['nonce'] == nonce and
@@ -896,6 +905,11 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
+        if majority_receipts.is_file():
+            window_end_ns = bot['window_unix_ns'][1] - max(timing['offset_samples_ns']) - CLOCK_TOLERANCE_NS
+            gateway_proof['original_majority_receipts'] = verify_gateway_majority(
+                read_json(majority_receipts, 'Gateway majority receipts'), recovery, nonce, placement['leader_fault'],
+                bot_exit_ns=min(window_end_ns, operator['bot_exited_monotonic_ns']))
         if operator['mode'] == STICKY_25K_SOAK_MODE:
             require(observation['raw_samples'][0]['end_ns'] < placement['leader_fault']['fault_monotonic_ns'][0],
                     'the original Gateway session was not observed before the Leader fault')

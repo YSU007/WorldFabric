@@ -1,0 +1,27 @@
+{
+  "bounds": { "Min": { "X": -48, "Y": -32 }, "Max": { "X": 48, "Y": 32 } },
+  "assignments": [
+    {
+      "cell": "west", "node": "west",
+      "bounds": { "Min": { "X": -48, "Y": -32 }, "Max": { "X": -16, "Y": 32 } }
+    },
+    {
+      "cell": "middle", "node": "middle",
+      "bounds": { "Min": { "X": -16, "Y": -32 }, "Max": { "X": 16, "Y": 32 } }
+    },
+    {
+      "cell": "east", "node": "east",
+      "bounds": { "Min": { "X": 16, "Y": -32 }, "Max": { "X": 48, "Y": 32 } }
+    }
+  ],
+  "standby": [
+    { "cell": "west", "node": "spare-west" },
+    { "cell": "middle", "node": "spare-middle" },
+    { "cell": "east", "node": "spare-east" }
+  ],
+  "durable_sticky_ownership": true,
+  "scoped_work_index": true,
+  "revisioned_work_index": true,
+  "sticky_motion_pages": true,
+  "sticky_motion_marker_delta": true
+}

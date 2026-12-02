@@ -185,7 +185,7 @@ python3 -B tools/verify_multihost_tls_loaded.py "$scratch/loaded-scale"
 
 ## 任一故障域退出后的入口与权威布局
 
-将表中的三个组部署在彼此独立的物理故障域，每组一个 etcd 投票成员和一个可独立接入的 Gateway。每个 Cell 的活动 Worker 与备用 Worker 放在不同组。可在各宿主为 Worker 配置各自的服务实例、监听端口、证书和环境文件。所有 Worker 使用同一世界的三成员权威端点及相同初始布局。
+将表中的三个组部署在彼此独立的物理故障域，每组一个 etcd 投票成员和一个可独立接入的 Gateway。每个 Cell 的活动 Worker 与备用 Worker 放在不同组。所有 Worker 使用同一世界的三成员权威端点及相同初始布局。
 
 | 故障域 | 投票成员 | 活动 Worker | 备用 Worker | 客户端入口 |
 |---|---|---|---|---|
@@ -193,9 +193,35 @@ python3 -B tools/verify_multihost_tls_loaded.py "$scratch/loaded-scale"
 | B | etcd-b | middle | spare-west | gateway-b |
 | C | etcd-c | east | spare-middle | gateway-c |
 
-在 `assignments` 中为 west、middle、east 配置互不重叠并覆盖地图的区域。在 `standby` 中分别将这三个 Cell 关联到对应的 `spare-*` Worker。各 Gateway 的 Worker 入口至少横跨两个故障域，客户端持有独立入口的地址。失效入口的进程内会话需在存活入口重新建立。服务前的负载均衡或地址选择也需保有可达路径。
+### 生成并部署三故障域配置
 
-逐个故障域在独立运行中验收。故障前经计划下线入口保留已确认回执。故障后通过两个存活入口各建会话，经接管 Cell 提交写入，并通过两个原存活投票端读取新回执。对照失效前已确认的回执，另记存活入口原会话的观测恢复上界。三个容器组已在同一宿主验证这套步骤。物理隔离和链路故障使用实际部署设施复验。 [逻辑故障组入口实测](../../../docs/benchmark/phase-9-container-host-loss.md#入口随故障组下线实测)
+在仓库根目录生成私有配置。替换下列示例地址为三台授权 Linux 主机的实际监听 IPv4，设置可在验收网解析的 DNS 后缀，并使用独立测试 World。生成器检查地址互异。物理故障域和存储独立性由部署方核对。
+
+~~~sh
+python3 -B deployments/ha/multi-host/prepare_domains.py \
+    --addresses 192.0.2.11 192.0.2.12 192.0.2.13 \
+    --dns-suffix dwe.example --world host-loss-acceptance \
+    --output ./dwe-three-domain
+~~~
+
+在私有 DNS 为表中每个角色设置 `角色名.dwe.example`，同一组的四条记录指向该主机的 IPv4。`topology.json` 记载全部端点、监听地址和 World/Space。每个主机上的 etcd 客户端与 Raft 端口分别为 2379、2380，活动 Worker 的 API 与指标分别为 8443、9443，备用 Worker 为 8444、9444，Gateway 为 8445、9445。按前文限制对应服务的访问范围，客户端连接三个 Gateway 的 8445 入口。
+
+在每台主机安装前文的 Linux 二进制和进程账户。将本机组的 `a/etc/dwe`、`b/etc/dwe` 或 `c/etc/dwe` 中的对应目录安装到本机 `/etc/dwe`。生成器已写入共用 Mesh 配置和私有令牌。TLS 目录由运维填入证书，证书与 CA 按前文签发。两个 Worker 实例分别使用 `/etc/dwe/worker/<NodeID>/tls`。etcd 的监听及 Peer 证书加入对应主机 IPv4 SAN 和 voter DNS SAN，Worker 和 Gateway 证书加入对应服务 DNS SAN。实际安装的目录与文件权限沿用前文的角色组设置。Worker 实例目录同为 `dwe-worker` 组，`/etc/dwe/worker` 设为 `root:dwe-worker 0750`。
+
+在各主机安装 `units/dwe-etcd.service`、`units/dwe-gatewayd.service` 和 `units/dwe-worldd@.service` 到 `/etc/systemd/system/`。Worker 实例名称使用本机的两个 NodeID。下例为 A 组。三个 etcd 均启动后，在验收机确认多数派健康，再启动各组的 Worker 和 Gateway。
+
+~~~sh
+systemd-analyze verify dwe-etcd.service dwe-gatewayd.service dwe-worldd@west.service dwe-worldd@spare-east.service
+systemctl daemon-reload
+systemctl enable --now dwe-etcd.service
+# 在三个原投票端均健康后执行。
+systemctl enable --now dwe-worldd@west.service dwe-worldd@spare-east.service
+systemctl enable --now dwe-gatewayd.service
+~~~
+
+生成的 `assignments` 覆盖 west、middle、east 三个 Cell，`standby` 将它们关联到对应备用 Worker。每个 Gateway 配置三个活动 Worker 作为发现端点。客户端持有独立入口地址，失效入口的进程内会话需在存活入口重新建立。服务前的负载均衡或地址选择也需保有可达路径。
+
+逐个故障域在独立运行中验收。故障前经计划下线入口保留已确认回执。故障后通过两个存活入口各建会话，经接管 Cell 提交写入，并通过两个原存活投票端读取新回执。对照失效前已确认的回执，另记存活入口原会话的观测恢复上界。生成配置已在同一宿主的三个 Docker 网络命名空间中通过逐组硬停。物理隔离和链路故障使用实际部署设施复验。 [生成配置演练](../../../docs/benchmark/phase-9-three-domain-deployment.md)
 
 ### 记录故障前后的投票成员
 

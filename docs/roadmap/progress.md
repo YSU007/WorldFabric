@@ -2866,3 +2866,16 @@
 | Known Limitations | 本机演练覆盖 etcd 进程故障。整机验收还需物理隔离、存活 Gateway 和业务回执证据。 |
 | Risks | 现场需在候选故障域之外观测。任一故障域退出后，余下成员需保有独立磁盘、网络及客户端入口。 |
 | Next Phase | 在获准的三个独立物理故障域逐台注入并记录端到端恢复。 |
+
+### Phase 9 · 三故障域部署配置
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 从三台主机地址生成按域分发的专用 World 配置，覆盖三个投票成员、三个入口及跨域备用。 |
+| Code Changes | 部署生成器、Worker 实例单元、共用三 Cell 布局、配置回归及 CI。 |
+| Architecture Decisions | 同域角色在一个 IPv4 上使用独立端口，活动 Worker 和自己的备用 Worker 分处不同域，Gateway 使用跨域发现地址。 |
+| Test Results | systemd 单元验证、工具回归以及生成配置的本机 Docker 逐组硬停通过。两个原存活成员分别读取已确认及新业务回执。 [演练报告](../benchmark/phase-9-three-domain-deployment.md) |
+| Benchmark Results | 存活入口原会话恢复的本机观测上界最大为 7.795361565 秒，已用两种方式验证。 |
+| Known Limitations | 生成器需要实际 DNS 与签发的证书。演练范围为单宿主 Docker。 |
+| Risks | 现场部署核对独立物理故障域、投票磁盘和存活的客户端入口。 |
+| Next Phase | 使用生成配置在三个获准物理域逐台执行端到端故障验收。 |

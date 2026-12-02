@@ -221,18 +221,6 @@ def _stage_host_group_roles(assets: Path, scratch: Path, subnet: IPv4Network, ta
     return (*stores, *workers, *gateways)
 
 
-def _configure_host_groups(mesh: dict) -> None:
-    mesh["bounds"] = {"Min": {"X": -48, "Y": -32}, "Max": {"X": 48, "Y": 32}}
-    mesh["assignments"] = [
-        {"cell": name, "node": name,
-         "bounds": {"Min": {"X": -48 + i * 32, "Y": -32}, "Max": {"X": -16 + i * 32, "Y": 32}}}
-        for i, name in enumerate(_GROUP_CELLS)
-    ]
-    mesh["standby"] = [{"cell": name, "node": f"spare-{name}"} for name in _GROUP_CELLS]
-    mesh.update(durable_sticky_ownership=True, scoped_work_index=True, revisioned_work_index=True,
-                sticky_motion_pages=True, sticky_motion_marker_delta=True)
-
-
 def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
           world: str | None = None, load_world_size: int | None = None,
           host_fault_groups: bool = False, gateway_per_group: bool = False) -> tuple[dict, tuple[Role, ...]]:
@@ -255,7 +243,7 @@ def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
     if host_fault_groups:
         if load_world_size is not None:
             raise ValueError("host-group faults use their own fixed topology")
-        _configure_host_groups(mesh)
+        mesh.update(json.loads((assets / "examples" / "mesh.three-domain.json").read_text()))
     elif load_world_size is not None:
         _configure_load(mesh, load_world_size)
     mesh_bytes = (json.dumps(mesh, indent=2) + "\n").encode()

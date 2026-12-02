@@ -2957,3 +2957,16 @@
 | Known Limitations | 样本在同一物理宿主上完成，名义负载持续 120 秒。 |
 | Risks | 多个投票成员共享底层存储。接管的尾延迟与故障后的多数派写入能力受实际故障域和存储调度影响。 |
 | Next Phase | 在独立物理投票故障域验证任意宿主退出后仍可持续写入，并复核实际 RTO。 |
+
+### Phase 9 · 确认租约失效后的监督恢复
+
+| 项目 | 结果 |
+|---|---|
+| Completed | Worker 在确认自己丧失租约及成员资格后退出。真实 Compose 环境由 Docker 自动重启并恢复其权威 Cell。 |
+| Code Changes | Worker 的 Tick 与后台任务共享可带原因取消的上下文。启用租约的 Worker 按终止原因退出。HA Compose 为 Worker 配置失败重启。 |
+| Architecture Decisions | 租约确认与线性成员读共同决定退出。新进程以新的 incarnation 注册，恢复事务继续受拓扑、成员、Epoch 和 Fence 限制。 |
+| Test Results | 定向竞态、存储断链、失去多数派、进程暂停后自然过期、无备用时原地恢复及备用已发布后旧路由拒写通过。引擎、存储和静态检查通过。早期协议兼容子用例因缺少预编译旧 Worker 跳过。 |
+| Benchmark Results | Compose 撤销租约后 1.319587750 秒确认新写入。同一提交的 25,000 实体回归完成 24/24 轮，应用错误为零，最低 19.675 Hz。已用两种方式验证。 [恢复与回归证据](../benchmark/phase-9-worker-lease-restart.md) |
+| Known Limitations | 自动重启样本针对单宿主内的一次租约撤销。端到端恢复耗时由进程监督、存储和业务路由共同决定。 |
+| Risks | 多数派不可用时，确认及新的业务提交需要等待存储恢复。 |
+| Next Phase | 继续验证部署故障域覆盖。任意一台物理主机退出后的持续写入仍需第三个独立投票故障域。 |

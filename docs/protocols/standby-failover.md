@@ -18,6 +18,12 @@ worldd -mesh mesh.json -node spare-west -listen 127.0.0.1:8083 \
   -advertise http://127.0.0.1:8083 -store http://127.0.0.1:2379
 ```
 
+## 租约确认失效与进程恢复
+
+Worker 先核对 etcd 对原租约的续期响应，再线性读取自己的成员记录。只有续期明确返回租约失效且成员记录确认已无当前 incarnation，才取消正在执行的 Tick 和后台任务，并关闭 HTTP 服务后以错误退出。续期或成员检查超时期间继续尝试，写入仍由存储围栏校验。
+
+Compose 和 systemd 可监督重启。新进程用新 incarnation 注册。如果当前拓扑仍分配同一 Cell，新实例通过原有权威恢复事务加载记录、推进 Epoch 并更换 Fence。接管已预留时，注册围栏控制重启顺序。备用已发布时，当前拓扑继续决定写权限。 [真实容器和进程回归](../benchmark/phase-9-worker-lease-restart.md)
+
 ## 接管与恢复
 
 1. Worker 每次启动产生新 incarnation。注册事务绑定租约并保存永久使用记录。KeepAlive 续期同一个租约。租约过期终结该 incarnation 的注册生命周期。

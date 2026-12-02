@@ -1,0 +1,188 @@
+{
+  "build": "5eebdac2e41dcc9def4947495ce8cc7512c71caf",
+  "image": "sha256:2c251ce164d7b2e66e8d4a8199e250079e5fb3003164578eb5a8e0d59c1528f4",
+  "cluster_id": 967466284218554017,
+  "container_unchanged": true,
+  "west_restart_count": 1,
+  "east_restart_count": 0,
+  "incarnations": [
+    "9dc25485370c0d234563a12e47be6902",
+    "6786ca05fb866fa0159c8e6b3f923cac"
+  ],
+  "epochs": [
+    1,
+    2
+  ],
+  "receipt_revision_before": 6,
+  "receipt_revision_after": 6,
+  "old_route_status": 409,
+  "fresh_write_committed": true,
+  "monotonic_ns": {
+    "revoke_start": 4741178515479250,
+    "revoke_ack": 4741178600492708,
+    "ready_and_recovered": 4741179735259708,
+    "fresh_write_ack": 4741179835067000
+  },
+  "environment": {
+    "host": "Mac Apple Silicon",
+    "container": "OrbStack Linux arm64",
+    "compose": "5.5.0",
+    "etcd": "3.7.1",
+    "fault": "explicit lease revoke",
+    "voting_members": 3
+  },
+  "raw_sha256": {
+    "compose_worker_log": "c7f669391afc9ee1bbc6f78b360b70cd033b4c2fb793fb3d85cbffc30d22c90d",
+    "compose_start_and_cleanup": "b88cb468524cbd8e8ff16dec71300760ea83195021be763e06554d4c1013faea",
+    "go_distributed_log": "830db6239c4e487a6f417c627a6e5e63ad4da6d353e86cd3ae487e46ea2470cd",
+    "compose_container_events": "c562bc9f3da4af6b360cf817b29d501db42b1a58fa8f51ad9845f545728ac734"
+  },
+  "docker_observed_failure": {
+    "exit_code": 1,
+    "original_exit_unix_ns": 1796184083685684705,
+    "same_container_start_unix_ns": 1796184083790076809
+  },
+  "loaded_recovery_regression": {
+    "configuration": {
+      "entities_spawned": 25000,
+      "world_nodes": 8,
+      "movers": 1000,
+      "observers": 1000,
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 120000000000,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "parallelism": 64,
+      "distribution": "cross-all"
+    },
+    "build": {
+      "commit": "5eebdac2e41dcc9def4947495ce8cc7512c71caf",
+      "sha256": {
+        "worldd": "10701ca71356e19c0bdbf47bf72cc04ccb82ca1b9e766b70bc75b76616d595f5",
+        "bot": "614e3e3ca7fa224f3b9e1dc85d32a4ee7d9652a9905be8a4000f166f574af6e4",
+        "gatewayd": "f192ee21f15437b2a8b6c768d27ae0c3ce5ba8d92a1b8b4f9efc10f797b43ff1",
+        "worldctl": "d63d35f90766c8c6fa373a7355b573c15b84a79c37bc7953d1fcc8de05b151a5",
+        "loadedrecovery": "74c9fcd5b5c43c69fecf20a528717d4e057ca909f9bc7cf3eb28f0951b949659",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+      },
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      }
+    },
+    "recount": {
+      "source": "5eebdac2e41dcc9def4947495ce8cc7512c71caf",
+      "rounds": {
+        "requested": 24,
+        "completed": 24,
+        "overruns": 0
+      },
+      "operation_counts": {
+        "input": {
+          "attempts": 24000,
+          "errors": 0
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0
+        },
+        "observe": {
+          "attempts": 24000,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0
+        }
+      },
+      "total_errors": 0,
+      "worker_successes": {
+        "node-0": 2362,
+        "node-1": 2361,
+        "node-2": 2363,
+        "node-3": 2361,
+        "node-5": 2361,
+        "node-6": 2362,
+        "node-7": 2366
+      },
+      "window_ns": 120000000000,
+      "source_entities": 3104,
+      "fresh_write_ns": 4062941940,
+      "quorum_ns": 1672473489,
+      "evidence_sha256": {
+        "build.json": "0ab646cc8b9351919329514c339aec76ca047a4b0c2ffbf2e306e3991020dbf2",
+        "binary-sha256.json": "c4601a93e5444ebde4703004c932b91de173ac00416ccf49b7f72547cd3a53a8",
+        "operator.json": "5f459b326531cdf09ea3f8c69e9c42e26476021e3af8229d212a1bda2381bedb",
+        "bot-report.json": "38f70f439385a40e07093c431dfac4d811b0aa310fe3b77ccc833aa7cba459c6",
+        "worker-ticks.jsonl": "394afe3971256b7675e7d45e4bd3ccaae1d899bc8b26c0c7917c1c4f10856c3e",
+        "leader-fault.json": "e1d6c524f5ff9846d8e51626476a66b81007ed7e6169a105cd5daea5ada62df3",
+        "standby.log": "229c74cbefa1c2200742e5d16da079ed0afe05d68cf62310cf96455e4c5229cb",
+        "recovery/recovery.json": "887e6aa14afd2c9d052f54b40223327de0667a31bc00d603ed8d84e79b5d32f1",
+        "recovery/client-probes.jsonl": "b5ba9c9619c4252b06f275116fb756df189ddd81df7dcc203d9701be9a948c4c"
+      }
+    },
+    "canonical_sha256": "53adb894bcb87040444db8f9587cd5f6f2a4c878d4d59c7f01e1900de94f5967",
+    "tick_gate": {
+      "min_success_hz": 18,
+      "min_coverage": 0.8,
+      "failures": []
+    },
+    "worker_min_hz": 19.675,
+    "source_reals_after_settlement": 3104,
+    "timer_settled_and_replayed_once": true,
+    "client_receipts": {
+      "acknowledged_before": 2,
+      "changed": 0,
+      "lost": 0,
+      "retained": 2
+    },
+    "phases": {
+      "attempts": [
+        {
+          "source": "node-4",
+          "target": "standby",
+          "error": "<nil>",
+          "total_ns": 731590674,
+          "control_ns": 5253854,
+          "reserve_ns": 7150038,
+          "retarget_ns": 0,
+          "marker_ns": 111008202,
+          "record_ns": 569806381,
+          "plan_ns": 33876633,
+          "commit_ns": 1269254766,
+          "publish_ns": 14429743,
+          "window_ns": 692941931,
+          "checkpoint_ns": 25016241,
+          "marker_reads": 23,
+          "record_reads": 87,
+          "stage_attempts": 88,
+          "commit_attempts": 88,
+          "acknowledged_pages": 88,
+          "prepared_rows": 3104,
+          "budget_splits": 0
+        }
+      ],
+      "totals": {
+        "acknowledged_pages": 88,
+        "budget_splits": 0,
+        "checkpoint_ns": 25016241,
+        "commit_attempts": 88,
+        "commit_ns": 1269254766,
+        "control_ns": 5253854,
+        "marker_ns": 111008202,
+        "marker_reads": 23,
+        "plan_ns": 33876633,
+        "prepared_rows": 3104,
+        "publish_ns": 14429743,
+        "record_ns": 569806381,
+        "record_reads": 87,
+        "reserve_ns": 7150038,
+        "retarget_ns": 0,
+        "stage_attempts": 88,
+        "total_ns": 731590674,
+        "window_ns": 692941931
+      }
+    }
+  }
+}

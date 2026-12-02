@@ -24,6 +24,8 @@ etcd 使用内部容器网络和各自的数据卷。Worker 配置全部客户�
 
 同 Cell Worker 的自动接管可通过 `member_lease_ttl` 配置启用。备用进程访问同一个 etcd 集群，在多数派确认原成员键缺失后分批准备存量实体，并原子发布同 Cell 替换。启用前需升级该 World/Space 的全部 Worker。候选进程故障时可用相同 NodeID 继续，也可由预先配置的同 Cell 候选在前任租约失效后接续。默认 Compose 使用普通持久成员。 [备用配置与协议](../../docs/protocols/standby-failover.md)
 
+启用租约后，Worker 确认租约失效且线性读证实当前 incarnation 已失去成员资格时会退出。Compose 的 Worker 服务配置 `restart: on-failure`，多机部署的 systemd Worker 使用失败重启。新进程用新 incarnation 注册，并依据已发布拓扑恢复写入。存储不可用时，仍可通过健康与就绪检查区分进程状态和权威可用性。 [自动重启验收](../../docs/benchmark/phase-9-worker-lease-restart.md)
+
 显式配置 `balance_failover` 可让周期负载均衡在指定 Worker 失联后由其他成员继续。配合 `balance_leader`、`balance_interval`、`member_lease_ttl` 和独立的管理员令牌，先在该 World/Space 的相关 Worker 使用支持此配置的版本。备用 Cell 的激活仍通过各自的接管协议。 [调度者和拓扑围栏](../../docs/architecture/load-balancing.md#调度者接管)
 
 ## MVCC 历史与后端文件

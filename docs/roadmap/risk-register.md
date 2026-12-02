@@ -11,6 +11,7 @@
 | 高估外部项目成熟度 | 固定提交，区分源码、测试存在、本地通过、真实生产 |
 | 客户端授权绕过 | AOI 之后独立权限投影，对缓存与权限变化重新验证 |
 | 故障接管遇到连续节点失联 | 当前计划支持候选换代及同 Cell 其他候选接续。一个命名空间内每次处理一个 Cell。全部候选不可用时先恢复该 Cell 的一个配置候选。 [接管协议](../protocols/standby-failover.md) |
+| 租约失效后原 Worker 持续存活 | 续期和线性成员读共同确认失效后退出，由 Compose 或 systemd 重启。新实例遵循已发布拓扑及存储围栏。多数派不可用时继续等待权威结果。 [恢复实测](../benchmark/phase-9-worker-lease-restart.md) |
 | 失联 Cell 拖慢邻接 Worker | 带压恢复中邻接 Worker 继续提交同 Cell 运动。等待失联目标的跨区移交会让整轮 Tick 失败，同时观测确认运动行数与完整 Tick 成功率。 [故障证据](../benchmark/phase-9-linux-loaded-recovery-results.md) |
 | 高频持久运动耗尽后端配额 | 本机 10,000 实体场景在两个默认配额窗口中触发拒写。扩大临时配额后继续核对历史保留、发压时隙和实际成功节拍。 [容量证据](../benchmark/phase-9-linux-10k-mmo.md) |
 | 大 SLG 工作集合和并发行军拖慢 Worker | 110,000 实体固定独立权威样本通过本机固定供给与 18 Hz 门槛。空间跟随权威的 V5 标量实验完成三轮，节拍仍低于门槛。按权威策略分别跟踪索引回退、实体任务及跨区移交成本。 [固定独立权威](../benchmark/phase-9-slg-standard-sticky.md) · [V5 标量实验](../benchmark/phase-9-linux-slg-standard-deadline.md) |

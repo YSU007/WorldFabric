@@ -250,3 +250,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 十万实体持久化 MMO 的建档和固定供给](phase-9-durable-mmo-100k.md)
 
 [Phase 9 · 25,000 实体备用接管计时与严格通过样本](phase-9-standby-phases.md)
+
+[Phase 9 · Worker 租约失效后的自动重启](phase-9-worker-lease-restart.md)

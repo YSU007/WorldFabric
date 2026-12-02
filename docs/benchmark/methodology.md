@@ -92,7 +92,7 @@ tools/capacity.py --output /tmp/dwe-resources --workers 8 --scenarios mmo --etcd
   --etcd-sample-ms 2000 --process-sample-ms 2000
 ```
 
-两个资源采样选项默认关闭。开启后，脚本在 bot 负载窗口内依次抓取各 etcd 成员的 Raft、WAL 和后端指标，使用一次批量 `ps` 读取各进程的累计 CPU 时间和 RSS。各场景的 `resource-samples.jsonl` 保存完整落入窗口的原始样本、墙钟和单调时钟时间戳。样本缓存在内存，窗口结束后写盘。用累计 CPU 时间差除以单调时钟中点间距，可得到该进程在采样区间平均占用的 CPU 核数。检查 `resource-observation.json` 的成员覆盖、采样错误和截断状态后再比较。
+两个资源采样选项默认关闭。开启后，脚本在 bot 负载窗口内依次抓取各 etcd 成员的 Raft、WAL 和后端指标，使用一次批量 `ps` 读取各进程的累计 CPU 时间和 RSS。macOS 上 `ps` 缺失或受沙箱限制无法执行时，夹具通过 `proc_pid_rusage` V2 查询自己启动的进程，并按 Mach 时间基准将累计 CPU 时间转换为纳秒。该路径的原始样本标记 `sample_source: darwin_proc_pid_rusage_v2`。各场景的 `resource-samples.jsonl` 保存完整落入窗口的原始样本、墙钟和单调时钟时间戳。样本缓存在内存，窗口结束后写盘。用累计 CPU 时间差除以单调时钟中点间距，可得到该进程在采样区间平均占用的 CPU 核数。检查 `resource-observation.json` 的成员覆盖、采样错误和截断状态后再比较。
 
 Linux 固定容量复测可在 `wal_media_experiment.py` 与 `verify_wal_media.py` 使用相同的 `--linux-io-sample-ms 1000`。该选项开启独立线程，在实际 Bot 工作窗口内对齐采集 I/O PSI 和块设备累计计数。只有能够确认夹具共享的 cgroup v2 时才采集其 I/O，未取得的数据附原因。PSI 和块设备计数代表 Linux 内核的全局活动。夹具在正式窗口结束后写入 `linux-io-samples.jsonl` 和 `linux-io-observation.json`。容量供给、同步持久化和成功 Tick 门槛保持原样。
 

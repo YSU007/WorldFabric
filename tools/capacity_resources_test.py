@@ -1,4 +1,5 @@
 import argparse
+import errno
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from io import StringIO
 import json
@@ -108,11 +109,11 @@ class CapacityResourceTests(unittest.TestCase):
                            "cpu_time_ns": 1_200_000_000, "rss_bytes": 114_688}],
         })
 
-    def test_linux_proc_fallback_rejects_mismatched_pid_and_preserves_darwin_error(self):
+    def test_linux_proc_fallback_rejects_mismatched_pid(self):
         targets = [resources.ResourceTarget("node-0", "worker", self.process(14))]
         with (TemporaryDirectory() as temp,
               patch.object(resources.subprocess, "run", side_effect=FileNotFoundError("ps")),
-              patch.object(resources.platform, "system", return_value="Linux") as system,
+              patch.object(resources.platform, "system", return_value="Linux"),
               patch.object(resources.os, "sysconf", return_value=100)):
             root = Path(temp)
             path = root / "14"
@@ -120,9 +121,31 @@ class CapacityResourceTests(unittest.TestCase):
             (path / "stat").write_bytes(b"15 (other) R " + b"0 " * 27)
             with patch.object(resources, "_PROC_ROOT", root), self.assertRaisesRegex(ValueError, "invalid Linux"):
                 resources.process_metrics(targets)
-            system.return_value = "Darwin"
-            with self.assertRaises(FileNotFoundError):
-                resources.process_metrics(targets)
+
+    def test_unavailable_darwin_ps_uses_native_source_for_live_targets(self):
+        targets = [resources.ResourceTarget("node-0", "worker", self.process(14)),
+                   resources.ResourceTarget("bot", "bot", self.process(81, 0))]
+        record = {"name": "node-0", "role": "worker", "pid": 14, "cpu_time_ns": 12, "rss_bytes": 4096}
+        for error in (FileNotFoundError("ps"), PermissionError(errno.EPERM, "ps")):
+            with (self.subTest(error=error), patch.object(resources.platform, "system", return_value="Darwin"),
+                  patch.object(resources.subprocess, "run", side_effect=error),
+                  patch("darwin_process_metrics.process_records", return_value=[record]) as native):
+                result = resources.process_metrics(targets)
+                native.assert_called_once_with({14: targets[0]})
+                self.assertEqual(result, {"sample_source": "darwin_proc_pid_rusage_v2", "missing": ["bot"],
+                                          "processes": [record]})
+
+    def test_darwin_parse_and_windows_unavailable_errors_remain_visible(self):
+        targets = [resources.ResourceTarget("node-0", "worker", self.process(14))]
+        cases = (("Darwin", ValueError("invalid process metrics row")), ("Windows", FileNotFoundError("ps")))
+        for system, error in cases:
+            with (self.subTest(system=system), patch.object(resources.platform, "system", return_value=system),
+                  patch.object(resources, "_ps_process_records", side_effect=error),
+                  patch("darwin_process_metrics.process_records") as native):
+                with self.assertRaises(type(error)) as caught:
+                    resources.process_metrics(targets)
+                self.assertIs(caught.exception, error)
+                native.assert_not_called()
 
     def test_etcd_probe_keeps_only_storage_and_process_series(self):
         body = (

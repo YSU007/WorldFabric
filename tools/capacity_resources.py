@@ -235,11 +235,18 @@ def process_metrics(targets):
     if live:
         try:
             records = _ps_process_records(live)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            if platform.system() != "Linux":
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            system = platform.system()
+            if system == "Linux":
+                records = _linux_process_records(live)
+                result["sample_source"] = "linux_proc"
+            elif system == "Darwin" and isinstance(error, (FileNotFoundError, PermissionError)):
+                from darwin_process_metrics import SAMPLE_SOURCE, process_records
+
+                records = process_records(live)
+                result["sample_source"] = SAMPLE_SOURCE
+            else:
                 raise
-            records = _linux_process_records(live)
-            result["sample_source"] = "linux_proc"
     seen = {record["pid"] for record in records}
     return {**result, "processes": records, "missing": [target.name for target in targets if target.process.pid not in seen]}
 

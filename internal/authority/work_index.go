@@ -336,19 +336,16 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	result := WorkSnapshot{Revision: revision, Indexed: make([]foundation.EntityID, 0, markerCount)}
 	var markers workMarkerRevisions
-	if markerDelta.rosterStamped {
-		markers.roster = markerDelta.rows
-	} else if w.revisioned {
-		markers.byID = make(map[foundation.EntityID]int64, markerCount)
-	}
 	if markerDelta.proved {
+		// The proof's immutable, numerically sorted rows define Indexed.
+		markers.roster = markerDelta.rows
 		for _, row := range markerDelta.rows {
 			result.Indexed = append(result.Indexed, row.id)
-			if markers.byID != nil {
-				markers.byID[row.id] = row.revision
-			}
 		}
 	} else {
+		if w.revisioned {
+			markers.byID = make(map[foundation.EntityID]int64, markerCount)
+		}
 		for _, value := range values {
 			marker, valid := decodeWorkMarker(prefix, value, revision)
 			if !valid {
@@ -383,7 +380,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if !trackHot && (tickTopology == nil || !tickTopology.compactReadFusion && !tickTopology.compactGuardReuse) {
 			old = w.cached.Load()
 		}
-		if old != nil && (old.node != node || old.revision > revision || old.clusterID != clusterID) {
+		if old != nil && (old.node != node || old.revision > revision || old.clusterID != clusterID ||
+			old.shards != nil && (tickTopology == nil || old.incarnation != tickTopology.actor.Incarnation)) {
 			old = nil
 		}
 		next = &workCache{node: node, revision: revision, clusterID: clusterID, trackHot: trackHot, markers: len(result.Indexed), rowLimit: w.cacheRows}
@@ -395,6 +393,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if w.shardedColdRoster && s.stickyMotionRosterStamp && compactSticky && !next.timerProofs &&
 			clusterID != 0 && markerDelta.proved && markerBaseline.rows != nil {
 			next.shards = &coldWorkShards{}
+			next.incarnation = tickTopology.actor.Incarnation
 		}
 	}
 	exact, retained := w.reuseCachedWorkRows(&result, old, next, markers, markerDelta.rosterStamped, tickTopology, stats)
@@ -617,9 +616,14 @@ func (w *WorkIndex) reuseCachedWorkRows(result *WorkSnapshot, old, next *workCac
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
 	scalarCold := tickTopology != nil && tickTopology.scalarColdCell != "" && next != nil && next.clusterID != 0
-	deferRows := rosterStamped && old != nil && old.rowCount() != 0 && old.rowLimit == next.rowLimit &&
+	compatibleCache := old != nil && next != nil && old.rowCount() != 0 && old.rowLimit == next.rowLimit &&
+		old.node == next.node && old.clusterID == next.clusterID && old.revision <= next.revision &&
 		old.timerProofs == next.timerProofs && old.settledProofs == next.settledProofs && old.incarnation == next.incarnation
-	shardReuse := deferRows && old.shards != nil && next.shards != nil
+	// A marker Watch or delta proves the full ordered inventory just as a
+	// roster stamp does. Each accepted row still needs the exact marker.
+	shardReuse := compatibleCache && markers.roster != nil && old.shards != nil && next.shards != nil &&
+		next.clusterID != 0 && next.incarnation != ""
+	deferRows := compatibleCache && (rosterStamped || shardReuse)
 	// A valid ID distribution can place the entire cache in one shard.
 	var reusedShards [coldWorkShardCount]uint32
 	reusedRows := 0
@@ -632,7 +636,8 @@ func (w *WorkIndex) reuseCachedWorkRows(result *WorkSnapshot, old, next *workCac
 				}
 				timed := len(entry.record.Timers) != 0
 				settled := !timed && entry.record.Migration != nil
-				if entry.marker == markers.at(i, id) && (!timed || next.timerProofs) &&
+				if entry.marker == markers.at(i, id) &&
+					(next.shards == nil || entry.record.Authority.Incarnation == next.incarnation) && (!timed || next.timerProofs) &&
 					(!settled || next.settledProofs && entry.record.Authority.Incarnation == next.incarnation &&
 						settledStationaryWorkRow(entry.record, next.node)) {
 					if scalarCold && entry.record.Authority.Cell == tickTopology.scalarColdCell &&
@@ -694,7 +699,7 @@ func decodeWorkMarker(prefix string, value authoritykv.Value, revision int64) (e
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)
 
 type workMarkerRevisions struct {
-	roster []eventWorkMarker // An accepted stamp retains the exact order used to build Indexed.
+	roster []eventWorkMarker // A complete proof retains the exact order used to build Indexed.
 	byID   map[foundation.EntityID]int64
 }
 
@@ -808,7 +813,7 @@ func (s *Store) admitWorkRecord(record Record, row authoritykv.Value, next *work
 	if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
 		record = s.captureMotion(record, row.Key)
 	}
-	if next == nil {
+	if next == nil || (next.shards != nil && record.Authority.Incarnation != next.incarnation) {
 		return record
 	}
 	id := record.Authority.Entity

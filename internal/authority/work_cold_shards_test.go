@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -60,8 +62,9 @@ func TestColdRosterShardsKeepProofAndSnapshotsOnPartialReuse(t *testing.T) {
 	}
 	late := createInShard(keeper.Authority.Entity, other.Authority.Entity, "late")
 	_, _, fallback := readRosterCache(t, index, actor)
-	if fallback.MarkerRosterStampMisses != 1 || fallback.MarkerRosterColdShardsShared != 0 {
-		t.Fatalf("a stamp miss did not use its own proof path: %+v", fallback)
+	if fallback.MarkerRosterStampMisses != 1 || fallback.MarkerDeltaProofs != 1 ||
+		fallback.MarkerRosterColdShardsShared != 1 || fallback.MarkerRosterColdShardRowsCopied != 2 {
+		t.Fatalf("proved marker delta did not retain unaffected rows: %+v", fallback)
 	}
 	// The marker baseline was published separately while this sampler had
 	// captured the old cache. Its stamp proves the roster, not old row contents.
@@ -101,6 +104,130 @@ func TestColdRosterShardsKeepProofAndSnapshotsOnPartialReuse(t *testing.T) {
 	}
 }
 
+func TestColdRosterShardsReuseVerifiedWatchThroughDeletionAndCompaction(t *testing.T) {
+	ctx := context.Background()
+	store, index, backend, actor := rosterWatchFloorFixture(t)
+	index.EnableShardedColdRoster()
+	first := createRosterCacheRow(t, store, actor, "before")
+	departing := createRosterCacheRow(t, store, actor, "departing")
+	keeper := createRosterCacheRow(t, store, actor, "keeper")
+	readRosterCache(t, index, actor)
+	earlier, _, _ := readRosterCache(t, index, actor)
+	old := index.cached.Load()
+	if old.shards == nil || old.incarnation != actor.Incarnation {
+		t.Fatal("warm sample did not retain an actor-bound cache")
+	}
+
+	modified, err := entity.Restore(first.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := modified.Apply(entity.Command{Target: first.Authority.Entity, Kind: entity.SetComponent, Key: "public",
+		Component: entity.Component{Public: true, Data: []byte("after")}}); err != nil {
+		t.Fatal(err)
+	}
+	current, err := store.Commit(ctx, actor, first, Update{State: modified.Snapshot()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleted, err := store.Commit(ctx, actor, departing, Update{State: departing.State, Deleted: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := createRosterCacheRow(t, store, actor, "added")
+	backend.events = []authoritykv.PrefixWatchEvent{
+		markerWatchPut(store.workKey(actor.Node, current.Authority.Entity), current.Revision),
+		markerWatchDelete(store.workKey(actor.Node, departing.Authority.Entity), deleted.Revision),
+		markerWatchPut(store.workKey(actor.Node, added.Authority.Entity), added.Revision),
+	}
+	watched, _, stats := readRosterCache(t, index, actor)
+	cache := index.cached.Load()
+	if !slices.Equal(watched.Indexed, []foundation.EntityID{first.Authority.Entity, keeper.Authority.Entity, added.Authority.Entity}) ||
+		watched.Records[0].Revision != current.Revision || string(watched.Records[0].State.Components["public"].Data) != "after" ||
+		stats.MarkerWatchFloorProofs != 1 || stats.MarkerWatchDeletes != 1 || stats.MarkerRosterColdShardsShared != 1 ||
+		cache.rowCount() != 3 {
+		t.Fatalf("watched revision did not refresh or remove changed rows: %+v", stats)
+	}
+	if _, has := cache.row(departing.Authority.Entity); has {
+		t.Fatal("a retained shard resurrected the deleted entity")
+	}
+	if _, had := old.row(departing.Authority.Entity); !had || string(earlier.Records[0].State.Components["public"].Data) != "before" {
+		t.Fatal("watch updates changed an earlier snapshot")
+	}
+	watched.Records[0].State.Components["public"].Data[0] = 'X'
+	if saved, _ := cache.row(current.Authority.Entity); string(saved.record.State.Components["public"].Data) != "after" {
+		t.Fatal("returned components aliased the shared cache")
+	}
+
+	compactedIn := createRosterCacheRow(t, store, actor, "compacted-in")
+	backend.progressErr = authoritykv.ErrSnapshotCompacted
+	after, _, stats := readRosterCache(t, index, actor)
+	if stats.MarkerWatchFloorFallbacks != 1 || stats.MarkerWatchFloorProofs != 0 || stats.MarkerDeltaProofs != 1 ||
+		stats.MarkerRosterColdShardsShared != 3 || !backend.streams[0].closed || len(after.Indexed) != 4 ||
+		after.Indexed[3] != compactedIn.Authority.Entity || slices.Contains(after.Indexed, departing.Authority.Entity) {
+		t.Fatalf("compaction did not fall back to a complete proof: %+v", stats)
+	}
+
+	index.markerWatch.Load().retryAfter = time.Time{}
+	reopened := createRosterCacheRow(t, store, actor, "reopened")
+	backend.progressErr = nil
+	backend.events = []authoritykv.PrefixWatchEvent{markerWatchPut(store.workKey(actor.Node, reopened.Authority.Entity), reopened.Revision)}
+	restarted, _, stats := readRosterCache(t, index, actor)
+	if stats.MarkerWatchFloorProofs != 1 || stats.MarkerRosterColdShardsShared != 4 || len(backend.starts) != 2 ||
+		backend.starts[1].Revision != after.Revision || len(restarted.Records) != 5 {
+		t.Fatalf("reopened watch did not retain the proved fallback: %+v", stats)
+	}
+
+	// Without a departure hint a same-size replacement cannot be proved by
+	// the delta count. After another compaction, a full scan must take over.
+	if _, err := store.Commit(ctx, actor, keeper, Update{State: keeper.State, Deleted: true}); err != nil {
+		t.Fatal(err)
+	}
+	replacement := createRosterCacheRow(t, store, actor, "replacement")
+	backend.progressErr = authoritykv.ErrSnapshotCompacted
+	full, _, stats := readRosterCache(t, index, actor)
+	if stats.MarkerWatchFloorFallbacks != 1 || stats.MarkerDeltaProofs != 0 || stats.FullMarkerRows != 5 ||
+		stats.MarkerRosterColdSharded || index.cached.Load().shards != nil ||
+		slices.Contains(full.Indexed, keeper.Authority.Entity) || full.Indexed[4] != replacement.Authority.Entity {
+		t.Fatalf("unproved compacted replacement bypassed the full read: %+v", stats)
+	}
+}
+
+func TestColdRosterShardsDoNotReuseAnotherIncarnationsAuthority(t *testing.T) {
+	ctx := context.Background()
+	store, index, backend, oldActor := rosterWatchFloorFixture(t)
+	index.EnableShardedColdRoster()
+	row := createRosterCacheRow(t, store, oldActor, "before")
+	readRosterCache(t, index, oldActor)
+	readRosterCache(t, index, oldActor)
+	prior := index.cached.Load()
+
+	member := testMember(oldActor.Node, "west", "replacement")
+	if err := store.Attach(ctx, member); err != nil {
+		t.Fatal(err)
+	}
+	actor := memberIdentity(member)
+	stillOld, _, stats := readRosterCache(t, index, actor)
+	if len(stillOld.Records) != 1 || stillOld.Records[0].Authority != row.Authority ||
+		stats.MarkerRosterStampProofs != 1 || stats.CanonicalRequests != 1 || stats.MarkerRosterColdCachedRows != 0 ||
+		stats.MarkerRosterColdShardsShared != 0 || index.cached.Load().incarnation != actor.Incarnation {
+		t.Fatalf("new incarnation shared the dormant old owner cache: %+v", stats)
+	}
+	current, err := store.Recover(ctx, actor, row.Authority.Entity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend.events = []authoritykv.PrefixWatchEvent{markerWatchPut(store.workKey(actor.Node, row.Authority.Entity), current.Revision)}
+	recovered, _, stats := readRosterCache(t, index, actor)
+	entry, found := index.cached.Load().row(row.Authority.Entity)
+	old, stillHeld := prior.row(row.Authority.Entity)
+	if !found || !stillHeld || old.record.Authority != row.Authority || recovered.Records[0].Authority != current.Authority ||
+		current.Authority.Epoch != row.Authority.Epoch+1 || row.Fencing == current.Fencing ||
+		entry.marker != current.Revision || stats.MarkerWatchFloorProofs != 1 || stats.CanonicalRequests != 1 {
+		t.Fatalf("new epoch did not replace the old immutable row: %+v", stats)
+	}
+}
+
 func TestColdRosterShardsRejectAdmissionBeforeCopying(t *testing.T) {
 	const id, collision = foundation.EntityID(1), foundation.EntityID(128)
 	for _, limit := range []struct{ rows, bytes int }{{1, 1}, {2, baseWorkCacheBytes}} {
@@ -124,15 +251,16 @@ func TestColdRosterShardsRejectAdmissionBeforeCopying(t *testing.T) {
 func TestColdRosterShardsRetainEntireExpandedCacheInOneShard(t *testing.T) {
 	const count = mesh.MaxWorkCacheRows
 	index := &WorkIndex{revisioned: true, cacheRows: count}
-	prior := &workCache{rowLimit: count, shards: &coldWorkShards{}}
-	next := &workCache{rowLimit: count, shards: &coldWorkShards{}}
+	prior := &workCache{node: "owner", clusterID: 1, incarnation: "worker", rowLimit: count, shards: &coldWorkShards{}}
+	next := &workCache{node: "owner", clusterID: 1, incarnation: "worker", rowLimit: count, shards: &coldWorkShards{}}
 	ids := make([]foundation.EntityID, count)
 	markers := make([]eventWorkMarker, count)
 	for i := range ids {
 		// All low seven bits remain zero after the shard's shifts.
 		id := foundation.EntityID(i+1) << 21
 		ids[i], markers[i] = id, eventWorkMarker{id: id, revision: 3}
-		if coldWorkShard(id) != 0 || !prior.remember(id, cachedWorkRow{size: 1, marker: 3}) {
+		row := Record{Authority: mesh.Authority{Node: prior.node, Incarnation: prior.incarnation, Entity: id}}
+		if coldWorkShard(id) != 0 || !prior.remember(id, cachedWorkRow{record: row, size: 1, marker: 3}) {
 			t.Fatalf("failed to seed row %d in the same shard", i)
 		}
 	}
@@ -159,7 +287,7 @@ func BenchmarkColdRosterReuse11875(b *testing.B) {
 		}
 		for _, changes := range []int{0, 4} {
 			b.Run(fmt.Sprintf("%s/changes=%d", kind, changes), func(b *testing.B) {
-				old := &workCache{node: owner.Node, rowLimit: mesh.MaxWorkCacheRows, clusterID: 1}
+				old := &workCache{node: owner.Node, rowLimit: mesh.MaxWorkCacheRows, clusterID: 1, incarnation: owner.Incarnation}
 				if sharded {
 					old.shards = &coldWorkShards{}
 				}
@@ -183,7 +311,7 @@ func BenchmarkColdRosterReuse11875(b *testing.B) {
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
 					snapshot := WorkSnapshot{Indexed: ids, Records: records}
-					next := workCache{node: owner.Node, rowLimit: mesh.MaxWorkCacheRows, clusterID: 1}
+					next := workCache{node: owner.Node, rowLimit: mesh.MaxWorkCacheRows, clusterID: 1, incarnation: owner.Incarnation}
 					if sharded {
 						next.shards = &coldWorkShards{}
 					}

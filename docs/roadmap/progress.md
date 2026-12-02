@@ -3396,3 +3396,17 @@
 同一 4×4 与合批配置分离五条转发通道后，完成 24/24 轮，输入和观察各 240,000 次，零错误。剩余一轮超出时隙 226.148 ms，最慢 Worker 17.666025 Hz，严格容量未通过。结果已用两种方式验证。 [独立转发通道复测](../benchmark/phase-9-native-split-million.md#独立转发通道复测)
 
 五通道 60 秒保留组完成 24/24 轮且全按时，最大启动时差 1.264100 ms，输入和观察各 240,000 次，零错误。仅 Windows `node-12` 的 17.929259 Hz 低于门槛。录得三投票实际生效参数，关键数据已用两种方式验证。 [60 秒历史保留对照](../benchmark/phase-9-native-split-million.md#同构建-60-秒历史保留对照)
+
+
+### Phase 9 · 双机百万实体严格验收
+
+| 项目 | 结果 |
+| --- | --- |
+| Completed | 百万实体正式窗口通过。三台物理主机上的容器组轮换停机已单独通过。 |
+| Code Changes | 合批冷、热受围栏移动输入，增设有界 Worker 队列时序与 Bot HTTP 阶段采样，归档逐组真实数据。 |
+| Architecture Decisions | 使用 4×4 Chunk 对齐分区、每机八个 Worker、原生 gRPC KV、五条隔离转发和 60 秒历史保留。两对 Cell 交换宿主归属。 |
+| Test Results | Go 全库短测试、静态检查、定向竞态、扩大三投票原生事务回归和 391 项 Python 工具测试通过。World Kernel、MMO 和 SLG 运行示例通过。双机放置及容量由 Python 和 Ruby 独立复核。 |
+| Benchmark Results | 120 秒内 24/24 轮按时完成，输入和观察各 240,000 次，零错误，最慢 18.232732 Hz。250,000 实体的 600 秒窗口另有通过样本。 [百万档](../benchmark/phase-9-native-split-million.md#million-pass) · [十分钟档](../benchmark/phase-9-windows-native-250k.md#十分钟验收) |
+| Known Limitations | 百万实体结果使用已建立 AOI、两台物理计算宿主及单宿主三投票存储。整机断电和全部物理链路隔离仍待现场验收。 |
+| Risks | 超出本轮范围的负载、存储故障域和业务 RPO/RTO 以目标环境实测为准。 |
+| Next Phase | 依据实际部署环境开展现场设施验收。 [三宿主操作手册](../../deployments/ha/multi-host/README.md#执行端到端故障验收) |

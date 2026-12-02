@@ -4,6 +4,8 @@
 
 ## 当前组合验证
 
+**双机百万实体 MMO 通过严格容量验收。** Mac 和 Windows 共 16 个原生 Worker。120 秒内 24/24 轮按时完成，输入和观察各 240,000 次，零错误。最慢 Worker 为 18.232732 Hz，最大启动时差 1.390300 ms。数据已用两种方式验证。 [通过样本与部署参数](../benchmark/phase-9-native-split-million.md#million-pass)
+
 **当前标准 SLG 通过严格容量验收。** 本机 Linux arm64 的八个 Worker 和三个同步 etcd 投票成员运行 110,000 实体、10,000 支部队及 5,000 个摄像机。180 秒内 3/3 轮均按时完成，零应用和 Tick 错误，最慢 Worker 为 18.615615 Hz。启用了 V5 到期路由提示及 etcd Leader 读写优先。节拍与次数已用两种方式验证。 [本轮实测与复现](../benchmark/phase-9-slg-timer-route-capacity.md)
 
 **双机扩展 MMO 通过严格容量验收。** 100,000 实体，10,000 移动者和 10,000 观察者。600 秒内 120/120 轮，输入和观察各 1,200,000 次，零超时隙、应用、Tick 和采样错误。最慢 Worker 的完整窗口保守节拍为 19.183333 Hz，最大轮次启动延迟 2.157083 ms。相同配置前一窗有一次 9.849250 ms 超时。两轮已用两种方式验证。 [正式复跑](../benchmark/phase-9-native-split-causal-clock-10k-recheck.json) · [配置及复现](../benchmark/phase-9-windows-native-mmo.md#扩展-mmo-容量通过)
@@ -155,7 +157,7 @@ Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机
 | 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。固定 Tick 与跨 Worker 移交有原生 OTLP 因果链验证。 [追踪证据](../benchmark/phase-9-worker-handoff-traces.md) |
 | 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。Linux systemd 提供按主机角色分发的 TLS 配置，已通过 Linux 单元校验、本机原生进程与独立 Linux 网络命名空间验收。远端负载工具绑定 Worker 实例，校验实际供给和持久回执。容器存储网络分区与原生 TLS 部署有 CI 入口。 [多主机配置](../../deployments/ha/multi-host/README.md) · [容器故障验收](../benchmark/phase-9-compose-partition-results.md) · [远端验收](../../deployments/ha/README.md#已部署多主机验收) |
 | 19. 许可与来源 | 项目采用 Apache-2.0。独立 Go 实现、研究引用与第三方运行时来源已有记录。 [来源与许可](../research/license-analysis.md) |
-| 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。目标部署的容量、实际整机故障与业务 RPO/RTO 待现场测量。 |
+| 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。目标部署的具体容量、实际整机故障与业务 RPO/RTO 按现场工况测量。 |
 
 
 双主机 Compose 生成器支持在 Mac 和 Windows 分别运行 Linux 容器。单宿主验证覆盖双 Compose 映射地址、mTLS、跨 Cell 持久移交和紧凑模式接管。三个单宿主逻辑组分别注入整组硬停，验证剩余多数派继续提交和存活 Gateway 原会话恢复。启用每组独立入口后，三轮同时停掉该组 Gateway，两个存活入口都完成新会话写入，两个存活投票端均线性读取到新回执。实际整机故障仍需在目标环境验证。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [逻辑组硬停实测](../benchmark/phase-9-container-host-loss.md)
@@ -195,7 +197,7 @@ Windows 原生四 Worker 的 250,000 实体档已通过 600 秒验收。完成 1
 ## 发布边界
 
 - 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。三台物理宿主已完成逐组停机。整机断电或全部外部链路隔离，以及恢复后三个原投票端一致读回，仍须按现场流程实测。 [三宿主运行手册](../../deployments/ha/multi-host/README.md#执行端到端故障验收)
-- V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。V2 带载连续进程故障在本机有独立证据。目标部署的业务 RPO/RTO 和实际整机故障仍需实测。本机矩阵已覆盖 10、20 和 30 Hz 的 1、2、4、8 Worker 固定供给，各阶段记录对应构建。扩大实体规模和跨物理宿主对照仍需补齐。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [连续故障](../benchmark/phase-9-v2-loaded-quorum-loss.md) · [性能验证方法](../benchmark/methodology.md)
+- V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。V2 带载连续进程故障在本机有独立证据。目标部署的业务 RPO/RTO 和实际整机故障仍需实测。本机矩阵已覆盖 10、20 和 30 Hz 的 1、2、4、8 Worker 固定供给，各阶段记录对应构建。已建立 AOI 的双机百万实体窗口覆盖 120 秒。其他硬件、分布与更长负载需按目标部署独立测量。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [连续故障](../benchmark/phase-9-v2-loaded-quorum-loss.md) · [性能验证方法](../benchmark/methodology.md)
 - 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口及 Chunk 并集收窄静态候选，较多视口默认完整采集，可显式启用有界 Chunk 位图，并采集全 Space 的部队候选供轨迹插值。超出位图预算或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。

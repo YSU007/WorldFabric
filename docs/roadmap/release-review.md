@@ -184,6 +184,8 @@ Windows 原生四 Worker 的 250,000 实体档已通过 600 秒验收。完成 1
 
 同一源码的十六 Worker 原生 gRPC 对照在 120 秒内完成 24/24 轮。仍有 8 轮超出时隙、134 次输入报错，最慢 Worker 为 14.389944 Hz，严格容量未通过。轮次、节拍和原生请求数已用两种方式验证。 [原生 gRPC 对照](../benchmark/phase-9-native-split-million.md#十六-worker-原生-grpc-对照)
 
+4×4 分区与已确认脏槽投影的原生 gRPC 组完成百万档 24/24 轮。十六个 Worker 均达到 18 Hz，最慢为 18.020861 Hz。8 轮超出时隙且出现 458 次输入报错，严格容量未通过。已用两种方式验证。 [4×4 复测](../benchmark/phase-9-native-split-million.md#native-grpc-grid16)
+
 ## 发布边界
 
 - 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。三台物理宿主已完成逐组停机。整机断电或全部外部链路隔离，以及恢复后三个原投票端一致读回，仍须按现场流程实测。 [三宿主运行手册](../../deployments/ha/multi-host/README.md#执行端到端故障验收)

@@ -12,6 +12,8 @@ Worker 先做自身工作前缀的线性一致范围读取，保存空结果也�
 
 已经发布的投影若在范围快照中缺席，并且投影修订号不高于该快照，便从 Worker 投影中撤下。较晚的 Activation 或 Spawn 结果保留。快照水位阻止失序的旧通知重新建立已撤下投影。已确认移出的实体不必保留永久 Worker 级墓碑。
 
+稀疏投影读取完整且按 EntityID 排序的候选集。密集及交错分布的 ID 用精确位图检查候选集成员。位图在发布锁内复用，每个 Worker 上限为 256 KiB。小集合和 ID 跨度较大的集合沿用二分查找。投影修订、水位和退订规则沿用原有契约。 [基准](../benchmark/phase-9-projection-inventory.md)
+
 ## 启用和升级
 
 `worldd` 默认使用全量扫描。对于持久化 Mesh，在各 Worker 共用的 mesh JSON 中设置 `"scoped_work_index": true`。Worker 启动期间回填索引，并在首次 Tick 前加载所属范围。拓扑投影重新加载亦使用所属范围。内存目录模式不能启用此配置。

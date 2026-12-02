@@ -73,6 +73,7 @@ type Node struct {
 	scopeRevision     int64 // protected by projectionMu
 	projectionMu      sync.Mutex
 	known             map[foundation.EntityID]knownProjection
+	projectionBits    []uint64 // inventory scratch, protected by projectionMu
 	projection        atomic.Pointer[publishedProjection]
 
 	membersMu sync.Mutex

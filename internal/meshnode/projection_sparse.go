@@ -12,6 +12,48 @@ import (
 
 const maxSparseProjectionRows = 2048
 
+// projectionInventory represents the complete sorted work keyset for one
+// publication. A bitmap avoids a binary search per known entity when the
+// sampled IDs occupy a bounded interval, including interleaved placement.
+type projectionInventory struct {
+	indexed []foundation.EntityID
+	first   foundation.EntityID
+	bits    []uint64
+}
+
+func (n *Node) projectionInventory(indexed []foundation.EntityID) projectionInventory {
+	const minimumRows, maximumSpan = 1024, 2 * 1024 * 1024
+	if len(indexed) >= minimumRows {
+		first := indexed[0]
+		span := uint64(indexed[len(indexed)-1] - first)
+		if span < maximumSpan && span/uint64(len(indexed)) < 16 {
+			words := int(span/64 + 1)
+			if words > cap(n.projectionBits) {
+				n.projectionBits = make([]uint64, words)
+			} else {
+				n.projectionBits = n.projectionBits[:words]
+				clear(n.projectionBits)
+			}
+			for _, id := range indexed {
+				offset := id - first
+				n.projectionBits[offset/64] |= uint64(1) << (offset % 64)
+			}
+			return projectionInventory{first: first, bits: n.projectionBits}
+		}
+	}
+	return projectionInventory{indexed: indexed}
+}
+
+func (inventory projectionInventory) contains(id foundation.EntityID) bool {
+	if inventory.bits == nil {
+		_, present := slices.BinarySearch(inventory.indexed, id)
+		return present
+	}
+	offset := id - inventory.first
+	word := offset / 64
+	return word < foundation.EntityID(len(inventory.bits)) && inventory.bits[word]&(uint64(1)<<(offset%64)) != 0
+}
+
 // installSparseProjection requires projectionMu. It returns control to the
 // full publication when the change set does not fit the staging bound.
 func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, error) {
@@ -58,13 +100,14 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 		pending[id] = next
 	}
 	if horizon > n.scopeRevision {
+		inventory := n.projectionInventory(indexed)
 		for id, projection := range pending {
-			if retiredProjection(id, projection, indexed, horizon) {
+			if retiredProjection(id, projection, inventory, horizon) {
 				pending[id] = knownProjection{}
 			}
 		}
 		for id, projection := range n.known {
-			if _, updated := pending[id]; updated || !retiredProjection(id, projection, indexed, horizon) {
+			if _, updated := pending[id]; updated || !retiredProjection(id, projection, inventory, horizon) {
 				continue
 			}
 			if len(pending) == maxSparseProjectionRows {
@@ -109,10 +152,6 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 	return true, nil
 }
 
-func retiredProjection(id foundation.EntityID, projection knownProjection, indexed []foundation.EntityID, horizon int64) bool {
-	if projection.revision > horizon {
-		return false
-	}
-	_, present := slices.BinarySearch(indexed, id)
-	return !present || projection.replica == nil
+func retiredProjection(id foundation.EntityID, projection knownProjection, inventory projectionInventory, horizon int64) bool {
+	return projection.revision <= horizon && (projection.replica == nil || !inventory.contains(id))
 }

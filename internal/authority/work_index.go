@@ -112,7 +112,8 @@ type WorkIndex struct {
 	eventCursor        eventWindowCursor
 }
 
-// WorkSnapshot contains the exact candidate membership at Revision. A
+// WorkSnapshot contains the exact candidate membership at Revision. Indexed
+// contains the membership in ascending EntityID order. A
 // canonical row may describe a newer owner or migration after the index
 // snapshot. Consumers still validate ownership and revisions on use.
 type WorkSnapshot struct {

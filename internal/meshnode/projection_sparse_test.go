@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"distributed_world_engine/engine/entity"
@@ -12,6 +13,35 @@ import (
 	"distributed_world_engine/internal/meshreplica"
 	"distributed_world_engine/protocol/mesh"
 )
+
+func TestProjectionInventoryReusesBoundedExactMembership(t *testing.T) {
+	var n Node
+	const first = ^foundation.EntityID(0) - 8191
+	for _, step := range []foundation.EntityID{8, 4, 1} {
+		ids := make([]foundation.EntityID, 1024)
+		for i := range ids {
+			ids[i] = first + step*foundation.EntityID(i)
+		}
+		inventory := n.projectionInventory(ids)
+		if inventory.bits == nil {
+			t.Fatal("dense inventory did not use the bitmap")
+		}
+		for id := first - 1; id != 3; id++ {
+			_, want := slices.BinarySearch(ids, id)
+			if got := inventory.contains(id); got != want {
+				t.Fatalf("membership for %d at step %d = %t, want %t", id, step, got, want)
+			}
+		}
+	}
+	ids := make([]foundation.EntityID, 1024)
+	for i := range ids {
+		ids[i] = 40 * foundation.EntityID(i)
+	}
+	inventory := n.projectionInventory(ids)
+	if inventory.bits != nil || !inventory.contains(ids[len(ids)-1]) || inventory.contains(1) {
+		t.Fatal("widely spaced IDs must use the exact sorted keyset")
+	}
+}
 
 func TestSparseProjectionHandlesDenseScopedTick(t *testing.T) {
 	for _, movers := range []int{1024, 1250, maxSparseProjectionRows - 1} {
@@ -240,22 +270,26 @@ func TestSparseProjectionBudgetFallsBackBeforeMutation(t *testing.T) {
 }
 
 func BenchmarkInstallScopedMotionProjection(b *testing.B) {
-	benchmarkInstallScopedMotionProjection(b, 625, 1)
+	benchmarkInstallScopedMotionProjection(b, 12500, 625, 1)
 }
 
 func BenchmarkInstallDenseScopedMotionProjection(b *testing.B) {
-	benchmarkInstallScopedMotionProjection(b, 1250, 1)
+	benchmarkInstallScopedMotionProjection(b, 12500, 1250, 1)
 }
 
 func BenchmarkInstallStripedScopedMotionProjection(b *testing.B) {
 	for _, movers := range []int{625, 1250} {
 		b.Run(fmt.Sprint(movers), func(b *testing.B) {
-			benchmarkInstallScopedMotionProjection(b, movers, 8)
+			benchmarkInstallScopedMotionProjection(b, 12500, movers, 8)
 		})
 	}
 }
 
-func benchmarkInstallScopedMotionProjection(b *testing.B, movers, stride int) {
+func BenchmarkInstallLargeStripedScopedMotionProjection(b *testing.B) {
+	benchmarkInstallScopedMotionProjection(b, 125000, 1250, 8)
+}
+
+func benchmarkInstallScopedMotionProjection(b *testing.B, total, movers, stride int) {
 	b.Helper()
 	for _, tc := range []struct {
 		name   string
@@ -271,7 +305,6 @@ func benchmarkInstallScopedMotionProjection(b *testing.B, movers, stride int) {
 				"appearance": {Public: true, Data: make([]byte, 32)},
 				"server-ai":  {Data: make([]byte, 48)},
 			}
-			const total = 12500
 			rows := make([]authority.Record, total)
 			ids := make([]foundation.EntityID, total)
 			for i := range rows {

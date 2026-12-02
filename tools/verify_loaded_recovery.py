@@ -834,6 +834,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
+        if operator['mode'] == STICKY_25K_SOAK_MODE:
+            require(observation['raw_samples'][0]['end_ns'] < placement['leader_fault']['fault_monotonic_ns'][0],
+                    'the original Gateway session was not observed before the Leader fault')
     if operator['mode'] in STRICT_OFFER_MODES:
         placement['unaffected_worker_cadence'] = summarize_unaffected_worker_cadence(
             rows(directory / 'worker-ticks.jsonl'), raw_bot, operator)

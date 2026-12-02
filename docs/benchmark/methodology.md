@@ -23,7 +23,7 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 `cross` 将移动者和观察者集中在一条最长的共享边上。`cross-all` 按启动时的拓扑将玩家轮转分配到不同 Worker 之间的相邻 Cell 边，进程内多 Cell 时使用全部 Cell 共享边。单 Cell 时玩家沿世界中心的虚拟边往返。比较节点数量时显式固定分布参数。
 
-`tools/capacity.py` 使用 Python 标准库和本机 etcd 二进制，为每个场景建立临时 KV 和独立 Worker，采集各进程的前后 Prometheus 样本。报告目录必须是新目录。物理多主机部署可用 `cmd/bot -mesh path -worlds http://worker-a:8080,http://worker-b:8080 -duration 30s`。该模式会创建测试实体，使用专用世界。报告的 Worker 数来自启动时的拓扑与成员发现。跨主机运行时在独立发压机采集同一时间窗的进程指标。
+`tools/capacity.py` 使用 Python 标准库和本机 etcd 二进制，为每个场景建立临时 KV 和独立 Worker，采集各进程的前后 Prometheus 样本。报告目录必须是新目录。物理多主机部署可用 `cmd/bot -mesh path -worlds http://worker-a:8080,http://worker-b:8080 -duration 30s`。该模式会创建测试实体，使用专用世界。报告的 Worker 数来自启动时的拓扑与成员发现。容量脚本和矩阵工具可显式使用 `--workers 16`，默认矩阵仍为 1、2、4 和 8。跨主机运行时在独立发压机采集同一时间窗的进程指标。
 
 `tools/capacity.py --mmo-setup-spawn-batch` 可在专用空世界中按序批量建档静止 NPC。需同时启用 `--durable-sticky-ownership` 和 `--revisioned-work-index`，并使用固定拓扑及全部 Worker 直连端点。使用 Bot 直连时，Worker 和 Bot 的 Mesh 配置需启用 `durable_setup_spawn_batch` 并配置独立的 peer 和 admin 凭证，Bot 使用 `-mmo-setup-spawn-batch`。建档入口须同时通过两种凭证校验。世界在保留操作中提交期望玩家数和实体总数，最后一批事务永久封存该次建档。建档中断后，使用新的专用空世界重测。玩家仍按顺序走原准入路径，NPC 按原随机序列和 ID 顺序分批，每批至多 24 个且规范行编码总量至多 384 KiB。Bot 等待全部 Worker 在同一存储集群确认最终封存版本已发布，再开始正式发压窗。报告单列建档批次与投影屏障，正式回合、输入、观察和 Worker 节拍门槛沿用原配置。
 

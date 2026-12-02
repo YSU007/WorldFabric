@@ -709,7 +709,7 @@ def run_case(args, scenario, workers, binaries):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
-    parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
+    parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8, 16), nargs="+", default=[1, 2, 4, 8])
     parser.add_argument("--etcd-members", type=int, choices=(1, 3), default=1,
                         help="number of local etcd voting members")
     parser.add_argument("--etcd-retention-seconds", type=int,

@@ -494,7 +494,7 @@ def verify_matrix(root):
 
 def offer_arguments(parser):
     parser.add_argument("--source", type=Path, required=True, help="clean checkout with capacity and WAL tools")
-    parser.add_argument("--workers", choices=WORKERS, nargs="+", type=int, default=list(WORKERS))
+    parser.add_argument("--workers", choices=(*WORKERS, 16), nargs="+", type=int, default=list(WORKERS))
     parser.add_argument("--tick-hz", choices=TICK_RATES, nargs="+", type=int, default=[20])
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
     parser.add_argument("--etcd-compaction-batch-limit", type=int,

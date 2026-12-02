@@ -34,6 +34,22 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual([options[x] for x in ("--timeout", "--duration", "--round-interval",
                                                 "--min-worker-tick-hz")], ["1320", "120s", "5s", "18"])
 
+    def test_sixteen_worker_offer_only_changes_worker_count(self):
+        arms = self.plan("--profiles", "mmo", "--workers", "8", "16",
+                         "--tick-hz", "20", "--mmo-entities", "1000000",
+                         "--mmo-movers", "10000", "--mmo-observers", "10000")
+        control = arms["mmo-20hz-8"]["argv"]
+        selected = arms["mmo-20hz-16"]["argv"]
+        expected = control.copy()
+        expected[expected.index("--workers") + 1] = "16"
+        self.assertEqual(selected, expected)
+
+        settings = argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20)
+        assignments = capacity.mesh_config(16, "mmo", settings)["assignments"]
+        self.assertEqual(len({assignment["node"] for assignment in assignments}), 16)
+        spans = [(a["bounds"]["Min"]["X"], a["bounds"]["Max"]["X"]) for a in assignments]
+        self.assertEqual(spans, [(i * 256, (i + 1) * 256) for i in range(16)])
+
     def test_mmo_setup_batches_change_only_the_explicit_setup_mode(self):
         offer = ("--profiles", "mmo", "slg", "--workers", "2", "--tick-hz", "20")
         control = self.plan(*offer)

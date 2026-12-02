@@ -62,7 +62,11 @@ type Local struct {
 	receipts map[receiptKey][sha256.Size]byte
 }
 
-var _ PlanRuntime = (*Local)(nil)
+var (
+	_ PlanRuntime           = (*Local)(nil)
+	_ CandidateRuntime      = (*Local)(nil)
+	_ ChunkCandidateRuntime = (*Local)(nil)
+)
 
 // NewLocal maps start to the Space's logical zero time.
 func NewLocal(space *world.Space, start time.Time, options ...LocalOption) (*Local, error) {
@@ -136,10 +140,35 @@ func (r *Local) SystemView(ctx context.Context, id foundation.EntityID) (entity.
 }
 
 func (r *Local) Query(ctx context.Context, region interest.Region) ([]entity.View, error) {
+	return r.queryCandidates(ctx, region, "")
+}
+
+func (r *Local) QueryCandidates(ctx context.Context, regions []foundation.Bounds, globalKind string) ([]entity.View, error) {
+	if len(regions) == 0 || len(regions) > MaxCandidateRegions {
+		return nil, interest.ErrRegion
+	}
+	region, err := interest.Rectangles(regions...)
+	if err != nil {
+		return nil, err
+	}
+	return r.queryCandidates(ctx, region, globalKind)
+}
+
+func (r *Local) QueryChunkCandidates(ctx context.Context, bounds foundation.Bounds,
+	coverage *interest.ChunkCoverage, globalKind string,
+) ([]entity.View, error) {
+	region, err := interest.ChunkMask(bounds, coverage)
+	if err != nil {
+		return nil, err
+	}
+	return r.queryCandidates(ctx, region, globalKind)
+}
+
+func (r *Local) queryCandidates(ctx context.Context, region interest.Region, globalKind string) ([]entity.View, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	views, err := r.space.Query(region)
+	views, err := r.space.QueryCandidates(region, globalKind)
 	if err != nil {
 		return nil, err
 	}

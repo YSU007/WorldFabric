@@ -22,6 +22,8 @@ const (
 	planarSlice
 	cellSet
 	chunkSet
+	rectangles
+	chunkMask
 )
 
 type Region struct {
@@ -39,6 +41,7 @@ type regionDetail struct {
 	section  func(foundation.Vec2) bool
 	boxes    []foundation.Bounds
 	chunks   *chunkSelection
+	coverage *ChunkCoverage
 }
 
 func Rectangle(bounds foundation.Bounds) (Region, error) {
@@ -73,9 +76,9 @@ func (r Region) Contains(p foundation.Vec2) bool {
 		return r.detail.containsPolygon(p)
 	case planarSlice:
 		return r.detail.section(p)
-	case cellSet:
-		for _, cell := range r.detail.boxes {
-			if cell.Contains(p) {
+	case cellSet, rectangles:
+		for _, box := range r.detail.boxes {
+			if box.Contains(p) {
 				return true
 			}
 		}
@@ -84,6 +87,8 @@ func (r Region) Contains(p foundation.Vec2) bool {
 		coord, err := foundation.LocateGrid(p, r.detail.chunks.size)
 		_, selected := r.detail.chunks.coords[coord]
 		return err == nil && selected
+	case chunkMask:
+		return r.detail.coverage.Contains(p)
 	default:
 		return true
 	}

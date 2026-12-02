@@ -32,6 +32,8 @@ go run ./examples/slg_world -plan-route
 
 用 `Game.CameraBatch` 或 `Game.CaptureCameras` 共享一批已知镜头的采集。Mesh 按矩形与 Chunk 包络并集选取静态候选，从每个权威 Cell 同时取得部队候选，覆盖尚未更新锚点的长程行军。快照以同一时刻插值部队，再按稳定 Chunk 编址。每个摄像机独立应用精确矩形、Chunk 集合、战争迷雾和 LOD。无预定镜头的 `Game.CameraSnapshot` 保留可在任意视口复用的全域快照。跨节点读取的一致性由 Runtime 决定。
 
+本地 Runtime 使用相同候选契约。Space 在同一读锁内查询视口或 Chunk 位图覆盖的位置，再合并按实体类别维护的部队索引，以 EntityID 去重。生成公开视图前应用存储位置筛选。视口外的部队仍能在轨迹插值后进入摄像机视野。
+
 ## 约束
 
 部队候选仍需访问所有 Cell，包括闲置部队。超过 256 个不同包络时默认使用全域采集。通过 `slg.Config.CameraChunkCoverage` 可为这类观测启用稳定 Chunk 位图，保守收窄静态候选。压测通过 `bot -slg-chunk-coverage` 或 `tools/capacity.py --slg-chunk-coverage` 启用同一策略，生成的报告用 `slg_chunk_coverage` 记录请求的配置。超过位图的 262144 个 Chunk 包络上限或遇到缺少相关能力的 Worker 时使用全域采集。远端采集超出单帧时用[有界分页](../protocols/aoi-subscription.md)。增量空间轨迹索引仍待实现。计时器组使用有界列表，持久模式的到期执行精度取决于 Worker 的发现间隔、存储延迟和迁移可用性。独立玩法模块可以用权威命令提供战斗或建设，跨实体事务需要应用层协调。

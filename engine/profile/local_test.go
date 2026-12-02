@@ -204,3 +204,42 @@ func TestLocalPublicReadsDoNotLeakOrAliasEntities(t *testing.T) {
 		t.Fatalf("missing entity error = %v", err)
 	}
 }
+
+func TestLocalCandidatesUnionAndKindLifecycle(t *testing.T) {
+	runtime, space, _ := runtimeFixture(t, 4)
+	ctx := context.Background()
+	left := foundation.Bounds{Min: foundation.Vec2{X: -4, Y: -4}, Max: foundation.Vec2{}}
+	right := foundation.Bounds{Min: foundation.Vec2{}, Max: foundation.Vec2{X: 4, Y: 4}}
+	target := spawn(t, runtime, entity.Spec{Kind: "city"})
+	outside := spawn(t, runtime, entity.Spec{Kind: "troop", Position: foundation.Vec2{X: 12}})
+	spawn(t, runtime, entity.Spec{Kind: "city", Position: foundation.Vec2{X: 2, Y: -2}})
+	localTroop := spawn(t, runtime, entity.Spec{Kind: "troop", Position: foundation.Vec2{X: 2, Y: 2}})
+
+	regions := []foundation.Bounds{left, right}
+	check := func(want ...foundation.EntityID) {
+		t.Helper()
+		views, err := runtime.QueryCandidates(ctx, regions, "troop")
+		requireError(t, err, nil)
+		if len(views) != len(want) {
+			t.Fatalf("candidates = %+v, want %v", views, want)
+		}
+		for i, id := range want {
+			if views[i].ID != id {
+				t.Fatalf("candidates = %+v, want %v", views, want)
+			}
+		}
+	}
+	check(target, outside, localTroop)
+	requireError(t, runtime.Apply(ctx, "despawn", entity.Command{Target: outside, Kind: entity.Despawn}), nil)
+	check(target, localTroop)
+	requireError(t, runtime.Apply(ctx, "move", entity.Command{Target: localTroop, Kind: entity.Move, Vector: foundation.Vec2{X: 16}}), nil)
+	check(target, localTroop)
+
+	region, err := interest.Rectangles(regions...)
+	requireError(t, err, nil)
+	views, err := space.QueryCell(space.Cell(), region)
+	requireError(t, err, nil)
+	if len(views) != 1 || views[0].ID != target {
+		t.Fatalf("closed region intersection duplicated or leaked entities: %+v", views)
+	}
+}

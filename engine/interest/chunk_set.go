@@ -51,19 +51,36 @@ func ChunkSet(size float64, coords ...foundation.GridCoord) (Region, error) {
 	}, nil
 }
 
-// ChunkCoverage returns an independent bitset encoding of a ChunkSet when its
-// coordinate span fits MaxCoverageChunks. Other regions return nil.
+// ChunkMask selects covered grid coordinates within the closed clipping bounds.
+// The coverage is validated and copied so callers can reuse the original mask.
+func ChunkMask(bounds foundation.Bounds, coverage *ChunkCoverage) (Region, error) {
+	if !bounds.Valid() || !coverage.Valid() {
+		return Region{}, ErrRegion
+	}
+	return Region{shape: chunkMask, bounds: bounds, detail: &regionDetail{coverage: coverage.clone()}}, nil
+}
+
+// ChunkCoverage returns an independent mask for a packable ChunkSet or a
+// ChunkMask. The mask and Region.Bounds together describe the selection.
 func (r Region) ChunkCoverage() *ChunkCoverage {
-	if r.shape != chunkSet {
+	switch r.shape {
+	case chunkMask:
+		return r.detail.coverage.clone()
+	case chunkSet:
+		chunks := r.detail.chunks
+		chunks.once.Do(chunks.pack)
+		return chunks.packed.clone()
+	default:
 		return nil
 	}
-	chunks := r.detail.chunks
-	chunks.once.Do(chunks.pack)
-	if chunks.packed == nil {
+}
+
+func (c *ChunkCoverage) clone() *ChunkCoverage {
+	if c == nil {
 		return nil
 	}
-	selection := *chunks.packed
-	selection.Bits = slices.Clone(selection.Bits)
+	selection := *c
+	selection.Bits = slices.Clone(c.Bits)
 	return &selection
 }
 

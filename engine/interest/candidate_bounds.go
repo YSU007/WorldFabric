@@ -1,12 +1,39 @@
 package interest
 
 import (
+	"cmp"
 	"slices"
 
 	"distributed_world_engine/engine/foundation"
 )
 
-// CandidateBounds returns a copy of a disjoint region's query boxes when
+// Rectangles returns the union of one or more closed query rectangles.
+// Its candidate boxes are deduplicated and sorted by their coordinates.
+func Rectangles(bounds ...foundation.Bounds) (Region, error) {
+	switch len(bounds) {
+	case 0:
+		return Region{}, ErrRegion
+	case 1:
+		return Rectangle(bounds[0])
+	}
+	for _, box := range bounds {
+		if !box.Valid() {
+			return Region{}, ErrRegion
+		}
+	}
+	boxes := slices.Clone(bounds)
+	slices.SortStableFunc(boxes, func(a, b foundation.Bounds) int {
+		return cmp.Or(cmp.Compare(a.Min.X, b.Min.X), cmp.Compare(a.Min.Y, b.Min.Y),
+			cmp.Compare(a.Max.X, b.Max.X), cmp.Compare(a.Max.Y, b.Max.Y))
+	})
+	boxes = slices.Compact(boxes)
+	if len(boxes) == 1 {
+		return Rectangle(boxes[0])
+	}
+	return Region{shape: rectangles, bounds: envelope(boxes), detail: &regionDetail{boxes: boxes}}, nil
+}
+
+// CandidateBounds returns a copy of a composite region's query boxes when
 // their count is within limit. Other shapes use the single Region.Bounds.
 func (r Region) CandidateBounds(limit int) []foundation.Bounds {
 	if r.detail == nil || len(r.detail.boxes) > limit {
@@ -15,7 +42,7 @@ func (r Region) CandidateBounds(limit int) []foundation.Bounds {
 	return slices.Clone(r.detail.boxes)
 }
 
-// VisitCandidateBounds visits a disjoint region's boxes without copying them
+// VisitCandidateBounds visits a composite region's boxes without copying them
 // and reports whether there were any. The boxes are passed by value.
 func (r Region) VisitCandidateBounds(visit func(foundation.Bounds)) bool {
 	if r.detail == nil || len(r.detail.boxes) == 0 {

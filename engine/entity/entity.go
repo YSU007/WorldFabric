@@ -167,6 +167,8 @@ func Restore(snapshot Snapshot) (*Record, error) {
 	return &Record{state: snapshot}, nil
 }
 
+func (r *Record) Kind() string { return r.state.Kind }
+
 func (r *Record) Position() foundation.Vec2 { return r.state.Position }
 func (r *Record) Velocity() foundation.Vec2 { return r.state.Velocity }
 

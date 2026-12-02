@@ -31,6 +31,7 @@ type Space struct {
 	cells           map[foundation.CellID]*cell
 	single          *cell
 	entities        map[foundation.EntityID]*placement
+	byKind          map[string]map[foundation.EntityID]struct{}
 	moving          map[foundation.EntityID]*placement
 	events          *simulation.Queue[scheduledCommand]
 	timerGroups     map[foundation.EntityID]groupsByName
@@ -102,6 +103,7 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 		chunks:          chunks{lo: chunkMin, hi: chunkMax, records: make(map[foundation.GridCoord]Chunk)},
 		cells:           cells, single: single,
 		entities:    make(map[foundation.EntityID]*placement),
+		byKind:      make(map[string]map[foundation.EntityID]struct{}),
 		moving:      make(map[foundation.EntityID]*placement),
 		timerGroups: make(map[foundation.EntityID]groupsByName), ghostInterest: ghostInterest,
 	}, nil
@@ -166,6 +168,10 @@ func (s *Space) spawn(ctx context.Context, id foundation.EntityID, spec entity.S
 		return 0, err
 	}
 	s.entities[id] = p
+	if s.byKind[spec.Kind] == nil {
+		s.byKind[spec.Kind] = make(map[foundation.EntityID]struct{})
+	}
+	s.byKind[spec.Kind][id] = struct{}{}
 	if spec.Velocity != (foundation.Vec2{}) {
 		s.moving[id] = p
 	}
@@ -209,6 +215,11 @@ func (s *Space) applyLocked(command entity.Command) error {
 			s.ghostInterest.retire(p)
 		}
 		delete(s.entities, command.Target)
+		kind := p.record.Kind()
+		delete(s.byKind[kind], command.Target)
+		if len(s.byKind[kind]) == 0 {
+			delete(s.byKind, kind)
+		}
 		delete(s.moving, command.Target)
 		s.cancelEntityPlansLocked(command.Target)
 		return nil

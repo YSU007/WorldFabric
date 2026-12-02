@@ -11,16 +11,25 @@ import (
 
 // Query returns copied, unique public views from every intersecting Real index.
 func (s *Space) Query(region interest.Region) ([]entity.View, error) {
-	if !region.Valid() {
+	return s.QueryCandidates(region, "")
+}
+
+// QueryCandidates reads a consistent union of spatial Reals and every Real of
+// globalKind. It returns detached public views ordered by ID. Callers must
+// apply their own exact projection and authorization rules.
+func (s *Space) QueryCandidates(region interest.Region, globalKind string) ([]entity.View, error) {
+	if !region.Valid() || len(globalKind) > 128 {
 		return nil, interest.ErrRegion
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	ids := queryRegionIDs(nil, region, s.queryRealIDs)
+	for id := range s.byKind[globalKind] {
+		ids = append(ids, id)
+	}
 	slices.Sort(ids)
-	ids = slices.Compact(ids)
-	return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
+	return s.appendReals(make([]entity.View, 0, len(ids)), slices.Compact(ids), region, globalKind), nil
 }
 
 func (s *Space) queryRealIDs(ids []foundation.EntityID, bounds foundation.Bounds) []foundation.EntityID {
@@ -47,7 +56,7 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 		return nil, ErrCell
 	}
 	ids := queryRegionIDs(nil, region, worker.real.Query)
-	views := s.appendReals(make([]entity.View, 0, len(ids)), ids, region)
+	views := s.appendReals(make([]entity.View, 0, len(ids)), ids, region, "")
 	if worker.ghosts != nil {
 		for _, id := range queryRegionIDs(ids[:0], region, worker.ghosts.Query) {
 			if s.config.OwnershipPolicy != nil {
@@ -61,10 +70,10 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 		}
 	}
 	slices.SortFunc(views, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
-	return views, nil
+	return slices.CompactFunc(views, func(a, b entity.View) bool { return a.ID == b.ID }), nil
 }
 
-// queryRegionIDs uses each disjoint candidate before exact view filtering.
+// queryRegionIDs uses each candidate box before exact view filtering.
 func queryRegionIDs(dst []foundation.EntityID, region interest.Region,
 	query func([]foundation.EntityID, foundation.Bounds) []foundation.EntityID,
 ) []foundation.EntityID {
@@ -76,10 +85,10 @@ func queryRegionIDs(dst []foundation.EntityID, region interest.Region,
 	return dst
 }
 
-func (s *Space) appendReals(views []entity.View, ids []foundation.EntityID, region interest.Region) []entity.View {
+func (s *Space) appendReals(views []entity.View, ids []foundation.EntityID, region interest.Region, globalKind string) []entity.View {
 	for _, id := range ids {
 		record := s.entities[id].record
-		if region.Contains(record.Position()) {
+		if record.Kind() == globalKind || region.Contains(record.Position()) {
 			views = append(views, record.View())
 		}
 	}

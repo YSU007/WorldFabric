@@ -28,6 +28,8 @@ gRPC 的 5 ms 压缩间隔组完成 119/120 轮，27 轮超时隙，最后一轮
 
 Mac 16K Bot 通过因果窗口的正式取证，输入和观察各 1,200,000 次，120/120 轮，零应用、Tick 和采样错误，最慢全窗保守节拍为 19.263333 Hz。一轮超过五秒时隙 9.849250 ms，严格容量仍未通过。数据已用两种方式验证。 [因果完整取证](../benchmark/phase-9-native-split-causal-clock-10k.json)
 
+SLG 本机标准档在 `f3a1764` 再次通过。110,000 实体在 180 秒内完成 3/3 轮，零应用错误、Tick 错误及超时隙，最慢 Worker 为 19.128292 Hz。另以同一进程内世界对照摄像机候选索引与全图扫描。两组结果均已用两种方式验证。 [容量与本地微基准](../benchmark/phase-9-local-slg-candidates.md)
+
 容器故障域的三组轮换严格通过。每次均从两个存活投票成员独立核对已确认回执和新写入。任意物理宿主退出后的持续写入验收需要第三个独立存储投票故障域。 [容器三组证据](../benchmark/phase-9-container-host-loss.md)
 
 整机演练的投票成员采集工具已通过本机三成员 mTLS etcd 轮换硬停。两个存活端分别报告原三成员配置，并各自线性读取到新提交。现场仍需记录物理隔离及端到端 Gateway 证据。 [采集步骤](../../deployments/ha/multi-host/README.md#记录故障前后的投票成员) · [本机演练](../benchmark/phase-9-etcd-quorum-audit.md)

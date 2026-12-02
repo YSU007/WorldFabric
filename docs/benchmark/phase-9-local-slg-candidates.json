@@ -1,0 +1,630 @@
+{
+  "date_local": "2026-12-02",
+  "capacity": {
+    "passed": true,
+    "build": {
+      "commit": "f3a176463670c537612c7c4bb89caa032a5e5f44",
+      "sha256": {
+        "worldd": "588838817135e6ad0e244c754a1ab118c7004a3a046c7b8d7e756a5464f2d71b",
+        "bot": "b7ddeac5332f1612254777f0277b36a7a8f3d63983c08a008e869bf37b06d3b2",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "gomaxprocs": 4,
+      "fixture_goarch": "arm64",
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      }
+    },
+    "driver": "wal_media_experiment.py",
+    "driver_argv": [
+      "--source",
+      "{source}",
+      "--etcd",
+      "{etcd}",
+      "--output",
+      "{output}",
+      "--mode",
+      "durable-slg",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--event-work-marker-departures",
+      "--slg-size",
+      "standard",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--event-deadline-work-index",
+      "--event-work-marker-watch",
+      "--event-anchored-plans",
+      "--durable-event-timer-transfer",
+      "--durable-event-timer-activation",
+      "--durable-event-timer-target-finalize",
+      "--worker-tick-catchup",
+      "--event-deadline-paged-projection"
+    ],
+    "verifier": "verify_slg_capacity.py",
+    "verifier_argv": [
+      "{output}",
+      "{output}-verified.json",
+      "--slg-size",
+      "standard",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--event-deadline-work-index",
+      "--event-work-marker-watch",
+      "--event-anchored-plans",
+      "--durable-event-timer-transfer",
+      "--durable-event-timer-activation",
+      "--durable-event-timer-target-finalize",
+      "--worker-tick-catchup",
+      "--event-deadline-paged-projection"
+    ],
+    "workload": {
+      "expected_shape": {
+        "scenario": "slg",
+        "backend": "mesh",
+        "distribution": "zoom",
+        "simulation_mode": "event",
+        "os": "linux",
+        "architecture": "arm64",
+        "gomaxprocs": 4,
+        "seed": 42,
+        "parallelism": 1,
+        "bounds": {
+          "Min": {
+            "X": 0,
+            "Y": 0
+          },
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          }
+        },
+        "chunk_size": 16,
+        "world_nodes": 8,
+        "cells": 8,
+        "ingress_endpoints": 8,
+        "entities_requested": 110000,
+        "movers": 10000,
+        "observers": 5000,
+        "batch_aoi": true,
+        "paced": true,
+        "tick_interval_ns": 50000000,
+        "round_interval_ns": 60000000000,
+        "duration_requested_ns": 180000000000,
+        "rounds_requested": 3
+      },
+      "setup_operations": {
+        "discover": [
+          1,
+          0
+        ],
+        "spawn_city": [
+          50000,
+          0
+        ],
+        "spawn_resource": [
+          50000,
+          0
+        ],
+        "spawn_troop": [
+          10000,
+          0
+        ]
+      },
+      "setup_elapsed_ns": 609129793754,
+      "entities_spawned": 110000,
+      "round_schedule": {
+        "round_interval_ns": 60000000000,
+        "duration_requested_ns": 180000000000,
+        "rounds_requested": 3,
+        "rounds_completed": 3,
+        "started": 3,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 20558265,
+        "max_allowed_start_lag_ms": 250,
+        "failures": []
+      },
+      "operations": {
+        "arrival_poll": [
+          30000,
+          0
+        ],
+        "camera_lod0": [
+          5000,
+          0
+        ],
+        "camera_lod1": [
+          5000,
+          0
+        ],
+        "camera_lod2": [
+          5000,
+          0
+        ],
+        "camera_snapshot": [
+          3,
+          0
+        ],
+        "march": [
+          13534,
+          0
+        ]
+      },
+      "window_unix_ns": [
+        1796192014463717555,
+        1796192194463717555
+      ],
+      "arrivals_observed": 9665,
+      "marches_pending_at_bot": 3869,
+      "latency_ns": {
+        "march": {
+          "p50": 14445062,
+          "p95": 33904702,
+          "p99": 79336330,
+          "p99_9": 519677060,
+          "max": 1641759149
+        },
+        "arrival_poll": {
+          "p50": 842627,
+          "p95": 5965473,
+          "p99": 12768530,
+          "p99_9": 192403779,
+          "max": 395799708
+        },
+        "camera_snapshot": {
+          "p50": 1204237621,
+          "p95": 1206463876,
+          "p99": 1206463876,
+          "p99_9": 1206463876,
+          "max": 1206463876
+        },
+        "camera_lod0": {
+          "p50": 3959,
+          "p95": 9291,
+          "p99": 14000,
+          "p99_9": 40709,
+          "max": 467710
+        },
+        "camera_lod1": {
+          "p50": 833,
+          "p95": 2125,
+          "p99": 5584,
+          "p99_9": 16625,
+          "max": 75042
+        },
+        "camera_lod2": {
+          "p50": 34667,
+          "p95": 49709,
+          "p99": 61792,
+          "p99_9": 109459,
+          "max": 156417
+        }
+      },
+      "slg_phase_rounds": [
+        {
+          "round": 0,
+          "started_unix_ns": 1796192014466525242,
+          "elapsed_ns": 26215489488,
+          "launch": {
+            "started_unix_ns": 1796192014466839078,
+            "elapsed_ns": 23344617882,
+            "planned": 10000,
+            "attempts": 10000,
+            "confirmed": 10000,
+            "errors": 0
+          },
+          "poll": {
+            "started_unix_ns": 1796192037811499377,
+            "elapsed_ns": 1595640235,
+            "planned": 10000,
+            "attempts": 10000,
+            "confirmed": 10000,
+            "errors": 0,
+            "arrivals": 372,
+            "overdue_observed": 1
+          },
+          "cameras": {
+            "started_unix_ns": 1796192039407139862,
+            "elapsed_ns": 1274873910,
+            "planned": 5001,
+            "attempts": 5001,
+            "confirmed": 5001,
+            "errors": 0
+          }
+        },
+        {
+          "round": 1,
+          "started_unix_ns": 1796192074466546443,
+          "elapsed_ns": 6413325180,
+          "launch": {
+            "started_unix_ns": 1796192074467299444,
+            "elapsed_ns": 819649398,
+            "planned": 372,
+            "attempts": 372,
+            "confirmed": 372,
+            "errors": 0
+          },
+          "poll": {
+            "started_unix_ns": 1796192075286959300,
+            "elapsed_ns": 4319906001,
+            "planned": 10000,
+            "attempts": 10000,
+            "confirmed": 10000,
+            "errors": 0,
+            "arrivals": 3162,
+            "overdue_observed": 5
+          },
+          "cameras": {
+            "started_unix_ns": 1796192079606865634,
+            "elapsed_ns": 1273005031,
+            "planned": 5001,
+            "attempts": 5001,
+            "confirmed": 5001,
+            "errors": 0
+          }
+        },
+        {
+          "round": 2,
+          "started_unix_ns": 1796192134484383779,
+          "elapsed_ns": 12516444733,
+          "launch": {
+            "started_unix_ns": 1796192134485051491,
+            "elapsed_ns": 9453403928,
+            "planned": 3162,
+            "attempts": 3162,
+            "confirmed": 3162,
+            "errors": 0
+          },
+          "poll": {
+            "started_unix_ns": 1796192143938465128,
+            "elapsed_ns": 1974580649,
+            "planned": 10000,
+            "attempts": 10000,
+            "confirmed": 10000,
+            "errors": 0,
+            "arrivals": 6131,
+            "overdue_observed": 2
+          },
+          "cameras": {
+            "started_unix_ns": 1796192145913045944,
+            "elapsed_ns": 1087781401,
+            "planned": 5001,
+            "attempts": 5001,
+            "confirmed": 5001,
+            "errors": 0
+          }
+        }
+      ]
+    },
+    "cadence_workers": {
+      "node-0": {
+        "attempts": 3445,
+        "successes": 3445,
+        "failures": 0,
+        "coverage": "0.99909949669444444444444444444444444444444444444444",
+        "covered_ns": 179837909405,
+        "success_hz": "19.156139055429985468474591112309866767381642316640",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            108511612,
+            109329868,
+            0,
+            11880,
+            0,
+            0
+          ],
+          [
+            179946234912,
+            179947425127,
+            179837909405,
+            15325,
+            0,
+            0
+          ]
+        ]
+      },
+      "node-1": {
+        "attempts": 3440,
+        "successes": 3440,
+        "failures": 0,
+        "coverage": "0.99910181313333333333333333333333333333333333333333",
+        "covered_ns": 179838326364,
+        "success_hz": "19.128291891669975572571382206838473778446956543875",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            109366160,
+            109905205,
+            0,
+            11885,
+            0,
+            0
+          ],
+          [
+            179947487753,
+            179948436591,
+            179838326364,
+            15325,
+            0,
+            0
+          ]
+        ]
+      },
+      "node-2": {
+        "attempts": 3480,
+        "successes": 3480,
+        "failures": 0,
+        "coverage": "0.9991070921",
+        "covered_ns": 179839276578,
+        "success_hz": "19.350611647343077981673485643885295100021974244310",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            109930830,
+            110408917,
+            0,
+            11886,
+            0,
+            0
+          ],
+          [
+            179948488133,
+            179950404894,
+            179839276578,
+            15366,
+            0,
+            0
+          ]
+        ]
+      },
+      "node-3": {
+        "attempts": 3457,
+        "successes": 3457,
+        "failures": 0,
+        "coverage": "0.99911318287222222222222222222222222222222222222222",
+        "covered_ns": 179840372917,
+        "success_hz": "19.222602488682983361921116672947807352772049745916",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            110436584,
+            111035005,
+            0,
+            11880,
+            0,
+            0
+          ],
+          [
+            179950744688,
+            179951472650,
+            179840372917,
+            15337,
+            0,
+            0
+          ]
+        ]
+      },
+      "node-4": {
+        "attempts": 3467,
+        "successes": 3467,
+        "failures": 0,
+        "coverage": "0.99911403842777777777777777777777777777777777777778",
+        "covered_ns": 179840526917,
+        "success_hz": "19.278190847383859369656208401132328183702348910751",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            111100922,
+            111572759,
+            0,
+            11885,
+            0,
+            0
+          ],
+          [
+            179951506734,
+            179952220821,
+            179840526917,
+            15352,
+            0,
+            0
+          ]
+        ]
+      },
+      "node-5": {
+        "attempts": 3463,
+        "successes": 3463,
+        "failures": 0,
+        "coverage": "0.99911593565",
+        "covered_ns": 179840868417,
+        "success_hz": "19.255912354528251877441555537348003352196246084256",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            111595634,
+            112106096,
+            0,
+            11891,
+            0,
+            0
+          ],
+          [
+            179952261822,
+            179953176827,
+            179840868417,
+            15354,
+            0,
+            0
+          ]
+        ]
+      },
+      "node-6": {
+        "attempts": 3453,
+        "successes": 3453,
+        "failures": 0,
+        "coverage": "0.99912043417222222222222222222222222222222222222222",
+        "covered_ns": 179841678151,
+        "success_hz": "19.200221191779397209813128085460911119253471495038",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            112130888,
+            112583683,
+            0,
+            11890,
+            0,
+            0
+          ],
+          [
+            179953566621,
+            179954504126,
+            179841678151,
+            15343,
+            0,
+            0
+          ]
+        ]
+      },
+      "node-7": {
+        "attempts": 3463,
+        "successes": 3463,
+        "failures": 0,
+        "coverage": "0.99912234320555555555555555555555555555555555555556",
+        "covered_ns": 179842021777,
+        "success_hz": "19.255788862816727652273228258392968366545789535995",
+        "sample_count": 717,
+        "first_and_last_samples": [
+          [
+            112604725,
+            113098186,
+            0,
+            11878,
+            0,
+            0
+          ],
+          [
+            179954535668,
+            179955210714,
+            179842021777,
+            15341,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "cadence_gate": {
+      "min_success_hz": "18.0",
+      "min_coverage": "0.8",
+      "failures": []
+    },
+    "etcd": {
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 89590333440,
+        "backend_bytes": 89590333440,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "membership": {
+        "cluster_id": "fa5ef3c427cb695f",
+        "members": {
+          "capacity-0": {
+            "member_id": "92f1ae5c0318a4dc",
+            "voters": {
+              "42f3ae58039ac839": "http://127.0.0.1:32877",
+              "92f1ae5c0318a4dc": "http://127.0.0.1:34573",
+              "b39714d0e0716354": "http://127.0.0.1:40993"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-xc5nstoo/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-cdl_1dlx/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d"
+          },
+          "capacity-1": {
+            "member_id": "b39714d0e0716354",
+            "voters": {
+              "42f3ae58039ac839": "http://127.0.0.1:32877",
+              "92f1ae5c0318a4dc": "http://127.0.0.1:34573",
+              "b39714d0e0716354": "http://127.0.0.1:40993"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-xc5nstoo/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-cdl_1dlx/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d"
+          },
+          "capacity-2": {
+            "member_id": "42f3ae58039ac839",
+            "voters": {
+              "42f3ae58039ac839": "http://127.0.0.1:32877",
+              "92f1ae5c0318a4dc": "http://127.0.0.1:34573",
+              "b39714d0e0716354": "http://127.0.0.1:40993"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-xc5nstoo/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-cdl_1dlx/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d"
+          }
+        }
+      }
+    },
+    "temporary_volumes_removed": 2,
+    "raw_sha256": {
+      "report.json": "e77c83d3f8c0f3a2ea4e11eb2d0d813c05dde9475ff5a8b3de8de165c67b70cd",
+      "bot-schedule.json": "932e3248da3a9027ad3d858c455695c5496a35419d98b97ea244d168c5dfa246",
+      "worker-ticks.jsonl": "705591f1e3b1e801e1ac68280bfda977e36a16304d8aea531ea1084435ea2eec",
+      "worker-cadence.json": "c939634544c0eb5fd687e08347089c0c2368e6be5ab45478a6a612f0271d869d",
+      "etcd-layout.json": "c0423dfeb7a8ad6d17cdfa858c20d9748f83d5876f443ad120aee84bca716b0a",
+      "verify_slg_capacity.json": "5177836690edbc81e8dd96d5ce4fef3b140de364e004deaefe60d756fd69c7db",
+      "independent_summary.json": "a0a13a4f25af3dd6e626b71528d6f6d474be3628d12913d6e918aa00b9a43cc5"
+    }
+  },
+  "local_camera_microbenchmark": {
+    "source": "e82d1f2913471b54983b37301168c73f5e8b95de",
+    "go": "go version go1.27.1 darwin/arm64",
+    "cpu": "Apple M4",
+    "static_entities": 8192,
+    "troops": 1,
+    "benchmark": "BenchmarkLocalCameraCandidates",
+    "gomaxprocs": 1,
+    "samples_per_case": 5,
+    "sample_duration_ms": 300,
+    "medians": {
+      "indexed": {
+        "ns_per_op": 6589,
+        "bytes_per_op": 10808,
+        "allocations_per_op": 90
+      },
+      "full_scan": {
+        "ns_per_op": 2487928,
+        "bytes_per_op": 4140906,
+        "allocations_per_op": 32839
+      }
+    },
+    "raw_sha256": "db080e6dee8385be5408d3554135cecb2782113518302a2b73ad63d345e2ae2b"
+  }
+}

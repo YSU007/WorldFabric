@@ -3139,3 +3139,16 @@
 | Known Limitations | 本次验收的进程和存储在本机隔离容器中运行。 |
 | Risks | 实际物理故障域的恢复须取证。 |
 | Next Phase | 在第三个独立物理投票故障域可用后，逐台验证物理宿主掉线后的持续写入。 |
+
+### Phase 9 · 本地 SLG 摄像机候选查询
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 本地 SLG 摄像机使用精确矩形候选或有界 Chunk 位图，并保留视口外存储的行军锚点。 |
+| Code Changes | Space 增加实体类别索引。重叠候选在复制公开字段前按实体 ID 去重。本地 Profile 实现两个候选查询接口。 |
+| Architecture Decisions | 空间与类别索引在同一读锁内合并，授权、插值和 LOD 由 Profile 处理。 |
+| Test Results | 通过全库短竞态、静态检查、Go 1.23 定向测试及真实 etcd 跨 Worker 摄像机回归。 |
+| Benchmark Results | 本地微基准中位数为 6,589 ns/op，全图扫描为 2,487,928 ns/op。持久 Mesh 的本机标准 SLG 复验完成 110,000 实体、3/3 轮，最慢成功节拍 19.128292 Hz，应用与 Tick 错误和超时隙均为零。已用两种方式验证。 [实测](../benchmark/phase-9-local-slg-candidates.md) |
+| Known Limitations | 部队候选仍覆盖整个 Space。持久容量工况在一台物理宿主上运行。 |
+| Risks | 大量全局部队会增加观察投影开销。 |
+| Next Phase | 在第三个独立物理投票故障域可用后，逐台验证物理宿主掉线后的持续写入。 |

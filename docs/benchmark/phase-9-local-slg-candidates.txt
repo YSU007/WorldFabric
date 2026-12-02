@@ -1,0 +1,15 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/profiles/slg
+cpu: Apple M4
+BenchmarkLocalCameraCandidates/indexed         	   54901	      6581 ns/op	   10808 B/op	      90 allocs/op
+BenchmarkLocalCameraCandidates/indexed         	   54393	      6608 ns/op	   10808 B/op	      90 allocs/op
+BenchmarkLocalCameraCandidates/indexed         	   54349	      6589 ns/op	   10808 B/op	      90 allocs/op
+BenchmarkLocalCameraCandidates/indexed         	   53986	      6650 ns/op	   10808 B/op	      90 allocs/op
+BenchmarkLocalCameraCandidates/indexed         	   54196	      6499 ns/op	   10808 B/op	      90 allocs/op
+BenchmarkLocalCameraCandidates/full-scan       	     145	   2505816 ns/op	 4140906 B/op	   32839 allocs/op
+BenchmarkLocalCameraCandidates/full-scan       	     142	   2476119 ns/op	 4140906 B/op	   32839 allocs/op
+BenchmarkLocalCameraCandidates/full-scan       	     145	   2478622 ns/op	 4140906 B/op	   32839 allocs/op
+BenchmarkLocalCameraCandidates/full-scan       	     144	   2531918 ns/op	 4140906 B/op	   32839 allocs/op
+BenchmarkLocalCameraCandidates/full-scan       	     142	   2487928 ns/op	 4140907 B/op	   32839 allocs/op
+PASS

@@ -116,11 +116,48 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot, rows tickPublicationRo
 			return err
 		}
 	}
-	if horizon > 0 {
-		// Full rebuilds still retire the entire inventory; a later sparse
-		// publication can establish its own exception certificate.
-		n.projectionExceptions = nil
-	}
+	return n.installFullProjection(snapshot)
+}
+
+type projectionUndo struct {
+	id       foundation.EntityID
+	previous knownProjection
+	found    bool
+}
+
+// installFullProjection requires projectionMu. The replica feed validates the
+// entire replacement before publishing it. Until then, only the locked map
+// may change, with one rollback entry per mutation.
+func (n *Node) installFullProjection(snapshot authority.WorkSnapshot) (err error) {
+	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
+	undo := n.projectionUndo[:0]
+	defer func() {
+		if err != nil {
+			for i := len(undo) - 1; i >= 0; i-- {
+				entry := undo[i]
+				if entry.found {
+					n.known[entry.id] = entry.previous
+				} else {
+					delete(n.known, entry.id)
+				}
+			}
+		} else if horizon > 0 {
+			// Full rebuilds reconcile all membership. A later sparse
+			// publication can establish an exception certificate again.
+			n.scopeRevision = max(n.scopeRevision, horizon)
+			n.projectionExceptions = nil
+		} else if n.projectionExceptions != nil {
+			for _, entry := range undo {
+				n.projectionExceptions.remember(entry.id)
+			}
+		}
+		if cap(undo) > maxSparseProjectionRows {
+			n.projectionUndo = nil
+		} else {
+			clear(undo)
+			n.projectionUndo = undo[:0]
+		}
+	}()
 	changed := false
 	for i, record := range records {
 		id := record.Authority.Entity
@@ -130,7 +167,8 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot, rows tickPublicationRo
 			return err
 		}
 		if accepted {
-			n.setKnownProjection(id, next)
+			undo = append(undo, projectionUndo{id: id, previous: previous, found: found})
+			n.known[id] = next
 			changed = changed || next.replica != previous.replica
 		}
 	}
@@ -144,11 +182,11 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot, rows tickPublicationRo
 			}
 			_, present := slices.BinarySearch(indexed, id)
 			if !present || projection.replica == nil {
-				n.removeKnownProjection(id)
+				undo = append(undo, projectionUndo{id: id, previous: projection, found: true})
+				delete(n.known, id)
 				changed = changed || projection.replica != nil
 			}
 		}
-		n.scopeRevision = horizon
 	}
 	if !changed {
 		return nil

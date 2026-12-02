@@ -135,6 +135,12 @@ _OPTIONAL_COUNTS = {
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),
     **{
+        f'dwe_mesh_replica_selections_total{{{labels}}}': ("replica_selections", f"{path}_{mode}")
+        for path in ("reset", "local")
+        for mode in ("scan", "index")
+        for labels in (f'path="{path}",mode="{mode}"', f'mode="{mode}",path="{path}"')
+    },
+    **{
         f'dwe_world_motion_ack_velocity_total{{outcome="{kind}"}}': ("motion_ack_velocity", kind)
         for kind in ("hit", "no_proof", "inapplicable", "compare_fallback", "unknown")
     },

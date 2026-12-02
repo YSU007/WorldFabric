@@ -106,6 +106,23 @@ class WorkerTickEvidenceTests(unittest.TestCase):
             "v3": 19, "v2_fallback": 7, "encoded_bytes": 45_312, "saved_bytes": 9_007_199_254_740_993,
         })
 
+    def test_replica_selection_counters_distinguish_paths_and_preserve_precision(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
+        self.assertNotIn("replica_selections", _worker_metrics(tick))
+        reset = b'dwe_mesh_replica_selections_total{path="reset",mode="scan"} 9007199254740993\n'
+        evidence = tick + reset + (
+            b'dwe_mesh_replica_selections_total{path="reset",mode="index"} 0\n'
+            b'dwe_mesh_replica_selections_total{mode="scan",path="local"} 7\n'
+            b'dwe_mesh_replica_selections_total{path="local",mode="index"} 83\n'
+        )
+        self.assertEqual(_worker_metrics(evidence)["replica_selections"], {
+            "reset_scan": 9_007_199_254_740_993, "reset_index": 0, "local_scan": 7, "local_index": 83,
+        })
+        duplicate = b'dwe_mesh_replica_selections_total{mode="scan",path="reset"} 1\n'
+        self.assertIsNone(_worker_metrics(evidence + duplicate)["replica_selections"]["reset_scan"])
+        self.assertIsNone(_worker_metrics(tick + reset.replace(b"9007199254740993", b"-1"))
+                          ["replica_selections"]["reset_scan"])
+
     def test_go_runtime_parser_keeps_units_counts_and_optional_fields(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
         self.assertNotIn("go_runtime", _worker_metrics(tick))

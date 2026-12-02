@@ -202,24 +202,33 @@ func (f *Feed) Add(view ghost.Replica) error {
 }
 
 func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+	frame, _, err := f.FrameWithSelection(req)
+	return frame, err
+}
+
+// FrameWithSelection also reports whether a reset used the spatial index.
+// The selection is sampled with the frame's own publication and generation.
+func (f *Feed) FrameWithSelection(req mesh.ReplicaRequest) (mesh.ReplicaFrame, bool, error) {
 	if !req.ValidSelection() {
-		return mesh.ReplicaFrame{}, ErrInvalidRequest
+		return mesh.ReplicaFrame{}, false, ErrInvalidRequest
 	}
 
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 
 	if f.generation == "" {
-		return mesh.ReplicaFrame{}, ErrInvalidFeed
+		return mesh.ReplicaFrame{}, false, ErrInvalidFeed
 	}
 	frame := mesh.ReplicaFrame{Generation: f.generation, Sequence: f.sequence}
+	var indexed bool
 	if req.Generation != f.generation || req.After > f.sequence || req.After < f.sequence-uint64(f.count) {
 		frame.Reset = true
 		appendReplica := func(replica ghost.Replica) {
 			copy := replica.Clone()
 			frame.Changes = append(frame.Changes, mesh.ReplicaChange{ID: replica.View.ID, Replica: &copy})
 		}
-		if !f.visitIndexed(req, appendReplica) {
+		indexed = f.visitIndexed(req, appendReplica)
+		if !indexed {
 			for _, replica := range f.views {
 				if req.Matches(replica.View.Position, replica.View.Kind) {
 					appendReplica(replica)
@@ -231,7 +240,7 @@ func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 		frame.Changes = f.delta(req)
 	}
 	slices.SortFunc(frame.Changes, compareChanges)
-	return frame, nil
+	return frame, indexed, nil
 }
 
 func (f *Feed) remember(entry publication) {

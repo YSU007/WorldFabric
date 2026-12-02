@@ -99,6 +99,7 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 				if !indexed {
 					replicas = n.localSelectedReplicas(selection)
 				}
+				n.load.replicaLocalSelection.record(indexed)
 				for _, replica := range replicas {
 					merge(replica)
 				}

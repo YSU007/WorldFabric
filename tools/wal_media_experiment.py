@@ -165,7 +165,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
                       durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
-                      durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False):
+                      durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
+                      replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
     if worker_tick_catchup and not event_deadline_work_index:
         raise ValueError("--worker-tick-catchup requires --event-deadline-work-index")
     if durable_event_timer_target_finalize and (not durable_event_timer_transfer or
@@ -224,6 +225,12 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--durable-sticky-ownership")
     if event_deadline_paged_projection:
         args.append("--event-deadline-paged-projection")
+    if replica_spatial_index:
+        args.append("--replica-spatial-index")
+    if slg_chunk_coverage:
+        args.append("--slg-chunk-coverage")
+    if slg_focused_cameras:
+        args.append("--slg-focused-cameras")
     return args
 
 
@@ -400,6 +407,7 @@ def validate_btrfs_nocow(enabled, mode, arms):
 
 def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None,
              slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
+             replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False,
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
@@ -426,6 +434,11 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                               guard_reuse_rebase=sticky_motion_guard_reuse_rebase, page_wire_v2=sticky_motion_page_wire_v2)
     mmo_duration_seconds(mode, mmo_duration)
     mmo_setup_budget_seconds(mode, mmo_setup_budget)
+    for enabled, flag in ((replica_spatial_index, "--replica-spatial-index"),
+                          (slg_chunk_coverage, "--slg-chunk-coverage"),
+                          (slg_focused_cameras, "--slg-focused-cameras")):
+        if enabled and mode != "durable-slg":
+            raise ValueError(f"{flag} requires durable-slg")
     if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
         raise ValueError("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
     if sticky_motion_marker_delta and (mode != "durable-cross-10k" or not durable_sticky_ownership):
@@ -487,7 +500,9 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_event_timer_target_finalize=durable_event_timer_target_finalize,
                                  durable_sticky_ownership=durable_sticky_ownership,
-                                 event_deadline_paged_projection=event_deadline_paged_projection)
+                                 event_deadline_paged_projection=event_deadline_paged_projection,
+                                 replica_spatial_index=replica_spatial_index, slg_chunk_coverage=slg_chunk_coverage,
+                                 slg_focused_cameras=slg_focused_cameras)
         _, _, bot_timeout = SLG_SIZES[slg_size]
         if retention_seconds is not None:
             args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -559,6 +574,12 @@ def main():
                         help="duration for durable-cross-10k in seconds, 120–1800 in steps of 5 (default 120)")
     parser.add_argument("--slg-size", choices=SLG_SIZES,
                         help="required for durable-slg; 5,000 cameras and 10,000/1,000 or 100,000/10,000 static/troops")
+    parser.add_argument("--replica-spatial-index", action="store_true",
+                        help="enable indexed replica selection in the durable SLG fixture")
+    parser.add_argument("--slg-chunk-coverage", action="store_true",
+                        help="send exact chunk coverage masks from SLG camera requests")
+    parser.add_argument("--slg-focused-cameras", action="store_true",
+                        help="focus SLG camera centers without changing the entity distribution")
     parser.add_argument("--work-cache-rows", type=int, default=0,
                         help="optional revisioned Worker cache limit for durable-slg")
     parser.add_argument("--event-work-marker-delta", action="store_true",
@@ -646,6 +667,11 @@ def main():
         parser.error(str(err))
     if (args.mode == "durable-slg") != (args.slg_size is not None):
         parser.error("--slg-size is required with and exclusive to --mode durable-slg")
+    for enabled, flag in ((args.replica_spatial_index, "--replica-spatial-index"),
+                          (args.slg_chunk_coverage, "--slg-chunk-coverage"),
+                          (args.slg_focused_cameras, "--slg-focused-cameras")):
+        if enabled and not args.slg_size:
+            parser.error(f"{flag} requires durable-slg")
     if not 0 <= args.work_cache_rows <= MAX_SLG_WORK_CACHE_ROWS or (args.work_cache_rows and not args.slg_size):
         parser.error("--work-cache-rows requires durable-slg and must be between 0 and 16384")
     if args.event_work_marker_delta and not args.slg_size:
@@ -700,6 +726,8 @@ def main():
         run_case(fixture, root, label, args.mode, retention_seconds=args.etcd_retention_seconds,
                  quota_backend_bytes=args.etcd_quota_backend_bytes, slg_size=args.slg_size,
                  work_cache_rows=args.work_cache_rows, event_work_marker_delta=args.event_work_marker_delta,
+                 replica_spatial_index=args.replica_spatial_index, slg_chunk_coverage=args.slg_chunk_coverage,
+                 slg_focused_cameras=args.slg_focused_cameras,
                  troop_parallelism=args.slg_troop_parallelism,
                  event_work_marker_departures=args.event_work_marker_departures,
                  event_timer_work_cache=args.event_timer_work_cache,

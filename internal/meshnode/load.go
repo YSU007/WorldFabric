@@ -27,6 +27,8 @@ type loadCounters struct {
 	deadlineIndex          deadlineIndexMetrics
 	timerTargetFinalize    timerTargetFinalizeMetrics
 	eventProjection        eventProjectionMetrics
+	replicaResetSelection  replicaSelectionCounters
+	replicaLocalSelection  replicaSelectionCounters
 	anchoredPlanWrites     atomic.Uint64
 	anchoredPlanReplays    atomic.Uint64
 	anchoredPlanFallbacks  atomic.Uint64

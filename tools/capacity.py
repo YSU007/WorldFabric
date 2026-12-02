@@ -249,6 +249,7 @@ def mesh_config(count, scenario, args):
         "tick_interval": round(1_000_000_000 / args.tick_hz), "event_limit": 256,
         "history_limit": 256, "cache_limit": 512, "cache_max_age": 150_000_000,
         "simulation_mode": "event" if scenario == "slg" else "hybrid",
+        "replica_spatial_index": getattr(args, "replica_spatial_index", False),
         "secret": secrets.token_urlsafe(32), "client_token": secrets.token_urlsafe(32),
     }
     if getattr(args, "durable_sticky_ownership", False):
@@ -470,6 +471,8 @@ def run_case(args, scenario, workers, binaries):
             if args.npc_patrol:
                 bot.append("-npc-patrol")
         else:
+            if args.slg_focused_cameras:
+                bot.append("-slg-focused-cameras")
             if args.slg_chunk_coverage:
                 bot.append("-slg-chunk-coverage")
             if args.slg_retained_observation:
@@ -569,15 +572,9 @@ def run_case(args, scenario, workers, binaries):
                     report["sticky_motion_marker_watch"] = True
                 if settings.get("sticky_motion_marker_prefetch"):
                     report["sticky_motion_marker_prefetch"] = True
-                motion_settings = motion_page_report(args, settings)
-                report.update(motion_settings)
-                if timed_out or motion_settings or any(key in settings for key in (
-                        "hybrid_event_interval", "worker_tick_catchup", "work_cache_rows", "event_work_marker_delta",
-                        "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference", "etcd_leader_write_preference",
-                        "durable_sticky_ownership", "durable_motion_ack_velocity", "durable_sparse_projection",
-                        "sticky_motion_marker_delta",
-                        "sticky_motion_marker_prefetch", "sticky_motion_marker_watch")):
-                    (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+                report["replica_spatial_index"] = settings.get("replica_spatial_index", False)
+                report.update(motion_page_report(args, settings))
+                (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if timed_out:
                     raise RuntimeError(f"bot exceeded its {args.timeout}s process budget without a report") from None
@@ -635,6 +632,10 @@ def main():
     parser.add_argument("--round-interval", help="positive Go duration between Bot rounds, independent of the Worker Tick")
     parser.add_argument("--max-bot-start-lag-ms", type=int, help="maximum allowed start lag with --round-interval")
     parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
+    parser.add_argument("--replica-spatial-index", action="store_true",
+                        help="index Mesh Worker replica candidates for selective reads and resets")
+    parser.add_argument("--slg-focused-cameras", action="store_true",
+                        help="use focused camera footprints in the SLG workload")
     parser.add_argument("--slg-chunk-coverage", action="store_true",
                         help="enable Chunk coverage for large SLG camera selections")
     parser.add_argument("--slg-retained-observation", action="store_true",
@@ -870,6 +871,8 @@ def main():
                 parser.error("--worker-tick-catchup with --event-deadline-work-index requires --scenarios slg")
         elif "mmo" not in args.scenarios or args.hybrid_event_ms is not None:
             parser.error("--worker-tick-catchup requires --event-deadline-work-index for SLG or a single durable MMO Tick lane")
+    if "slg" not in args.scenarios and args.slg_focused_cameras:
+        parser.error("--slg-focused-cameras requires an SLG scenario")
     if "slg" not in args.scenarios and args.slg_chunk_coverage:
         parser.error("slg-chunk-coverage requires an SLG scenario")
     if args.slg_retained_observation and ("slg" not in args.scenarios or not args.batch_aoi):

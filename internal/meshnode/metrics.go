@@ -152,6 +152,7 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprint(out, "# HELP dwe_world_etcd_native_kv_enabled Whether the Worker uses native etcd KV RPCs for exact reads and write transactions.\n# TYPE dwe_world_etcd_native_kv_enabled gauge\ndwe_world_etcd_native_kv_enabled 1\n")
 		fmt.Fprintf(out, "# HELP dwe_world_etcd_native_kv_requests_total Transactions dispatched to the native etcd KV stub.\n# TYPE dwe_world_etcd_native_kv_requests_total counter\ndwe_world_etcd_native_kv_requests_total{operation=\"exact_read\"} %d\ndwe_world_etcd_native_kv_requests_total{operation=\"write\"} %d\n", exactReads, writes)
 	}
+	c.writeReplicaSelectionMetrics(out)
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)

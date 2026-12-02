@@ -37,6 +37,7 @@ type Report struct {
 	NPCPatrol                 bool              `json:"npc_patrol,omitempty"`
 	BatchAOI                  bool              `json:"batch_aoi,omitempty"`
 	SLGChunkCoverage          bool              `json:"slg_chunk_coverage,omitempty"`
+	SLGFocusedCameras         bool              `json:"slg_focused_cameras,omitempty"`
 	SLGRetainedObservation    bool              `json:"slg_retained_observation,omitempty"`
 	AOILimit                  int               `json:"aoi_limit,omitempty"`
 	Parallelism               int               `json:"parallelism"`
@@ -144,6 +145,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, BalancedCrossing: config.BalancedCrossing,
 		NPCPatrol: config.NPCPatrol, BatchAOI: config.BatchAOI, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
 		SLGChunkCoverage:       config.SLGChunkCoverage,
+		SLGFocusedCameras:      config.SLGFocusedCameras,
 		SLGRetainedObservation: config.SLGRetainedObservation,
 		SLGTroopParallelism:    config.SLGTroopParallelism,
 		Seed:                   config.Seed, TickIntervalNS: int64(config.tick),

@@ -10,6 +10,47 @@ import capacity
 
 
 class CapacitySLGPolicyTests(unittest.TestCase):
+    def test_replica_index_is_the_only_slg_worker_configuration_difference(self):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            outputs = {}
+            for enabled in (False, True):
+                output = Path(tmp) / str(enabled)
+                worker_settings = []
+                bot_commands = []
+                args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "slg",
+                        "--batch-aoi", "--slg-chunk-coverage"]
+                if enabled:
+                    args.append("--replica-spatial-index")
+
+                @contextmanager
+                def worker(command, _log):
+                    worker_settings.append(json.loads(Path(command[command.index("-mesh") + 1]).read_text()))
+                    yield object()
+
+                def run(command, **kwargs):
+                    if "stdout" in kwargs:
+                        bot_commands.append(command)
+                        kwargs["stdout"].write('{"bot_result":"preserved"}\n')
+                    return capacity.subprocess.CompletedProcess(command, 0)
+
+                with (patch("sys.argv", args), patch.object(capacity.shutil, "which", return_value="etcd"),
+                      patch.object(capacity, "addresses", return_value=[f"127.0.0.1:{9100+i}" for i in range(4)]),
+                      patch.object(capacity, "start_etcd", return_value=["http://127.0.0.1:9100"]),
+                      patch.object(capacity, "process", worker), patch.object(capacity, "wait_ready"),
+                      patch.object(capacity, "sample_metrics"), patch.object(capacity.subprocess, "run", side_effect=run)):
+                    capacity.main()
+
+                config, = worker_settings
+                self.assertIs(config["replica_spatial_index"], enabled)
+                command, = bot_commands
+                self.assertIn("-slg-chunk-coverage", command)
+                self.assertNotIn("-replica-spatial-index", command)
+                report = json.loads((output / "slg-1" / "report.json").read_text())
+                self.assertEqual(report, {"bot_result": "preserved", "replica_spatial_index": enabled})
+                outputs[enabled] = {key: value for key, value in config.items() if key not in ("secret", "client_token")}
+
+            self.assertEqual(outputs[True], {**outputs[False], "replica_spatial_index": True})
+
     def test_cache_flags_reach_durable_slg_configuration_and_report(self):
         options = (
             (False, False, False, False, False, False, False, False),
@@ -68,7 +109,7 @@ class CapacitySLGPolicyTests(unittest.TestCase):
 
                 self.assertEqual(len(settings), 1)
                 self.assertIs(settings[0]["revisioned_work_index"], True)
-                expected = {"event_work_marker_delta": True}
+                expected = {"event_work_marker_delta": True, "replica_spatial_index": False}
                 for flag, enabled in (("event_timer_work_cache", timer), ("event_settled_work_cache", settled),
                                       ("event_deadline_work_index", deadline), ("event_work_marker_watch", watch),
                                       ("durable_sticky_ownership", sticky),
@@ -140,7 +181,7 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "mmo", "slg"]
                 if enabled:
                     args.extend(("--slg-chunk-coverage", "--durable-event-timer-transfer",
-                                 "--durable-event-timer-activation"))
+                                 "--durable-event-timer-activation", "--slg-focused-cameras"))
 
                 @contextmanager
                 def worker(command, _log):
@@ -166,6 +207,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertEqual([cmd[cmd.index("-scenario")+1] for cmd in commands], ["mmo", "slg"])
                 self.assertNotIn("-slg-chunk-coverage", commands[0])
                 self.assertEqual("-slg-chunk-coverage" in commands[1], enabled)
+                self.assertNotIn("-slg-focused-cameras", commands[0])
+                self.assertEqual("-slg-focused-cameras" in commands[1], enabled)
                 flag = "durable_event_timer_transfer"
                 self.assertEqual([config["simulation_mode"] for config in configs], ["hybrid", "event"])
                 self.assertNotIn(flag, configs[0])
@@ -175,14 +218,14 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertEqual(activation in configs[1], enabled)
                 mmo = (output / "mmo-1" / "report.json").read_text()
                 slg = (output / "slg-1" / "report.json").read_text()
-                self.assertEqual(mmo, "{}\n")
+                self.assertEqual(json.loads(mmo), {"replica_spatial_index": False})
                 if enabled:
-                    self.assertEqual(json.loads(slg), {flag: True, activation: True})
+                    self.assertEqual(json.loads(slg), {flag: True, activation: True, "replica_spatial_index": False})
                 else:
-                    self.assertEqual(slg, "{}\n")
+                    self.assertEqual(json.loads(slg), {"replica_spatial_index": False})
 
     def test_flags_require_an_slg_scenario(self):
-        for flag in ("--slg-chunk-coverage", "--durable-event-timer-transfer"):
+        for flag in ("--slg-chunk-coverage", "--slg-focused-cameras", "--durable-event-timer-transfer"):
             with self.subTest(flag=flag), TemporaryDirectory() as tmp:
                 output = Path(tmp) / "out"
                 args = ["capacity", "--output", str(output), "--scenarios", "mmo", flag]

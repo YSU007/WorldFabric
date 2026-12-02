@@ -133,7 +133,11 @@ func (n *Node) replicaFrameAt(ctx context.Context, top *meshTopology, request me
 	if err := n.hydrateTopology(ctx, top); err != nil {
 		return mesh.ReplicaFrame{}, err
 	}
-	return n.feed.Frame(request)
+	frame, indexed, err := n.feed.FrameWithSelection(request)
+	if err == nil && frame.Reset {
+		n.load.replicaResetSelection.record(indexed)
+	}
+	return frame, err
 }
 
 func readRequest(w http.ResponseWriter, r *http.Request, secret string, dest any) bool {

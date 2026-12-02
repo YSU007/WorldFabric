@@ -15,6 +15,9 @@ from worker_cadence import (DEADLINE_INDEX_KINDS, EVENT_PROJECTION_PATCH_KINDS,
 from workload_schedule import summarize_bot_schedule
 
 
+REPLICA_SELECTIONS = ("reset_index", "reset_scan", "local_index", "local_scan")
+
+
 def read_object(path):
     result = wal.read(path)
     wal.require(isinstance(result, dict), f'{path.name} must hold a JSON object')
@@ -314,13 +317,42 @@ def check_paged_projection(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'workers': stats, 'issues': issues}
 
 
+def check_replica_selections(capacity, start, end, workers, enabled):
+    by_worker = defaultdict(list)
+    for row in wal.rows(capacity / 'worker-ticks.jsonl'):
+        if wal.in_window(row, start, end):
+            by_worker[row['worker']].append(row)
+    wal.require(set(by_worker) == set(workers), 'replica selection evidence covers a different Worker set')
+
+    if not enabled and all('replica_selections' not in row for samples in by_worker.values() for row in samples):
+        return {'enabled': False, 'status': 'unavailable', 'workers': {}, 'issues': []}
+
+    stats, issues = {}, []
+    for worker, samples in sorted(by_worker.items()):
+        counters = [row.get('replica_selections') for row in samples]
+        wal.require(len(counters) >= 2 and all(isinstance(row, dict) and row.keys() == set(REPLICA_SELECTIONS)
+                                               for row in counters), f'{worker}: incomplete replica selection counters')
+        wal.require(all(type(n) is int and n >= 0 for row in counters for n in row.values()),
+                    f'{worker}: invalid replica selection counters')
+        changes = {kind: wal.delta([row[kind] for row in counters], f'{worker} replica selection {kind}')
+                   for kind in REPLICA_SELECTIONS}
+        if not enabled and (changes['reset_index'] or changes['local_index']):
+            issues.append(f'{worker}: indexed replica selections in the scan control arm')
+        stats[worker] = {'samples': len(counters),
+                         'window_unix_ns': [samples[0]['started_unix_ns'], samples[-1]['ended_unix_ns']],
+                         'first': counters[0], 'last': counters[-1], 'delta': changes}
+    totals = {kind: sum(row['delta'][kind] for row in stats.values()) for kind in REPLICA_SELECTIONS}
+    return {'enabled': enabled, 'status': 'measured', 'workers': stats, 'totals': totals, 'issues': issues}
+
+
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
                       event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
-                      durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False):
+                      durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
+                      replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -340,7 +372,9 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_event_timer_target_finalize=durable_event_timer_target_finalize,
                                  durable_sticky_ownership=durable_sticky_ownership,
-                                 event_deadline_paged_projection=event_deadline_paged_projection)
+                                 event_deadline_paged_projection=event_deadline_paged_projection,
+                                 replica_spatial_index=replica_spatial_index, slg_chunk_coverage=slg_chunk_coverage,
+                                 slg_focused_cameras=slg_focused_cameras)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -355,7 +389,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                  durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                  event_deadline_work_index=False,
                  durable_event_timer_activation=False, durable_sticky_ownership=False,
-                 durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False):
+                 durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
+                 replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -386,6 +421,12 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('SLG Worker Tick catch-up differs from the verified offer')
         if run.get('event_deadline_paged_projection', False) is not event_deadline_paged_projection:
             result['issues'].append('SLG paged projection differs from the verified offer')
+        if run.get('replica_spatial_index', False) is not replica_spatial_index:
+            result['issues'].append('SLG replica spatial index differs from the verified offer')
+        if run.get('slg_chunk_coverage', False) is not slg_chunk_coverage:
+            result['issues'].append('SLG chunk coverage differs from the verified offer')
+        if run.get('slg_focused_cameras', False) is not slg_focused_cameras:
+            result['issues'].append('SLG focused cameras differ from the verified offer')
         if run.get('event_work_marker_watch', False) is not event_work_marker_watch:
             result['issues'].append('SLG event work Watch differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
@@ -424,6 +465,10 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     capacity, start, end, cadence['workers'], event_deadline_paged_projection))
                 if paged_projection is not None:
                     result['issues'].extend(paged_projection['issues'])
+                replica_selections = capture('replica_selections', lambda: check_replica_selections(
+                    capacity, start, end, cadence['workers'], replica_spatial_index))
+                if replica_selections is not None:
+                    result['issues'].extend(replica_selections['issues'])
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
@@ -439,7 +484,10 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             durable_event_timer_activation=durable_event_timer_activation,
                                                             durable_event_timer_target_finalize=durable_event_timer_target_finalize,
                                                             durable_sticky_ownership=durable_sticky_ownership,
-                                                            event_deadline_paged_projection=event_deadline_paged_projection))
+                                                            event_deadline_paged_projection=event_deadline_paged_projection,
+                                                            replica_spatial_index=replica_spatial_index,
+                                                            slg_chunk_coverage=slg_chunk_coverage,
+                                                            slg_focused_cameras=slg_focused_cameras))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -451,6 +499,12 @@ def main():
     parser.add_argument('root', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--slg-size', choices=SLG_SIZES, required=True)
+    parser.add_argument('--replica-spatial-index', action='store_true',
+                        help='require indexed replica selection and per-Worker counter evidence')
+    parser.add_argument('--slg-chunk-coverage', action='store_true',
+                        help='require exact chunk coverage masks in the Bot report and command')
+    parser.add_argument('--slg-focused-cameras', action='store_true',
+                        help='require focused camera centers in the Bot report and command')
     parser.add_argument('--slg-troop-parallelism', type=int, choices=range(1, 33), default=0, metavar='1–32',
                         help='require the phased troop dispatch policy and width in the evidence')
     parser.add_argument('--event-timer-work-cache', action='store_true',
@@ -502,7 +556,9 @@ def main():
                               durable_event_timer_activation=args.durable_event_timer_activation,
                               durable_event_timer_target_finalize=args.durable_event_timer_target_finalize,
                               durable_sticky_ownership=args.durable_sticky_ownership,
-                              event_deadline_paged_projection=args.event_deadline_paged_projection)
+                              event_deadline_paged_projection=args.event_deadline_paged_projection,
+                              replica_spatial_index=args.replica_spatial_index,
+                              slg_chunk_coverage=args.slg_chunk_coverage, slg_focused_cameras=args.slg_focused_cameras)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

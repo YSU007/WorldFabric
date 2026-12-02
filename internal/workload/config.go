@@ -50,6 +50,8 @@ type Config struct {
 
 	// SLGChunkCoverage enables coarse candidates for large SLG camera batches.
 	SLGChunkCoverage bool
+	// SLGFocusedCameras samples camera centers near the central Cell crossing.
+	SLGFocusedCameras bool
 	// SLGRetainedObservation retains remote candidates across SLG mesh batches.
 	SLGRetainedObservation bool
 	// SLGTroopParallelism opts into phased dispatch for mesh pan and zoom runs.
@@ -83,6 +85,9 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if p.SLGChunkCoverage && p.Scenario != "slg" {
 		return p, fmt.Errorf("slg-chunk-coverage requires the slg scenario")
+	}
+	if p.SLGFocusedCameras && p.Scenario != "slg" {
+		return p, fmt.Errorf("slg-focused-cameras requires the slg scenario")
 	}
 	if p.SLGRetainedObservation && (p.Scenario != "slg" || p.MeshPath == "" || !p.BatchAOI) {
 		return p, fmt.Errorf("slg-retained-observation requires the slg scenario, a mesh, and batch-aoi")

@@ -47,8 +47,8 @@ class CapacityLeaderReadTests(unittest.TestCase):
             self.assertIs(configs["mmo-1"][KEY], True)
             self.assertNotIn(KEY, configs["slg-1"])
             self.assertEqual(json.loads((output / "mmo-1" / "report.json").read_text()),
-                             {"bot_result": "preserved", KEY: True})
-            self.assertEqual(json.loads((output / "slg-1" / "report.json").read_text()), {"bot_result": "preserved"})
+                             {"bot_result": "preserved", KEY: True, "replica_spatial_index": False})
+            self.assertEqual(json.loads((output / "slg-1" / "report.json").read_text()), {"bot_result": "preserved", "replica_spatial_index": False})
 
     def test_cli_rejects_non_mmo_and_wrong_voter_count_before_launch(self):
         for scenario, voters in (("mmo", "1"), ("slg", "3")):

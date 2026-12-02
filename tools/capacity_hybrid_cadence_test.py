@@ -65,8 +65,8 @@ class CapacityHybridCadenceTests(unittest.TestCase):
             self.assertNotIn("hybrid_coalesce_due", settings["slg-1"])
             self.assertEqual(json.loads((output / "mmo-1" / "report.json").read_text()),
                              {"bot_result": "preserved", "hybrid_event_interval_ns": 17_000_000,
-                              "hybrid_coalesce_due": True})
-            self.assertEqual(json.loads((output / "slg-1" / "report.json").read_text()), {"bot_result": "preserved"})
+                              "hybrid_coalesce_due": True, "replica_spatial_index": False})
+            self.assertEqual(json.loads((output / "slg-1" / "report.json").read_text()), {"bot_result": "preserved", "replica_spatial_index": False})
 
     def test_cli_rejects_slg_only_and_out_of_bounds_before_launch(self):
         for scenario, value, diagnostic in (

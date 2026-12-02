@@ -287,6 +287,14 @@ func (s *slgScenario) camera(round, observer int) slg.Camera {
 	b, pos := s.config.bounds, s.point()
 	if s.config.Distribution == "war" {
 		pos = s.near(s.origin, 3)
+	} else if s.config.SLGFocusedCameras {
+		// Reuse the two uniform draws so camera placement does not perturb
+		// the later seeded march offers.
+		width := 6 * s.config.ChunkSize
+		x := (pos.X-b.Min.X)/(b.Max.X-b.Min.X) - .5
+		y := (pos.Y-b.Min.Y)/(b.Max.Y-b.Min.Y) - .5
+		centerX := s.origin.X + float64(round%3-1)*s.config.ChunkSize
+		pos = clip(b, foundation.Vec2{X: centerX + width*x, Y: s.origin.Y + width*y})
 	}
 	limit := max(b.Max.X-b.Min.X, b.Max.Y-b.Min.Y)
 	radius := min(limit, max(8, s.config.ChunkSize)) * float64(uint(1)<<zoom)

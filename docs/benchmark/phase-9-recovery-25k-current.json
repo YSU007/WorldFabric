@@ -231,6 +231,263 @@
       "status": "setup-timeout",
       "formal_window_started": false,
       "failure": "timeout waiting for load-start"
+    },
+    "compaction-1500": {
+      "source_commit": "df903173c99e367f984c62136aa7be2f5c1a5d89",
+      "status": "failed_fixed_offer",
+      "treatment": {
+        "compaction_batch_limit": 1500,
+        "retention_seconds": 30
+      },
+      "runtime_arguments": [
+        "sticky-cross-25k-soak",
+        "--sticky-motion-pages",
+        "--guarded-motion-v2",
+        "--leader-first",
+        "--mmo-round-recovery",
+        "--btrfs-nocow",
+        "--standby-leader-writes",
+        "--etcd-compaction-batch-limit",
+        "1500"
+      ],
+      "fixture_exit": 0,
+      "window": {
+        "status": "failed",
+        "mode": "sticky-cross-25k-soak",
+        "build": "df903173c99e367f984c62136aa7be2f5c1a5d89",
+        "workload_ns": 600000000000,
+        "expected_operations": {
+          "input": 120000,
+          "observe": 120000,
+          "observation_frame": 120,
+          "profile_tick": 120
+        },
+        "operations": {
+          "input": {
+            "attempts": 120000,
+            "errors": 66
+          },
+          "observation_frame": {
+            "attempts": 120,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 119000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 120,
+            "errors": 0
+          }
+        },
+        "logical_errors": 67,
+        "round_schedule": {
+          "started": 120,
+          "missed": 0,
+          "interrupted": 1,
+          "overran_slot": 1
+        },
+        "rounds_completed": 119,
+        "start_lag_max_ns": 6028549,
+        "round_overruns": [
+          {
+            "round_index": 72,
+            "start_lag_ns": 6028549,
+            "cost_ns": 4994897124,
+            "overrun_ns": 925673,
+            "input_ns": 4749644130,
+            "observe_ns": 245101629
+          }
+        ],
+        "schedule_failures": [
+          "0 unstarted and 1 interrupted of 120 rounds",
+          "1 of 120 rounds overran their assigned slots"
+        ],
+        "round_recovery": {
+          "input_replays": 1052,
+          "inputs_recovered": 130,
+          "frame_replays": 0,
+          "frames_recovered": 0
+        },
+        "unaffected_workers": {
+          "node-0": {
+            "samples": 2383,
+            "covered_ns": 599870843265,
+            "successful_ticks": 11159,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "11159/600",
+            "rate_hz": 18.598333333333333
+          },
+          "node-1": {
+            "samples": 2383,
+            "covered_ns": 599870914956,
+            "successful_ticks": 11164,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "2791/150",
+            "rate_hz": 18.606666666666666
+          },
+          "node-2": {
+            "samples": 2383,
+            "covered_ns": 599870918224,
+            "successful_ticks": 11137,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "11137/600",
+            "rate_hz": 18.561666666666667
+          },
+          "node-3": {
+            "samples": 2383,
+            "covered_ns": 599870884511,
+            "successful_ticks": 11137,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "11137/600",
+            "rate_hz": 18.561666666666667
+          },
+          "node-5": {
+            "samples": 2383,
+            "covered_ns": 599869083451,
+            "successful_ticks": 11177,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "11177/600",
+            "rate_hz": 18.628333333333334
+          },
+          "node-6": {
+            "samples": 2383,
+            "covered_ns": 599867848321,
+            "successful_ticks": 11129,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "11129/600",
+            "rate_hz": 18.548333333333332
+          },
+          "node-7": {
+            "samples": 2383,
+            "covered_ns": 599867818857,
+            "successful_ticks": 11655,
+            "tick_failures": 0,
+            "scrape_errors": 0,
+            "rate_exact": "777/40",
+            "rate_hz": 19.425
+          }
+        },
+        "slowest_survivor": {
+          "worker": "node-6",
+          "samples": 2383,
+          "covered_ns": 599867848321,
+          "successful_ticks": 11129,
+          "tick_failures": 2,
+          "scrape_errors": 0,
+          "rate_exact": "11129/600",
+          "rate_hz": 18.548333333333332
+        },
+        "compaction_by_original_voter": {
+          "capacity-0": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30
+          },
+          "capacity-1": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30
+          },
+          "capacity-2": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30
+          }
+        },
+        "faults": {
+          "leader_fault_offset_ns": 240261004847,
+          "worker_fault_offset_ns": 360728121192,
+          "quorum_recovery_upper_bound_ns": 1554494935,
+          "client_recovery_upper_bound_ns": 4520769598,
+          "fresh_input_from_permit_ns": 4520769598,
+          "fresh_view_from_permit_ns": 106311382,
+          "observed_view_gap_ns": 104150889
+        },
+        "timer_lateness_ns": 117825733,
+        "client_recovery": {
+          "status": "passed",
+          "session_busy_probes": 0,
+          "probe_outcomes": {
+            "initial_view": {
+              "ok": 1
+            },
+            "view_before_permit": {
+              "ok": 1
+            },
+            "view": {
+              "ok": 2
+            },
+            "source_health": {
+              "transport_unavailable": 1
+            },
+            "fresh_input": {
+              "http_503": 40,
+              "ok": 1
+            }
+          }
+        },
+        "original_majority": {
+          "cluster_id": "2251817768352917907",
+          "original_members": [
+            "3249117784844647999",
+            "3574180916521641621",
+            "5883383904944330831"
+          ],
+          "original_survivors": [
+            "3574180916521641621",
+            "5883383904944330831"
+          ],
+          "previous_write_revision": 57016,
+          "fresh_write_revision": 57041,
+          "gateway_snapshot_revisions": {
+            "3574180916521641621": 87445,
+            "5883383904944330831": 87445
+          },
+          "gateway_receipt_digests": {
+            "walk": "c1f9e5cd8c01fb3aaf498ebc85f947a2e60d4933097a93f36404e0cffd605188",
+            "hold": "8937990ab93d0592862d760328080a549ea8c08cda91f3da0b8fa921c950e0ee",
+            "resumed": "8937990ab93d0592862d760328080a549ea8c08cda91f3da0b8fa921c950e0ee"
+          },
+          "gateway_receipt_revisions": [
+            27164,
+            27173,
+            73226
+          ],
+          "raw_receipts_sha256": "08914aaab9ca80aff937d327c1ad9d0ec5c025ee278963ab8d6bbeebdbe083fd"
+        },
+        "issues": [
+          "input: incomplete offer or errors",
+          "observe: incomplete offer or errors",
+          "observation_frame: incomplete offer or errors",
+          "67 logical operation errors",
+          "rounds missed, interrupted or overran",
+          "Bot exited unsuccessfully"
+        ]
+      },
+      "raw_artifact_sha256": {
+        "bot-report.json": "1ef9550468a8109b63bf7230c5642d60a8ceec4396891e4e7fd4ff603ff360d8",
+        "worker-ticks.jsonl": "b700d2900e01212ae78d38305afcf288ec9c1ca46df306bd403ad05accbd248c",
+        "build.json": "3805eea4e25cf99676ca2faa42aef1019c8038049a062aa3a1fd3ae01197ece7",
+        "binary-sha256.json": "27c34a54bfddda21884b8ba2474d7230f8177acd38a7ffe09a05ca518f4e3e43",
+        "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "cleanup.json": "dd1682a4522301b013ef7341278d21adf96ec3e592e6638c2cdfb8f3bb3ed70c",
+        "operator.json": "d5fe75b227fc484d45cfe432fe425070eaba962b8e3c5579752bbf6ea2ee5109",
+        "leader-fault.json": "5d2f0feca1a82c302716d2eb328d001687d2b70071dbb163531bf40b3e0c513f",
+        "gateway-majority-receipts.json": "08914aaab9ca80aff937d327c1ad9d0ec5c025ee278963ab8d6bbeebdbe083fd",
+        "recovery/recovery.json": "dfffdbb38a24b1b6032cb31657d1796132d1d0587fa6af15d3b0bd620de66374",
+        "recovery/client-probes.jsonl": "da1a0a512d825658863475e597194f13bfeaf1dda81e03b6f141337268a01e16",
+        "etcd-capacity-0.log": "09e2f2888ebcb77fbb18261bc35773eed68e4024f36c7189ce2711ae87a592ce",
+        "etcd-capacity-1.log": "d3e9726df4a73b4544f9af692372ac67ff3562c08391b985a024ba06efa30fd8",
+        "etcd-capacity-2.log": "2be2bf8f6cd26dfa5f4fb7c51472e0929fb59e8d81f71dd718008c10b423673d",
+        "command.json": "0765b53b558bfd796cb3471278f51665ebec14e27b6350e32dcfc588be5da577"
+      }
     }
   }
 }

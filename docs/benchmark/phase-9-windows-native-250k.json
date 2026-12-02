@@ -1,0 +1,355 @@
+{
+  "schema_version": 1,
+  "scope": "one_physical_windows_host_two_and_four_native_workers_synchronous_store",
+  "workload": {
+    "entities": 250000,
+    "movers": 2500,
+    "observers": 2500,
+    "world_extent": 4096,
+    "chunk_size": 16,
+    "distribution": "walk",
+    "seed": 42,
+    "rounds": 24,
+    "offered_tick_hz": 20,
+    "minimum_tick_hz": 18,
+    "max_start_lag_ns": 250000000,
+    "work_cache_rows": 131072
+  },
+  "measurements": {
+    "two_workers": {
+      "source_revision": "513fcadabf978ad078fac7db8a4c65ee0d5d712c",
+      "go_version": "go1.27.1",
+      "worker_count": 2,
+      "voter_count": 3,
+      "etcd_version": "3.7.1",
+      "etcd_sync": true,
+      "hosts": 1,
+      "environment": {
+        "os": "windows",
+        "arch": "amd64",
+        "gomaxprocs": 4,
+        "logical_cpus_reported_by_bot": 16,
+        "durable_backend": "NTFS I:",
+        "durable_wal": "NTFS H:"
+      },
+      "window_ns": 120000000000,
+      "round_interval_ns": 5000000000,
+      "parallelism": 128,
+      "setup": {
+        "entities_spawned": 250000,
+        "elapsed_ns": 113709731100,
+        "errors": 0,
+        "operations": {
+          "discover": 1,
+          "join_player": 2500,
+          "setup_projection_barrier": 1,
+          "setup_reservation": 1,
+          "spawn_npc_batch": 10313
+        }
+      },
+      "rounds": {
+        "requested": 24,
+        "completed": 23,
+        "schedule": {
+          "started": 24,
+          "missed": 0,
+          "interrupted": 1,
+          "overran_slot": 24
+        },
+        "start_lag_ns": {
+          "p50": 2787146700,
+          "p95": 4480107100,
+          "p99": 4568441200,
+          "p99_9": 4568441200,
+          "max": 4568441200
+        },
+        "last_logged_overrun": {
+          "round_index": 23,
+          "start_lag_ns": 4341304800,
+          "cost_ns": 661873300,
+          "overrun_ns": 3178100,
+          "input_ns": 661873300
+        }
+      },
+      "supplier_snapshots": 23,
+      "input": {
+        "attempts": 58104,
+        "errors": 128,
+        "successful_per_second": 483.1333333333333,
+        "error_rate": 0.0022029464408646563,
+        "latency_ns": {
+          "p50": 170161600,
+          "p95": 341527000,
+          "p99": 455866100,
+          "p99_9": 584271400,
+          "max": 720024700
+        }
+      },
+      "observe": {
+        "attempts": 57500,
+        "errors": 0,
+        "successful_per_second": 479.1666666666667,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 0,
+          "p95": 508400,
+          "p99": 544800,
+          "p99_9": 7843400,
+          "max": 30883600
+        }
+      },
+      "observation_frame": {
+        "attempts": 23,
+        "errors": 0,
+        "successful_per_second": 0.19166666666666668,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 1340627000,
+          "p95": 1483600800,
+          "p99": 1518274800,
+          "p99_9": 1518274800,
+          "max": 1518274800
+        }
+      },
+      "native_gate_exit": 1,
+      "workers": {
+        "node-0": {
+          "samples": 461,
+          "scrape_errors": 0,
+          "covered_ns": 119766929650,
+          "attempts": 1414,
+          "successes": 1414,
+          "failures": 0,
+          "success_hz": 11.80626408418578,
+          "stages_mean_seconds": {
+            "sample": 0.040385393710247346,
+            "motion_batch": 0.02029735926449788,
+            "entity_jobs": 2.4987977369165485e-06,
+            "publish": 0.022286194413012734
+          },
+          "sample_stages_mean_seconds": {
+            "marker_range": 0.00370277886925795,
+            "canonical_read": 9.409865724381648e-05,
+            "decode_merge": 0.03641222664310954,
+            "fused_read": null
+          }
+        },
+        "node-1": {
+          "samples": 461,
+          "scrape_errors": 0,
+          "covered_ns": 119766737700,
+          "attempts": 1468,
+          "successes": 1468,
+          "failures": 0,
+          "success_hz": 12.257159443360207,
+          "stages_mean_seconds": {
+            "sample": 0.03823220817438692,
+            "motion_batch": 0.019478478610354226,
+            "entity_jobs": 1.8658038147138962e-06,
+            "publish": 0.02225119782016349
+          },
+          "sample_stages_mean_seconds": {
+            "marker_range": 0.0031362348092643048,
+            "canonical_read": 3.0366280653951292e-05,
+            "decode_merge": 0.034901848637602186,
+            "fused_read": null
+          }
+        }
+      },
+      "sha256": {
+        "report.json": "8f2acfaff8907e2815594c8a4f089e03e7965de780159db1aa572d0307f5d037",
+        "worker-cadence.json": "6d4e6f424586149094e653858167436ec8d9a06e4d86f9449a7256b1b4cf30e1",
+        "worker-ticks.jsonl": "64230063a127be0ab86f7d7a52852fb37e1176f48aa4488f6ee80255ed248650",
+        "etcd-layout.json": "e4cfb1ca9f00d6a8847dadc08e7c57b4cb2ce16cb784ea1e5f7f943d1a8f9228",
+        "bot-schedule.json": "580768100f8a9b2ae5d845d6ed6b3a42463712d8cebfd73511a43ea3e21da269"
+      },
+      "private_evidence_archive_sha256": "2268cfda01aa5e1d86086dc731ea783f05522b3ee17818ca1fc8f5b2e3600729"
+    },
+    "four_workers": {
+      "source_revision": "513fcadabf978ad078fac7db8a4c65ee0d5d712c",
+      "go_version": "go1.27.1",
+      "worker_count": 4,
+      "voter_count": 3,
+      "etcd_version": "3.7.1",
+      "etcd_sync": true,
+      "hosts": 1,
+      "environment": {
+        "os": "windows",
+        "arch": "amd64",
+        "gomaxprocs": 4,
+        "logical_cpus_reported_by_bot": 16,
+        "durable_backend": "NTFS I:",
+        "durable_wal": "NTFS H:"
+      },
+      "window_ns": 120000000000,
+      "round_interval_ns": 5000000000,
+      "parallelism": 256,
+      "setup": {
+        "entities_spawned": 250000,
+        "elapsed_ns": 134430422300,
+        "errors": 0,
+        "operations": {
+          "discover": 1,
+          "join_player": 2500,
+          "setup_projection_barrier": 1,
+          "setup_reservation": 1,
+          "spawn_npc_batch": 10313
+        }
+      },
+      "rounds": {
+        "requested": 24,
+        "completed": 24,
+        "schedule": {
+          "started": 24,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0
+        },
+        "start_lag_ns": {
+          "p50": 204600,
+          "p95": 554300,
+          "p99": 653300,
+          "p99_9": 653300,
+          "max": 653300
+        },
+        "last_logged_overrun": null
+      },
+      "supplier_snapshots": 24,
+      "input": {
+        "attempts": 60000,
+        "errors": 0,
+        "successful_per_second": 500,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 112301800,
+          "p95": 253364700,
+          "p99": 318879500,
+          "p99_9": 459345800,
+          "max": 528187400
+        }
+      },
+      "observe": {
+        "attempts": 60000,
+        "errors": 0,
+        "successful_per_second": 500,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 0,
+          "p95": 507900,
+          "p99": 544900,
+          "p99_9": 9209100,
+          "max": 40818000
+        }
+      },
+      "observation_frame": {
+        "attempts": 24,
+        "errors": 0,
+        "successful_per_second": 0.2,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 1094726000,
+          "p95": 1195481600,
+          "p99": 1207461500,
+          "p99_9": 1207461500,
+          "max": 1207461500
+        }
+      },
+      "native_gate_exit": 0,
+      "workers": {
+        "node-0": {
+          "samples": 462,
+          "scrape_errors": 0,
+          "covered_ns": 119957525400,
+          "attempts": 2244,
+          "successes": 2244,
+          "failures": 0,
+          "success_hz": 18.706621302143,
+          "stages_mean_seconds": {
+            "sample": 0.026087948060633085,
+            "motion_batch": 0.011476367914438504,
+            "entity_jobs": 4.987388591800358e-06,
+            "publish": 0.013407338324420677
+          },
+          "sample_stages_mean_seconds": {
+            "marker_range": 0.0034662704859563065,
+            "canonical_read": 3.6961658493089714e-05,
+            "decode_merge": 0.022448387338386087,
+            "fused_read": null
+          }
+        },
+        "node-1": {
+          "samples": 461,
+          "scrape_errors": 0,
+          "covered_ns": 119702921100,
+          "attempts": 2323,
+          "successes": 2323,
+          "failures": 0,
+          "success_hz": 19.40637687579372,
+          "stages_mean_seconds": {
+            "sample": 0.023580840877796903,
+            "motion_batch": 0.011190816358157555,
+            "entity_jobs": 3.4836418424451136e-06,
+            "publish": 0.01319634954799828
+          },
+          "sample_stages_mean_seconds": {
+            "marker_range": 0.0033120269363166957,
+            "canonical_read": 1.9815189328743447e-05,
+            "decode_merge": 0.02012522517211704,
+            "fused_read": null
+          }
+        },
+        "node-2": {
+          "samples": 461,
+          "scrape_errors": 0,
+          "covered_ns": 119713317550,
+          "attempts": 2335,
+          "successes": 2335,
+          "failures": 0,
+          "success_hz": 19.50493101174607,
+          "stages_mean_seconds": {
+            "sample": 0.023664567751605994,
+            "motion_batch": 0.01103627618843683,
+            "entity_jobs": 2.591477516059957e-06,
+            "publish": 0.012888813447537475
+          },
+          "sample_stages_mean_seconds": {
+            "marker_range": 0.0033695516916488217,
+            "canonical_read": 1.9355845824410925e-05,
+            "decode_merge": 0.020154599143468947,
+            "fused_read": null
+          }
+        },
+        "node-3": {
+          "samples": 461,
+          "scrape_errors": 0,
+          "covered_ns": 119709664050,
+          "attempts": 2292,
+          "successes": 2292,
+          "failures": 0,
+          "success_hz": 19.146323884449995,
+          "stages_mean_seconds": {
+            "sample": 0.025038368310781316,
+            "motion_batch": 0.011158874040139615,
+            "entity_jobs": 4.05977312390925e-06,
+            "publish": 0.012881772643979057
+          },
+          "sample_stages_mean_seconds": {
+            "marker_range": 0.0035360923614142295,
+            "canonical_read": 1.8511174159754973e-05,
+            "decode_merge": 0.02136004570056744,
+            "fused_read": null
+          }
+        }
+      },
+      "sha256": {
+        "report.json": "8973024f39f30b75fb8e3a9b4c3180d84dcd264420214a6f95905f0828986335",
+        "worker-cadence.json": "0606c44fe2ebe4e5da39c1dc3cb0cc337f87f0cdf5444ce83d3cb9e8667c80ce",
+        "worker-ticks.jsonl": "3f099773791416f2dd3cc22bec5ca9355e740fb616fe1415995f5c02ac1c8a23",
+        "etcd-layout.json": "93f9b1383586f38e9f899dad2082d1ba4ebee5b8d28febd91dc5cf1b485e7249",
+        "bot-schedule.json": "33949118bd2c715ac3653c896843e234b3674596b8382a23d1b36d3a4b4c6437"
+      },
+      "private_evidence_archive_sha256": "1be09fd0c69f81f32b6326e62ec3d7013735308af305edea2acec8ef18ecd8f9",
+      "windows_runner_verified": true
+    }
+  }
+}

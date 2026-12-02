@@ -81,6 +81,10 @@ func (e *Etcd) callLease(ctx context.Context, path string, request any,
 		return nil, err
 	}
 	start := e.next.Add(1) - 1
+	preferred := -1
+	if retry {
+		preferred = e.preferredReadIndex()
+	}
 	deadline, bounded := ctx.Deadline()
 	failures := []error{ErrUnavailable}
 	for i := range e.endpoints {
@@ -91,11 +95,16 @@ func (e *Etcd) callLease(ctx context.Context, path string, request any,
 		var stopAttempt context.CancelFunc
 		remaining := len(e.endpoints) - i
 		if retry && bounded && remaining > 1 {
-			// A renewal can safely retry; preserve time for the other
-			// members even if the current endpoint stops responding.
-			attempt, stopAttempt = context.WithTimeout(ctx, time.Until(deadline)/time.Duration(remaining))
+			available := time.Until(deadline)
+			budget := available / time.Duration(remaining)
+			if i == 0 && preferred >= 0 {
+				// Give the observed leader time to renew under contention.
+				// Retain one third for the other voters if the hint is stale.
+				budget = available - available/3
+			}
+			attempt, stopAttempt = context.WithTimeout(ctx, budget)
 		}
-		raw, err := e.postReading(attempt, e.endpoint(start, i), path, body, read)
+		raw, err := e.postReading(attempt, e.preferredEndpoint(start, i, preferred), path, body, read)
 		if stopAttempt != nil {
 			stopAttempt()
 		}

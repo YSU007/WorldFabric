@@ -32,8 +32,8 @@ type readLeaderHint struct {
 }
 
 // RunLeaderReadPreference optionally favors a recently observed leader for
-// reads from three distinct configured voting endpoints. Call it in a
-// caller-owned goroutine and cancel ctx to stop polling and clear the hint.
+// reads and lease renewals from three distinct configured voting endpoints.
+// Call it in a caller-owned goroutine and cancel ctx to clear the hint.
 func (e *Etcd) RunLeaderReadPreference(ctx context.Context) error {
 	return e.runLeaderReadPreference(ctx, false)
 }

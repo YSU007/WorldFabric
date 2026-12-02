@@ -1,0 +1,2454 @@
+{
+  "source_revision": "97596c606f0a260fe75ffcd0e037023d650d551b",
+  "gomaxprocs": 4,
+  "workers_by_host": {
+    "native_mac_arm64": [
+      "node-0",
+      "node-1",
+      "node-2",
+      "node-3",
+      "node-4",
+      "node-5",
+      "node-6",
+      "node-7"
+    ],
+    "native_windows_amd64": [
+      "node-8",
+      "node-9",
+      "node-10",
+      "node-11",
+      "node-12",
+      "node-13",
+      "node-14",
+      "node-15"
+    ]
+  },
+  "three_etcd_voters_on_windows": true,
+  "window_ns": 120000000000,
+  "entities_requested": 1000000,
+  "entities_spawned": 1000000,
+  "movers": 10000,
+  "observers": 10000,
+  "parallelism": 256,
+  "setup_errors": 0,
+  "setup_elapsed_ns": 1536748542400,
+  "established_aoi": {
+    "started_unix_ns": 1796242570167700300,
+    "finished_unix_ns": 1796242574615711300,
+    "elapsed_ns": 4448011000,
+    "projection_revision": 51271,
+    "rows": 1000000,
+    "http": {
+      "requests": 50,
+      "request_payload_bytes": 5885,
+      "response_payload_bytes": 221750715,
+      "payload_bytes_per_second": 49855227.42637102
+    },
+    "supplier": {
+      "snapshots": 1,
+      "delta": {
+        "frames": 0,
+        "changes": 0,
+        "resets": 16,
+        "fallback_snapshots": 0
+      }
+    }
+  },
+  "formal_first_supplier": {
+    "snapshots": 1,
+    "delta": {
+      "frames": 16,
+      "changes": 9999,
+      "resets": 0,
+      "fallback_snapshots": 0
+    }
+  },
+  "formal_supplier_snapshots": 22,
+  "formal_supplier_delta": {
+    "frames": 352,
+    "changes": 219168,
+    "resets": 0,
+    "fallback_snapshots": 0
+  },
+  "rounds_requested": 24,
+  "rounds_completed": 22,
+  "schedule": {
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 120000000000,
+    "rounds_requested": 24,
+    "rounds_completed": 22,
+    "started": 23,
+    "missed": 1,
+    "interrupted": 1,
+    "overran_slot": 23,
+    "max_start_lag_ns": 7262868600,
+    "max_allowed_start_lag_ms": 250,
+    "failures": [
+      "1 unstarted and 1 interrupted of 24 rounds",
+      "23 of 23 rounds overran their assigned slots",
+      "maximum start lag 7262868600 ns exceeds 250 ms",
+      "recorded 228080 MMO inputs, expected 240000"
+    ],
+    "expected_input_attempts": 240000,
+    "input_attempts": 228080
+  },
+  "minimum_worker_hz": 11.626460705518918,
+  "verifier_passed": false,
+  "verifier_issues": [
+    "1 unstarted and 1 interrupted of 24 rounds",
+    "23 of 23 rounds overran their assigned slots",
+    "maximum start lag 7262868600 ns exceeds 250 ms",
+    "recorded 228080 MMO inputs, expected 240000",
+    "rounds_completed differs from planned offer",
+    "complete supplier snapshot count differs from fixed-offer rounds",
+    "verified supplier delta evidence differs from configured offer",
+    "operation counts differ from complete fixed-offer rounds",
+    "unexpected application or setup errors",
+    "node-0 failed the local cadence gate",
+    "node-1 failed the local cadence gate",
+    "node-10 failed the local cadence gate",
+    "node-11 failed the local cadence gate",
+    "node-12 failed the local cadence gate",
+    "node-13 failed the local cadence gate",
+    "node-14 failed the local cadence gate",
+    "node-15 failed the local cadence gate",
+    "node-7 failed the local cadence gate",
+    "node-8 failed the local cadence gate",
+    "node-9 failed the local cadence gate",
+    "capacity driver reported a failed gate or a nonzero exit",
+    "missing one of 24 Supplier frames, exact workload operations, initial entities or sixteen Workers"
+  ],
+  "windows_exit": 1,
+  "backend_removed": true,
+  "wal_removed": true,
+  "windows_archive_sha256": "20f4b232e9b9f67026c391badd2761b334218c77c1054481bb879dee58d29840",
+  "sha256": {
+    "windows/capacity/mmo-16/report.json": "678ff20d0fe17818aeb58759609814bf15e9a20377badc51dce85ab02cc5430e",
+    "windows/capacity/mmo-16/worker-cadence.json": "87acbbac96f20285089bb96a5bdb05721010108cb3b3d8f6e1be836372bdb3e8",
+    "windows/capacity/mmo-16/worker-ticks.jsonl": "303952000c320df90c5a7515e903d8d03cc5f21b19605b41c0c0a06414a6edd3",
+    "windows/capacity/mmo-16/bot-schedule.json": "fb09d6c0e818fbd7cfd458ab15e0d22a1ece91de108d0690884729238cd409ee",
+    "windows/capacity/mmo-16/resource-samples.jsonl": "4b184c61a847d49c99d17de5e30139c3add4db1ae9187bf08fcd949a47c502be",
+    "windows/capacity/mmo-16/split-mac-resources.jsonl": "d121e2929b34eac0ac5d53e25287b23376884ffcdc991fa37317c3aec2b9cfb3",
+    "windows/split-windows.json": "831ce9b6c772c0d3b2c9347f0ce7f97d82b40df4cb47f5d1bcd8ac01ffbef3e1",
+    "mac/split-mac.json": "c76afaa16890bb8183373bdb9f133a2dde763db15b89016c23b45a9005006b9b",
+    "mac/mac-samples.jsonl": "185342012fb356d64fcfef8185b8935acc1edbcfe647f2509da513b8f359845c",
+    "windows/capacity/mmo-16/resource-observation.json": "bc7b8aadc437fd8026d926a735b34eed6ee7072376fc7c09bfa872caa0ead8a7"
+  },
+  "velocity_cohorts": {
+    "evidence_complete": true,
+    "exercised_in_formal_window": true,
+    "positive_workers": [
+      "node-0",
+      "node-1",
+      "node-10",
+      "node-11",
+      "node-12",
+      "node-13",
+      "node-14",
+      "node-15",
+      "node-2",
+      "node-3",
+      "node-4",
+      "node-5",
+      "node-7",
+      "node-8",
+      "node-9"
+    ],
+    "workers": {
+      "node-0": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 12,
+          "after": 12,
+          "measured_in_window": 12,
+          "bracketed": 12
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 983,
+            "after": 985,
+            "measured_in_window": 981,
+            "bracketed": 985
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 683,
+            "after": 684,
+            "measured_in_window": 683,
+            "bracketed": 684
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 607,
+            "after": 608,
+            "measured_in_window": 605,
+            "bracketed": 608
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 365,
+            "after": 367,
+            "measured_in_window": 365,
+            "bracketed": 367
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 176,
+            "after": 177,
+            "measured_in_window": 176,
+            "bracketed": 177
+          }
+        }
+      },
+      "node-1": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 1,
+          "after": 1,
+          "measured_in_window": 1,
+          "bracketed": 1
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 327,
+            "after": 328,
+            "measured_in_window": 325,
+            "bracketed": 328
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 142,
+            "after": 142,
+            "measured_in_window": 142,
+            "bracketed": 142
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 195,
+            "after": 196,
+            "measured_in_window": 193,
+            "bracketed": 196
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 226,
+            "after": 227,
+            "measured_in_window": 226,
+            "bracketed": 227
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 117,
+            "after": 118,
+            "measured_in_window": 117,
+            "bracketed": 118
+          }
+        }
+      },
+      "node-10": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 3,
+          "after": 3,
+          "measured_in_window": 3,
+          "bracketed": 3
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 238,
+            "after": 238,
+            "measured_in_window": 236,
+            "bracketed": 238
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 106,
+            "after": 106,
+            "measured_in_window": 106,
+            "bracketed": 106
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 140,
+            "after": 140,
+            "measured_in_window": 138,
+            "bracketed": 140
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 190,
+            "after": 190,
+            "measured_in_window": 190,
+            "bracketed": 190
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 100,
+            "after": 100,
+            "measured_in_window": 100,
+            "bracketed": 100
+          }
+        }
+      },
+      "node-11": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 1,
+          "after": 1,
+          "measured_in_window": 1,
+          "bracketed": 1
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 177,
+            "after": 177,
+            "measured_in_window": 175,
+            "bracketed": 177
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 70,
+            "after": 70,
+            "measured_in_window": 70,
+            "bracketed": 70
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 109,
+            "after": 109,
+            "measured_in_window": 107,
+            "bracketed": 109
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 125,
+            "after": 125,
+            "measured_in_window": 125,
+            "bracketed": 125
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 62,
+            "after": 62,
+            "measured_in_window": 62,
+            "bracketed": 62
+          }
+        }
+      },
+      "node-12": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 5,
+          "after": 5,
+          "measured_in_window": 5,
+          "bracketed": 5
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 208,
+            "after": 209,
+            "measured_in_window": 206,
+            "bracketed": 209
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 96,
+            "after": 97,
+            "measured_in_window": 96,
+            "bracketed": 97
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 129,
+            "after": 129,
+            "measured_in_window": 127,
+            "bracketed": 129
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 148,
+            "after": 149,
+            "measured_in_window": 148,
+            "bracketed": 149
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 82,
+            "after": 82,
+            "measured_in_window": 82,
+            "bracketed": 82
+          }
+        }
+      },
+      "node-13": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 8,
+          "after": 8,
+          "measured_in_window": 8,
+          "bracketed": 8
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 204,
+            "after": 204,
+            "measured_in_window": 202,
+            "bracketed": 204
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 90,
+            "after": 90,
+            "measured_in_window": 90,
+            "bracketed": 90
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 124,
+            "after": 124,
+            "measured_in_window": 122,
+            "bracketed": 124
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 151,
+            "after": 151,
+            "measured_in_window": 151,
+            "bracketed": 151
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 78,
+            "after": 78,
+            "measured_in_window": 78,
+            "bracketed": 78
+          }
+        }
+      },
+      "node-14": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 14,
+          "after": 14,
+          "measured_in_window": 14,
+          "bracketed": 14
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 268,
+            "after": 268,
+            "measured_in_window": 266,
+            "bracketed": 268
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 124,
+            "after": 124,
+            "measured_in_window": 124,
+            "bracketed": 124
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 159,
+            "after": 159,
+            "measured_in_window": 157,
+            "bracketed": 159
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 205,
+            "after": 205,
+            "measured_in_window": 205,
+            "bracketed": 205
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 112,
+            "after": 112,
+            "measured_in_window": 112,
+            "bracketed": 112
+          }
+        }
+      },
+      "node-15": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 94,
+          "after": 94,
+          "measured_in_window": 94,
+          "bracketed": 94
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 654,
+            "after": 654,
+            "measured_in_window": 652,
+            "bracketed": 654
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 425,
+            "after": 425,
+            "measured_in_window": 425,
+            "bracketed": 425
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 389,
+            "after": 389,
+            "measured_in_window": 387,
+            "bracketed": 389
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 307,
+            "after": 307,
+            "measured_in_window": 307,
+            "bracketed": 307
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 146,
+            "after": 146,
+            "measured_in_window": 146,
+            "bracketed": 146
+          }
+        }
+      },
+      "node-2": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 2,
+          "after": 2,
+          "measured_in_window": 2,
+          "bracketed": 2
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 275,
+            "after": 276,
+            "measured_in_window": 273,
+            "bracketed": 276
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 113,
+            "after": 114,
+            "measured_in_window": 113,
+            "bracketed": 114
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 169,
+            "after": 169,
+            "measured_in_window": 167,
+            "bracketed": 169
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 200,
+            "after": 202,
+            "measured_in_window": 200,
+            "bracketed": 202
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 102,
+            "after": 103,
+            "measured_in_window": 102,
+            "bracketed": 103
+          }
+        }
+      },
+      "node-3": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 4,
+          "after": 4,
+          "measured_in_window": 4,
+          "bracketed": 4
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 280,
+            "after": 280,
+            "measured_in_window": 278,
+            "bracketed": 280
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 118,
+            "after": 118,
+            "measured_in_window": 118,
+            "bracketed": 118
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 169,
+            "after": 169,
+            "measured_in_window": 167,
+            "bracketed": 169
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 199,
+            "after": 199,
+            "measured_in_window": 199,
+            "bracketed": 199
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 101,
+            "after": 101,
+            "measured_in_window": 101,
+            "bracketed": 101
+          }
+        }
+      },
+      "node-4": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 4,
+          "after": 4,
+          "measured_in_window": 4,
+          "bracketed": 4
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 280,
+            "after": 280,
+            "measured_in_window": 278,
+            "bracketed": 280
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 113,
+            "after": 113,
+            "measured_in_window": 113,
+            "bracketed": 113
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 171,
+            "after": 171,
+            "measured_in_window": 169,
+            "bracketed": 171
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 207,
+            "after": 207,
+            "measured_in_window": 207,
+            "bracketed": 207
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 103,
+            "after": 103,
+            "measured_in_window": 103,
+            "bracketed": 103
+          }
+        }
+      },
+      "node-5": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 3,
+          "after": 3,
+          "measured_in_window": 3,
+          "bracketed": 3
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 301,
+            "after": 301,
+            "measured_in_window": 299,
+            "bracketed": 301
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 127,
+            "after": 127,
+            "measured_in_window": 127,
+            "bracketed": 127
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 188,
+            "after": 188,
+            "measured_in_window": 186,
+            "bracketed": 188
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 215,
+            "after": 215,
+            "measured_in_window": 215,
+            "bracketed": 215
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 115,
+            "after": 115,
+            "measured_in_window": 115,
+            "bracketed": 115
+          }
+        }
+      },
+      "node-6": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 263,
+            "after": 263,
+            "measured_in_window": 261,
+            "bracketed": 263
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 116,
+            "after": 116,
+            "measured_in_window": 116,
+            "bracketed": 116
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 160,
+            "after": 160,
+            "measured_in_window": 158,
+            "bracketed": 160
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 183,
+            "after": 183,
+            "measured_in_window": 183,
+            "bracketed": 183
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 94,
+            "after": 94,
+            "measured_in_window": 94,
+            "bracketed": 94
+          }
+        }
+      },
+      "node-7": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 1,
+          "after": 1,
+          "measured_in_window": 1,
+          "bracketed": 1
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 343,
+            "after": 344,
+            "measured_in_window": 340,
+            "bracketed": 344
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 151,
+            "after": 151,
+            "measured_in_window": 151,
+            "bracketed": 151
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 202,
+            "after": 203,
+            "measured_in_window": 199,
+            "bracketed": 203
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 1,
+            "last_in_window": 255,
+            "after": 255,
+            "measured_in_window": 254,
+            "bracketed": 255
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 1,
+            "last_in_window": 125,
+            "after": 125,
+            "measured_in_window": 124,
+            "bracketed": 125
+          }
+        }
+      },
+      "node-8": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 9,
+          "after": 9,
+          "measured_in_window": 9,
+          "bracketed": 9
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 205,
+            "after": 205,
+            "measured_in_window": 202,
+            "bracketed": 205
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 89,
+            "after": 89,
+            "measured_in_window": 89,
+            "bracketed": 89
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 123,
+            "after": 123,
+            "measured_in_window": 120,
+            "bracketed": 123
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 1,
+            "last_in_window": 153,
+            "after": 153,
+            "measured_in_window": 152,
+            "bracketed": 153
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 1,
+            "last_in_window": 79,
+            "after": 79,
+            "measured_in_window": 78,
+            "bracketed": 79
+          }
+        }
+      },
+      "node-9": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 6,
+          "after": 6,
+          "measured_in_window": 6,
+          "bracketed": 6
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 253,
+            "after": 255,
+            "measured_in_window": 251,
+            "bracketed": 255
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 114,
+            "after": 115,
+            "measured_in_window": 114,
+            "bracketed": 115
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 149,
+            "after": 150,
+            "measured_in_window": 147,
+            "bracketed": 150
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 199,
+            "after": 201,
+            "measured_in_window": 199,
+            "bracketed": 201
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 101,
+            "after": 102,
+            "measured_in_window": 101,
+            "bracketed": 102
+          }
+        }
+      }
+    }
+  },
+  "formal_round_overruns": [
+    {
+      "round_index": 0,
+      "start_lag_ns": 515200,
+      "cost_ns": 6877679300,
+      "overrun_ns": 1878194500,
+      "input_ns": 5468883200,
+      "observe_ns": 1408796100
+    },
+    {
+      "round_index": 1,
+      "start_lag_ns": 1878194500,
+      "cost_ns": 4856967500,
+      "overrun_ns": 1735162000,
+      "input_ns": 3606577200,
+      "observe_ns": 1250390300
+    },
+    {
+      "round_index": 2,
+      "start_lag_ns": 1735162000,
+      "cost_ns": 7232103900,
+      "overrun_ns": 3967265900,
+      "input_ns": 5820195800,
+      "observe_ns": 1411908100
+    },
+    {
+      "round_index": 3,
+      "start_lag_ns": 3967265900,
+      "cost_ns": 4752954200,
+      "overrun_ns": 3720220100,
+      "input_ns": 3496032100,
+      "observe_ns": 1256922100
+    },
+    {
+      "round_index": 4,
+      "start_lag_ns": 3720220100,
+      "cost_ns": 4638094700,
+      "overrun_ns": 3358314800,
+      "input_ns": 3756096400,
+      "observe_ns": 881998300
+    },
+    {
+      "round_index": 5,
+      "start_lag_ns": 3358314800,
+      "cost_ns": 4940740400,
+      "overrun_ns": 3299055200,
+      "input_ns": 4106946500,
+      "observe_ns": 833793900
+    },
+    {
+      "round_index": 6,
+      "start_lag_ns": 3299055200,
+      "cost_ns": 5329714800,
+      "overrun_ns": 3628770000,
+      "input_ns": 4189783000,
+      "observe_ns": 1139931800
+    },
+    {
+      "round_index": 7,
+      "start_lag_ns": 3628770000,
+      "cost_ns": 5034779900,
+      "overrun_ns": 3663549900,
+      "input_ns": 3885130900,
+      "observe_ns": 1149649000
+    },
+    {
+      "round_index": 8,
+      "start_lag_ns": 3663549900,
+      "cost_ns": 4920880400,
+      "overrun_ns": 3584430300,
+      "input_ns": 3824832000,
+      "observe_ns": 1096048400
+    },
+    {
+      "round_index": 9,
+      "start_lag_ns": 3584430300,
+      "cost_ns": 4699929500,
+      "overrun_ns": 3284359800,
+      "input_ns": 3888306300,
+      "observe_ns": 811623200
+    },
+    {
+      "round_index": 10,
+      "start_lag_ns": 3284359800,
+      "cost_ns": 6411494500,
+      "overrun_ns": 4695854300,
+      "input_ns": 5225543700,
+      "observe_ns": 1185950800
+    },
+    {
+      "round_index": 11,
+      "start_lag_ns": 4695854300,
+      "cost_ns": 4734847600,
+      "overrun_ns": 4430701900,
+      "input_ns": 3792657900,
+      "observe_ns": 942189700
+    },
+    {
+      "round_index": 12,
+      "start_lag_ns": 4430701900,
+      "cost_ns": 4892412200,
+      "overrun_ns": 4323114100,
+      "input_ns": 4046261400,
+      "observe_ns": 846150800
+    },
+    {
+      "round_index": 13,
+      "start_lag_ns": 4323114100,
+      "cost_ns": 4934776800,
+      "overrun_ns": 4257890900,
+      "input_ns": 4135030900,
+      "observe_ns": 799745900
+    },
+    {
+      "round_index": 14,
+      "start_lag_ns": 4257890900,
+      "cost_ns": 5034993100,
+      "overrun_ns": 4292884000,
+      "input_ns": 4206210600,
+      "observe_ns": 828782500
+    },
+    {
+      "round_index": 15,
+      "start_lag_ns": 4292884000,
+      "cost_ns": 5068545100,
+      "overrun_ns": 4361429100,
+      "input_ns": 4203345400,
+      "observe_ns": 865199700
+    },
+    {
+      "round_index": 16,
+      "start_lag_ns": 4361429100,
+      "cost_ns": 5653637200,
+      "overrun_ns": 5015066300,
+      "input_ns": 4129302800,
+      "observe_ns": 1524334400
+    },
+    {
+      "round_index": 17,
+      "start_lag_ns": 5015066300,
+      "cost_ns": 5232628500,
+      "overrun_ns": 5247694800,
+      "input_ns": 4445826200,
+      "observe_ns": 786802300
+    },
+    {
+      "round_index": 18,
+      "start_lag_ns": 5247694800,
+      "cost_ns": 5563145100,
+      "overrun_ns": 5810839900,
+      "input_ns": 4256057600,
+      "observe_ns": 1307087500
+    },
+    {
+      "round_index": 19,
+      "start_lag_ns": 5810839900,
+      "cost_ns": 5602142600,
+      "overrun_ns": 6412982500,
+      "input_ns": 4658705400,
+      "observe_ns": 943437200
+    },
+    {
+      "round_index": 20,
+      "start_lag_ns": 6412982500,
+      "cost_ns": 5606090200,
+      "overrun_ns": 7019072700,
+      "input_ns": 4165505000,
+      "observe_ns": 1440585200
+    },
+    {
+      "round_index": 21,
+      "start_lag_ns": 7019072700,
+      "cost_ns": 5243795900,
+      "overrun_ns": 7262868600,
+      "input_ns": 4466562700,
+      "observe_ns": 777233200
+    },
+    {
+      "round_index": 22,
+      "start_lag_ns": 7262868600,
+      "cost_ns": 2744062200,
+      "overrun_ns": 5006930800,
+      "input_ns": 2744062200
+    }
+  ],
+  "completed_overrun_laps": 22,
+  "completed_overrun_lap_ns": {
+    "input_min": 3496032100,
+    "input_median": 4150267950.0,
+    "input_max": 5820195800,
+    "observe_min": 777233200,
+    "observe_median": 1019742800.0,
+    "observe_max": 1524334400,
+    "cost_min": 4638094700,
+    "cost_median": 5051769100.0,
+    "cost_max": 7232103900
+  },
+  "formal_phase_latency_ns": {
+    "input": {
+      "p50": 4135030900,
+      "p95": 5468883200,
+      "p99": 5820195800,
+      "p99_9": 5820195800,
+      "max": 5820195800
+    },
+    "observe": {
+      "p50": 943437200,
+      "p95": 1440585200,
+      "p99": 1524334400,
+      "p99_9": 1524334400,
+      "max": 1524334400
+    }
+  },
+  "formal_operations": {
+    "input": {
+      "attempts": 228080,
+      "errors": 549,
+      "successful_per_second": 1896.0916666666667,
+      "error_rate": 0.0024070501578393544,
+      "latency_ns": {
+        "p50": 66495500,
+        "p95": 179504700,
+        "p99": 585434200,
+        "p99_9": 3000256800,
+        "max": 3092757300
+      }
+    },
+    "observation_frame": {
+      "attempts": 22,
+      "errors": 0,
+      "successful_per_second": 0.18333333333333332,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 448026500,
+        "p95": 937559100,
+        "p99": 966939500,
+        "p99_9": 966939500,
+        "max": 966939500
+      }
+    },
+    "observe": {
+      "attempts": 220000,
+      "errors": 0,
+      "successful_per_second": 1833.3333333333333,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 0,
+        "p95": 1000900,
+        "p99": 1997700,
+        "p99_9": 253000200,
+        "max": 471172800
+      }
+    },
+    "profile_tick": {
+      "attempts": 22,
+      "errors": 0,
+      "successful_per_second": 0.18333333333333332,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "p99_9": 0,
+        "max": 0
+      }
+    }
+  },
+  "worker_cadence": {
+    "node-0": {
+      "covered_ns": 119736014450,
+      "attempts": 1718,
+      "successes": 1718,
+      "failures": 0,
+      "success_hz": 14.348231047204361,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 1718,
+          "sum_seconds": 33.22310491499991,
+          "mean_seconds": 0.019338245002910308
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 1718,
+          "sum_seconds": 3.3902320910000014,
+          "mean_seconds": 0.001973359773573924
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 1718,
+          "sum_seconds": 8.399376567000004,
+          "mean_seconds": 0.004889043403376021
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 1718,
+          "sum_seconds": 45.36602774200003,
+          "mean_seconds": 0.026406302527357407
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 1717,
+          "sum_seconds": 57.050943117,
+          "mean_seconds": 0.033227107231799655
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 1717,
+          "sum_seconds": 0.0015297609999999975,
+          "mean_seconds": 8.909499126383212e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 1718,
+          "sum_seconds": 11.646825242999995,
+          "mean_seconds": 0.006779292923748542
+        }
+      }
+    },
+    "node-1": {
+      "covered_ns": 119730115550,
+      "attempts": 2146,
+      "successes": 2146,
+      "failures": 0,
+      "success_hz": 17.923644273973977,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2146,
+          "sum_seconds": 41.31315258899997,
+          "mean_seconds": 0.019251236061975756
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2146,
+          "sum_seconds": 2.3170173299999988,
+          "mean_seconds": 0.0010796912068965511
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2146,
+          "sum_seconds": 3.1265071180000064,
+          "mean_seconds": 0.0014568998685927335
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2146,
+          "sum_seconds": 46.94408200200007,
+          "mean_seconds": 0.02187515470736257
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2146,
+          "sum_seconds": 54.486895476,
+          "mean_seconds": 0.025389979252562908
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2146,
+          "sum_seconds": 0.001902580000000001,
+          "mean_seconds": 8.865703634669157e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2146,
+          "sum_seconds": 5.219766831000001,
+          "mean_seconds": 0.0024323237795899353
+        }
+      }
+    },
+    "node-2": {
+      "covered_ns": 119728877350,
+      "attempts": 2183,
+      "successes": 2183,
+      "failures": 0,
+      "success_hz": 18.23286118033579,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2182,
+          "sum_seconds": 42.24217406299999,
+          "mean_seconds": 0.01935938316361136
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2182,
+          "sum_seconds": 2.034790627999996,
+          "mean_seconds": 0.0009325346599450028
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2182,
+          "sum_seconds": 2.8026728399999996,
+          "mean_seconds": 0.0012844513473877176
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2182,
+          "sum_seconds": 47.269502268999986,
+          "mean_seconds": 0.02166338325802016
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2183,
+          "sum_seconds": 54.511338914,
+          "mean_seconds": 0.02497083779844251
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2183,
+          "sum_seconds": 0.0019917560000000008,
+          "mean_seconds": 9.123939532753096e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2183,
+          "sum_seconds": 2.9481344989999982,
+          "mean_seconds": 0.0013504967929454871
+        }
+      }
+    },
+    "node-3": {
+      "covered_ns": 119728543050,
+      "attempts": 2164,
+      "successes": 2164,
+      "failures": 0,
+      "success_hz": 18.07421977143987,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2164,
+          "sum_seconds": 41.37859431000004,
+          "mean_seconds": 0.019121346723659907
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2164,
+          "sum_seconds": 1.9351388369999825,
+          "mean_seconds": 0.0008942416067467572
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2164,
+          "sum_seconds": 2.905972685000009,
+          "mean_seconds": 0.001342870926524958
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2164,
+          "sum_seconds": 46.41642117499998,
+          "mean_seconds": 0.021449362835027717
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2164,
+          "sum_seconds": 54.971393977999995,
+          "mean_seconds": 0.025402677439001847
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2164,
+          "sum_seconds": 0.0020298019999999972,
+          "mean_seconds": 9.379861367837325e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2164,
+          "sum_seconds": 4.744270049000008,
+          "mean_seconds": 0.002192361390480595
+        }
+      }
+    },
+    "node-4": {
+      "covered_ns": 119728473250,
+      "attempts": 2193,
+      "successes": 2193,
+      "failures": 0,
+      "success_hz": 18.316445039943748,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2194,
+          "sum_seconds": 42.90532664400007,
+          "mean_seconds": 0.019555755079307232
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2194,
+          "sum_seconds": 2.145722288999991,
+          "mean_seconds": 0.0009779955738377353
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2194,
+          "sum_seconds": 2.754870346000004,
+          "mean_seconds": 0.0012556382616226089
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2194,
+          "sum_seconds": 47.96202273199992,
+          "mean_seconds": 0.021860539075660858
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2193,
+          "sum_seconds": 54.934578378,
+          "mean_seconds": 0.025049967340629274
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2193,
+          "sum_seconds": 0.002145767,
+          "mean_seconds": 9.784619243046055e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2193,
+          "sum_seconds": 2.9376277900000005,
+          "mean_seconds": 0.0013395475558595534
+        }
+      }
+    },
+    "node-5": {
+      "covered_ns": 119728874900,
+      "attempts": 2177,
+      "successes": 2177,
+      "failures": 0,
+      "success_hz": 18.182748328824395,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2177,
+          "sum_seconds": 42.183871936999935,
+          "mean_seconds": 0.019377065657785915
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2177,
+          "sum_seconds": 2.300779578999993,
+          "mean_seconds": 0.0010568578681671994
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2177,
+          "sum_seconds": 3.1031151359999996,
+          "mean_seconds": 0.0014254088819476343
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2177,
+          "sum_seconds": 47.75010642899997,
+          "mean_seconds": 0.0219339028153422
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2177,
+          "sum_seconds": 55.839386469,
+          "mean_seconds": 0.025649695208543866
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2177,
+          "sum_seconds": 0.001990130999999999,
+          "mean_seconds": 9.141621497473583e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2177,
+          "sum_seconds": 3.1927485519999976,
+          "mean_seconds": 0.0014665817877813495
+        }
+      }
+    },
+    "node-6": {
+      "covered_ns": 119729085500,
+      "attempts": 2174,
+      "successes": 2174,
+      "failures": 0,
+      "success_hz": 18.1576597776653,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2173,
+          "sum_seconds": 42.447759099999985,
+          "mean_seconds": 0.019534173538886326
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2173,
+          "sum_seconds": 1.7764169610000238,
+          "mean_seconds": 0.0008174951500230206
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2173,
+          "sum_seconds": 2.771106378000013,
+          "mean_seconds": 0.0012752445365853719
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2173,
+          "sum_seconds": 47.15387469699999,
+          "mean_seconds": 0.021699896317073166
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2174,
+          "sum_seconds": 54.410208316,
+          "mean_seconds": 0.025027694717571297
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2174,
+          "sum_seconds": 0.0019562020000000006,
+          "mean_seconds": 8.998169273229074e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2174,
+          "sum_seconds": 4.504476742999998,
+          "mean_seconds": 0.00207197642272309
+        }
+      }
+    },
+    "node-7": {
+      "covered_ns": 119728928650,
+      "attempts": 2138,
+      "successes": 2138,
+      "failures": 0,
+      "success_hz": 17.85700435230613,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2138,
+          "sum_seconds": 41.483764969999925,
+          "mean_seconds": 0.019403070612722135
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2138,
+          "sum_seconds": 2.4754993379999917,
+          "mean_seconds": 0.0011578575014031766
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2138,
+          "sum_seconds": 3.2302326340000036,
+          "mean_seconds": 0.001510866526660432
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2138,
+          "sum_seconds": 47.37933527700011,
+          "mean_seconds": 0.022160587126754026
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2138,
+          "sum_seconds": 55.018826881,
+          "mean_seconds": 0.02573378245135641
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2138,
+          "sum_seconds": 0.002085992000000002,
+          "mean_seconds": 9.756744621141262e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2138,
+          "sum_seconds": 3.3598433299999897,
+          "mean_seconds": 0.0015714889289055144
+        }
+      }
+    },
+    "node-8": {
+      "covered_ns": 119728537450,
+      "attempts": 2072,
+      "successes": 2072,
+      "failures": 0,
+      "success_hz": 17.305815673771935,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2072,
+          "sum_seconds": 35.58043550000002,
+          "mean_seconds": 0.017172024855212367
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2072,
+          "sum_seconds": 1.647669900000011,
+          "mean_seconds": 0.000795207480694986
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2072,
+          "sum_seconds": 7.827433199999973,
+          "mean_seconds": 0.003777718725868713
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2072,
+          "sum_seconds": 45.51102990000004,
+          "mean_seconds": 0.02196478277027029
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2071,
+          "sum_seconds": 48.3573282,
+          "mean_seconds": 0.023349748044422983
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2071,
+          "sum_seconds": 0.009212699999999997,
+          "mean_seconds": 4.448430709802027e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2072,
+          "sum_seconds": 11.851174200000003,
+          "mean_seconds": 0.0057196786679536695
+        }
+      }
+    },
+    "node-9": {
+      "covered_ns": 119728371600,
+      "attempts": 2080,
+      "successes": 2080,
+      "failures": 0,
+      "success_hz": 17.372657559805983,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2080,
+          "sum_seconds": 34.71784480000002,
+          "mean_seconds": 0.01669127153846155
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2080,
+          "sum_seconds": 1.8242539000000022,
+          "mean_seconds": 0.0008770451442307702
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2080,
+          "sum_seconds": 9.003830599999958,
+          "mean_seconds": 0.004328764711538442
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2080,
+          "sum_seconds": 45.966590100000076,
+          "mean_seconds": 0.022099322163461575
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2080,
+          "sum_seconds": 49.6678079,
+          "mean_seconds": 0.023878753798076923
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2080,
+          "sum_seconds": 0.004060999999999995,
+          "mean_seconds": 1.952403846153844e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2080,
+          "sum_seconds": 10.6807455,
+          "mean_seconds": 0.005134973798076923
+        }
+      }
+    },
+    "node-10": {
+      "covered_ns": 119728274050,
+      "attempts": 2027,
+      "successes": 2027,
+      "failures": 0,
+      "success_hz": 16.9300026755042,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2026,
+          "sum_seconds": 34.40931130000001,
+          "mean_seconds": 0.016983865399802574
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2026,
+          "sum_seconds": 1.9006061999999986,
+          "mean_seconds": 0.0009381076999012826
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2026,
+          "sum_seconds": 8.354685399999994,
+          "mean_seconds": 0.004123734155972356
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2026,
+          "sum_seconds": 45.11341950000008,
+          "mean_seconds": 0.022267235686080987
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2027,
+          "sum_seconds": 48.4221115,
+          "mean_seconds": 0.023888560187469165
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2027,
+          "sum_seconds": 0.005623900000000001,
+          "mean_seconds": 2.7744943265910217e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2027,
+          "sum_seconds": 13.305642800000015,
+          "mean_seconds": 0.006564204637395173
+        }
+      }
+    },
+    "node-11": {
+      "covered_ns": 119727663450,
+      "attempts": 2153,
+      "successes": 2153,
+      "failures": 0,
+      "success_hz": 17.982477382089094,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2153,
+          "sum_seconds": 35.769571600000006,
+          "mean_seconds": 0.016613827960984675
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2153,
+          "sum_seconds": 1.168200899999988,
+          "mean_seconds": 0.0005425921504876861
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2153,
+          "sum_seconds": 7.5408754000000044,
+          "mean_seconds": 0.003502496702275896
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2153,
+          "sum_seconds": 44.87331300000005,
+          "mean_seconds": 0.0208422261960056
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2153,
+          "sum_seconds": 50.8469274,
+          "mean_seconds": 0.02361678002786809
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2153,
+          "sum_seconds": 0.011094099999999996,
+          "mean_seconds": 5.152856479331164e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2153,
+          "sum_seconds": 8.626380799999993,
+          "mean_seconds": 0.004006679424059448
+        }
+      }
+    },
+    "node-12": {
+      "covered_ns": 119727266700,
+      "attempts": 2106,
+      "successes": 2106,
+      "failures": 0,
+      "success_hz": 17.589978106465868,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2106,
+          "sum_seconds": 36.92737570000003,
+          "mean_seconds": 0.017534366429249777
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2106,
+          "sum_seconds": 1.4875180000000228,
+          "mean_seconds": 0.0007063238366571808
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2106,
+          "sum_seconds": 8.395292499999982,
+          "mean_seconds": 0.003986368708452034
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2106,
+          "sum_seconds": 47.17712119999999,
+          "mean_seconds": 0.022401292117758778
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2106,
+          "sum_seconds": 50.4279422,
+          "mean_seconds": 0.023944891832858497
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2106,
+          "sum_seconds": 0.004635599999999997,
+          "mean_seconds": 2.2011396011395995e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2106,
+          "sum_seconds": 9.502303100000006,
+          "mean_seconds": 0.004512014767331437
+        }
+      }
+    },
+    "node-13": {
+      "covered_ns": 119727155250,
+      "attempts": 2048,
+      "successes": 2048,
+      "failures": 0,
+      "success_hz": 17.105559684631363,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2049,
+          "sum_seconds": 35.710144000000014,
+          "mean_seconds": 0.017428083943387025
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2049,
+          "sum_seconds": 1.6600717999999972,
+          "mean_seconds": 0.0008101863347974608
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2049,
+          "sum_seconds": 8.054969500000027,
+          "mean_seconds": 0.00393117105905321
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2049,
+          "sum_seconds": 45.831730900000025,
+          "mean_seconds": 0.022367853050268435
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2049,
+          "sum_seconds": 49.080643300000006,
+          "mean_seconds": 0.023953461835041486
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2049,
+          "sum_seconds": 0.004559399999999998,
+          "mean_seconds": 2.2251830161054163e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2048,
+          "sum_seconds": 11.984215000000006,
+          "mean_seconds": 0.005851667480468753
+        }
+      }
+    },
+    "node-14": {
+      "covered_ns": 119726770150,
+      "attempts": 2034,
+      "successes": 2034,
+      "failures": 0,
+      "success_hz": 16.988681791479866,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2033,
+          "sum_seconds": 33.139230999999995,
+          "mean_seconds": 0.01630065469749139
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2033,
+          "sum_seconds": 2.1759489999999744,
+          "mean_seconds": 0.0010703143138219254
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2033,
+          "sum_seconds": 9.406869199999988,
+          "mean_seconds": 0.004627087653713718
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2033,
+          "sum_seconds": 45.11936609999998,
+          "mean_seconds": 0.02219349045745203
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2034,
+          "sum_seconds": 49.750976300000005,
+          "mean_seconds": 0.02445967369714848
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2034,
+          "sum_seconds": 0.004705800000000003,
+          "mean_seconds": 2.313569321533925e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2034,
+          "sum_seconds": 10.981436099999996,
+          "mean_seconds": 0.005398936135693214
+        }
+      }
+    },
+    "node-15": {
+      "covered_ns": 119726891550,
+      "attempts": 1392,
+      "successes": 1392,
+      "failures": 0,
+      "success_hz": 11.626460705518918,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 1391,
+          "sum_seconds": 23.46784710000003,
+          "mean_seconds": 0.016871205679367382
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 1391,
+          "sum_seconds": 2.9106649999999945,
+          "mean_seconds": 0.002092498202731844
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 1391,
+          "sum_seconds": 19.493022399999973,
+          "mean_seconds": 0.01401367534148093
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 1391,
+          "sum_seconds": 46.32289179999998,
+          "mean_seconds": 0.03330186326383895
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 1392,
+          "sum_seconds": 43.624473099999996,
+          "mean_seconds": 0.03133942033045977
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 1392,
+          "sum_seconds": 0.006981399999999999,
+          "mean_seconds": 5.01537356321839e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 1392,
+          "sum_seconds": 25.416935199999983,
+          "mean_seconds": 0.01825929252873562
+        }
+      }
+    }
+  },
+  "independent_placement_and_sampling": {
+    "passed": true,
+    "issues": [],
+    "mac_in_window_process_samples": 60,
+    "mac_sample_source": "darwin_proc_pid_rusage_v2",
+    "clock": "Windows Bot phase and collector monotonic with paired Wall anchor"
+  },
+  "independent_established_aoi": true,
+  "independent_etcd_process_and_role_coverage": {
+    "leader": "capacity-1",
+    "voter_covered_ns": {
+      "capacity-0": 119037510550,
+      "capacity-1": 119032215750,
+      "capacity-2": 119041110150
+    },
+    "process_capture": {
+      "status": "captured",
+      "rows": 59,
+      "errors": {},
+      "coverage": {
+        "capacity-0": 59,
+        "capacity-1": 59,
+        "capacity-2": 59,
+        "node-8": 59,
+        "node-9": 59,
+        "node-10": 59,
+        "node-11": 59,
+        "node-12": 59,
+        "node-13": 59,
+        "node-14": 59,
+        "node-15": 59,
+        "bot": 59
+      },
+      "missing_observations": 0,
+      "sources": {
+        "windows_working_set": 59
+      }
+    }
+  },
+  "stamped_cold_scratch": {
+    "node-0": {
+      "before": 0,
+      "first_in_window": 51771838,
+      "last_in_window": 92576207,
+      "after": 92637933,
+      "measured_in_window": 40804369,
+      "bracketed": 92637933
+    },
+    "node-1": {
+      "before": 0,
+      "first_in_window": 66816372,
+      "last_in_window": 178400145,
+      "after": 178585083,
+      "measured_in_window": 111583773,
+      "bracketed": 178585083
+    },
+    "node-10": {
+      "before": 0,
+      "first_in_window": 43034629,
+      "last_in_window": 153017981,
+      "after": 153326571,
+      "measured_in_window": 109983352,
+      "bracketed": 153326571
+    },
+    "node-11": {
+      "before": 0,
+      "first_in_window": 57780749,
+      "last_in_window": 180752172,
+      "after": 181125378,
+      "measured_in_window": 122971423,
+      "bracketed": 181125378
+    },
+    "node-12": {
+      "before": 0,
+      "first_in_window": 44066122,
+      "last_in_window": 160847971,
+      "after": 161095790,
+      "measured_in_window": 116781849,
+      "bracketed": 161095790
+    },
+    "node-13": {
+      "before": 0,
+      "first_in_window": 46785904,
+      "last_in_window": 160254010,
+      "after": 160625014,
+      "measured_in_window": 113468106,
+      "bracketed": 160625014
+    },
+    "node-14": {
+      "before": 0,
+      "first_in_window": 40576670,
+      "last_in_window": 149499929,
+      "after": 149499929,
+      "measured_in_window": 108923259,
+      "bracketed": 149499929
+    },
+    "node-15": {
+      "before": 0,
+      "first_in_window": 48454043,
+      "last_in_window": 90959847,
+      "after": 91206979,
+      "measured_in_window": 42505804,
+      "bracketed": 91206979
+    },
+    "node-2": {
+      "before": 0,
+      "first_in_window": 47651321,
+      "last_in_window": 166277689,
+      "after": 166526901,
+      "measured_in_window": 118626368,
+      "bracketed": 166526901
+    },
+    "node-3": {
+      "before": 0,
+      "first_in_window": 55630940,
+      "last_in_window": 171069226,
+      "after": 171438022,
+      "measured_in_window": 115438286,
+      "bracketed": 171438022
+    },
+    "node-4": {
+      "before": 0,
+      "first_in_window": 41249480,
+      "last_in_window": 160061882,
+      "after": 160372907,
+      "measured_in_window": 118812402,
+      "bracketed": 160372907
+    },
+    "node-5": {
+      "before": 0,
+      "first_in_window": 47757482,
+      "last_in_window": 163446223,
+      "after": 163756028,
+      "measured_in_window": 115688741,
+      "bracketed": 163756028
+    },
+    "node-6": {
+      "before": 0,
+      "first_in_window": 51519042,
+      "last_in_window": 168819753,
+      "after": 169128608,
+      "measured_in_window": 117300711,
+      "bracketed": 169128608
+    },
+    "node-7": {
+      "before": 0,
+      "first_in_window": 48877218,
+      "last_in_window": 159861355,
+      "after": 159985293,
+      "measured_in_window": 110984137,
+      "bracketed": 159985293
+    },
+    "node-8": {
+      "before": 0,
+      "first_in_window": 48563180,
+      "last_in_window": 163090790,
+      "after": 163459628,
+      "measured_in_window": 114527610,
+      "bracketed": 163459628
+    },
+    "node-9": {
+      "before": 0,
+      "first_in_window": 54432622,
+      "last_in_window": 167095129,
+      "after": 167219078,
+      "measured_in_window": 112662507,
+      "bracketed": 167219078
+    }
+  }
+}

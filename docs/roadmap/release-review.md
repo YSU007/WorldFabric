@@ -180,6 +180,8 @@ Windows 原生四 Worker 的 250,000 实体档已通过 600 秒验收。完成 1
 
 同构建将双机布局扩到十六 Worker 后，百万档完成 15/24 轮，最慢 Worker 为 10.680807 Hz，容量仍未通过。已用两种方式验证。 [扩容对照](../benchmark/phase-9-native-split-million.md#同构建增至十六-worker)
 
+`97596c6` 在同一十六 Worker 布局中完成百万档的 22/24 轮，完成轮观察中位耗时 1.019743 秒。最慢 Worker 为 11.626461 Hz，仍低于门槛。轮次、阶段耗时和节拍已用两种方式验证。 [组合优化对照](../benchmark/phase-9-native-split-million.md#十六-worker-观察索引与冷采样复测)
+
 ## 发布边界
 
 - 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。三台物理宿主已完成逐组停机。整机断电或全部外部链路隔离，以及恢复后三个原投票端一致读回，仍须按现场流程实测。 [三宿主运行手册](../../deployments/ha/multi-host/README.md#执行端到端故障验收)

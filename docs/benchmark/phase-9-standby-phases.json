@@ -1157,5 +1157,368 @@
       },
       "verification_sha256": "b070beca76ec2b95d11482d57be7574b464ceffd25cad255ba8547f7e052c6f1"
     }
-  ]
+  ],
+  "six_batch_recheck": {
+    "settings": {
+      "window_batches": 6,
+      "batch_rows": 36,
+      "checkpoint_markers": 1152,
+      "duration_ns": 120000000000,
+      "entities": 25000,
+      "replica_query_parallelism": 0,
+      "standby_cold_read_parallelism": 0
+    },
+    "status": "verified",
+    "fixture_exit": "0",
+    "build": "637bb6dcb827ecea485d7a74f98bfcc49e1ae3d6",
+    "operations": {
+      "input": {
+        "attempts": 24000,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 24,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 24000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 24,
+        "errors": 0
+      }
+    },
+    "errors": 0,
+    "schedule": {
+      "started": 24,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0
+    },
+    "rounds": {
+      "requested": 24,
+      "completed": 24,
+      "overruns": 0
+    },
+    "round_overruns": null,
+    "range_before_failed": [
+      {
+        "build": "5b72c5ece0bfb7e55230be47be9ddae8f272ed4b",
+        "treatment": [
+          4,
+          24
+        ],
+        "workload": {
+          "entities_spawned": 25000,
+          "world_nodes": 8,
+          "movers": 1000,
+          "observers": 1000,
+          "round_interval_ns": 5000000000,
+          "duration_requested_ns": 120000000000,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "parallelism": 64,
+          "distribution": "cross-all"
+        },
+        "standby_phases": {
+          "acknowledged_pages": 131,
+          "budget_splits": 0,
+          "checkpoint_ns": 580899345,
+          "commit_attempts": 131,
+          "commit_ns": 5191521654,
+          "control_ns": 24834732,
+          "marker_ns": 559873358,
+          "marker_reads": 34,
+          "plan_ns": 120798753,
+          "prepared_rows": 3104,
+          "publish_ns": 24534069,
+          "record_ns": 2802571171,
+          "record_reads": 130,
+          "reserve_ns": 56132217,
+          "retarget_ns": 0,
+          "stage_attempts": 131,
+          "total_ns": 3639089372,
+          "window_ns": 3500405183
+        },
+        "rounds": {
+          "requested": 24,
+          "completed": 23,
+          "overruns": 1
+        },
+        "operations": {
+          "input": {
+            "attempts": 24000,
+            "errors": 83
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 23000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "errors": 84,
+        "minimum_hz": 17.458333333333332,
+        "first_write_from_permit_ns": 7782783542,
+        "gate_issues": [
+          "interrupted_rounds",
+          "overran_slots",
+          "workload_errors",
+          "bot_exit_code"
+        ]
+      },
+      {
+        "build": "f7a2e3c3113dee8cd7b803d03becd933ef35e75d",
+        "treatment": [
+          4,
+          36
+        ],
+        "workload": {
+          "entities_spawned": 25000,
+          "world_nodes": 8,
+          "movers": 1000,
+          "observers": 1000,
+          "round_interval_ns": 5000000000,
+          "duration_requested_ns": 120000000000,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "parallelism": 64,
+          "distribution": "cross-all"
+        },
+        "standby_phases": {
+          "acknowledged_pages": 88,
+          "budget_splits": 0,
+          "checkpoint_ns": 8227020,
+          "commit_attempts": 88,
+          "commit_ns": 1225436952,
+          "control_ns": 9942739,
+          "marker_ns": 130133078,
+          "marker_reads": 23,
+          "plan_ns": 64628932,
+          "prepared_rows": 3104,
+          "publish_ns": 2527823,
+          "record_ns": 566700759,
+          "record_reads": 87,
+          "reserve_ns": 25135637,
+          "retarget_ns": 0,
+          "stage_attempts": 88,
+          "total_ns": 730285210,
+          "window_ns": 679962974
+        },
+        "rounds": {
+          "requested": 24,
+          "completed": 24,
+          "overruns": 0
+        },
+        "operations": {
+          "input": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 0
+          },
+          "observe": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "errors": 0,
+        "minimum_hz": 19.608333333333334,
+        "first_write_from_permit_ns": 3874731974,
+        "gate_issues": []
+      }
+    ],
+    "issues": [],
+    "raw_sha256": {
+      "standby.log": "11d1503f85474caef1f535e1f68589d542e29293cbbf0d02f55edfd22a717082",
+      "bot-report.json": "54d8d82009381c54aa6cd4f25ad889869bf834992942734b38a6f8d6cad57201",
+      "worker-ticks.jsonl": "27be315b0509d89f8e8b9997fd4b5fdd23e45c87e19d600d41bf9a4878ef53d8",
+      "operator.json": "407d48e27001f45df47884716db20379294bf8c4015756d7a7013e8068050184",
+      "leader-fault.json": "004760f1ed2a3504ff3923e901f32ec04f2dc5a24292099d4598439395095dd5",
+      "gateway-majority-receipts.json": "fce32c0d334cf6722e2534e1400aca617e9eef8f5c9e122136b029e906d735c7"
+    },
+    "standby_phases": {
+      "attempts": [
+        {
+          "source": "node-4",
+          "target": "standby",
+          "error": "<nil>",
+          "total_ns": 508670980,
+          "control_ns": 13716119,
+          "reserve_ns": 11561705,
+          "retarget_ns": 0,
+          "marker_ns": 24589063,
+          "record_ns": 806332842,
+          "plan_ns": 91217577,
+          "commit_ns": 1115564201,
+          "publish_ns": 7394590,
+          "window_ns": 470912019,
+          "checkpoint_ns": 17130760,
+          "marker_reads": 4,
+          "record_reads": 87,
+          "stage_attempts": 88,
+          "commit_attempts": 88,
+          "acknowledged_pages": 88,
+          "prepared_rows": 3104,
+          "budget_splits": 0
+        }
+      ],
+      "totals": {
+        "total_ns": 508670980,
+        "control_ns": 13716119,
+        "reserve_ns": 11561705,
+        "retarget_ns": 0,
+        "marker_ns": 24589063,
+        "record_ns": 806332842,
+        "plan_ns": 91217577,
+        "commit_ns": 1115564201,
+        "publish_ns": 7394590,
+        "window_ns": 470912019,
+        "checkpoint_ns": 17130760,
+        "marker_reads": 4,
+        "record_reads": 87,
+        "stage_attempts": 88,
+        "commit_attempts": 88,
+        "acknowledged_pages": 88,
+        "prepared_rows": 3104,
+        "budget_splits": 0
+      },
+      "mesh_promotion_ns": 512870471
+    },
+    "worker_cadence": {
+      "node-0": {
+        "samples": 478,
+        "successful_ticks": 2369,
+        "rate_hz": 19.741666666666667,
+        "rate_exact": "2369/120",
+        "covered_ns": 119816144752,
+        "scrape_errors": 0,
+        "passed": true
+      },
+      "node-1": {
+        "samples": 478,
+        "successful_ticks": 2366,
+        "rate_hz": 19.716666666666665,
+        "rate_exact": "1183/60",
+        "covered_ns": 119816113086,
+        "scrape_errors": 0,
+        "passed": true
+      },
+      "node-2": {
+        "samples": 478,
+        "successful_ticks": 2368,
+        "rate_hz": 19.733333333333334,
+        "rate_exact": "296/15",
+        "covered_ns": 119816204095,
+        "scrape_errors": 0,
+        "passed": true
+      },
+      "node-3": {
+        "samples": 478,
+        "successful_ticks": 2368,
+        "rate_hz": 19.733333333333334,
+        "rate_exact": "296/15",
+        "covered_ns": 119815525425,
+        "scrape_errors": 0,
+        "passed": true
+      },
+      "node-5": {
+        "samples": 478,
+        "successful_ticks": 2370,
+        "rate_hz": 19.75,
+        "rate_exact": "79/4",
+        "covered_ns": 119814361228,
+        "scrape_errors": 0,
+        "passed": true
+      },
+      "node-6": {
+        "samples": 478,
+        "successful_ticks": 2370,
+        "rate_hz": 19.75,
+        "rate_exact": "79/4",
+        "covered_ns": 119814369027,
+        "scrape_errors": 0,
+        "passed": true
+      },
+      "node-7": {
+        "samples": 478,
+        "successful_ticks": 2376,
+        "rate_hz": 19.8,
+        "rate_exact": "99/5",
+        "covered_ns": 119814326803,
+        "scrape_errors": 0,
+        "passed": true
+      }
+    },
+    "slowest_worker": "node-1",
+    "first_write_from_permit_ns": 3953699830,
+    "first_write_from_kill_completion_ns": 3926492160,
+    "quorum_recovery_ns": 1065803451,
+    "timer_lateness_ns": 125942304,
+    "comparisons": [
+      {
+        "build": "5b72c5ece0bfb7e55230be47be9ddae8f272ed4b",
+        "mode": [
+          4,
+          24
+        ],
+        "total_standby_delta_ns": -3130418392,
+        "first_write_delta_ns": -3829083712,
+        "marker_reads_delta": -30,
+        "commit_attempts_delta": -43
+      },
+      {
+        "build": "f7a2e3c3113dee8cd7b803d03becd933ef35e75d",
+        "mode": [
+          4,
+          36
+        ],
+        "total_standby_delta_ns": -221614230,
+        "first_write_delta_ns": 78967856,
+        "marker_reads_delta": -19,
+        "commit_attempts_delta": 0
+      }
+    ],
+    "strict_report_sha256": "236ca1a825a949581b5c9f4f8716a018bc9c1216e90dc06fe468f792fe180035",
+    "crosscheck": {
+      "independent_agreement": {
+        "same_standby_attempts": true,
+        "same_standby_phase_totals": true,
+        "same_outer_mesh_promotion_ns": true,
+        "same_counts": true,
+        "same_elapsed_window": true,
+        "same_round_schedule": true,
+        "same_total_errors": true,
+        "same_first_write_from_permit_ns": true,
+        "same_quorum_recovery_ns": true,
+        "same_timer_lateness_ns": true,
+        "same_Worker_deltas": true,
+        "same_majority_receipt_count": true,
+        "historical_deltas_from_5b72c5e": true,
+        "historical_deltas_from_f7a2e3c": true,
+        "H_timing_reconstruction": true
+      },
+      "all_agree": true,
+      "H_timing": {
+        "kill_subprocess_completion_to_write_ns": 5909596247,
+        "actual_signal_bracket_to_write_ns": [
+          5917135063,
+          5917416884
+        ]
+      }
+    }
+  }
 }

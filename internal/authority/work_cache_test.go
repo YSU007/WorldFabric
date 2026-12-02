@@ -168,7 +168,8 @@ func TestWorkIndexV2ExpandedColdRowsAndMarkerInvalidation(t *testing.T) {
 func TestWorkCacheRetainsIndependentBoundOnEncodedBytes(t *testing.T) {
 	for _, test := range []struct{ rows, bytes int }{
 		{0, 16 << 20}, {16_384, 16 << 20}, {32_768, 16 << 20},
-		{32_769, (16 << 20) + 512}, {mesh.MaxWorkCacheRows, 32 << 20},
+		{32_769, (16 << 20) + 512}, {65_536, 32 << 20},
+		{mesh.MaxWorkCacheRows - 1, (64 << 20) - 512}, {mesh.MaxWorkCacheRows, 64 << 20},
 	} {
 		cache := workCache{rowLimit: test.rows}
 		if cache.remember(1, cachedWorkRow{size: test.bytes + 1}) ||

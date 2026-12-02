@@ -211,23 +211,32 @@ func TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster(t *testing.T) {
 
 func TestMarkerWatchExpandedRetentionPinsCompletePages(t *testing.T) {
 	const prefix, cluster, revision = "p/", 53, 7
-	const count = baseWorkMarkerRows + 1
-	values := make([]authoritykv.Value, count)
+	const count = mesh.MaxWorkCacheRows
+	values := make([]authoritykv.Value, count, count+1)
 	for i := range values {
 		values[i] = markerWatchPut(prefix+idPart(foundation.EntityID(i+1)), revision).Value
 	}
 	slices.SortFunc(values, func(a, b authoritykv.Value) int { return cmp.Compare(a.Key, b.Key) })
+	lastKey := prefix + idPart(^foundation.EntityID(0))
+	overflow := append(values, markerWatchPut(lastKey, revision).Value)
 	for _, test := range []struct {
 		name      string
 		cacheRows int
 		foreign   bool
+		extra     bool
 		want      error
 	}{
-		{"legacy bound", 16_384, false, authoritykv.ErrReadLimit},
-		{"expanded complete", mesh.MaxWorkCacheRows, false, nil},
-		{"foreign last page", mesh.MaxWorkCacheRows, true, errEventMarkerWatchCluster},
+		{"legacy bound", 16_384, false, false, authoritykv.ErrReadLimit},
+		{"previous ceiling", 65_536, false, false, authoritykv.ErrReadLimit},
+		{"expanded complete", count, false, false, nil},
+		{"foreign last page", count, true, false, errEventMarkerWatchCluster},
+		{"over ceiling", count, false, true, authoritykv.ErrReadLimit},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			pinnedValues := values
+			if test.extra {
+				pinnedValues = overflow
+			}
 			index := WorkIndex{cacheRows: test.cacheRows}
 			pages, openings := 0, 0
 			stream := &workMarkerTestStream{
@@ -243,18 +252,18 @@ func TestMarkerWatchExpandedRetentionPinsCompletePages(t *testing.T) {
 			}
 			backend := &workWatchBackend{
 				page: func(got, after string, pinned int64, limit int) (authoritykv.SnapshotPage, error) {
-					offset := sort.Search(len(values), func(i int) bool { return values[i].Key > after })
+					offset := sort.Search(len(pinnedValues), func(i int) bool { return pinnedValues[i].Key > after })
 					if got != prefix || limit != workTickMarkerPage || offset != pages*workTickMarkerPage ||
 						(pages == 0 && (pinned != 0 || after != "")) || (pages != 0 && pinned != revision) {
 						t.Fatalf("non-pinned pagination: offset=%d pages=%d revision=%d", offset, pages, pinned)
 					}
 					pages++
-					end := min(offset+limit, len(values))
+					end := min(offset+limit, len(pinnedValues))
 					id := uint64(cluster)
-					if end == len(values) && test.foreign {
+					if end == len(pinnedValues) && test.foreign {
 						id++
 					}
-					return authoritykv.SnapshotPage{Values: values[offset:end], More: end < len(values), Revision: revision, ClusterID: id}, nil
+					return authoritykv.SnapshotPage{Values: pinnedValues[offset:end], More: end < len(pinnedValues), Revision: revision, ClusterID: id}, nil
 				},
 				open: func(got string, after authoritykv.PrefixWatchPosition) (authoritykv.PrefixWatch, error) {
 					openings++
@@ -280,7 +289,7 @@ func TestMarkerWatchExpandedRetentionPinsCompletePages(t *testing.T) {
 			proof, deletes, changes, err := watch.sampleThrough(ctx, prefix, authoritykv.PrefixChangesSnapshot{
 				ClusterID: cluster, Revision: revision + 1,
 			})
-			if err != nil || openings != 1 || pages != baseWorkMarkerRows/workTickMarkerPage+1 ||
+			if err != nil || openings != 1 || pages != count/workTickMarkerPage ||
 				!proof.proved || len(proof.rows) != count || proof.rows[0].id != 2 || proof.rows[count-1].id != count+1 ||
 				deletes != 1 || changes != 2 || original[0].id != 1 {
 				t.Fatalf("incomplete expanded watch proof: %d pages, %d rows, %v", pages, len(proof.rows), err)

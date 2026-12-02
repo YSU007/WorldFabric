@@ -35,7 +35,7 @@ class CapacityScalingTest(unittest.TestCase):
 
     def test_million_mmo_supplier_snapshot_changes_only_the_transport_offer(self):
         offer = ("--profiles", "mmo", "slg", "--workers", "8", "--mmo-entities", "1000000",
-                 "--mmo-movers", "10000", "--mmo-observers", "10000")
+                 "--mmo-movers", "10000", "--mmo-observers", "10000", "--mmo-work-cache-rows", "131072")
         ordinary = self.plan(*offer)
         selected = self.plan(*offer, "--mmo-supplier-snapshot")
         flag = "--replica-supplier-snapshot"
@@ -46,8 +46,9 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual(selected["slg-20hz-8"], ordinary["slg-20hz-8"])
         values = dict(zip(args, args[1:]))
         self.assertEqual([values[key] for key in ("--entities", "--movers", "--observers", "--etcd-members",
-                                                  "--round-interval", "--min-worker-tick-hz", "--max-bot-start-lag-ms")],
-                         ["1000000", "10000", "10000", "3", "5s", "18", "250"])
+                                                  "--round-interval", "--min-worker-tick-hz", "--max-bot-start-lag-ms",
+                                                  "--work-cache-rows")],
+                         ["1000000", "10000", "10000", "3", "5s", "18", "250", "131072"])
         config = argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20, replica_supplier_snapshot=True)
         self.assertTrue(capacity.mesh_config(8, "mmo", config)["replica_supplier_snapshot"])
         self.assertNotIn("replica_supplier_snapshot", capacity.mesh_config(8, "slg", config))

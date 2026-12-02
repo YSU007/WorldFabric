@@ -38,7 +38,7 @@ const (
 	// ExtendedWideTickVelocityLimit raises queue admission without raising any transaction budget.
 	ExtendedWideTickVelocityLimit = 28
 	// MaxWorkCacheRows bounds the revisioned work index's optional cache limit.
-	MaxWorkCacheRows = 65_536
+	MaxWorkCacheRows = 131_072
 )
 
 type Assignment struct {

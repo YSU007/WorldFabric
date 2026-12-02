@@ -41,7 +41,7 @@ class CapacityWorkCacheTests(unittest.TestCase):
         self.assertNotIn("work_cache_rows", capacity.mesh_config(2, "slg", args))
         args.work_cache_rows = 0
         self.assertNotIn("work_cache_rows", capacity.mesh_config(2, "slg", args))
-        for rows in (16384, 16385, 32768, 32769, 65536):
+        for rows in (16384, 16385, 32768, 32769, 65536, 131072):
             with self.subTest(rows=rows):
                 args.work_cache_rows = rows
                 self.assertEqual(capacity.mesh_config(2, "mmo", args)["work_cache_rows"], rows)
@@ -49,7 +49,8 @@ class CapacityWorkCacheTests(unittest.TestCase):
     def test_cli_rejects_unsupported_option_before_launch(self):
         for rows, options in (
             (16384, []),
-            (65537, ["--revisioned-work-index"]),
+            (131072, []),
+            (131073, ["--revisioned-work-index"]),
             (-1, ["--revisioned-work-index"]),
         ):
             with self.subTest(rows=rows, options=options), TemporaryDirectory() as tmp:

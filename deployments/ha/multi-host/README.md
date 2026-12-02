@@ -196,3 +196,29 @@ python3 -B tools/verify_multihost_tls_loaded.py "$scratch/loaded-scale"
 在 `assignments` 中为 west、middle、east 配置互不重叠并覆盖地图的区域。在 `standby` 中分别将这三个 Cell 关联到对应的 `spare-*` Worker。各 Gateway 的 Worker 入口至少横跨两个故障域，客户端持有独立入口的地址。失效入口的进程内会话需在存活入口重新建立。服务前的负载均衡或地址选择也需保有可达路径。
 
 逐个故障域在独立运行中验收。故障前经计划下线入口保留已确认回执。故障后通过两个存活入口各建会话，经接管 Cell 提交写入，并通过两个原存活投票端读取新回执。对照失效前已确认的回执，另记存活入口原会话的观测恢复上界。三个容器组已在同一宿主验证这套步骤。物理隔离和链路故障使用实际部署设施复验。 [逻辑故障组入口实测](../../../docs/benchmark/phase-9-container-host-loss.md#入口随故障组下线实测)
+
+### 记录故障前后的投票成员
+
+从目标故障域之外的验收机执行。将 `a`、`b`、`c` 设置为各投票成员实际公布的 HTTPS 客户端地址。下例选 A 即 `failed=$a`，B 和 C 的轮次使用各自的新证据目录并重新采集故障前基线。见证过程保留三成员配置，等待原存活成员完成选主。
+
+~~~sh
+umask 077
+evidence=$(mktemp -d)
+a=https://etcd-a.dwe.example:2379
+b=https://etcd-b.dwe.example:2379
+c=https://etcd-c.dwe.example:2379
+audit=/secure/dwe-audit
+failed=$a
+
+collect_quorum() {
+    python3 -B tools/etcd_quorum_audit.py --store "$a" "$b" "$c" \
+        --ca "$audit/store-ca.crt" --cert "$audit/store-client.crt" \
+        --key "$audit/store-client.key" "$@"
+}
+
+collect_quorum > "$evidence/before.json"
+# 记录故障时间及现场观测。在授权故障域断开后，执行下一条命令。
+collect_quorum --failed "$failed" --before "$evidence/before.json" > "$evidence/after.json"
+~~~
+
+工具逐个使用 mTLS 读取存活端点的线性一致健康、端点状态和完整成员列表。故障阶段核对原集群及完整投票成员表保持一致，核对 Leader 仍在原存活成员中，并在采集前后各测试一次故障端点的原 TCP 地址。成员表要求每个投票成员公布一个客户端地址和一个 Raft 地址。Leader 选举期间若命令失败，记录失败并在收敛后重试，保留故障时间及恢复观测。输出的 `physical_host_verification` 为 `not_observed`。整机验收另存物理隔离的现场证据、Gateway 会话与新写入证据、两个原投票端的精确业务回执。 [本机演练](../../../docs/benchmark/phase-9-etcd-quorum-audit.md)

@@ -30,6 +30,8 @@ Mac 16K Bot 通过因果窗口的正式取证，输入和观察各 1,200,000 次
 
 容器故障域的三组轮换严格通过。每次均从两个存活投票成员独立核对已确认回执和新写入。任意物理宿主退出后的持续写入验收需要第三个独立存储投票故障域。 [容器三组证据](../benchmark/phase-9-container-host-loss.md)
 
+整机演练的投票成员采集工具已通过本机三成员 mTLS etcd 轮换硬停。两个存活端分别报告原三成员配置，并各自线性读取到新提交。现场仍需记录物理隔离及端到端 Gateway 证据。 [采集步骤](../../deployments/ha/multi-host/README.md#记录故障前后的投票成员) · [本机演练](../benchmark/phase-9-etcd-quorum-audit.md)
+
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)
 
 页级围栏的 V2 组合支持新命名空间内的同 Cell 备用。Linux 容器带载试验强制终止主 Worker，原 Gateway 会话恢复的观测上界为 4.630111866 秒，故障前两条确认回执保留。120 秒窗口完成 24 轮并记录 37 次应用错误。原生三成员 etcd 的 V1、V2 快照恢复均验证原切点回执和定时器单次结算。 [接管与恢复报告](../benchmark/phase-9-guarded-motion-standby.md)

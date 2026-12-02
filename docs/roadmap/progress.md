@@ -2853,3 +2853,16 @@
 | Known Limitations | 同配置两次完整因果窗中首轮有一次超时。结果对应固定构建、布局和硬件。 |
 | Risks | 生产环境的物理投票故障域及持续尾延迟受部署约束。 |
 | Next Phase | 任意物理宿主退出后的持续写入，需要第三个独立投票故障域及实机证据。 |
+
+### Phase 9 · 原投票成员取证
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 完成故障前后 mTLS 采集、原投票身份核对及本机轮换演练。 |
+| Code Changes | 新增 `tools/etcd_quorum_audit.py`、判定逻辑测试和 Linux 多主机部署取证命令。 |
+| Architecture Decisions | 从每个存活端点分别读取完整投票成员表，按故障前的集群、成员和连线配置核对。TCP 观测和物理隔离分别取证。 |
+| Test Results | 本机轮换硬停每个 etcd 进程均通过，覆盖 Leader 重新选举和两个存活端点的新提交读取。全套 Python 工具测试通过。 [演练记录](../benchmark/phase-9-etcd-quorum-audit.md) |
+| Benchmark Results | 容量沿用双机严格通过的原有实测窗口。 [容量证据](../benchmark/phase-9-native-split-causal-clock-10k-recheck.json) |
+| Known Limitations | 本机演练覆盖 etcd 进程故障。整机验收还需物理隔离、存活 Gateway 和业务回执证据。 |
+| Risks | 现场需在候选故障域之外观测。任一故障域退出后，余下成员需保有独立磁盘、网络及客户端入口。 |
+| Next Phase | 在获准的三个独立物理故障域逐台注入并记录端到端恢复。 |

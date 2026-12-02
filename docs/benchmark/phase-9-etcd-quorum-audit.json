@@ -1,0 +1,601 @@
+{
+  "scope": "one_mac_three_loopback_etcd_processes",
+  "physical_host_verification": "not_observed",
+  "etcd_version": "3.7.1",
+  "trials": [
+    {
+      "failed": "https://127.0.0.1:55971",
+      "recorded_before": "2026-12-02T01:03:28.694110+00:00",
+      "recorded_after": "2026-12-02T01:03:28.987746+00:00",
+      "unreachable": [
+        {
+          "addresses": {
+            "127.0.0.1": "ECONNREFUSED"
+          },
+          "observed_at": "2026-12-02T01:03:28.902559+00:00"
+        },
+        {
+          "addresses": {
+            "127.0.0.1": "ECONNREFUSED"
+          },
+          "observed_at": "2026-12-02T01:03:28.987732+00:00"
+        }
+      ],
+      "quorum_before": {
+        "cluster_id": "13396164389729518821",
+        "leader_id": "5280437524908413733",
+        "live_members": {
+          "https://127.0.0.1:55971": "615206015047507863",
+          "https://127.0.0.1:55972": "3433963159799432800",
+          "https://127.0.0.1:55973": "5280437524908413733"
+        },
+        "members": {
+          "https://127.0.0.1:55971": {
+            "id": "615206015047507863",
+            "name": "probe-0",
+            "peer": "https://127.0.0.1:55974"
+          },
+          "https://127.0.0.1:55972": {
+            "id": "3433963159799432800",
+            "name": "probe-1",
+            "peer": "https://127.0.0.1:55975"
+          },
+          "https://127.0.0.1:55973": {
+            "id": "5280437524908413733",
+            "name": "probe-2",
+            "peer": "https://127.0.0.1:55976"
+          }
+        }
+      },
+      "quorum_after": {
+        "cluster_id": "13396164389729518821",
+        "leader_id": "5280437524908413733",
+        "live_members": {
+          "https://127.0.0.1:55972": "3433963159799432800",
+          "https://127.0.0.1:55973": "5280437524908413733"
+        },
+        "members": {
+          "https://127.0.0.1:55971": {
+            "id": "615206015047507863",
+            "name": "probe-0",
+            "peer": "https://127.0.0.1:55974"
+          },
+          "https://127.0.0.1:55972": {
+            "id": "3433963159799432800",
+            "name": "probe-1",
+            "peer": "https://127.0.0.1:55975"
+          },
+          "https://127.0.0.1:55973": {
+            "id": "5280437524908413733",
+            "name": "probe-2",
+            "peer": "https://127.0.0.1:55976"
+          }
+        }
+      },
+      "membership_after": {
+        "https://127.0.0.1:55972": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 3433963159799432800,
+            "raft_term": 2
+          },
+          "members": [
+            {
+              "ID": 615206015047507863,
+              "clientURLs": [
+                "https://127.0.0.1:55971"
+              ],
+              "name": "probe-0",
+              "peerURLs": [
+                "https://127.0.0.1:55974"
+              ]
+            },
+            {
+              "ID": 3433963159799432800,
+              "clientURLs": [
+                "https://127.0.0.1:55972"
+              ],
+              "name": "probe-1",
+              "peerURLs": [
+                "https://127.0.0.1:55975"
+              ]
+            },
+            {
+              "ID": 5280437524908413733,
+              "clientURLs": [
+                "https://127.0.0.1:55973"
+              ],
+              "name": "probe-2",
+              "peerURLs": [
+                "https://127.0.0.1:55976"
+              ]
+            }
+          ]
+        },
+        "https://127.0.0.1:55973": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 5280437524908413733,
+            "raft_term": 2
+          },
+          "members": [
+            {
+              "ID": 615206015047507863,
+              "clientURLs": [
+                "https://127.0.0.1:55971"
+              ],
+              "name": "probe-0",
+              "peerURLs": [
+                "https://127.0.0.1:55974"
+              ]
+            },
+            {
+              "ID": 3433963159799432800,
+              "clientURLs": [
+                "https://127.0.0.1:55972"
+              ],
+              "name": "probe-1",
+              "peerURLs": [
+                "https://127.0.0.1:55975"
+              ]
+            },
+            {
+              "ID": 5280437524908413733,
+              "clientURLs": [
+                "https://127.0.0.1:55973"
+              ],
+              "name": "probe-2",
+              "peerURLs": [
+                "https://127.0.0.1:55976"
+              ]
+            }
+          ]
+        }
+      },
+      "new_write_and_reads": {
+        "put": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 3433963159799432800,
+            "revision": 2,
+            "raft_term": 2
+          }
+        },
+        "reads": {
+          "https://127.0.0.1:55972": {
+            "header": {
+              "cluster_id": 13396164389729518821,
+              "member_id": 3433963159799432800,
+              "revision": 2,
+              "raft_term": 2
+            },
+            "kvs": [
+              {
+                "key": "L2R3ZS1xdW9ydW0tbG9jYWwvMA==",
+                "create_revision": 2,
+                "mod_revision": 2,
+                "version": 1,
+                "value": "bG9vcGJhY2stMA=="
+              }
+            ],
+            "count": 1
+          },
+          "https://127.0.0.1:55973": {
+            "header": {
+              "cluster_id": 13396164389729518821,
+              "member_id": 5280437524908413733,
+              "revision": 2,
+              "raft_term": 2
+            },
+            "kvs": [
+              {
+                "key": "L2R3ZS1xdW9ydW0tbG9jYWwvMA==",
+                "create_revision": 2,
+                "mod_revision": 2,
+                "version": 1,
+                "value": "bG9vcGJhY2stMA=="
+              }
+            ],
+            "count": 1
+          }
+        }
+      }
+    },
+    {
+      "failed": "https://127.0.0.1:55972",
+      "recorded_before": "2026-12-02T01:03:29.335136+00:00",
+      "recorded_after": "2026-12-02T01:03:29.617993+00:00",
+      "unreachable": [
+        {
+          "addresses": {
+            "127.0.0.1": "ECONNREFUSED"
+          },
+          "observed_at": "2026-12-02T01:03:29.530093+00:00"
+        },
+        {
+          "addresses": {
+            "127.0.0.1": "ECONNREFUSED"
+          },
+          "observed_at": "2026-12-02T01:03:29.617982+00:00"
+        }
+      ],
+      "quorum_before": {
+        "cluster_id": "13396164389729518821",
+        "leader_id": "5280437524908413733",
+        "live_members": {
+          "https://127.0.0.1:55971": "615206015047507863",
+          "https://127.0.0.1:55972": "3433963159799432800",
+          "https://127.0.0.1:55973": "5280437524908413733"
+        },
+        "members": {
+          "https://127.0.0.1:55971": {
+            "id": "615206015047507863",
+            "name": "probe-0",
+            "peer": "https://127.0.0.1:55974"
+          },
+          "https://127.0.0.1:55972": {
+            "id": "3433963159799432800",
+            "name": "probe-1",
+            "peer": "https://127.0.0.1:55975"
+          },
+          "https://127.0.0.1:55973": {
+            "id": "5280437524908413733",
+            "name": "probe-2",
+            "peer": "https://127.0.0.1:55976"
+          }
+        }
+      },
+      "quorum_after": {
+        "cluster_id": "13396164389729518821",
+        "leader_id": "5280437524908413733",
+        "live_members": {
+          "https://127.0.0.1:55971": "615206015047507863",
+          "https://127.0.0.1:55973": "5280437524908413733"
+        },
+        "members": {
+          "https://127.0.0.1:55971": {
+            "id": "615206015047507863",
+            "name": "probe-0",
+            "peer": "https://127.0.0.1:55974"
+          },
+          "https://127.0.0.1:55972": {
+            "id": "3433963159799432800",
+            "name": "probe-1",
+            "peer": "https://127.0.0.1:55975"
+          },
+          "https://127.0.0.1:55973": {
+            "id": "5280437524908413733",
+            "name": "probe-2",
+            "peer": "https://127.0.0.1:55976"
+          }
+        }
+      },
+      "membership_after": {
+        "https://127.0.0.1:55971": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 615206015047507863,
+            "raft_term": 2
+          },
+          "members": [
+            {
+              "ID": 615206015047507863,
+              "clientURLs": [
+                "https://127.0.0.1:55971"
+              ],
+              "name": "probe-0",
+              "peerURLs": [
+                "https://127.0.0.1:55974"
+              ]
+            },
+            {
+              "ID": 3433963159799432800,
+              "clientURLs": [
+                "https://127.0.0.1:55972"
+              ],
+              "name": "probe-1",
+              "peerURLs": [
+                "https://127.0.0.1:55975"
+              ]
+            },
+            {
+              "ID": 5280437524908413733,
+              "clientURLs": [
+                "https://127.0.0.1:55973"
+              ],
+              "name": "probe-2",
+              "peerURLs": [
+                "https://127.0.0.1:55976"
+              ]
+            }
+          ]
+        },
+        "https://127.0.0.1:55973": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 5280437524908413733,
+            "raft_term": 2
+          },
+          "members": [
+            {
+              "ID": 615206015047507863,
+              "clientURLs": [
+                "https://127.0.0.1:55971"
+              ],
+              "name": "probe-0",
+              "peerURLs": [
+                "https://127.0.0.1:55974"
+              ]
+            },
+            {
+              "ID": 3433963159799432800,
+              "clientURLs": [
+                "https://127.0.0.1:55972"
+              ],
+              "name": "probe-1",
+              "peerURLs": [
+                "https://127.0.0.1:55975"
+              ]
+            },
+            {
+              "ID": 5280437524908413733,
+              "clientURLs": [
+                "https://127.0.0.1:55973"
+              ],
+              "name": "probe-2",
+              "peerURLs": [
+                "https://127.0.0.1:55976"
+              ]
+            }
+          ]
+        }
+      },
+      "new_write_and_reads": {
+        "put": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 615206015047507863,
+            "revision": 3,
+            "raft_term": 2
+          }
+        },
+        "reads": {
+          "https://127.0.0.1:55971": {
+            "header": {
+              "cluster_id": 13396164389729518821,
+              "member_id": 615206015047507863,
+              "revision": 3,
+              "raft_term": 2
+            },
+            "kvs": [
+              {
+                "key": "L2R3ZS1xdW9ydW0tbG9jYWwvMQ==",
+                "create_revision": 3,
+                "mod_revision": 3,
+                "version": 1,
+                "value": "bG9vcGJhY2stMQ=="
+              }
+            ],
+            "count": 1
+          },
+          "https://127.0.0.1:55973": {
+            "header": {
+              "cluster_id": 13396164389729518821,
+              "member_id": 5280437524908413733,
+              "revision": 3,
+              "raft_term": 2
+            },
+            "kvs": [
+              {
+                "key": "L2R3ZS1xdW9ydW0tbG9jYWwvMQ==",
+                "create_revision": 3,
+                "mod_revision": 3,
+                "version": 1,
+                "value": "bG9vcGJhY2stMQ=="
+              }
+            ],
+            "count": 1
+          }
+        }
+      }
+    },
+    {
+      "failed": "https://127.0.0.1:55973",
+      "recorded_before": "2026-12-02T01:03:29.940159+00:00",
+      "recorded_after": "2026-12-02T01:03:31.821436+00:00",
+      "unreachable": [
+        {
+          "addresses": {
+            "127.0.0.1": "ECONNREFUSED"
+          },
+          "observed_at": "2026-12-02T01:03:30.122172+00:00"
+        },
+        {
+          "addresses": {
+            "127.0.0.1": "ECONNREFUSED"
+          },
+          "observed_at": "2026-12-02T01:03:31.821424+00:00"
+        }
+      ],
+      "quorum_before": {
+        "cluster_id": "13396164389729518821",
+        "leader_id": "5280437524908413733",
+        "live_members": {
+          "https://127.0.0.1:55971": "615206015047507863",
+          "https://127.0.0.1:55972": "3433963159799432800",
+          "https://127.0.0.1:55973": "5280437524908413733"
+        },
+        "members": {
+          "https://127.0.0.1:55971": {
+            "id": "615206015047507863",
+            "name": "probe-0",
+            "peer": "https://127.0.0.1:55974"
+          },
+          "https://127.0.0.1:55972": {
+            "id": "3433963159799432800",
+            "name": "probe-1",
+            "peer": "https://127.0.0.1:55975"
+          },
+          "https://127.0.0.1:55973": {
+            "id": "5280437524908413733",
+            "name": "probe-2",
+            "peer": "https://127.0.0.1:55976"
+          }
+        }
+      },
+      "quorum_after": {
+        "cluster_id": "13396164389729518821",
+        "leader_id": "615206015047507863",
+        "live_members": {
+          "https://127.0.0.1:55971": "615206015047507863",
+          "https://127.0.0.1:55972": "3433963159799432800"
+        },
+        "members": {
+          "https://127.0.0.1:55971": {
+            "id": "615206015047507863",
+            "name": "probe-0",
+            "peer": "https://127.0.0.1:55974"
+          },
+          "https://127.0.0.1:55972": {
+            "id": "3433963159799432800",
+            "name": "probe-1",
+            "peer": "https://127.0.0.1:55975"
+          },
+          "https://127.0.0.1:55973": {
+            "id": "5280437524908413733",
+            "name": "probe-2",
+            "peer": "https://127.0.0.1:55976"
+          }
+        }
+      },
+      "membership_after": {
+        "https://127.0.0.1:55971": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 615206015047507863,
+            "raft_term": 3
+          },
+          "members": [
+            {
+              "ID": 615206015047507863,
+              "clientURLs": [
+                "https://127.0.0.1:55971"
+              ],
+              "name": "probe-0",
+              "peerURLs": [
+                "https://127.0.0.1:55974"
+              ]
+            },
+            {
+              "ID": 3433963159799432800,
+              "clientURLs": [
+                "https://127.0.0.1:55972"
+              ],
+              "name": "probe-1",
+              "peerURLs": [
+                "https://127.0.0.1:55975"
+              ]
+            },
+            {
+              "ID": 5280437524908413733,
+              "clientURLs": [
+                "https://127.0.0.1:55973"
+              ],
+              "name": "probe-2",
+              "peerURLs": [
+                "https://127.0.0.1:55976"
+              ]
+            }
+          ]
+        },
+        "https://127.0.0.1:55972": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 3433963159799432800,
+            "raft_term": 3
+          },
+          "members": [
+            {
+              "ID": 615206015047507863,
+              "clientURLs": [
+                "https://127.0.0.1:55971"
+              ],
+              "name": "probe-0",
+              "peerURLs": [
+                "https://127.0.0.1:55974"
+              ]
+            },
+            {
+              "ID": 3433963159799432800,
+              "clientURLs": [
+                "https://127.0.0.1:55972"
+              ],
+              "name": "probe-1",
+              "peerURLs": [
+                "https://127.0.0.1:55975"
+              ]
+            },
+            {
+              "ID": 5280437524908413733,
+              "clientURLs": [
+                "https://127.0.0.1:55973"
+              ],
+              "name": "probe-2",
+              "peerURLs": [
+                "https://127.0.0.1:55976"
+              ]
+            }
+          ]
+        }
+      },
+      "new_write_and_reads": {
+        "put": {
+          "header": {
+            "cluster_id": 13396164389729518821,
+            "member_id": 615206015047507863,
+            "revision": 4,
+            "raft_term": 3
+          }
+        },
+        "reads": {
+          "https://127.0.0.1:55971": {
+            "header": {
+              "cluster_id": 13396164389729518821,
+              "member_id": 615206015047507863,
+              "revision": 4,
+              "raft_term": 3
+            },
+            "kvs": [
+              {
+                "key": "L2R3ZS1xdW9ydW0tbG9jYWwvMg==",
+                "create_revision": 4,
+                "mod_revision": 4,
+                "version": 1,
+                "value": "bG9vcGJhY2stMg=="
+              }
+            ],
+            "count": 1
+          },
+          "https://127.0.0.1:55972": {
+            "header": {
+              "cluster_id": 13396164389729518821,
+              "member_id": 3433963159799432800,
+              "revision": 4,
+              "raft_term": 3
+            },
+            "kvs": [
+              {
+                "key": "L2R3ZS1xdW9ydW0tbG9jYWwvMg==",
+                "create_revision": 4,
+                "mod_revision": 4,
+                "version": 1,
+                "value": "bG9vcGJhY2stMg=="
+              }
+            ],
+            "count": 1
+          }
+        }
+      }
+    }
+  ]
+}

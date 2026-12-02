@@ -172,6 +172,17 @@ class CompactLoadedFixtureTests(unittest.TestCase):
             proof = verify.verify_guarded_successor(directory, operator, recovery, timing)
             self.assertEqual(proof["sample_monotonic_ns"], [91, 92])
             self.assertEqual(proof["tick_velocity_committed"], 50)
+            population = "\ndwe_world_real_entities 3125\n"
+            body = evidence.read_text()
+            evidence.write_text(body + population)
+            proof = verify.verify_guarded_successor(directory, operator, recovery, timing, expected_real_entities=3125)
+            self.assertEqual(proof["real_entities"], 3125)
+            with self.assertRaisesRegex(ValueError, "count differs from the source"):
+                verify.verify_guarded_successor(directory, operator, recovery, timing, expected_real_entities=3126)
+            evidence.write_text(body + population + population)
+            with self.assertRaisesRegex(ValueError, "unique dwe_world_real_entities"):
+                verify.verify_guarded_successor(directory, operator, recovery, timing, expected_real_entities=3125)
+            evidence.write_text(body)
             with self.assertRaisesRegex(ValueError, "outside the recovered workload"):
                 verify.verify_guarded_successor(directory, operator, recovery, timing | {"bot_exited_ns": 91})
             evidence.write_text(evidence.read_text().replace("promoted", "retired"))

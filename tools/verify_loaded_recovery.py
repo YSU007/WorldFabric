@@ -17,7 +17,7 @@ from container_host_loss import exact_receipt, verify_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_modes import (
     LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PLACEMENT_TIMER_SECONDS,
-    SEED, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
+    SEED, STICKY_25K_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
 )
 from multihost_tls_probe import quorum_result
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
@@ -652,7 +652,7 @@ def verify_worker_identity(metrics, recovery, role):
             f'{role} metrics did not belong to the armed Worker incarnation')
 
 
-def verify_guarded_successor(directory, operator, recovery, timing):
+def verify_guarded_successor(directory, operator, recovery, timing, *, expected_real_entities=None):
     sample = operator['successor_guarded_sample']
     started, ended = sample['started_ns'], sample['ended_ns']
     require(positive(started) and positive(ended) and
@@ -660,7 +660,12 @@ def verify_guarded_successor(directory, operator, recovery, timing):
             started <= ended <= timing['bot_exited_ns'], 'guarded successor sample is outside the recovered workload')
     metrics = (directory / 'successor-after-recovery.prom').read_text().splitlines()
     verify_worker_identity(metrics, recovery, 'successor')
-    return {'sample_monotonic_ns': [started, ended], **verify_guarded_motion_metrics(metrics, 'successor')}
+    proof = {'sample_monotonic_ns': [started, ended], **verify_guarded_motion_metrics(metrics, 'successor')}
+    if expected_real_entities is not None:
+        recovered = required_metric_count(metrics, 'dwe_world_real_entities', 'successor')
+        require(recovered == expected_real_entities, 'successor real-entity count differs from the source at the fault')
+        proof['real_entities'] = recovered
+    return proof
 
 
 def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False):
@@ -768,7 +773,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         if compact:
             placement['compact_motion'] = compact
         if guarded_motion_v2:
-            compact['successor_guarded_motion_after_recovery'] = verify_guarded_successor(directory, operator, recovery, timing)
+            expected_reals = source_real[0] if operator['mode'] == STICKY_25K_MODE else None
+            compact['successor_guarded_motion_after_recovery'] = verify_guarded_successor(
+                directory, operator, recovery, timing, expected_real_entities=expected_reals)
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])

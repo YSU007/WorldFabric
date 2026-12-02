@@ -13,6 +13,7 @@ import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
 from loaded_recovery_modes import LEADER_FAULT_SECONDS, MODES, PLACEMENT_TIMER_SECONDS, STICKY_25K_MODE
 import verify_loaded_recovery as verify
+from wal_media_experiment import BACKEND, MOUNTS, PYTHON, WAL
 
 
 MODE = "sticky-cross-10k"
@@ -22,6 +23,25 @@ BOOT_PATH = Path("/proc/sys/kernel/random/boot_id")
 
 
 class LoadedModeTests(unittest.TestCase):
+    def test_nocow_run_is_bound_to_its_private_volume_pair(self):
+        token = "dwe-loaded-recovery-" + "1" * 32
+        build = {"images": {"python": PYTHON}, "mount_initializer_sha256": verify.hashlib.sha256(MOUNTS.encode()).hexdigest()}
+        storage = {"wal_mount": WAL, "backend_mount": BACKEND}
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
+                  patch.object(driver, "check", side_effect=lambda argv, **_: argv[-1] if argv[2] == "create" else token),
+                  patch.object(driver, "cleanup"), patch.object(driver.subprocess, "run") as docker):
+                docker.return_value.returncode = 0
+                self.assertEqual(driver.run_case(directory / "fixture", directory, STICKY_25K_MODE, btrfs_nocow=True, **OPTIONS), 0)
+            command = json.loads((directory / "command.json").read_text())
+        verify.verify_nocow_command(command, build, storage)
+        wrong_volume = [part.replace(token + "-wal", "unowned-wal") for part in command]
+        with self.assertRaisesRegex(ValueError, "freshly owned"):
+            verify.verify_nocow_command(wrong_volume, build, storage)
+        with self.assertRaisesRegex(ValueError, "different mount initializer"):
+            verify.verify_nocow_command(command, build | {"mount_initializer_sha256": "missing"}, storage)
+
     def test_complete_offer_requires_observation_counts_and_worker_cadence(self):
         bot = {"requested_rounds": 24, "issues": [], "config": {"observers": 1000},
                "operations": {"observation_frame": {"attempts": 24}, "observe": {"attempts": 24000}}}

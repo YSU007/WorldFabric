@@ -1,0 +1,236 @@
+{
+  "mode": "sticky-cross-25k-soak",
+  "formal_seconds": 600,
+  "strict_gate": "unchanged",
+  "cases": {
+    "first": {
+      "build": "49859ce0bd478741355c9e2afa7bd8690cb935a5",
+      "fixture_exit": 1,
+      "raw_artifact_sha256": {
+        "bot-report.json": "ef2a367fffdb328667423ed075ae2464818fbdca25d83d9701ef05c36fd8439e",
+        "worker-ticks.jsonl": "77f2986190cfb8d963f9e1f9c3f2ee2ff92bbd2899d73e0434c8174b814dd623",
+        "build.json": "0ee68b2fd9fb75032e44d281ca42aaa20357dbc8af824051033a9be99ec68bc3",
+        "binary-sha256.json": "132447b11e91532537999ddbfa93090765f48efdf0cdf66b4d77bdcef09eea35",
+        "fixture.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "cleanup.json": "baa96c533b7b1d37b8e100d8870f13727bf793bbdbe6407312b3bbb208a95f1c",
+        "operator.json": "8eb69535bd370015ac21533b20df5ebd45183a0e2e7a0c790b4a868e2071bf35",
+        "fixture.log": "52f442b4c17e7b8e98077f3a35734d811abc0053239d021fff6b19b9d0f122cf",
+        "command.json": "6733346d281b4158d02a3812677b1b9507ecaa020b6247a69256ec6d07e838d1",
+        "etcd-capacity-0.log": "be72b2be9ba6486b01c5584d7ab66eabdb87483810c349928fa09c6ab6b98d3d",
+        "etcd-capacity-1.log": "002863a02cefc5bc6f787011b2110ca4c47783c7490c312fbb90d30a605e8881",
+        "etcd-capacity-2.log": "855de3d2d24ceec4776e32e2f8dc3f92c831ab44397abc9bb44850c7667f585d",
+        "leader-fault.json": "e76f975eb5786255211914afc2e91d5daabb91c292178f2dde125147ae7c0024",
+        "recovery/recovery.json": "b94c969e3c8ed23a4dfd8c21e520a88faf998e5cc1675102e5a010e8a63faa2c",
+        "recovery/client-probes.jsonl": "d9f36ca7ff30f948a4dc3c0d9859f2cf829925f61ecb73a60df0da15b6706679"
+      },
+      "window": {
+        "status": "failed",
+        "mode": "sticky-cross-25k-soak",
+        "build": "49859ce0bd478741355c9e2afa7bd8690cb935a5",
+        "workload_ns": 600000000000,
+        "expected_operations": {
+          "input": 120000,
+          "observe": 120000,
+          "observation_frame": 120,
+          "profile_tick": 120
+        },
+        "operations": {
+          "input": {
+            "attempts": 120000,
+            "errors": 65
+          },
+          "observation_frame": {
+            "attempts": 120,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 119000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 120,
+            "errors": 0
+          }
+        },
+        "logical_errors": 66,
+        "round_schedule": {
+          "started": 120,
+          "missed": 0,
+          "interrupted": 1,
+          "overran_slot": 1
+        },
+        "rounds_completed": 119,
+        "start_lag_max_ns": 181858613,
+        "schedule_failures": [
+          "0 unstarted and 1 interrupted of 120 rounds",
+          "1 of 120 rounds overran their assigned slots"
+        ],
+        "round_recovery": {
+          "input_replays": 816,
+          "inputs_recovered": 101,
+          "frame_replays": 0,
+          "frames_recovered": 0
+        },
+        "unaffected_workers": {
+          "node-0": {
+            "samples": 2385,
+            "covered_ns": 599537612688,
+            "successful_ticks": 10671,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "3557/200",
+            "rate_hz": 17.785
+          },
+          "node-1": {
+            "samples": 2386,
+            "covered_ns": 599788875823,
+            "successful_ticks": 10684,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "2671/150",
+            "rate_hz": 17.80666666666667
+          },
+          "node-2": {
+            "samples": 2386,
+            "covered_ns": 599788553980,
+            "successful_ticks": 10647,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "3549/200",
+            "rate_hz": 17.745
+          },
+          "node-3": {
+            "samples": 2386,
+            "covered_ns": 599788238510,
+            "successful_ticks": 10696,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "1337/75",
+            "rate_hz": 17.826666666666668
+          },
+          "node-5": {
+            "samples": 2386,
+            "covered_ns": 599787887496,
+            "successful_ticks": 10709,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "10709/600",
+            "rate_hz": 17.848333333333333
+          },
+          "node-6": {
+            "samples": 2386,
+            "covered_ns": 599788376505,
+            "successful_ticks": 10690,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "1069/60",
+            "rate_hz": 17.816666666666666
+          },
+          "node-7": {
+            "samples": 2386,
+            "covered_ns": 599788723666,
+            "successful_ticks": 11492,
+            "tick_failures": 0,
+            "scrape_errors": 0,
+            "rate_exact": "2873/150",
+            "rate_hz": 19.153333333333332
+          }
+        },
+        "slowest_survivor": {
+          "worker": "node-2",
+          "samples": 2386,
+          "covered_ns": 599788553980,
+          "successful_ticks": 10647,
+          "tick_failures": 2,
+          "scrape_errors": 0,
+          "rate_exact": "3549/200",
+          "rate_hz": 17.745
+        },
+        "faults": {
+          "leader_fault_offset_ns": 240340227388,
+          "worker_fault_offset_ns": 360580512449,
+          "quorum_recovery_upper_bound_ns": 1277079425
+        },
+        "client_recovery": {
+          "status": "failed",
+          "error": "http://127.0.0.1:55421/v1/input returned HTTP 429",
+          "probe_outcomes": {
+            "initial_view": {
+              "ok": 1
+            },
+            "view_before_permit": {
+              "ok": 1
+            },
+            "view": {
+              "http_503": 4,
+              "transport_unavailable": 1
+            },
+            "source_health": {
+              "transport_unavailable": 1
+            },
+            "fresh_input": {
+              "http_503": 3,
+              "http_429": 1
+            }
+          },
+          "source_unavailable_monotonic_ns": 2410439525334716,
+          "gateway_majority_file_captured": false
+        },
+        "original_majority": {
+          "cluster_id": "6087302946944091193",
+          "original_members": [
+            "1404234950056228367",
+            "15422308101112336936",
+            "8099242857196278672"
+          ],
+          "original_survivors": [
+            "1404234950056228367",
+            "8099242857196278672"
+          ],
+          "previous_write_revision": 54501,
+          "fresh_write_revision": 54522
+        },
+        "issues": [
+          "input: incomplete offer or errors",
+          "observe: incomplete offer or errors",
+          "observation_frame: incomplete offer or errors",
+          "66 logical operation errors",
+          "rounds missed, interrupted or overran",
+          "fixture exit/status: 1/failed",
+          "Bot exited unsuccessfully",
+          "node-0: 17.785 Hz below 18 Hz",
+          "node-1: 17.80666666666667 Hz below 18 Hz",
+          "node-2: 17.745 Hz below 18 Hz",
+          "node-3: 17.826666666666668 Hz below 18 Hz",
+          "node-5: 17.848333333333333 Hz below 18 Hz",
+          "node-6: 17.816666666666666 Hz below 18 Hz",
+          "Gateway recovery failed: http://127.0.0.1:55421/v1/input returned HTTP 429",
+          "no independently verified original-voter Gateway receipts"
+        ]
+      },
+      "status": "failed",
+      "distinct_gateways_receipt_proof": false
+    },
+    "session-busy-probe-recheck": {
+      "build": "2603a58741a098df241397788f1b96949ecce7ae",
+      "fixture_exit": 1,
+      "raw_artifact_sha256": {
+        "bot-report.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "worker-ticks.jsonl": "df2f750d3824c1977cff7198c0509a548fcced27fb121f472bd9431074ffdc3e",
+        "build.json": "d71faa8c8c5351ba916e271256bdb478700575f11411b7a9613ddb88614dfe6b",
+        "binary-sha256.json": "7c9d9c58b704cb453c549649ce4302ac10882636144a249e9815c7cddc9cb014",
+        "fixture.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "cleanup.json": "64566aa9912f3ef1ae80dd0d2c319357463ccecf6b8b3010af91c38f1d13d0db",
+        "operator.json": "dc4729b093e622717bc54377ea253947c1a1b17e8156198bfb85a712112b8c89",
+        "fixture.log": "1dd06e4f9b5ea69c3668246247ba6349eb83ccbc8791446a5d104ac9d704fa54",
+        "command.json": "40438e42945af889d37b0a46b18adbf0249a45c532eeeed1221aa790cc11465d",
+        "etcd-capacity-0.log": "e36849b9d070b56c33b7bbf0f613a9da5bdeca9e8d6ce2a6f4c8f0b55b175ad8",
+        "etcd-capacity-1.log": "cc134d97ed80c92bde2e3f15c0a6a0ece3a2b2c412e754f4b8dd7e73fa9bfb0d",
+        "etcd-capacity-2.log": "dfc3401b97683caeb3bd91b77ee4f6beb42fd34f28b3b94eec292ff3623a7abc"
+      },
+      "status": "setup-timeout",
+      "formal_window_started": false,
+      "failure": "timeout waiting for load-start"
+    }
+  }
+}

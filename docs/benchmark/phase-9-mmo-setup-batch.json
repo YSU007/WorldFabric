@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "scope": "single_hyperv_linux_guest_durable_setup_pair",
+  "environment": {
+    "virtual_cpus": 2,
+    "gomaxprocs": 2,
+    "kernel": "Linux 6.8.0-147-generic",
+    "arch": "amd64",
+    "filesystem": "ext4",
+    "etcd_version": "3.7.1",
+    "voting_members": 3,
+    "workers": 2
+  },
+  "workload": {
+    "entities": 2048,
+    "movers": 256,
+    "observers": 256,
+    "distribution": "walk",
+    "seed": 42,
+    "rounds": 24,
+    "duration_ns": 120000000000,
+    "round_ns": 5000000000,
+    "minimum_worker_hz": 18,
+    "target_worker_hz": 20,
+    "start_lag_limit_ns": 250000000
+  },
+  "measurements": {
+    "serial": {
+      "commit": "e464352de5d17425f5386ab9f780db21082b2e90",
+      "go": "go1.27.1",
+      "setup_elapsed_ns": 331082330813,
+      "setup_operations": {
+        "discover": 1,
+        "join_player": 256,
+        "spawn_npc": 1792
+      },
+      "setup_errors": 0,
+      "workload_operations": {
+        "input": 6144,
+        "observation_frame": 24,
+        "observe": 6144,
+        "profile_tick": 24
+      },
+      "workload_errors": 0,
+      "round_schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "supplier_snapshots": 24,
+      "workers": {
+        "node-0": {
+          "samples": 473,
+          "scrape_errors": 0,
+          "covered_ns": 119652755152,
+          "attempts": 1010,
+          "successes": 1010,
+          "failures": 0,
+          "success_hz": 8.441092716310242
+        },
+        "node-1": {
+          "samples": 473,
+          "scrape_errors": 0,
+          "covered_ns": 119612994199,
+          "attempts": 1036,
+          "successes": 1036,
+          "failures": 0,
+          "success_hz": 8.661266335966877
+        }
+      },
+      "strict_window_passed": false,
+      "sha256": {
+        "report.json": "b196668b5a93b0adf235137a3157b91d56e08a0a51706cacde479911d6015016",
+        "worker-cadence.json": "edbefb0747acef736818d3573dbdbaff464be7b5af2ac2a567ca1afa704e6878",
+        "worker-ticks.jsonl": "b2346b12682dd324c4b07caff9a52860cebc0d62afee27e27a11d321e045e7e7",
+        "etcd-layout.json": "9f6643235909692a2756271a087e99ff4085af835c33cf0e18c7bd50b9509ba6"
+      }
+    },
+    "batch": {
+      "commit": "f230c7d581cf94acfed9fc53b1118f5758fcf30c",
+      "go": "go1.27.1",
+      "setup_elapsed_ns": 55297863266,
+      "setup_operations": {
+        "discover": 1,
+        "join_player": 256,
+        "setup_projection_barrier": 1,
+        "setup_reservation": 1,
+        "spawn_npc_batch": 75
+      },
+      "setup_errors": 0,
+      "workload_operations": {
+        "input": 6144,
+        "observation_frame": 24,
+        "observe": 6144,
+        "profile_tick": 24
+      },
+      "workload_errors": 0,
+      "round_schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "supplier_snapshots": 24,
+      "workers": {
+        "node-0": {
+          "samples": 474,
+          "scrape_errors": 0,
+          "covered_ns": 119765425431,
+          "attempts": 1045,
+          "successes": 1045,
+          "failures": 0,
+          "success_hz": 8.725389620914024
+        },
+        "node-1": {
+          "samples": 474,
+          "scrape_errors": 0,
+          "covered_ns": 119745868034,
+          "attempts": 1055,
+          "successes": 1055,
+          "failures": 0,
+          "success_hz": 8.810324876516399
+        }
+      },
+      "strict_window_passed": false,
+      "sha256": {
+        "report.json": "7aa688c9937efad859fb4e75098342da2212da6094a0fa6770431767ac367a5e",
+        "worker-cadence.json": "ac348d7335aca9c499ac3796266dbea0f7a6c5811f9314a3530ae83820abd9c5",
+        "worker-ticks.jsonl": "00add392fe35d7961ce2275fdaa99ced14f238db96a735e6f365f5dd95be911c",
+        "etcd-layout.json": "bb0c71038c90aa1aa8fc7f1dd122ab2a321112635fb2b0870a5fab618fd0dfd9"
+      }
+    }
+  }
+}

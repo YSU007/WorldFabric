@@ -1,0 +1,1161 @@
+{
+  "fixture": "sticky-cross-25k",
+  "evidence": [
+    {
+      "name": "profile",
+      "build": {
+        "commit": "8c2b184cd8a8d5530199bbc5f74ae62fa5a51c4c",
+        "sha256": {
+          "worldd": "b906b3a672b45e837a6fe44aabc4a18d78560c90dcc907f5169fafd64ac660b7",
+          "bot": "b2574d3f9b68600fd9b690694a8ab219b4e679d8d9d655bbc874c61260b2f8dd",
+          "gatewayd": "41e0adaa175b7e6da7816b58382cb86260b163bd84824bef7b1b9ab01e2d6897",
+          "worldctl": "814110923a84b8aed862c727a555d92629ee19a5386d55f7da6f808280f5e0d0",
+          "loadedrecovery": "ff581a746790745f69f3c84bc0f855c637e625ec73aabcea2deaabfd61b46229",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+        },
+        "versions": {
+          "go": "go version go1.27.1 darwin/arm64",
+          "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+        }
+      },
+      "storage": {
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "btrfs_nocow": {
+          "wal": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          },
+          "backend": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          }
+        },
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "workload_config": {
+        "entities_spawned": 25000,
+        "world_nodes": 8,
+        "movers": 1000,
+        "observers": 1000,
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "seed": 42,
+        "tick_interval_ns": 50000000,
+        "parallelism": 64,
+        "distribution": "cross-all"
+      },
+      "gate_issues": [
+        "interrupted_rounds",
+        "overran_slots",
+        "workload_errors",
+        "bot_exit_code"
+      ],
+      "workload_and_independent_recount": {
+        "source": "8c2b184cd8a8d5530199bbc5f74ae62fa5a51c4c",
+        "rounds": {
+          "requested": 24,
+          "completed": 23,
+          "overruns": 1
+        },
+        "operation_counts": {
+          "input": {
+            "attempts": 24000,
+            "errors": 107
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 23000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "total_errors": 108,
+        "worker_successes": {
+          "node-0": 2328,
+          "node-1": 2322,
+          "node-2": 2329,
+          "node-3": 2324,
+          "node-5": 2323,
+          "node-6": 2325,
+          "node-7": 2353
+        },
+        "window_ns": 120000000000,
+        "source_entities": 3104,
+        "fresh_write_ns": 6518951045,
+        "quorum_ns": 1622134429,
+        "evidence_sha256": {
+          "build.json": "ce3454505c3f1fb0afb21f9bcdb208daf613f86270101c1c8326b9cace548af6",
+          "binary-sha256.json": "e67804a81f23dede09e7b9481fa09030f997d6e8288743288c736afa9087d155",
+          "operator.json": "7367c639222f788e2449361faf153d11a3bfe138063741996a5e53d5b6550bbe",
+          "bot-report.json": "2d45b5a78231b1a4d1e48f26f44164637b07f028dcae431195a3a53cfdecbc3e",
+          "worker-ticks.jsonl": "3f3606312bfef7cf428c23b4c94b48b7248209122f1b23876eb686d9985bdac5",
+          "leader-fault.json": "0367430eb6ba52d811ebaab6393b032c4765adea62c11ab416fb12398cb70386",
+          "standby.log": "0a4c081a1d44157a0ef71136f4042d9d314ca978a76596109c46dd6aede0957d",
+          "recovery/recovery.json": "d83a90e88382cea5ee4d6410763509843c9dfbffc69644201a1d0b5ff83b77e9",
+          "recovery/client-probes.jsonl": "5af2eb9fa912de485bfdbac39d07e87880736440c80edce6a5e13796b0d53768"
+        }
+      },
+      "source_entities_after": 3104,
+      "ticks": {
+        "min_success_hz": 18,
+        "min_coverage": 0.8,
+        "failures": []
+      },
+      "min_worker_tick_hz": 19.35,
+      "fence": {
+        "cell": "cell-4",
+        "fence_changed": true,
+        "held_state_preserved": true,
+        "incarnation_changed": true,
+        "placement": {
+          "assignments": [
+            {
+              "bounds": {
+                "Max": {
+                  "X": 512,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 0,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-0",
+              "node": "node-0"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 1024,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 512,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-1",
+              "node": "node-1"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 1536,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 1024,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-2",
+              "node": "node-2"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 2048,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 1536,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-3",
+              "node": "node-3"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 2560,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 2048,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-4",
+              "node": "standby"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 3072,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 2560,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-5",
+              "node": "node-5"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 3584,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 3072,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-6",
+              "node": "node-6"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 4096,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 3584,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-7",
+              "node": "node-7"
+            }
+          ],
+          "bounds": {
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 0,
+              "Y": 0
+            }
+          },
+          "epoch": 2,
+          "geometry_version": 1,
+          "motion_barriers": null,
+          "operations": {
+            "cell": "cell-4",
+            "deleted": false,
+            "entity": 25001,
+            "epoch": 2,
+            "node": "standby",
+            "position": {
+              "X": 2816,
+              "Y": 2048
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "schedule:3acb2696b08d499faa23c367b9054b18-placement-timer",
+                "outcome": "applied",
+                "owner": "node-4",
+                "revision": 27189,
+                "version": 4,
+                "view_version": 2
+              },
+              {
+                "found": false,
+                "id": "fire:3acb2696b08d499faa23c367b9054b18-placement-timer"
+              }
+            ],
+            "record_revision": 32416,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 4,
+            "view_version": 2
+          },
+          "owner_cell": "cell-4",
+          "owner_node": "standby",
+          "pending_timers": [
+            {
+              "at": "2026-12-02T03:41:58.778612983Z",
+              "command": {
+                "Component": {
+                  "Data": "M2FjYjI2OTZiMDhkNDk5ZmFhMjNjMzY3YjkwNTRiMTgtcGxhY2VtZW50LXRpbWVy",
+                  "Public": true
+                },
+                "Key": "fixture-recovered-timer",
+                "Kind": 3,
+                "Target": 25001,
+                "Vector": {
+                  "X": 0,
+                  "Y": 0
+                }
+              },
+              "id": "3acb2696b08d499faa23c367b9054b18-placement-timer"
+            }
+          ],
+          "record_revision": 32416,
+          "route_version": 2,
+          "spatial_cell": "cell-5",
+          "sticky_ownership": true,
+          "topology_revision": 32369
+        },
+        "record_unchanged": true,
+        "source": "node-4",
+        "source_epoch": 1,
+        "source_member_expired": true,
+        "source_record_revision": 27189,
+        "stale_peer_error_code": "stale_authority",
+        "stale_peer_http_status": 409,
+        "stale_receipt_absent": true,
+        "stale_store_write_fenced": true,
+        "status": "passed",
+        "successor": "standby",
+        "successor_bound_to_prearmed_member": true,
+        "successor_epoch": 2,
+        "successor_record_revision": 32416
+      },
+      "client_receipts": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "timer_settlement": {
+        "status": "settled",
+        "replay_unchanged": true,
+        "observed_unix_ns": 1796182918920074628
+      },
+      "client_recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 6518951045,
+        "fresh_input_from_permit_ns": 6518951045,
+        "fresh_view_from_permit_ns": 116379800,
+        "observed_view_gap_ns": 114155411
+      },
+      "phases": {
+        "attempts": [
+          {
+            "source": "node-4",
+            "target": "standby",
+            "error": "<nil>",
+            "total_ns": 3420764531,
+            "control_ns": 2533253,
+            "reserve_ns": 3485808,
+            "retarget_ns": 0,
+            "marker_ns": 887111475,
+            "record_ns": 804509828,
+            "plan_ns": 90847069,
+            "commit_ns": 1626499581,
+            "publish_ns": 5261128,
+            "marker_reads": 206,
+            "record_reads": 205,
+            "stage_attempts": 409,
+            "commit_attempts": 206,
+            "acknowledged_pages": 206,
+            "prepared_rows": 3104,
+            "budget_splits": 203
+          }
+        ],
+        "totals": {
+          "acknowledged_pages": 206,
+          "budget_splits": 203,
+          "commit_attempts": 206,
+          "commit_ns": 1626499581,
+          "control_ns": 2533253,
+          "marker_ns": 887111475,
+          "marker_reads": 206,
+          "plan_ns": 90847069,
+          "prepared_rows": 3104,
+          "publish_ns": 5261128,
+          "record_ns": 804509828,
+          "record_reads": 205,
+          "reserve_ns": 3485808,
+          "retarget_ns": 0,
+          "stage_attempts": 409,
+          "total_ns": 3420764531
+        }
+      },
+      "verification_sha256": "13cc0353ba52c5f5b930fb61af995b9c3911787e364f01d4432252fca12f7049"
+    },
+    {
+      "name": "parallel",
+      "build": {
+        "commit": "5b72c5ece0bfb7e55230be47be9ddae8f272ed4b",
+        "sha256": {
+          "worldd": "fe32a193e927785c526577fb5aaf2963761c866756c4d9fdfa9fa6cecb0e0c54",
+          "bot": "76a223fedc17304ddd407194669d5815ec7629bb69712eb0034d47dfb2d4ed5d",
+          "gatewayd": "39ea7c74b5f344c9fa2d2d28687a6fbbfbc3896324490b47f8e683b62b8c1a8e",
+          "worldctl": "5a40f81d35400d74a806dec0d7b2fa2d4d6e8624766101982115fae2df2e6a96",
+          "loadedrecovery": "ec4bc1e1dd1b378ee6d41989a3b8634630af58cc873e46f3867ac5c90108a36f",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+        },
+        "versions": {
+          "go": "go version go1.27.1 darwin/arm64",
+          "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+        }
+      },
+      "storage": {
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "btrfs_nocow": {
+          "wal": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          },
+          "backend": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          }
+        },
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "workload_config": {
+        "entities_spawned": 25000,
+        "world_nodes": 8,
+        "movers": 1000,
+        "observers": 1000,
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "seed": 42,
+        "tick_interval_ns": 50000000,
+        "parallelism": 64,
+        "distribution": "cross-all"
+      },
+      "gate_issues": [
+        "interrupted_rounds",
+        "overran_slots",
+        "workload_errors",
+        "bot_exit_code"
+      ],
+      "workload_and_independent_recount": {
+        "source": "5b72c5ece0bfb7e55230be47be9ddae8f272ed4b",
+        "rounds": {
+          "requested": 24,
+          "completed": 23,
+          "overruns": 1
+        },
+        "operation_counts": {
+          "input": {
+            "attempts": 24000,
+            "errors": 83
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 23000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "total_errors": 84,
+        "worker_successes": {
+          "node-0": 2129,
+          "node-1": 2135,
+          "node-2": 2106,
+          "node-3": 2138,
+          "node-5": 2112,
+          "node-6": 2095,
+          "node-7": 2293
+        },
+        "window_ns": 120000000000,
+        "source_entities": 3104,
+        "fresh_write_ns": 7782783542,
+        "quorum_ns": 1378371204,
+        "evidence_sha256": {
+          "build.json": "57b9a617985aec2a3a83794e0fe1a5b22410cef989e12109dcc7faf29176849a",
+          "binary-sha256.json": "a88ac56a23f7621555008945673c08e19c409c499f00cc61bccc784789e97407",
+          "operator.json": "657a0e06062f1ccdc1f2e70cd5a3e7a5b540bb0d414a33f2e36f416fb40d7f81",
+          "bot-report.json": "0c990eaf0ae8b1bc211b707e380c98ad14474d5702568c663fe5b6b2e1a60258",
+          "worker-ticks.jsonl": "ac6d87a5a1d962eff566267475f6b334062af965564af4c7c88113776e4e47b5",
+          "leader-fault.json": "271c4db4a43d0e70280c3cfa2979dfc7fe37f4b1bfde3fb43a0c07433db665db",
+          "standby.log": "13fd7357f28847b03c97bf5ec561252bd00ed2c175e615763321ce3b566b4311",
+          "recovery/recovery.json": "576f90dd41e9d78283fec118b1b5d658a6a5290a2eb1d0872c7c4e14f25e23ca",
+          "recovery/client-probes.jsonl": "c7d635872b85bf7911bb5b77339d5cac786871c0c5369826b58a7f330c15e548"
+        }
+      },
+      "source_entities_after": 3104,
+      "ticks": {
+        "min_success_hz": 18,
+        "min_coverage": 0.8,
+        "failures": [
+          "node-0: 17.742 successful Tick Hz below 18",
+          "node-1: 17.792 successful Tick Hz below 18",
+          "node-2: 17.550 successful Tick Hz below 18",
+          "node-3: 17.817 successful Tick Hz below 18",
+          "node-5: 17.600 successful Tick Hz below 18",
+          "node-6: 17.458 successful Tick Hz below 18"
+        ]
+      },
+      "min_worker_tick_hz": 17.458333333333332,
+      "fence": {
+        "cell": "cell-4",
+        "fence_changed": true,
+        "held_state_preserved": true,
+        "incarnation_changed": true,
+        "placement": {
+          "assignments": [
+            {
+              "bounds": {
+                "Max": {
+                  "X": 512,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 0,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-0",
+              "node": "node-0"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 1024,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 512,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-1",
+              "node": "node-1"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 1536,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 1024,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-2",
+              "node": "node-2"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 2048,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 1536,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-3",
+              "node": "node-3"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 2560,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 2048,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-4",
+              "node": "standby"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 3072,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 2560,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-5",
+              "node": "node-5"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 3584,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 3072,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-6",
+              "node": "node-6"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 4096,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 3584,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-7",
+              "node": "node-7"
+            }
+          ],
+          "bounds": {
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 0,
+              "Y": 0
+            }
+          },
+          "epoch": 2,
+          "geometry_version": 1,
+          "motion_barriers": null,
+          "operations": {
+            "cell": "cell-4",
+            "deleted": false,
+            "entity": 25001,
+            "epoch": 2,
+            "node": "standby",
+            "position": {
+              "X": 2816,
+              "Y": 2048
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "schedule:2db210cc1e7f46689289911bb6d41241-placement-timer",
+                "outcome": "applied",
+                "owner": "node-4",
+                "revision": 27181,
+                "version": 4,
+                "view_version": 2
+              },
+              {
+                "found": false,
+                "id": "fire:2db210cc1e7f46689289911bb6d41241-placement-timer"
+              }
+            ],
+            "record_revision": 31877,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 4,
+            "view_version": 2
+          },
+          "owner_cell": "cell-4",
+          "owner_node": "standby",
+          "pending_timers": [
+            {
+              "at": "2026-12-02T03:47:46.11834839Z",
+              "command": {
+                "Component": {
+                  "Data": "MmRiMjEwY2MxZTdmNDY2ODkyODk5MTFiYjZkNDEyNDEtcGxhY2VtZW50LXRpbWVy",
+                  "Public": true
+                },
+                "Key": "fixture-recovered-timer",
+                "Kind": 3,
+                "Target": 25001,
+                "Vector": {
+                  "X": 0,
+                  "Y": 0
+                }
+              },
+              "id": "2db210cc1e7f46689289911bb6d41241-placement-timer"
+            }
+          ],
+          "record_revision": 31877,
+          "route_version": 2,
+          "spatial_cell": "cell-5",
+          "sticky_ownership": true,
+          "topology_revision": 31710
+        },
+        "record_unchanged": true,
+        "source": "node-4",
+        "source_epoch": 1,
+        "source_member_expired": true,
+        "source_record_revision": 27181,
+        "stale_peer_error_code": "stale_authority",
+        "stale_peer_http_status": 409,
+        "stale_receipt_absent": true,
+        "stale_store_write_fenced": true,
+        "status": "passed",
+        "successor": "standby",
+        "successor_bound_to_prearmed_member": true,
+        "successor_epoch": 2,
+        "successor_record_revision": 31877
+      },
+      "client_receipts": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "timer_settlement": {
+        "status": "settled",
+        "replay_unchanged": true,
+        "observed_unix_ns": 1796183266294180315
+      },
+      "client_recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 7782783542,
+        "fresh_input_from_permit_ns": 7782783542,
+        "fresh_view_from_permit_ns": 7623378403,
+        "observed_view_gap_ns": 7564316889
+      },
+      "phases": {
+        "attempts": [
+          {
+            "source": "node-4",
+            "target": "standby",
+            "error": "<nil>",
+            "total_ns": 3639089372,
+            "control_ns": 24834732,
+            "reserve_ns": 56132217,
+            "retarget_ns": 0,
+            "marker_ns": 559873358,
+            "record_ns": 2802571171,
+            "plan_ns": 120798753,
+            "commit_ns": 5191521654,
+            "publish_ns": 24534069,
+            "window_ns": 3500405183,
+            "checkpoint_ns": 580899345,
+            "marker_reads": 34,
+            "record_reads": 130,
+            "stage_attempts": 131,
+            "commit_attempts": 131,
+            "acknowledged_pages": 131,
+            "prepared_rows": 3104,
+            "budget_splits": 0
+          }
+        ],
+        "totals": {
+          "acknowledged_pages": 131,
+          "budget_splits": 0,
+          "checkpoint_ns": 580899345,
+          "commit_attempts": 131,
+          "commit_ns": 5191521654,
+          "control_ns": 24834732,
+          "marker_ns": 559873358,
+          "marker_reads": 34,
+          "plan_ns": 120798753,
+          "prepared_rows": 3104,
+          "publish_ns": 24534069,
+          "record_ns": 2802571171,
+          "record_reads": 130,
+          "reserve_ns": 56132217,
+          "retarget_ns": 0,
+          "stage_attempts": 131,
+          "total_ns": 3639089372,
+          "window_ns": 3500405183
+        }
+      },
+      "verification_sha256": "1f2a49313e4d513d7062258c3612e1347c5fe1adf90f9fc6bf4e1279ad97a7b0"
+    },
+    {
+      "name": "batched-checkpoints",
+      "build": {
+        "commit": "f7a2e3c3113dee8cd7b803d03becd933ef35e75d",
+        "sha256": {
+          "worldd": "7e0918a0349bab5d96cd17d857f13df10ff46bde3f476e961abdc18c673f5b4a",
+          "bot": "0979254d4a520a491fdb9624d298f8278f9fe7200724add286d576f53b57c0e8",
+          "gatewayd": "253c5ddfafcfb1c349f48a8a39c47a23585d2506b6617d2de0fe42e48c33d936",
+          "worldctl": "cce1de7a0ca5a217dd22c5759cc867d17f2ff916229b06850ccdf6fa274d2f01",
+          "loadedrecovery": "6052327125859a5a3df39050c3cf8c49cd7e02f19a08d019ed8f86be5011a391",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+        },
+        "versions": {
+          "go": "go version go1.27.1 darwin/arm64",
+          "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+        }
+      },
+      "storage": {
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "btrfs_nocow": {
+          "wal": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          },
+          "backend": {
+            "root_flags": "---------------C----",
+            "child_flags": "---------------C----",
+            "file_flags": "---------------C----"
+          }
+        },
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "workload_config": {
+        "entities_spawned": 25000,
+        "world_nodes": 8,
+        "movers": 1000,
+        "observers": 1000,
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "seed": 42,
+        "tick_interval_ns": 50000000,
+        "parallelism": 64,
+        "distribution": "cross-all"
+      },
+      "gate_issues": [],
+      "workload_and_independent_recount": {
+        "source": "f7a2e3c3113dee8cd7b803d03becd933ef35e75d",
+        "rounds": {
+          "requested": 24,
+          "completed": 24,
+          "overruns": 0
+        },
+        "operation_counts": {
+          "input": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 0
+          },
+          "observe": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "total_errors": 0,
+        "worker_successes": {
+          "node-0": 2355,
+          "node-1": 2357,
+          "node-2": 2356,
+          "node-3": 2354,
+          "node-5": 2355,
+          "node-6": 2353,
+          "node-7": 2367
+        },
+        "window_ns": 120000000000,
+        "source_entities": 3104,
+        "fresh_write_ns": 3874731974,
+        "quorum_ns": 1614580786,
+        "evidence_sha256": {
+          "build.json": "32418cd72bdeae5429ec6705b5a3120a2feafd60affc22fb7e118e2205801cae",
+          "binary-sha256.json": "fa1e7acc6ca34e134f5b2435215737fca0a6cffd127154d38e66c28db5f68997",
+          "operator.json": "6ff40b1dcc05b3fc97ad5b8ced52e053e2e790af3282c426b0f13d0de98deadb",
+          "bot-report.json": "695501d1889dcc4ab8388f995ce8467d2a460868980c0869f5ffddf4754ddb65",
+          "worker-ticks.jsonl": "e7f9ee04a9f210e03e39fd4367e275f69e74470767fed049511b8a984c0bfa30",
+          "leader-fault.json": "7ff560be27260758e3f954d445adee70ed6ffe620bba8328cb2b9bab61d58d55",
+          "standby.log": "22a72629de151cc9d9b49529bdfdf9824005e1364de6e3f965f41914905a556c",
+          "recovery/recovery.json": "4f0147809bd6a3b0c6c29f7970f06217b3483c678697e5c2cae441fb8e4a8bfa",
+          "recovery/client-probes.jsonl": "cc770badbb6adf13f2ab1da5fca904dd0bb1c482e3bf19795e41d448aff4c9b3"
+        }
+      },
+      "source_entities_after": 3104,
+      "ticks": {
+        "min_success_hz": 18,
+        "min_coverage": 0.8,
+        "failures": []
+      },
+      "min_worker_tick_hz": 19.608333333333334,
+      "fence": {
+        "cell": "cell-4",
+        "fence_changed": true,
+        "held_state_preserved": true,
+        "incarnation_changed": true,
+        "placement": {
+          "assignments": [
+            {
+              "bounds": {
+                "Max": {
+                  "X": 512,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 0,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-0",
+              "node": "node-0"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 1024,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 512,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-1",
+              "node": "node-1"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 1536,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 1024,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-2",
+              "node": "node-2"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 2048,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 1536,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-3",
+              "node": "node-3"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 2560,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 2048,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-4",
+              "node": "standby"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 3072,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 2560,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-5",
+              "node": "node-5"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 3584,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 3072,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-6",
+              "node": "node-6"
+            },
+            {
+              "bounds": {
+                "Max": {
+                  "X": 4096,
+                  "Y": 4096
+                },
+                "Min": {
+                  "X": 3584,
+                  "Y": 0
+                }
+              },
+              "cell": "cell-7",
+              "node": "node-7"
+            }
+          ],
+          "bounds": {
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 0,
+              "Y": 0
+            }
+          },
+          "epoch": 2,
+          "geometry_version": 1,
+          "motion_barriers": null,
+          "operations": {
+            "cell": "cell-4",
+            "deleted": false,
+            "entity": 25001,
+            "epoch": 2,
+            "node": "standby",
+            "position": {
+              "X": 2816,
+              "Y": 2048
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "schedule:81347328bb4d4c31965aa2a2e1aba4e7-placement-timer",
+                "outcome": "applied",
+                "owner": "node-4",
+                "revision": 27154,
+                "version": 4,
+                "view_version": 2
+              },
+              {
+                "found": false,
+                "id": "fire:81347328bb4d4c31965aa2a2e1aba4e7-placement-timer"
+              }
+            ],
+            "record_revision": 31943,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 4,
+            "view_version": 2
+          },
+          "owner_cell": "cell-4",
+          "owner_node": "standby",
+          "pending_timers": [
+            {
+              "at": "2026-12-02T03:53:41.591892351Z",
+              "command": {
+                "Component": {
+                  "Data": "ODEzNDczMjhiYjRkNGMzMTk2NWFhMmEyZTFhYmE0ZTctcGxhY2VtZW50LXRpbWVy",
+                  "Public": true
+                },
+                "Key": "fixture-recovered-timer",
+                "Kind": 3,
+                "Target": 25001,
+                "Vector": {
+                  "X": 0,
+                  "Y": 0
+                }
+              },
+              "id": "81347328bb4d4c31965aa2a2e1aba4e7-placement-timer"
+            }
+          ],
+          "record_revision": 31943,
+          "route_version": 2,
+          "spatial_cell": "cell-5",
+          "sticky_ownership": true,
+          "topology_revision": 31941
+        },
+        "record_unchanged": true,
+        "source": "node-4",
+        "source_epoch": 1,
+        "source_member_expired": true,
+        "source_record_revision": 27154,
+        "stale_peer_error_code": "stale_authority",
+        "stale_peer_http_status": 409,
+        "stale_receipt_absent": true,
+        "stale_store_write_fenced": true,
+        "status": "passed",
+        "successor": "standby",
+        "successor_bound_to_prearmed_member": true,
+        "successor_epoch": 2,
+        "successor_record_revision": 31943
+      },
+      "client_receipts": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "timer_settlement": {
+        "status": "settled",
+        "replay_unchanged": true,
+        "observed_unix_ns": 1796183621746993703
+      },
+      "client_recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 3874731974,
+        "fresh_input_from_permit_ns": 3874731974,
+        "fresh_view_from_permit_ns": 128896897,
+        "observed_view_gap_ns": 125007967
+      },
+      "phases": {
+        "attempts": [
+          {
+            "source": "node-4",
+            "target": "standby",
+            "error": "<nil>",
+            "total_ns": 730285210,
+            "control_ns": 9942739,
+            "reserve_ns": 25135637,
+            "retarget_ns": 0,
+            "marker_ns": 130133078,
+            "record_ns": 566700759,
+            "plan_ns": 64628932,
+            "commit_ns": 1225436952,
+            "publish_ns": 2527823,
+            "window_ns": 679962974,
+            "checkpoint_ns": 8227020,
+            "marker_reads": 23,
+            "record_reads": 87,
+            "stage_attempts": 88,
+            "commit_attempts": 88,
+            "acknowledged_pages": 88,
+            "prepared_rows": 3104,
+            "budget_splits": 0
+          }
+        ],
+        "totals": {
+          "acknowledged_pages": 88,
+          "budget_splits": 0,
+          "checkpoint_ns": 8227020,
+          "commit_attempts": 88,
+          "commit_ns": 1225436952,
+          "control_ns": 9942739,
+          "marker_ns": 130133078,
+          "marker_reads": 23,
+          "plan_ns": 64628932,
+          "prepared_rows": 3104,
+          "publish_ns": 2527823,
+          "record_ns": 566700759,
+          "record_reads": 87,
+          "reserve_ns": 25135637,
+          "retarget_ns": 0,
+          "stage_attempts": 88,
+          "total_ns": 730285210,
+          "window_ns": 679962974
+        }
+      },
+      "verification_sha256": "b070beca76ec2b95d11482d57be7574b464ceffd25cad255ba8547f7e052c6f1"
+    }
+  ]
+}

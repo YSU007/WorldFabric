@@ -26,11 +26,15 @@ worldd -mesh mesh.json -node spare-west -listen 127.0.0.1:8083 \
 4. 原拓扑继续阻止预备目标获得权威。完成扫描后，最终 CAS 发布新路由版本、写入不可变 ChangeID 回执，并删除计划与注册围栏。这个 CAS 是权威生效的线性化点。提交结果未知时按 ChangeID 对账。GeometryVersion 不变，旧记录缺省按原布局版本解释。
 5. 新权威开始按工作索引恢复和投影。旧租约实例保持被围栏。原 NodeID 可注册新 incarnation，但当前布局继续按 Cell 归属限制其数据面操作。
 
+紧凑运动页与直接 etcd 后端的失联源作用域支持有界并行。每窗最多四个不重叠子批，各子批最多 36 行，同时检查进度修订、旧成员缺失、源租约历史、注册围栏、目标成员、当前拓扑、工作索引模式和物理状态。每次比较和写入列表各最多 120 项，仍按字节预算核算。后端确定拒绝超限的事务后可缩批继续。
+
+持久游标在至多八个窗口的子批全部确认后推进。失联源不能新增工作索引标记。已接管行与删除源标记同事务落盘，使重读能跳过前次已经提交的行。子批结果未知时保留持久游标，后续调用从存储恢复。前任候选和现任候选的作用域仍顺序扫描。最终路由发布继续单独提交。 [带载故障验收](../benchmark/phase-9-standby-phases.md)
+
 ```mermaid
 stateDiagram-v2
     [*] --> Reserved: 旧租约失效，持久围栏
     Reserved --> Scanning
-    Scanning --> Scanning: 每批持久化游标
+    Scanning --> Scanning: 确认后持久化游标
     Scanning --> Scanning: 原目标 NodeID 新代，从目标索引重扫
     Scanning --> Publishable: 源作用域耗尽
     Scanning --> Scanning: 前候选租约失效，同 Cell 另一个候选接续

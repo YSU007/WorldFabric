@@ -126,6 +126,9 @@ type Config struct {
 	// EventDeadlinePagedProjection reuses unchanged public projection pages during sparse V5 publications.
 	EventDeadlinePagedProjection bool `json:"event_deadline_paged_projection,omitempty"`
 
+	// ReplicaSpatialIndex accelerates selective snapshots and replica resets.
+	ReplicaSpatialIndex bool `json:"replica_spatial_index,omitempty"`
+
 	// BoundaryGhostMargin extends each durable Worker's replica interest outside its Cell.
 	BoundaryGhostMargin float64 `json:"boundary_ghost_margin,omitempty"`
 

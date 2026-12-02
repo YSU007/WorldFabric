@@ -131,8 +131,21 @@ func TestFeedPatchIsAtomicAndRetainsPreviousKind(t *testing.T) {
 }
 
 func TestFeedConcurrentReadersSeeCompletePublications(t *testing.T) {
-	feed := NewFeed("a", 3)
-	reg := lineRegion(0, 100)
+	t.Run("scan", func(t *testing.T) {
+		testConcurrentFeedPublications(t, NewFeed("a", 3))
+	})
+	t.Run("indexed", func(t *testing.T) {
+		feed, err := NewIndexedFeed("a", 3, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		testConcurrentFeedPublications(t, feed)
+	})
+}
+
+func testConcurrentFeedPublications(t *testing.T, feed *Feed) {
+	t.Helper()
+	reg := lineRegion(0, 63)
 	start := make(chan struct{})
 	var readers sync.WaitGroup
 	for range 3 {
@@ -164,7 +177,8 @@ func TestFeedConcurrentReadersSeeCompletePublications(t *testing.T) {
 	}
 	close(start)
 	for version := foundation.Version(1); version <= 48; version++ {
-		publish(t, feed, testReplica(1, version, float64(version)), testReplica(2, version, float64(version)))
+		publish(t, feed, testReplica(1, version, float64(version)), testReplica(2, version, float64(version)),
+			testReplica(3, version, 130), testReplica(4, version, 260))
 	}
 	readers.Wait()
 }

@@ -88,7 +88,18 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 				if err := n.hydrateTopology(ctx, top); err != nil {
 					return nil, err
 				}
-				for _, replica := range n.localSelectedReplicas(selection) {
+				var replicas []ghost.Replica
+				var indexed bool
+				if n.config.ReplicaSpatialIndex {
+					replicas, indexed, err = n.feed.IndexedSelection(selection)
+					if err != nil {
+						return nil, err
+					}
+				}
+				if !indexed {
+					replicas = n.localSelectedReplicas(selection)
+				}
+				for _, replica := range replicas {
 					merge(replica)
 				}
 				continue

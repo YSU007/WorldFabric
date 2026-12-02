@@ -27,6 +27,7 @@ type Feed struct {
 	generation string
 	sequence   uint64
 	views      replicaSet
+	candidates *candidateIndex
 	history    []publication
 	start      int
 	count      int
@@ -106,6 +107,7 @@ func (f *Feed) Publish(views []ghost.Replica) error {
 	}
 	f.sequence++
 	f.views = next
+	f.updateCandidates(changes...)
 	f.remember(publication{sequence: f.sequence, changes: changes})
 	return nil
 }
@@ -166,6 +168,7 @@ func (f *Feed) ApplyChanges(patch []mesh.ReplicaChange) error {
 		}
 	}
 	f.sequence++
+	f.updateCandidates(changes...)
 	f.remember(publication{sequence: f.sequence, changes: changes})
 	return nil
 }
@@ -192,7 +195,9 @@ func (f *Feed) Add(view ghost.Replica) error {
 	view = view.Clone()
 	f.views[id] = view
 	f.sequence++
-	f.remember(publication{sequence: f.sequence, changes: []revision{{id: id, after: view, hasAfter: true}}})
+	change := revision{id: id, after: view, hasAfter: true}
+	f.updateCandidates(change)
+	f.remember(publication{sequence: f.sequence, changes: []revision{change}})
 	return nil
 }
 
@@ -210,10 +215,15 @@ func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 	frame := mesh.ReplicaFrame{Generation: f.generation, Sequence: f.sequence}
 	if req.Generation != f.generation || req.After > f.sequence || req.After < f.sequence-uint64(f.count) {
 		frame.Reset = true
-		for id, view := range f.views {
-			if req.Matches(view.View.Position, view.View.Kind) {
-				copy := view.Clone()
-				frame.Changes = append(frame.Changes, mesh.ReplicaChange{ID: id, Replica: &copy})
+		appendReplica := func(replica ghost.Replica) {
+			copy := replica.Clone()
+			frame.Changes = append(frame.Changes, mesh.ReplicaChange{ID: replica.View.ID, Replica: &copy})
+		}
+		if !f.visitIndexed(req, appendReplica) {
+			for _, replica := range f.views {
+				if req.Matches(replica.View.Position, replica.View.Kind) {
+					appendReplica(replica)
+				}
 			}
 		}
 	} else {

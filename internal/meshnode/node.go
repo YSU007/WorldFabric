@@ -240,12 +240,21 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 		return nil, err
 	}
 	member := mesh.Member{Node: local.Node, Cell: local.Cell, Endpoint: endpoint, Incarnation: boot}
+	var feed *meshreplica.Feed
+	if config.ReplicaSpatialIndex {
+		feed, err = meshreplica.NewIndexedFeed(member.Incarnation, config.HistoryLimit, config.IndexSize)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		feed = meshreplica.NewFeed(member.Incarnation, config.HistoryLimit)
+	}
 	node := &Node{
 		config: config, member: member, http: client, space: space, motionConstraint: constraint,
 		store:  store,
 		public: public, routes: make(map[foundation.EntityID]route),
 		supplierReleases: make(chan supplierRelease, 64),
-		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
+		feed:             feed,
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
 	if config.StickyMotionTickVelocity {

@@ -105,3 +105,32 @@ func benchmarkIndexQuery(b *testing.B, g Index) {
 		}
 	}
 }
+
+func TestGridQueryBucketsDeduplicatesAndBoundsTheUnion(t *testing.T) {
+	g, err := NewGrid(4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, x := range []float64{-7, -5, 0, 1, 12, 20, 24, 28, 32, 36} {
+		if err := g.Insert(foundation.EntityID(i+1), foundation.Vec2{X: x}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	point := func(x float64) foundation.Bounds {
+		p := foundation.Vec2{X: x}
+		return foundation.Bounds{Min: p, Max: p}
+	}
+	before := []foundation.EntityID{99}
+	ids, ok := g.QueryBuckets(before, point(-8), point(-6), point(0), point(12))
+	slices.Sort(ids[1:])
+	if !ok || !slices.Equal(ids, []foundation.EntityID{99, 1, 2, 3, 4, 5}) {
+		t.Fatalf("candidate union %v, usable %t", ids, ok)
+	}
+	wide := foundation.Bounds{Min: point(-8).Min, Max: point(12).Max}
+	if ids, ok := g.QueryBuckets(before, point(0), wide); ok || !slices.Equal(ids, before) {
+		t.Fatalf("over-budget query changed its input: %v, usable %t", ids, ok)
+	}
+	if ids, ok := g.QueryBuckets(before, point(math.MaxFloat64)); ok || !slices.Equal(ids, before) {
+		t.Fatalf("unmappable query changed its input: %v, usable %t", ids, ok)
+	}
+}

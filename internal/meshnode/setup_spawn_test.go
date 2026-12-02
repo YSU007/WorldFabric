@@ -2,9 +2,12 @@ package meshnode
 
 import (
 	"context"
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +15,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/profilemesh"
 	"distributed_world_engine/protocol/mesh"
@@ -43,24 +47,35 @@ func TestNativeSetupSpawnPublishesCompleteGuardedBatchAcrossCells(t *testing.T) 
 	if store == "" {
 		t.Skip("set DWE_TEST_ETCD to isolated etcd voters")
 	}
+	for _, workers := range []int{2, 8} {
+		t.Run(fmt.Sprintf("workers=%d", workers), func(t *testing.T) {
+			testSetupSpawnAcrossCells(t, strings.Split(store, ","), workers)
+		})
+	}
+}
+
+func testSetupSpawnAcrossCells(t *testing.T, store []string, workers int) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	space, err := randomID()
 	if err != nil {
 		t.Fatal(err)
 	}
-	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: float64(16 * workers), Y: 32}}
 	config := mesh.Config{
 		World: "setup-native", Space: foundation.SpaceID(space), Bounds: bounds,
-		Assignments: []mesh.Assignment{
-			{Node: "west", Cell: "west", Bounds: foundation.Bounds{Max: foundation.Vec2{X: 16, Y: 32}}},
-			{Node: "east", Cell: "east", Bounds: foundation.Bounds{Min: foundation.Vec2{X: 16}, Max: bounds.Max}},
-		},
-		StoreEndpoints: strings.Split(store, ","), Secret: "setup-native-peer", ClientToken: "setup-native-client",
+		StoreEndpoints: store, Secret: "setup-native-peer", ClientToken: "setup-native-client",
 		AdminToken: "setup-native-admin", ChunkSize: 16, IndexSize: 16, TickInterval: 50 * time.Millisecond,
 		EventLimit: 32, HistoryLimit: 64, CacheLimit: 128, CacheMaxAge: time.Second, SimulationMode: simulation.FixedTick,
 		DurableStickyOwnership: true, ScopedWorkIndex: true, RevisionedWorkIndex: true, DurableSetupSpawnBatch: true,
 		StickyMotionPages: true, StickyMotionMarkerDelta: true, StickyMotionPageGuards: true, StickyMotionPageWireV2: true,
+		StickyMotionLargePageGuardBatch: true, StickyMotionWidePages: true, StickyMotionRosterStamp: true,
+	}
+	for i := range workers {
+		id := fmt.Sprintf("worker-%d", i)
+		config.Assignments = append(config.Assignments, mesh.Assignment{Node: foundation.NodeID(id), Cell: foundation.CellID(id),
+			Bounds: foundation.Bounds{Min: foundation.Vec2{X: float64(16 * i)}, Max: foundation.Vec2{X: float64(16 * (i + 1)), Y: 32}}})
 	}
 	var nodes []*Node
 	var endpoints []string
@@ -86,24 +101,34 @@ func TestNativeSetupSpawnPublishesCompleteGuardedBatchAcrossCells(t *testing.T) 
 		t.Fatal(err)
 	}
 	const run = "native-stationary-setup"
-	cluster, err := rt.PrepareSetupSpawn(ctx, run, 0, mesh.MaxSetupSpawnRows+1)
+	// Model a previously admitted player ID prefix without creating its
+	// hundreds of rows. One NPC then leaves a full final batch straddling
+	// two guarded cohorts with every active owner on both sides.
+	const playerFloor = authority.WideMotionPageWidth - mesh.MaxSetupSpawnRows/2 - 1
+	const total = playerFloor + 1 + mesh.MaxSetupSpawnRows
+	cluster, err := rt.PrepareSetupSpawn(ctx, run, playerFloor, total)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if floor, err := nodes[0].store.RaiseEntityIDFloor(ctx, playerFloor); err != nil || floor != playerFloor {
+		t.Fatalf("could not prepare the test ID prefix: %d %v", floor, err)
+	}
 	specs := make([]entity.Spec, mesh.MaxSetupSpawnRows)
 	for i := range specs {
-		specs[i] = entity.Spec{Kind: "npc", Position: foundation.Vec2{X: float64(8 + 16*(i%2))}}
+		specs[i] = entity.Spec{Kind: "npc", Position: foundation.Vec2{X: float64(8 + 16*(i%workers))}}
 	}
-	last, firstRevision, err := rt.SpawnSetupBatch(ctx, run, cluster, 0, specs)
-	if err != nil || last != mesh.MaxSetupSpawnRows || firstRevision <= 0 {
-		t.Fatalf("full guarded batch: %d %d %v", last, firstRevision, err)
+	last, firstRevision, err := rt.SpawnSetupBatch(ctx, run, cluster, playerFloor, specs[:1])
+	if err != nil || last != playerFloor+1 || firstRevision <= 0 {
+		t.Fatalf("initial guarded batch: %d %d %v", last, firstRevision, err)
 	}
-	last, sealed, err := rt.SpawnSetupBatch(ctx, run, cluster, last, specs[:1])
-	if err != nil || last != mesh.MaxSetupSpawnRows+1 || sealed <= firstRevision {
-		t.Fatalf("final seal: %d %d %v", last, sealed, err)
+	last, sealed, err := rt.SpawnSetupBatch(ctx, run, cluster, last, specs)
+	if err != nil || last != total || sealed <= firstRevision {
+		t.Fatalf("full guarded batch and seal: %d %d %v", last, sealed, err)
 	}
-	if err := nodes[0].tick(ctx); err != nil {
-		t.Fatal(err)
+	for _, node := range nodes[:workers-1] {
+		if err := node.tick(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 	early, stop := context.WithTimeout(ctx, 100*time.Millisecond)
 	err = rt.WaitSetupProjection(early, run, cluster, sealed)
@@ -111,24 +136,53 @@ func TestNativeSetupSpawnPublishesCompleteGuardedBatchAcrossCells(t *testing.T) 
 	if err == nil {
 		t.Fatal("barrier passed before the full roster published")
 	}
-	if err := nodes[1].tick(ctx); err != nil {
+	if err := nodes[workers-1].tick(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := rt.WaitSetupProjection(ctx, run, cluster, sealed); err != nil {
 		t.Fatal(err)
 	}
+	expected := make([][]foundation.EntityID, workers)
+	expected[0] = append(expected[0], playerFloor+1)
+	for i := range specs {
+		owner := i % workers
+		expected[owner] = append(expected[owner], foundation.EntityID(playerFloor+2+i))
+	}
 	for i, node := range nodes {
 		frame, err := node.feed.Frame(mesh.ReplicaRequest{Bounds: bounds})
-		if err != nil || len(frame.Changes) != mesh.MaxSetupSpawnRows/2+1-i {
+		if err != nil || len(frame.Changes) != len(expected[i]) {
 			t.Fatalf("Worker %d published wrong count: %d %v", i, len(frame.Changes), err)
 		}
 		for j, change := range frame.Changes {
-			if change.ID != foundation.EntityID(i+1+2*j) || change.Replica == nil ||
+			if change.ID != expected[i][j] || change.Replica == nil ||
 				change.Replica.Owner != node.member.Cell || change.Replica.Epoch != 1 {
 				t.Fatalf("Worker %d published wrong ordered authority: %+v", i, change)
 			}
 		}
 	}
+	kv, err := authoritykv.NewEtcd(store, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(authority.Namespace(config.World, config.Space))) + "/"
+	rows, _, err := kv.ListRevision(ctx, prefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := make(map[string]int)
+	for _, row := range rows {
+		if row.Revision == sealed {
+			key := strings.TrimPrefix(row.Key, prefix)
+			kind, _, _ := strings.Cut(key, "/")
+			counts[kind]++
+		}
+	}
+	want := map[string]int{"next-id": 1, "setup-spawns": 2, "motion-records": mesh.MaxSetupSpawnRows,
+		"work": mesh.MaxSetupSpawnRows, "work-roster-stamps": workers, "motion-base-guards": 2 * workers}
+	if !reflect.DeepEqual(counts, want) {
+		t.Fatalf("unexpected writes at the sealed revision: got %v, want %v", counts, want)
+	}
+	t.Logf("published %d entities across %d guarded Workers, seal writes at one revision: %v", 1+len(specs), workers, counts)
 }
 
 func TestSetupSpawnRequiresPeerCredentialAndConfirmedProjection(t *testing.T) {

@@ -12,7 +12,7 @@ import re
 
 from etcd_quorum_audit import SCOPE as QUORUM_SCOPE, UNREACHABLE, https_origin, verify_samples
 from gateway_recovery_acceptance import audit_session_receipts
-from host_loss_acceptance import exported_fault_plan, quorum_receipt_scope
+from host_loss_acceptance import exported_fault_plan, quorum_receipt_scope, surviving_write_paths
 from verify_gateway_recovery import EVIDENCE_LIMITS, decode, positive, read_evidence, require, verify_run as verify_gateway
 
 
@@ -118,8 +118,31 @@ def captured_receipts(scope, quorum, session, owner, receipts, cut=0):
     return next(iter(proofs.values()))["receipts"]
 
 
-def verify_sessions(report, plan, recovery, before, after, opened_ns, closed_ns):
+def verify_armed_paths(report, plan, probe_window, voters, seen, scope):
+    evidence = report["armed_write_paths"]
+    start, end = evidence["started_monotonic_ns"], evidence["ended_monotonic_ns"]
+    initial_view_end, pre_permit_view_start = probe_window
+    require(positive(start) and positive(end)
+            and max(initial_view_end, report["lost_session"]["input_ack_monotonic_ns"]) <= start <= end <= pre_permit_view_start,
+            "armed write paths fall outside the pre-permit window")
+    sessions = evidence["sessions"]
+    routes = list(surviving_write_paths(plan))
+    require(isinstance(sessions, list) and len(sessions) == len(routes),
+            "armed write paths must cover both surviving Gateways and every Cell")
+    for session, (endpoint, cell, owner, _) in zip(sessions, routes, strict=True):
+        session_identity(session, endpoint, cell)
+        require(session["entity"] not in seen and start <= session["joined_monotonic_ns"]
+                and session["input_ack_monotonic_ns"] <= end,
+                "an armed write path reused an entity or fell outside the pre-permit window")
+        seen.add(session["entity"])
+        captured_receipts(scope, voters, session, owner, session["receipts"])
+    return len(sessions)
+
+
+def verify_sessions(report, plan, recovery, before, after, opened_ns, closed_ns, *, armed_window):
     scope = {key: report[key] for key in ("world", "space")}
+    version = report.get("evidence_version", 1)
+    require(type(version) is int and version in (1, 2), "unsupported host-loss evidence version")
     lost = report["lost_session"]
     session_identity(lost, plan.failed_gateway, plan.cell)
     require(lost["entity"] != recovery["player"] and lost["input_ack_monotonic_ns"] <= recovery["timeline"]["fault_permit_ns"],
@@ -127,14 +150,20 @@ def verify_sessions(report, plan, recovery, before, after, opened_ns, closed_ns)
     retained = captured_receipts(scope, before, lost, plan.source, report["lost_receipts_before"])
     require(retained == captured_receipts(scope, after, lost, plan.source, report["lost_receipts_after"]),
             "an acknowledged input at the lost Gateway changed after the outage")
+    seen = {lost["entity"], recovery["player"]}
+    armed = verify_armed_paths(report, plan, armed_window, before, seen, scope) if version == 2 else 0
 
     affected, unaffected = report["new_sessions"], report["unaffected_cell_sessions"]
     require(set(affected) == set(plan.live_gateways) and set(unaffected) == set(plan.unaffected_cells) and
             {session["endpoint"] for session in unaffected.values()} == set(plan.live_gateways),
             "new session evidence must cover both surviving Gateways and every Cell")
+    if version == 2:
+        for endpoint, cell, _, _ in surviving_write_paths(plan):
+            if cell != plan.cell:
+                require(unaffected[cell]["endpoint"] == endpoint,
+                        "post-fault session did not use the armed Gateway and Cell pair")
     sessions = [(session, endpoint, plan.cell, plan.successor) for endpoint, session in affected.items()]
     sessions.extend((session, session["endpoint"], cell, plan.unaffected_cells[cell]) for cell, session in unaffected.items())
-    seen = {lost["entity"], recovery["player"]}
     for session, endpoint, cell, owner in sessions:
         session_identity(session, endpoint, cell)
         require(session["entity"] not in seen and opened_ns <= session["joined_monotonic_ns"] and
@@ -142,7 +171,7 @@ def verify_sessions(report, plan, recovery, before, after, opened_ns, closed_ns)
                 "a fresh session reused an entity or fell outside the verified outage window")
         seen.add(session["entity"])
         captured_receipts(scope, after, session, owner, session["receipts"], recovery["after"]["record_revision"])
-    return len(retained), len(sessions)
+    return len(retained), len(sessions), armed
 
 
 def continuity_matches(recorded, replayed):
@@ -184,15 +213,20 @@ def verify_run(root, topology, mesh):
             gateway["successor"]["node"] == plan.successor and recovery["endpoints"] ==
             {"gateway": plan.live_gateways[0], "source": plan.source_endpoint, "successor": plan.successor_endpoint},
             "original Gateway recovery capture does not bind the expected route and reviewed bytes")
-    roles, opened, closed = verify_tcp_roles(report, plan, recovery, [decode(line) for line in raw_probes.splitlines()])
-    kept, new = verify_sessions(report, plan, recovery, before, after, opened, closed)
+    probes = [decode(line) for line in raw_probes.splitlines()]
+    roles, opened, closed = verify_tcp_roles(report, plan, recovery, probes)
+    kept, new, armed = verify_sessions(report, plan, recovery, before, after, opened, closed,
+                                      armed_window=(probes[0]["end_ns"], probes[1]["start_ns"]))
     digests = {name: sha256(raw).hexdigest() for name, raw in artifacts.items()}
     digests.update({f"gateway-fault/{name}": digest for name, digest in gateway["sha256"].items()})
-    return {"status": "verified", "scope": SCOPE, "physical_host_verification": "not_observed",
-            "world": report["world"], "space": report["space"], "failed_domain": report["failed_domain"],
-            "offline_target_roles": sorted(roles), "surviving_voters": after["member_ids"],
-            "verified_cells": sorted({plan.cell, *plan.unaffected_cells}), "post_fault_sessions": new,
-            "unchanged_lost_gateway_receipts": kept, "timings": gateway["timings"], "sha256": digests}
+    result = {"status": "verified", "scope": SCOPE, "physical_host_verification": "not_observed",
+              "world": report["world"], "space": report["space"], "failed_domain": report["failed_domain"],
+              "offline_target_roles": sorted(roles), "surviving_voters": after["member_ids"],
+              "verified_cells": sorted({plan.cell, *plan.unaffected_cells}), "post_fault_sessions": new,
+              "unchanged_lost_gateway_receipts": kept, "timings": gateway["timings"], "sha256": digests}
+    if armed:
+        result["pre_fault_write_paths"] = armed
+    return result
 
 
 def main():

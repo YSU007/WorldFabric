@@ -28,6 +28,19 @@ def tcp_roles(plan):
     return report
 
 
+def session_receipts(scope, quorum, session, owner):
+    entity = session["entity"]
+    rows = [{"entity": entity, "id": operation_id(entity, command), "found": True, "owner": owner,
+             "outcome": "applied", "digest": "a" * 64, "revision": rev, "epoch": 1, "version": rev, "view_version": rev}
+            for rev, command in zip((6, 7), session["input_ids"], strict=True)]
+    evidence = {
+        endpoint: {**scope, "cluster_id": quorum["cluster_id"], "member_id": member,
+                   "snapshot_revision": 8, "receipts": deepcopy(rows)}
+        for endpoint, member in quorum["member_ids"].items()
+    }
+    return rows, evidence
+
+
 class OperatorHostLossOfflineTests(unittest.TestCase):
     def setUp(self):
         self.mesh, self.topology, self.resolved = layout()
@@ -84,11 +97,7 @@ class OperatorHostLossOfflineTests(unittest.TestCase):
         player = 7
         inputs = ["a" * 32 + "-walk", "a" * 32 + "-hold"]
         session = {"scope": scope, "entity": player, "input_ids": inputs}
-        rows = [{"entity": player, "id": operation_id(player, command), "found": True, "owner": "east",
-                 "outcome": "applied", "digest": "a" * 64, "revision": rev, "epoch": 1, "version": rev, "view_version": rev}
-                for rev, command in zip((6, 7), inputs)]
-        evidence = {endpoint: {**scope, "cluster_id": "10", "member_id": member,
-                               "snapshot_revision": 8, "receipts": deepcopy(rows)} for endpoint, member in voters.items()}
+        rows, evidence = session_receipts(scope, quorum, session, "east")
         self.assertEqual(offline.captured_receipts(scope, quorum, session, "east", evidence, 5), rows)
         for change, message in (
             (lambda proof: proof.update(member_id="12"), "different original voter"),
@@ -99,3 +108,58 @@ class OperatorHostLossOfflineTests(unittest.TestCase):
             change(bad["b"])
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 offline.captured_receipts(scope, quorum, session, "east", bad, 5)
+
+    def test_armed_write_paths_prove_each_expected_route_before_cutover(self):
+        scope = {key: self.mesh[key] for key in ("world", "space")}
+        quorum = {"cluster_id": "10", "member_ids": dict(zip(self.plan.voters, ("11", "12", "13"), strict=True))}
+        gateway_b = self.topology["domains"]["b"]["gateway"]["api"]
+        gateway_c = self.topology["domains"]["c"]["gateway"]["api"]
+        routes = [(gateway_b, "west"), (gateway_c, "west"), (gateway_b, "east"), (gateway_c, "middle")]
+        sessions = []
+        for actor, (endpoint, cell) in enumerate(routes, start=3):
+            session = {"scope": scope, "entity": actor, "endpoint": endpoint, "cell": cell,
+                       "joined_monotonic_ns": actor * 5, "input_ack_monotonic_ns": actor * 5 + 1,
+                       "input_ids": [f"{actor:032x}-{action}" for action in ("walk", "hold")]}
+            _, session["receipts"] = session_receipts(scope, quorum, session, cell)
+            sessions.append(session)
+        report = {
+            "lost_session": {"entity": 1, "input_ack_monotonic_ns": 5},
+            "armed_write_paths": {"started_monotonic_ns": 10, "ended_monotonic_ns": 35, "sessions": sessions},
+        }
+        probe_window = (8, 40)  # The verified initial view ends before the final pre-permit view starts.
+        permit_ns, later_healthy_view_ns = 50, 55
+
+        def verify(candidate, seen=None):
+            return offline.verify_armed_paths(candidate, self.plan, probe_window, quorum,
+                                              {1, 2} if seen is None else seen, scope)
+
+        seen = {1, 2}
+        self.assertEqual(verify(report, seen), len(routes))
+        self.assertEqual(seen, {1, 2, 3, 4, 5, 6})
+
+        def reuse_first(paths):
+            paths["sessions"][1] = deepcopy(paths["sessions"][0])
+            paths["sessions"][1]["endpoint"] = gateway_c
+
+        for label, change, message in (
+            ("missing route", lambda paths: paths["sessions"].pop(), "both surviving Gateways and every Cell"),
+            ("wrong Gateway order", lambda paths: paths["sessions"].reverse(), "invalid Gateway session identity"),
+            ("wrong Cell", lambda paths: paths["sessions"][2].update(cell="middle"), "invalid Gateway session identity"),
+            ("missing voter", lambda paths: paths["sessions"][0]["receipts"].pop(self.plan.failed_voter),
+             "exactly the original serving voters"),
+            ("wrong original voter", lambda paths: paths["sessions"][0]["receipts"][self.plan.failed_voter].update(member_id="12"),
+             "different original voter"),
+            ("wrong authority", lambda paths: paths["sessions"][0]["receipts"][self.plan.failed_voter]["receipts"][0].update(
+                owner=self.plan.successor), "expected authority"),
+            ("reused entity", reuse_first, "reused an entity"),
+            ("before initial view ends", lambda paths: paths.update(started_monotonic_ns=7), "pre-permit window"),
+            ("late session input", lambda paths: paths["sessions"][-1].update(input_ack_monotonic_ns=37), "pre-permit window"),
+            ("receipt collection after the final healthy boundary", lambda paths: paths.update(ended_monotonic_ns=41),
+             "pre-permit window"),
+            ("after permit despite later healthy view",
+             lambda paths: paths.update(ended_monotonic_ns=(permit_ns + later_healthy_view_ns) // 2), "pre-permit window"),
+        ):
+            candidate = deepcopy(report)
+            change(candidate["armed_write_paths"])
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, message):
+                verify(candidate)

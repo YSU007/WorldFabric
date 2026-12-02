@@ -238,11 +238,13 @@ python3 -B tools/host_loss_acceptance.py \
     --worldctl ./worldctl --failed-domain a --output ./host-loss-a
 ~~~
 
-操作者等待 `host-loss-a/gateway-fault/armed.json`。取其中的 `nonce` 单行写入临时文件，再原子重命名为同目录的 `fault-request`。工具复核原成员与 Leader、原权威和已建立的会话，写入同 nonce 的 `fault-permit.json`。收到许可后，操作者通过授权设施对目标组实施真正的整机隔离，并将同 nonce 单行写入 `fault-applied`，同时留存独立的设施事件记录。保持失效组离线直至工具成功或报错结束。工具只执行探测和隔离世界的测试写入，故障动作由操作者执行。
+操作者等待 `host-loss-a/gateway-fault/armed.json`。取其中的 `nonce` 单行写入临时文件，再原子重命名为同目录的 `fault-request`。工具复核原成员与 Leader、原权威和已建立的会话。两个预计存活的 Gateway 分别通过将接管的 Cell 写入，并各验证计划内一个未换主 Cell 的写入。每条路径使用独立会话，从三个原投票成员分别读取两条回执并确认由原权威结算。所有路径通过后才写入同 nonce 的 `fault-permit.json`。
+
+收到许可后，操作者通过授权设施对目标组实施真正的整机隔离，并将同 nonce 单行写入 `fault-applied`，同时留存独立的设施事件记录。保持失效组离线直至工具成功或报错结束。工具只执行探测和隔离世界的测试写入，故障动作由操作者执行。
 
 故障许可前，工具直接检查计划下线主机的两个 Worker。收到 `fault-applied` 后，在采集首个恢复帧和写入前，并行检查该主机的原 IP 上的两个 Worker、Gateway 和 etcd 客户端端口均不可达。只要任一端口仍接受连接，本轮就失败。上界从许可起算，包含连通性验证和客户端采样时间。新写入前后再次检查下线主机的两个 Worker 和 Gateway。
 
-成功结果写入 `host-loss.json`，同目录保留完整的投票基线、许可前和两次故障后观测，以及 `gateway-fault/` 下的客户端时间与回执。工具从每个存活投票成员读回失效入口的原确认回执和三个 Cell 的新回执。可使用 `--max-recovery-ms` 检查项目指定的客户端恢复上界。`physical_host_verification` 记录为 `not_observed`。独立设施记录与应用结果一同归档。分别选择 `b`、`c` 并使用新目录复验。
+成功结果写入 `host-loss.json`，同目录保留完整的投票基线、许可前和两次故障后观测，以及 `gateway-fault/` 下的客户端时间与回执。工具从每个存活投票成员读回失效入口的原确认回执和三个 Cell 的新回执。新版离线复核从客户端原始探针核对许可前写入的窗口，以及故障前后共同的 Gateway 和 Cell 路径。可使用 `--max-recovery-ms` 检查项目指定的客户端恢复上界。`physical_host_verification` 记录为 `not_observed`。独立设施记录与应用结果一同归档。分别选择 `b`、`c` 并使用新目录复验。
 
 采集结束后，在离线机器上复核每轮产物。保留生成时的拓扑和 Mesh。复核只读取 Mesh 中的 `world`、`space`、`assignments` 和 `standby`，可提供仅包含这四个字段的副本。输出包含原始产物的 SHA-256、经核对的原投票成员、可写 Cell 和会话恢复上界。
 

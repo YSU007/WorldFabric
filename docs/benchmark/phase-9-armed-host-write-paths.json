@@ -1,0 +1,50 @@
+{
+  "acceptance_script_sha256": "c8b81fbb9275a76e9a06fc958ee01d0addfe86019080c00fc0ec0e3be4c662ec",
+  "all_fixture_cases_cleaned": true,
+  "fixture": "single_mac_logical_docker_namespaces",
+  "isolated_gateway_negative": {
+    "negative_capture_sha256": "1594b3feaa5715ddd9b94670c766829968778fc70fe9c20b263be4e7885a18a3",
+    "original_leader_domain": "a",
+    "original_three_voters_healthy": true,
+    "rejected_before_fault_permit": true,
+    "stopped_gateway_domain": "c",
+    "target_leader_unchanged": true
+  },
+  "offline_tamper_rejected": [
+    "missing_window",
+    "swapped_post_fault_routes"
+  ],
+  "offline_verification_sha256": "45c4af13ae13979f81cdcf51abfc2ec07cfeca79202c429ae87067c76275b8c7",
+  "physical_host_verification": "not_observed",
+  "rehearsal_go_source": "e2d567a6177f22203ff5a0a9164c726ddcdf4e7e",
+  "rounds": {
+    "a": {
+      "client_recovery_upper_bound_ns": 7436921127,
+      "confirmed_inputs_in_those_sessions": 16,
+      "host_loss_capture_sha256": "d0b4fe912434cafc305cb547b54c542245cbaa32bab3ef39fb4960e0a0dc68fd",
+      "post_fault_receipt_voters": 2,
+      "post_fault_write_sessions": 4,
+      "pre_fault_receipt_voters": 3,
+      "pre_fault_write_sessions": 4
+    },
+    "b": {
+      "client_recovery_upper_bound_ns": 8093776315,
+      "confirmed_inputs_in_those_sessions": 16,
+      "host_loss_capture_sha256": "95069fe57c498d46de0418c83188dd03b0011c7d7e7b0b1abed1c333be3117ec",
+      "post_fault_receipt_voters": 2,
+      "post_fault_write_sessions": 4,
+      "pre_fault_receipt_voters": 3,
+      "pre_fault_write_sessions": 4
+    },
+    "c": {
+      "client_recovery_upper_bound_ns": 7300934549,
+      "confirmed_inputs_in_those_sessions": 16,
+      "host_loss_capture_sha256": "8a91009eb8320ec17a40af0afd84f316f41e81af8c8bdae18766c86787e32366",
+      "post_fault_receipt_voters": 2,
+      "post_fault_write_sessions": 4,
+      "pre_fault_receipt_voters": 3,
+      "pre_fault_write_sessions": 4
+    }
+  },
+  "status": "passed"
+}

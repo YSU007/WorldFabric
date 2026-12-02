@@ -139,6 +139,13 @@ def observe_fault_boundary(plan):
     return {"started_monotonic_ns": started, "ended_monotonic_ns": time.monotonic_ns(), "samples": samples}
 
 
+def surviving_write_paths(plan):
+    for gateway in plan.live_gateways:
+        yield gateway, plan.cell, plan.source, plan.successor
+    for gateway, (cell, owner) in zip(plan.live_gateways, plan.unaffected_cells.items(), strict=True):
+        yield gateway, cell, owner, owner
+
+
 def exercise(args, mesh, token, plan, report):
     output = args.output
     baseline_path = output / "quorum-before.json"
@@ -164,6 +171,16 @@ def exercise(args, mesh, token, plan, report):
     lost = gateway_input_at(plan.failed_gateway, plan.cell, mesh, token, args.request_timeout)
     old = audit_session_receipts(mesh, original, lost, plan.source, read)
     report.update(lost_session=lost, lost_receipts_before=old)
+    seen = {lost["entity"]}
+
+    def audit_write_path(endpoint, cell, owner, quorum, earliest, *, after_revision=0):
+        session = gateway_input_at(endpoint, cell, mesh, token, args.request_timeout)
+        if (session["entity"] in seen or session["endpoint"] != endpoint or session["cell"] != cell
+                or not earliest <= session["joined_monotonic_ns"] <= session["input_ack_monotonic_ns"]):
+            raise ValueError("the Gateway did not establish an independent session on the expected write path")
+        seen.add(session["entity"])
+        session["receipts"] = audit_session_receipts(mesh, quorum, session, owner, read, after_revision=after_revision)
+        return session
 
     def before_fault():
         armed = audit_quorum(audit_args)
@@ -171,6 +188,15 @@ def exercise(args, mesh, token, plan, report):
         if armed["quorum"] != baseline["quorum"] or armed["resolved"] != baseline["resolved"]:
             raise ValueError("the original membership, addresses or Leader changed before the fault permit")
         report["target_workers_tcp_armed"] = observe_target_workers(plan, reachable=True)
+        started = time.monotonic_ns()
+        sessions = []
+        for endpoint, cell, owner, _ in surviving_write_paths(plan):
+            try:
+                sessions.append(audit_write_path(endpoint, cell, owner, original, started))
+            except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
+                raise ValueError(f"pre-fault write path {endpoint} to Cell {cell} failed: {error}") from error
+        report["armed_write_paths"] = {"started_monotonic_ns": started, "ended_monotonic_ns": time.monotonic_ns(),
+                                      "sessions": sessions}
 
     def after_fault():
         report["target_roles_tcp_at_fault"] = observe_fault_boundary(plan)
@@ -184,9 +210,9 @@ def exercise(args, mesh, token, plan, report):
     if not (timeline["operator_applied_observed_ns"] <= boundary["started_monotonic_ns"] <= boundary["ended_monotonic_ns"]
             <= timeline["source_unavailable_ns"]):
         raise ValueError("target role outage evidence did not precede original session recovery probes")
-    if (lost["input_ack_monotonic_ns"] > permit["permit_monotonic_ns"]
-            or lost["entity"] == recovery["player"]):
+    if lost["input_ack_monotonic_ns"] > permit["permit_monotonic_ns"] or recovery["player"] in seen:
         raise ValueError("the lost Gateway session must be distinct and acknowledged before the fault permit")
+    seen.add(recovery["player"])
     report["continuity"] = verified
 
     audit_args.failed, audit_args.before = plan.failed_voter, baseline_path
@@ -204,22 +230,15 @@ def exercise(args, mesh, token, plan, report):
     report["failed_gateway_original_tcp_before"] = observe_unreachable(plan.failed_gateway, failed_ips)
     report["target_workers_tcp_before_new_sessions"] = observe_target_workers(plan, reachable=False)
 
-    seen = {lost["entity"], recovery["player"]}
     cut = recovery["after"]["record_revision"]
-
-    def audit_new_session(endpoint, cell, owner):
-        session = gateway_input_at(endpoint, cell, mesh, token, args.request_timeout)
-        if (session["entity"] in seen or session["endpoint"] != endpoint or session["cell"] != cell
-                or not offline["end_ns"] <= session["joined_monotonic_ns"] <= session["input_ack_monotonic_ns"]):
-            raise ValueError("a surviving Gateway did not establish a new independent post-fault session")
-        seen.add(session["entity"])
-        session["receipts"] = audit_session_receipts(mesh, surviving, session, owner, read, after_revision=cut)
-        return session
-
-    report["new_sessions"] = {endpoint: audit_new_session(endpoint, plan.cell, plan.successor)
-                              for endpoint in plan.live_gateways}
-    report["unaffected_cell_sessions"] = {cell: audit_new_session(endpoint, cell, owner)
-                                          for endpoint, (cell, owner) in zip(plan.live_gateways, plan.unaffected_cells.items(), strict=True)}
+    report["new_sessions"] = {}
+    report["unaffected_cell_sessions"] = {}
+    for endpoint, cell, _, owner in surviving_write_paths(plan):
+        session = audit_write_path(endpoint, cell, owner, surviving, offline["end_ns"], after_revision=cut)
+        if cell == plan.cell:
+            report["new_sessions"][endpoint] = session
+        else:
+            report["unaffected_cell_sessions"][cell] = session
     report["failed_gateway_after_new_sessions"] = gateway_offline_at(plan.failed_gateway)
     report["failed_gateway_original_tcp_after"] = observe_unreachable(plan.failed_gateway, failed_ips)
     report["target_workers_tcp_after_new_sessions"] = observe_target_workers(plan, reachable=False)
@@ -266,7 +285,7 @@ def main():
         args.output = args.output.resolve()
         args.output.mkdir(mode=0o700)
         report_path = args.output / "host-loss.json"
-        report = {"status": "started", "scope": "operator_observed_domain_endpoint_outage",
+        report = {"evidence_version": 2, "status": "started", "scope": "operator_observed_domain_endpoint_outage",
                   "physical_host_verification": "not_observed", "world": mesh["world"], "space": mesh["space"],
                   "failed_domain": args.failed_domain, "plan": vars(plan), "started_at": utcnow()}
         save_json(report_path, report)

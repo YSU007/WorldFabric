@@ -90,6 +90,8 @@ def make_plan(args, wal):
     first.extend(("--process-sample-ms", "2000"))
     if args.mmo_worker_tick_catchup:
         first.append("--worker-tick-catchup")
+    if args.mmo_supplier_snapshot:
+        first.append("--replica-supplier-snapshot")
     if args.mmo_leader_write:
         first.append("--etcd-leader-write-preference")
     if args.mmo_marker_watch:
@@ -301,7 +303,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
             expected["work_cache_rows"] = chosen("--work-cache-rows")
         if "--sticky-motion-tick-velocity-limit" in argv:
             expected["sticky_motion_tick_velocity_limit"] = chosen("--sticky-motion-tick-velocity-limit")
-    options = ("worker_tick_catchup", "durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
+    options = ("replica_supplier_snapshot", "worker_tick_catchup", "durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
                "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "sticky_motion_marker_watch",
                "compare_motion_pages",
@@ -342,6 +344,10 @@ def verify_arm(root, name, arm, build, verify, schedules):
                 run["arrivals"] + run["marches_pending"] == launches):
             issues.append("march launches do not reconcile with arrivals and pending troops")
         expected_ops["march"] = launches
+    if "--replica-supplier-snapshot" in argv:
+        snapshots = run.get("supplier_snapshots")
+        if type(snapshots) is not int or snapshots != rounds:
+            issues.append("complete supplier snapshot count differs from fixed-offer rounds")
     if attempts != expected_ops:
         issues.append("operation counts differ from complete fixed-offer rounds")
     if (sum(attempts.values()) != run["workload"]["attempts"] or
@@ -465,6 +471,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-leader-write", action="store_true")
     parser.add_argument("--mmo-large-page-guard-batch", action="store_true")
     parser.add_argument("--mmo-sparse-projection", action="store_true")
+    parser.add_argument("--mmo-supplier-snapshot", action="store_true")
     parser.add_argument("--mmo-wide-pages", action="store_true")
     parser.add_argument("--mmo-sampled-page-guard-budget", action="store_true")
     parser.add_argument("--mmo-roster-stamp", action="store_true")

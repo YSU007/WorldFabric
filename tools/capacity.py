@@ -260,6 +260,8 @@ def mesh_config(count, scenario, args):
         if getattr(args, policy, False):
             config[policy] = True
     if scenario == "mmo":
+        if getattr(args, "replica_supplier_snapshot", False):
+            config["replica_supplier_snapshot"] = True
         if getattr(args, "worker_tick_catchup", False):
             config["worker_tick_catchup"] = True
         if getattr(args, "sticky_motion_pages", False):
@@ -575,6 +577,8 @@ def run_case(args, scenario, workers, binaries):
                     report["sticky_motion_marker_watch"] = True
                 if settings.get("sticky_motion_marker_prefetch"):
                     report["sticky_motion_marker_prefetch"] = True
+                if settings.get("replica_supplier_snapshot"):
+                    report["replica_supplier_snapshot"] = True
                 report["replica_spatial_index"] = settings.get("replica_spatial_index", False)
                 report.update(motion_page_report(args, settings))
                 (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -603,6 +607,10 @@ def run_case(args, scenario, workers, binaries):
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
         if bot_failures:
             raise RuntimeError(f"Bot schedule gate failed ({', '.join(bot_failures)}), see {dest / 'bot-schedule.json'}")
+        if settings.get("replica_supplier_snapshot"):
+            snapshots = report.get("supplier_snapshots")
+            if type(snapshots) is not int or snapshots <= 0 or snapshots != report.get("rounds_completed"):
+                raise RuntimeError(f"supplier snapshots did not cover every completed round, see {dest / 'report.json'}")
         if gate_failures:
             raise RuntimeError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {dest / 'worker-cadence.json'}")
         if profile_issue:
@@ -635,6 +643,8 @@ def main():
     parser.add_argument("--round-interval", help="positive Go duration between Bot rounds, independent of the Worker Tick")
     parser.add_argument("--max-bot-start-lag-ms", type=int, help="maximum allowed start lag with --round-interval")
     parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
+    parser.add_argument("--replica-supplier-snapshot", action="store_true",
+                        help="read MMO world snapshots from the explicitly configured authority suppliers")
     parser.add_argument("--replica-spatial-index", action="store_true",
                         help="index Mesh Worker replica candidates for selective reads and resets")
     parser.add_argument("--slg-focused-cameras", action="store_true",
@@ -794,6 +804,9 @@ def main():
         parser.error("--etcd-leader-write-preference requires --etcd-leader-read-preference")
     if args.etcd_leader_read_preference and args.etcd_members != 3:
         parser.error("--etcd-leader-read-preference requires exactly three etcd voters")
+    if args.replica_supplier_snapshot and ("mmo" not in args.scenarios or not args.batch_aoi or
+                                           not args.durable_sticky_ownership or args.observers <= 0):
+        parser.error("--replica-supplier-snapshot requires durable sticky MMO with batched observers")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
         parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
     if args.sticky_motion_marker_delta:

@@ -50,6 +50,7 @@ func (r CandidatePageRequest) Selection() ReplicaRequest {
 type ReplicaPageRequest struct {
 	PageCursor
 	ReplicaRequest
+	SupplierFence *SupplierSnapshotFence `json:"supplier_fence,omitempty"`
 }
 
 type ReplicaPageVersion struct {

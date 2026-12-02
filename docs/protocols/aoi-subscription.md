@@ -14,6 +14,14 @@ Snapshot 携基线序列。可靠 Enter/Snapshot/Leave 与状态差量带单调�
 
 单 Worker 最多八个活跃或已留存的游标，其中最多两个同时捕获。单快照编码上限为 64 MiB，每个捕获预留该上限，留存及预留编码按 128 MiB 合计控制。游标期限为 15 秒。该预算覆盖分页编码，查询聚合、已有复制缓存和传输临时缓冲分别占用内存。保留旧帧优先的入口会先尝试一次旧帧编码。
 
+## 固定权威整图快照
+
+持久 sticky Mesh 可通过 `replica_supplier_snapshot` 让可信 Profile 的 `QuerySnapshot` 从各 Worker 读取整图。`/internal/v3/query/suppliers` 使用 Peer 凭据校验 World、Space 和完整世界范围，从同一次线性读取得存储 ClusterID、拓扑修订、原顺序中的供应者及其成员修订。调用方只连接显式配置为入口且与名册一致的地址，禁止重定向。旧入口或仅代理部署沿用公开查询。
+
+调用方以最多四路并行读取各供应者的 `/internal/v2/replica/page`。每个游标仍受 64 MiB、20 页及既有服务端预留限制。供应者在捕获前后校验 World、Space、启动时绑定的 ClusterID、拓扑和成员修订。读完后，调用方再经同一入口复核整个名册，未完成或证明变化则丢弃本轮结果。按 Epoch、公开版本及原 Cell 顺序消除重复，按 EntityID 返回。各 Worker 的公开投影仍独立采样，可见性授权仍由 Profile 执行。公开 `/v2/query/page` 的协议和聚合预算保持原样。
+
+`tools/capacity_scaling.py --mmo-supplier-snapshot` 将该开关传给 MMO 工况。`supplier_snapshots` 来自 Bot 实际成功且完成名册复核的次数，严格验证要求每个计划时隙均使用此路径，原供给、时序和 Worker 门槛保持不变。
+
 ## SLG 候选采集
 
 受 Peer 凭据保护的 `/internal/v3/query/candidates` 接收矩形外包络、有界的矩形并集和可选实体 Kind。Worker 返回储存位置命中并集或 Kind 匹配的公开候选。需要部队的采集从各权威 Cell 取候选，按现有拓扑修订和 Epoch 规则合并。复制缓存按拓扑、来源、矩形并集与 Kind 隔离，离开候选集时通过原有差量删除。直传超限时使用独立游标域 `/internal/v3/query/candidates/page`。旧入口和旧活跃 Peer 支持兼容回退。SLG 在对客户端投影前插值位置、检查准确视口与 Chunk、应用战争迷雾及 LOD。

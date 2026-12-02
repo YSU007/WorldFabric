@@ -284,6 +284,7 @@ func (s observation) page(token string, index uint32) observationPage {
 }
 
 func (n *Node) observationHandlers(mux *http.ServeMux) {
+	mux.HandleFunc("POST "+mesh.SupplierSnapshotPath, n.supplierSnapshotHandler)
 	mux.HandleFunc("POST "+mesh.QueryPagePath, func(w http.ResponseWriter, r *http.Request) {
 		var req mesh.QueryPageRequest
 		if !readRequest(w, r, n.config.ClientToken, &req) {
@@ -324,7 +325,10 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 		if !readRequest(w, r, n.config.Secret, &req) {
 			return
 		}
-		if (req.Cursor != "" && !req.ReplicaRequest.Empty()) || !req.ValidSelection() {
+		if (req.Cursor != "" && !req.ReplicaRequest.Empty()) || !req.ValidSelection() ||
+			(req.SupplierFence != nil && (req.PageCursor != (mesh.PageCursor{}) || !req.SupplierFence.Valid() ||
+				req.TopologyVersion == 0 || req.Generation != "" || req.After != 0 || req.GlobalKind != "" ||
+				len(req.Regions) != 0 || req.ChunkCoverage != nil)) {
 			writePageError(w, errBadPage)
 			return
 		}
@@ -332,15 +336,24 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 			if req.TopologyVersion != 0 && req.TopologyVersion != version {
 				return observation{}, errPageGone
 			}
+			if req.SupplierFence != nil {
+				if err := n.checkSupplierSnapshot(ctx, req); err != nil {
+					return observation{}, err
+				}
+			}
 			frame, err := n.replicaFrame(ctx, req.ReplicaRequest)
 			if err != nil {
 				return observation{}, err
 			}
-			return encodeObservation(ctx, frame.Changes, observation{
+			state, err := encodeObservation(ctx, frame.Changes, observation{
 				scope: replicaObservation, topology: version, replica: &mesh.ReplicaPageVersion{
 					Generation: frame.Generation, Base: frame.Base, Sequence: frame.Sequence, Reset: frame.Reset,
 				},
 			})
+			if err == nil && req.SupplierFence != nil {
+				err = n.checkSupplierSnapshot(ctx, req)
+			}
+			return state, err
 		})
 	})
 }

@@ -79,6 +79,8 @@ type Node struct {
 	members   atomic.Pointer[peerSnapshot]
 	routesMu  sync.Mutex
 	routes    map[foundation.EntityID]route
+
+	supplierSnapshotCluster uint64 // Immutable authority lineage, pinned when this incarnation attaches.
 }
 
 func (n *Node) cadence() mesh.CellCadence {
@@ -354,6 +356,18 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
+		}
+		if config.ReplicaSupplierSnapshot {
+			_, clusterID, suppliers, err := node.store.ReadSnapshotSuppliers(ctx, []foundation.NodeID{node.member.Node})
+			if err == nil && suppliers[0].Member != node.member {
+				err = ErrStaleAuthority
+			}
+			if err != nil {
+				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+				defer cancel()
+				return nil, errors.Join(err, node.store.Detach(cleanup, node.identity()))
+			}
+			node.supplierSnapshotCluster = clusterID
 		}
 		if kv.NativeKVEnabled() {
 			node.nativeKVStore = kv

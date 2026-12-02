@@ -76,6 +76,7 @@ type Report struct {
 	MMOPhaseLatencyNS      map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
 	MMOFirstRoundLatencyNS map[string]int64       `json:"mmo_first_round_latency_ns,omitempty"`
 	MMORoundRecovery       *MMORoundRecovery      `json:"mmo_round_recovery,omitempty"`
+	SupplierSnapshots      uint64                 `json:"supplier_snapshots,omitempty"`
 	GuardedBackupAcks      uint64                 `json:"guarded_backup_acknowledgements,omitempty"`
 
 	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
@@ -189,9 +190,10 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 
 	before := snapshotRuntime()
 	meshRuntime, _ := env.runtime.(*profilemesh.Runtime)
-	var initialGuardedBackupAcks uint64
+	var initialGuardedBackupAcks, initialSupplierSnapshots uint64
 	if meshRuntime != nil {
 		initialGuardedBackupAcks = meshRuntime.GuardedBackupAcknowledgements()
+		initialSupplierSnapshots = meshRuntime.SupplierSnapshots()
 	}
 	var initialHTTP HTTPMetrics
 	if env.network != nil {
@@ -211,6 +213,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	report.WorkloadEndedUnixNS = start.Add(elapsed).UnixNano()
 	if meshRuntime != nil {
 		report.GuardedBackupAcks = meshRuntime.GuardedBackupAcknowledgements() - initialGuardedBackupAcks
+		report.SupplierSnapshots = meshRuntime.SupplierSnapshots() - initialSupplierSnapshots
 	}
 	after := snapshotRuntime()
 	report.Runtime = runtimeDelta(before, after)

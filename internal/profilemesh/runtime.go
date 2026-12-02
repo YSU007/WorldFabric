@@ -22,6 +22,9 @@ import (
 var ErrUnavailable = profile.ErrUnavailable
 
 type Runtime struct {
+	supplierReads        atomic.Uint64
+	supplierSnapshot     bool
+	worldBounds          foundation.Bounds
 	world                foundation.WorldID
 	space                foundation.SpaceID
 	endpoints            []string
@@ -73,6 +76,7 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	}
 	return &Runtime{
 		world: config.World, space: config.Space,
+		supplierSnapshot: config.ReplicaSupplierSnapshot && config.DurableStickyOwnership, worldBounds: config.Bounds,
 		endpoints: ingress, guardedEndpoints: guardedEndpoints,
 		internal: config.Secret, clientKey: config.ClientToken, client: client,
 		ownerHints: make(ownerHintCache, hints), guardClient: &guardClient,
@@ -84,6 +88,9 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 // GuardedBackupAcknowledgements counts direct guarded calls acknowledged by
 // the same endpoint with a complete authority identity outside ordinary ingress.
 func (r *Runtime) GuardedBackupAcknowledgements() uint64 { return r.guardedBackupAcks.Load() }
+
+// SupplierSnapshots counts complete and revalidated full-world supplier snapshots.
+func (r *Runtime) SupplierSnapshots() uint64 { return r.supplierReads.Load() }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
 	return r.spawn(ctx, spec, false)
@@ -317,6 +324,15 @@ func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst 
 	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
 		if pagedFirst {
 			var err error
+			if r.supplierSnapshot && bounds == r.worldBounds {
+				views, err = r.querySupplierSnapshot(ctx, endpoint, bounds)
+				if err == nil {
+					r.supplierReads.Add(1)
+				}
+				if !errors.Is(err, errSupplierSnapshotUnsupported) {
+					return err
+				}
+			}
 			views, err = r.queryPages(ctx, endpoint, bounds)
 			if !mesh.ObservationUnsupported(err) {
 				return err

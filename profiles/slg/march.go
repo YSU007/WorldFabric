@@ -21,6 +21,7 @@ type MarchStatus string
 const (
 	Idle     MarchStatus = "idle"
 	Marching MarchStatus = "marching"
+	Paused   MarchStatus = "paused"
 	Stopped  MarchStatus = "stopped"
 	Arrived  MarchStatus = "arrived"
 )
@@ -62,6 +63,7 @@ type marchState struct {
 	Status       MarchStatus         `json:"status"`
 	ArrivalAt    time.Time           `json:"arrival_at"`
 	Waypoints    []movement.Waypoint `json:"waypoints,omitempty"`
+	PausedPath   []movement.Waypoint `json:"paused_path,omitempty"`
 	LastActionID string              `json:"last_action_id,omitempty"`
 	LastDigest   string              `json:"last_digest,omitempty"`
 }
@@ -152,14 +154,7 @@ func (g *Game) validWaypoints(waypoints []foundation.Vec2) bool {
 func (g *Game) prepareMarch(ctx context.Context, actor string, troop foundation.EntityID, operation string,
 	intent any, speed float64, redirect bool, route func(foundation.Vec2) ([]foundation.Vec2, error),
 ) error {
-	return g.runOperation(ctx, actor, troop, operation, intent, func(id, digest string) (func(context.Context) error, error) {
-		view, current, err := g.ownedTroop(ctx, actor, troop)
-		if err != nil {
-			return nil, err
-		}
-		if replay, err := matchedAction(current, id, digest); replay || err != nil {
-			return nil, err
-		}
+	return g.editMarch(ctx, actor, troop, operation, intent, func(view entity.View, current marchState, id, digest string) (func(context.Context) error, error) {
 		if redirect != (current.Status == Marching) {
 			return nil, ErrMarch
 		}
@@ -189,15 +184,8 @@ func (g *Game) prepareMarch(ctx context.Context, actor string, troop foundation.
 }
 
 func (g *Game) Stop(ctx context.Context, actor string, req StopRequest) error {
-	return g.runOperation(ctx, actor, req.Troop, req.ID, "stop", func(id, digest string) (func(context.Context) error, error) {
-		view, current, err := g.ownedTroop(ctx, actor, req.Troop)
-		if err != nil {
-			return nil, err
-		}
-		if replay, err := matchedAction(current, id, digest); replay || err != nil {
-			return nil, err
-		}
-		if current.Status != Marching {
+	return g.editMarch(ctx, actor, req.Troop, req.ID, "stop", func(view entity.View, current marchState, id, digest string) (func(context.Context) error, error) {
+		if current.Status != Marching && current.Status != Paused {
 			return nil, ErrMarch
 		}
 		if current.Version == math.MaxUint64 {
@@ -211,6 +199,21 @@ func (g *Game) Stop(ctx context.Context, actor string, req StopRequest) error {
 		}
 		plan := simulation.Plan{ID: id, Group: marchGroup, Command: command}
 		return g.checkedPlan(plan)
+	})
+}
+
+func (g *Game) editMarch(ctx context.Context, actor string, troop foundation.EntityID, operation string, intent any,
+	prepare func(entity.View, marchState, string, string) (func(context.Context) error, error),
+) error {
+	return g.runOperation(ctx, actor, troop, operation, intent, func(id, digest string) (func(context.Context) error, error) {
+		view, current, err := g.ownedTroop(ctx, actor, troop)
+		if err != nil {
+			return nil, err
+		}
+		if replay, err := matchedAction(current, id, digest); replay || err != nil {
+			return nil, err
+		}
+		return prepare(view, current, id, digest)
 	})
 }
 
@@ -314,6 +317,9 @@ func decodeRoute(view entity.View) (marchState, error) {
 	if err := json.Unmarshal(view.Components[RouteKey], &route); err != nil {
 		return marchState{}, ErrState
 	}
+	if len(route.PausedPath) > 0 && route.Status != Stopped {
+		return marchState{}, ErrState
+	}
 	switch route.Status {
 	case Idle:
 		if route.Version == 0 && len(route.Waypoints) == 0 && route.ArrivalAt.IsZero() {
@@ -321,12 +327,16 @@ func decodeRoute(view entity.View) (marchState, error) {
 		}
 	case Stopped:
 		if route.Version > 0 && len(route.Waypoints) == 0 && route.ArrivalAt.IsZero() {
+			if len(route.PausedPath) != 0 {
+				if !validRouteWaypoints(route.PausedPath) || route.PausedPath[0].Position != view.Position {
+					return marchState{}, ErrState
+				}
+				route.Status, route.Waypoints = Paused, route.PausedPath
+			}
 			return route, nil
 		}
 	case Marching:
-		path := movement.Trajectory{Waypoints: route.Waypoints}
-		if route.Version > 0 && len(path.Waypoints) >= 2 && len(path.Waypoints) <= simulation.MaxPlanTimers+1 &&
-			path.Valid() && route.ArrivalAt.Equal(path.Waypoints[len(path.Waypoints)-1].At) {
+		if route.Version > 0 && validRouteWaypoints(route.Waypoints) && route.ArrivalAt.Equal(route.Waypoints[len(route.Waypoints)-1].At) {
 			return route, nil
 		}
 	case Arrived:
@@ -335,6 +345,10 @@ func decodeRoute(view entity.View) (marchState, error) {
 		}
 	}
 	return marchState{}, ErrState
+}
+
+func validRouteWaypoints(points []movement.Waypoint) bool {
+	return len(points) >= 2 && len(points) <= simulation.MaxPlanTimers+1 && (movement.Trajectory{Waypoints: points}).Valid()
 }
 
 func routeComponent(route marchState) (entity.Component, error) {

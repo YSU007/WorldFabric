@@ -3048,3 +3048,16 @@
 | Known Limitations | 采用旧协议或超过候选预算时，外包络查询可能触达间隙中的 Worker。位置与权威解耦时，可能需要从任一权威 Worker 取候选。 |
 | Risks | 频繁改界时，跟随 CellID 的应用应使用新布局重新建立观察区域。 |
 | Next Phase | 继续保留实际物理投票故障域的现场验收。 |
+
+### Phase 9 · 持久行军暂停、续行和变速
+
+| 项目 | 结果 |
+|---|---|
+| Completed | SLG Profile 支持冻结、续行及运行中加减速。Worker 重启后可读回暂停余程，续行可跨区。 |
+| Code Changes | 通过 `Pause`、`Resume` 和 `ChangeSpeed` 生成现有模拟计划，原子替换路线组件、插值位置和行军定时器组。 |
+| Architecture Decisions | 续行保留原余程时长，变速从当前插值位置重算。暂停使用原停止状态加可选余程字段，旧 Profile 仍显示冻结位置。 |
+| Test Results | 确定性时钟、权限、重复 ID、清除旧计时器和旧格式兼容通过。全库短竞态、`go vet` 及原生双 Worker 进程竞态回归通过。 |
+| Benchmark Results | 原生回归以持久状态及提交日志两种方式验证：取消的事件均未结算，有效事件各结算一次。 [用例](../../tests/distributed/slg_march_control_test.go) |
+| Known Limitations | 变速和暂停适用于尚有余程的活动路线。历史已终止的路线无余程可续行。 |
+| Risks | 并发路线改动仍需处理原版本冲突和原 ID 回放。 |
+| Next Phase | 继续保留实际物理投票故障域的现场验收。 |

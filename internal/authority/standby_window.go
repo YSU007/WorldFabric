@@ -14,6 +14,7 @@ const (
 	standbyWindowPages       = 4
 	standbyCheckpointWindows = 8
 	standbyWindowBatchSize   = 36
+	standbyWindowMarkerLimit = standbyWindowPages * standbyWindowBatchSize
 	standbyWindowOperations  = 120
 )
 
@@ -28,28 +29,28 @@ func (s *Store) scanStandbyWindow(ctx context.Context, live topologySnapshot, me
 	recovery := *progress
 	start := time.Now()
 	defer func() { timing.window += time.Since(start) }()
-	// Store progress for a bounded group after its writes are acknowledged.
-	// If a later window fails, already transferred records have no source
-	// marker. Retrying from the previous checkpoint just skips those rows.
-	for range standbyCheckpointWindows {
-		markerStart := time.Now()
-		markers, more, err := authoritykv.ReadPage(ctx, s.kv, s.workPrefix(recovery.Failed),
-			recovery.After, standbyWindowPages*standbyWindowBatchSize)
-		timing.markers += time.Since(markerStart)
-		timing.markerReads++
-		if err != nil {
+	// The fenced source scope can only shrink. Read one bounded marker set
+	// and refresh physical record proofs as each window is staged.
+	markers, more, err := authoritykv.ReadPage(ctx, s.kv, s.workPrefix(recovery.Failed),
+		recovery.After, standbyWindowMarkerLimit*standbyCheckpointWindows)
+	timing.markers += time.Since(start)
+	timing.markerReads++
+	if err != nil {
+		return 0, err
+	}
+	for first := 0; first < len(markers); first += standbyWindowMarkerLimit {
+		window := markers[first:min(first+standbyWindowMarkerLimit, len(markers))]
+		if err := s.stageStandbyWindow(ctx, live, member, recovery, checks, window, timing); err != nil {
 			return 0, err
 		}
-		if err := s.stageStandbyWindow(ctx, live, member, recovery, checks, markers, timing); err != nil {
-			return 0, err
-		}
-		if len(markers) != 0 {
-			recovery.After = markers[len(markers)-1].Key
-		}
-		if !more {
-			recovery.finishScanScope()
-			break
-		}
+	}
+	// Every acknowledged entity transfer deletes its source marker. If a
+	// window failed, the previous cursor remains safe to resume.
+	if len(markers) != 0 {
+		recovery.After = markers[len(markers)-1].Key
+	}
+	if !more {
+		recovery.finishScanScope()
 	}
 	write, err := s.standbyRecoveryWrite(recovery)
 	if err != nil {

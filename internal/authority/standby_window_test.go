@@ -161,7 +161,11 @@ func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex int
 		}
 		return applied, revision, err
 	}
+	markerReads := timing.markerReads
 	newRevision, err := s.scanStandbyWindow(ctx, live, member, &progress, checks, &timing)
+	if timing.markerReads != markerReads+1 {
+		t.Fatalf("faulted checkpoint read %d marker pages, want 1", timing.markerReads-markerReads)
+	}
 	raw.write = nil
 	if !errors.Is(err, want) || newRevision != 0 {
 		t.Fatalf("faulted window: revision=%d err=%v, want %v", newRevision, err, want)

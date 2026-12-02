@@ -3326,3 +3326,16 @@
 | Known Limitations | 双机百万组有一次在正式启动信号后因沙箱采样失败而中断。没有正式评分。 [取证](../benchmark/phase-9-native-split-million.md#取证中断) |
 | Risks | 整 Tick 的影响取决于冷库存可复用比例及权威存储耗时。 |
 | Next Phase | 用采样预检和原容量门槛完成双宿主复测。 |
+
+### Phase 9 · 双物理宿主百万实体正式窗口
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 双机放置与已建立 AOI 的取证通过，完成严格容量窗口。 |
+| Code Changes | 本次正式窗口使用原封存引擎构建，实际进程证据由 Darwin 原生接口采集。 |
+| Architecture Decisions | Windows 承担 Bot 与三个同步投票成员，Mac 和 Windows 各四个原生 Worker。 |
+| Test Results | 独立核验通过实例身份、原生资源采集、初始观察与首轮增量。 |
+| Benchmark Results | 建齐百万实体，严格容量 13/24 轮，最慢 8.312729 Hz。已用两种方式验证。 [实测](../benchmark/phase-9-native-split-million.md#正式窗口) |
+| Known Limitations | 输入和 Worker 节拍未达门槛，观察帧零错误。 |
+| Risks | 慢权威队列与每 Tick CPU 成本会同时约束输入阶段。 |
+| Next Phase | 在现有权威和事务预算下测量静止布局、发布与命令队列优化。 |

@@ -192,6 +192,8 @@ _OPTIONAL_COUNTS = {
     "dwe_world_work_tick_stamped_cold_rows_reused_total": ("work_tick_stamped_cold", "rows_reused"),
     'dwe_world_work_tick_stamped_scope_total{kind="reconciled"}': ("work_tick_stamped_scope", "reconciled"),
     'dwe_world_work_tick_stamped_scope_total{kind="exception_rows"}': ("work_tick_stamped_scope", "exception_rows"),
+    'dwe_world_work_tick_stamped_scope_total{kind="direct_successors"}': ("work_tick_stamped_scope", "direct_successors"),
+    'dwe_world_work_tick_stamped_scope_total{kind="acknowledged_rows"}': ("work_tick_stamped_scope", "acknowledged_rows"),
     "dwe_world_work_roster_cold_cache_encoded_bytes": ("work_tick_roster_cold_cache", "encoded_bytes"),
     **{
         f'dwe_world_work_tick_compact_base_hint_total{{kind="{kind}"}}': ("work_tick_compact_base_hints", kind)

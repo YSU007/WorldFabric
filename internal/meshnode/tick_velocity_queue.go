@@ -56,8 +56,9 @@ type tickVelocityReply struct {
 }
 
 type tickVelocityCommit struct {
-	request *tickVelocityRequest
-	owner   mesh.Authority
+	request     *tickVelocityRequest
+	owner       mesh.Authority
+	recordIndex int // set only by an acknowledged cold batch
 }
 
 // The Tick claims a bounded ordered slice of requests. An active request

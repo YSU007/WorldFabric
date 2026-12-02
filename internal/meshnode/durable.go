@@ -279,14 +279,14 @@ func (n *Node) observePassStage(pass tickPass, stage tickStage, started time.Tim
 }
 
 type motionTick struct {
-	records            []authority.Record
-	work               authority.WorkSnapshot
-	jobs               []int
-	now                time.Time
-	topologyRevision   int64
-	motionReadback     bool
-	coldSlotsUnchanged bool
-	velocityCommits    []tickVelocityCommit
+	records          []authority.Record
+	work             authority.WorkSnapshot
+	jobs             []int
+	now              time.Time
+	topologyRevision int64
+	motionReadback   bool
+	publicationRows  tickPublicationRows
+	velocityCommits  []tickVelocityCommit
 }
 
 func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authority.WorkTickScratch) error {
@@ -303,6 +303,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authorit
 	}
 	sample, failures := n.sampleAndMove(ctx, pass, scratch)
 	if sample == nil {
+		n.invalidateStampedProjection()
 		return failures
 	}
 	jobStart := time.Now()
@@ -317,6 +318,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authorit
 	// transaction's topology fence.
 	if len(sample.jobs) != 0 || sample.motionReadback {
 		if err := n.checkTickProjectionTopology(publishCtx, sample.topologyRevision, witnessedTopology); err != nil {
+			n.invalidateStampedProjection()
 			endPublish(err)
 			n.observePassStage(pass, tickStagePublish, publishStart, err)
 			n.completeTickVelocities(sample.velocityCommits, err)
@@ -324,13 +326,17 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authorit
 		}
 	}
 	var publishErr error
+	rows := sample.publicationRows
+	if jobFailures != nil {
+		rows = tickPublicationRows{uncertain: true}
+	}
 	if n.workIndex != nil {
-		publishErr = n.installAt(sample.work, sample.coldSlotsUnchanged)
+		publishErr = n.installAt(sample.work, rows)
 	} else {
 		publishErr = n.install(sample.records...)
 	}
 	if publishErr == nil {
-		n.collectWorkCosts(sample.work, sample.topologyRevision, sample.coldSlotsUnchanged)
+		n.collectWorkCosts(sample.work, sample.topologyRevision, rows)
 		n.markProjectedTopology(sample.topologyRevision)
 		if n.config.DurableSetupSpawnBatch && sample.work.Revision > n.setupProjectedRevision.Load() {
 			n.setupProjectedRevision.Store(sample.work.Revision)
@@ -341,7 +347,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authorit
 	n.completeTickVelocities(sample.velocityCommits, publishErr)
 	err := errors.Join(failures, jobFailures, publishErr)
 	if scratch != nil && err == nil && ctx.Err() == nil && !n.config.StickyMotionPrelockRead &&
-		sample.coldSlotsUnchanged && !sample.motionReadback && len(sample.jobs) == 0 {
+		rows.classified && len(rows.dirty) == 0 && !sample.motionReadback && len(sample.jobs) == 0 {
 		keepScratch = scratch.RetainPublishedColdRows(sample.work)
 	}
 	return err
@@ -675,8 +681,8 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		flush(size)
 	}
 	// Motion batches and slow jobs touch only the classified complement.
-	// A later cold-start acknowledgement may replace a skipped row.
-	coldSlotsUnchanged := work.StampedColdLayout() != nil
+	// Carry exact cold-start replacements through publication and load sampling.
+	var coldCommits []tickVelocityCommit
 	if len(coldVelocities) != 0 {
 		if err := ctx.Err(); err != nil {
 			return abortMotion(err)
@@ -686,7 +692,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 			coldWriter = nil
 		}
 		commits, fallback, err := n.commitColdTickVelocityCohorts(motionCtx, records, top.revision, coldVelocities, inventory.topology, coldWriter)
-		coldSlotsUnchanged = coldSlotsUnchanged && len(commits) == 0 && err == nil
+		coldCommits = commits
 		velocityCommits = append(velocityCommits, commits...)
 		fallbackVelocities = append(fallbackVelocities, fallback...)
 		coldVelocities = nil
@@ -706,7 +712,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 	}
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
-		coldSlotsUnchanged: coldSlotsUnchanged, velocityCommits: velocityCommits,
+		publicationRows: tickRowsAfterMotion(work, coldCommits, failures), velocityCommits: velocityCommits,
 	}, failures
 }
 

@@ -12,6 +12,7 @@ type StampedColdLayout struct {
 	count  int
 	pages  [][]*cachedWorkRow
 	token  *stampedColdToken
+	parent *stampedColdToken
 	misses []int
 	slots  []uint64
 }
@@ -167,7 +168,7 @@ func trimStampedCold(layout *StampedColdLayout, dirty []stampedColdChange,
 	}
 
 	result := *layout
-	result.token = new(stampedColdToken)
+	result.parent, result.token = layout.token, new(stampedColdToken)
 	result.pages = slices.Clone(layout.pages)
 	result.misses = mergeStampedColdMisses(layout.misses, dirty)
 	result.slots = slices.Clone(layout.slots)
@@ -225,6 +226,30 @@ func buildStampedColdLayout(snapshot *WorkSnapshot, old *coldWorkShards, exact [
 }
 
 func (w WorkSnapshot) StampedColdLayout() *StampedColdLayout { return w.stampedCold }
+
+// StampedColdPublication identifies a complete indexed roster and the controls
+// checked for it. A trim shares the indexed IDs and retains only the token of
+// its direct parent. It never admits an unacknowledged roster or a new member.
+type StampedColdPublication struct {
+	layout *StampedColdLayout
+	fence  stampedColdScratchFence
+}
+
+func (w WorkSnapshot) StampedColdPublication() StampedColdPublication {
+	layout := w.stampedCold
+	if layout == nil || layout.count == 0 || !w.scratchFence.valid() || len(w.Records) != layout.count || len(w.Indexed) != layout.count ||
+		&w.Indexed[0] != w.stampedIndexed {
+		return StampedColdPublication{}
+	}
+	return StampedColdPublication{layout: layout, fence: w.scratchFence}
+}
+
+// Follows reports whether every scalar slot still admitted by this publication
+// was present in the previous one. Removed cold slots must be read exactly.
+func (p StampedColdPublication) Follows(previous StampedColdPublication) bool {
+	return p.layout != nil && previous.layout != nil && p.fence == previous.fence &&
+		(p.layout == previous.layout || p.layout.parent == previous.layout.token)
+}
 
 // SameStampedColdRow is called only after publishing this very layout once.
 // A committed cold start can replace a row within a Tick before projection.

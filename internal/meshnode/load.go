@@ -150,10 +150,10 @@ func (c *loadCounters) noteCross(peer foundation.CellID) {
 }
 
 func (n *Node) collectCosts(records []authority.Record, topologyRevision int64) {
-	n.collectWorkCosts(authority.WorkSnapshot{Records: records}, topologyRevision, false)
+	n.collectWorkCosts(authority.WorkSnapshot{Records: records}, topologyRevision, tickPublicationRows{})
 }
 
-func (n *Node) collectWorkCosts(work authority.WorkSnapshot, topologyRevision int64, coldSlotsUnchanged bool) {
+func (n *Node) collectWorkCosts(work authority.WorkSnapshot, topologyRevision int64, rows tickPublicationRows) {
 	costs := &entityCosts{topologyRevision: topologyRevision}
 	const maxSamples = 128
 	records := work.Records
@@ -185,9 +185,9 @@ func (n *Node) collectWorkCosts(work authority.WorkSnapshot, topologyRevision in
 			costs.Real++
 		}
 	}
-	if coldSlotsUnchanged {
+	if rows.classified {
 		for from := 0; ; {
-			start, end := work.NextPreMotionSpan(from)
+			start, end := rows.next(&work, from)
 			// Each skipped row is a local, live stationary entity without
 			// timers or a handoff. The sample ordinal counts only Real rows.
 			last := costs.Real + start - from

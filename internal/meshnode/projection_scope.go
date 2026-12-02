@@ -1,6 +1,9 @@
 package meshnode
 
-import "distributed_world_engine/engine/foundation"
+import (
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+)
 
 const maxProjectionScopeExceptions = 2 * maxSparseProjectionRows
 
@@ -25,6 +28,19 @@ func (e *projectionScopeExceptions) remember(id foundation.EntityID) {
 func (n *Node) setKnownProjection(id foundation.EntityID, projection knownProjection) {
 	n.known[id] = projection
 	n.projectionExceptions.remember(id)
+}
+
+func (n *Node) invalidateStampedProjection() {
+	if n.config.StickyMotionStampedColdReuse {
+		n.projectionMu.Lock()
+		n.invalidateStampedProjectionLocked()
+		n.projectionMu.Unlock()
+	}
+}
+
+func (n *Node) invalidateStampedProjectionLocked() {
+	n.projectedCold = authority.StampedColdPublication{}
+	n.projectionExceptions = nil
 }
 
 func (n *Node) removeKnownProjection(id foundation.EntityID) {

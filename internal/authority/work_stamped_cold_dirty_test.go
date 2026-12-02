@@ -42,6 +42,7 @@ func TestStampedColdDirtySuccessiveActivationsMatchCanonicalSample(t *testing.T)
 	original := current.StampedColdLayout()
 	for i, input := range []MotionVelocityInput{first, second} {
 		before := current.StampedColdLayout()
+		previousPublication := current.StampedColdPublication()
 		if before == nil || before.entry(i) == nil {
 			t.Fatal("missing old admitted slot")
 		}
@@ -58,6 +59,22 @@ func TestStampedColdDirtySuccessiveActivationsMatchCanonicalSample(t *testing.T)
 		var stats WorkTickSampleStats
 		current, proof, stats = read(&scratch)
 		child, record := current.StampedColdLayout(), current.Records[i]
+		publication := current.StampedColdPublication()
+		if !publication.Follows(previousPublication) {
+			t.Fatal("same indexed keyset and controls did not prove a direct successor")
+		}
+		for _, changedFence := range []stampedColdScratchFence{
+			{cluster: publication.fence.cluster + 1, member: publication.fence.member, topology: publication.fence.topology},
+			{cluster: publication.fence.cluster, member: publication.fence.member + 1, topology: publication.fence.topology},
+			{cluster: publication.fence.cluster, member: publication.fence.member, topology: publication.fence.topology + 1},
+			{},
+		} {
+			changed := current
+			changed.scratchFence = changedFence
+			if changed.StampedColdPublication().Follows(previousPublication) || changed.StampedColdPublication().Follows(publication) {
+				t.Fatal("a changed or missing control was accepted as a publication continuation")
+			}
+		}
 		if !stats.stampedColdDirtyReused || child == nil || child.token == before.token ||
 			child.entry(i) != nil || original.entry(i) == nil || record.State.Velocity != input.Command.Vector ||
 			child.SameStampedColdRow(i, &record) || len(child.misses) != i+1 {

@@ -56,7 +56,7 @@ func (inventory projectionInventory) contains(id foundation.EntityID) bool {
 
 // installSparseProjection requires projectionMu. It returns control to the
 // full publication when the change set does not fit the staging bound.
-func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, coldSlotsUnchanged bool) (bool, error) {
+func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, rows tickPublicationRows) (bool, error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	previous := n.projection.Load()
 	if previous == nil || (len(previous.replicas) == 0 && len(previous.pages) == 0) {
@@ -64,18 +64,15 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, coldSlot
 	}
 	pending := make(map[foundation.EntityID]knownProjection)
 	layout := snapshot.StampedColdLayout()
-	knownCold := layout != nil && layout == n.projectedCold && horizon > n.scopeRevision
-	skipCold := knownCold && coldSlotsUnchanged
-	nextSpan := func(from int) (int, int) {
-		if skipCold {
-			return snapshot.NextPreMotionSpan(from)
-		}
-		return from, len(records)
+	publication := snapshot.StampedColdPublication()
+	knownCold := horizon > n.scopeRevision && publication.Follows(n.projectedCold)
+	if !knownCold {
+		rows.classified = false
 	}
-	for start, end := nextSpan(0); start < end; start, end = nextSpan(end) {
+	for start, end := rows.next(&snapshot, 0); start < end; start, end = rows.next(&snapshot, end) {
 		for i := start; i < end; i++ {
 			record := &records[i]
-			if knownCold && !skipCold && layout.SameStampedColdRow(i, record) {
+			if knownCold && !rows.classified && layout.SameStampedColdRow(i, record) {
 				continue
 			}
 			id := record.Authority.Entity
@@ -117,7 +114,7 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, coldSlot
 	advance := horizon > n.scopeRevision
 	var nextExceptions, candidates projectionScopeExceptions
 	if advance {
-		track := n.config.StickyMotionStampedScopeReuse && layout != nil
+		track := n.config.StickyMotionStampedScopeReuse && !rows.uncertain && publication != (authority.StampedColdPublication{})
 		if track && knownCold {
 			candidates = n.projectionExceptions
 		}
@@ -160,6 +157,12 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, coldSlot
 		if candidates != nil {
 			n.load.workTickSample.stampedScopeReconciliations.Add(1)
 			n.load.workTickSample.stampedScopeExceptionRows.Add(uint64(len(candidates)))
+			if publication != n.projectedCold {
+				n.load.workTickSample.stampedScopeSuccessors.Add(1)
+			}
+		}
+		if rows.classified && len(rows.dirty) != 0 {
+			n.load.workTickSample.stampedScopeAcknowledgedRows.Add(uint64(len(rows.dirty)))
 		}
 	}
 	n.scopeRevision = max(n.scopeRevision, horizon)

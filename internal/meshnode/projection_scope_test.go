@@ -61,7 +61,7 @@ func TestStampedProjectionScopeMatchesFullRetirement(t *testing.T) {
 		if err := control.installWork(snapshot); err != nil {
 			t.Fatal(err)
 		}
-		if err := candidate.installAt(snapshot, snapshot.StampedColdLayout() != nil); err != nil {
+		if err := candidate.installAt(snapshot, tickRowsAfterMotion(snapshot, nil, nil)); err != nil {
 			t.Fatal(err)
 		}
 		requireEqual()
@@ -69,7 +69,7 @@ func TestStampedProjectionScopeMatchesFullRetirement(t *testing.T) {
 	install(read())
 	read()
 	install(advance())
-	if candidate.projectionExceptions == nil || candidate.projectedCold == nil {
+	if candidate.projectionExceptions == nil || candidate.projectedCold == (authority.StampedColdPublication{}) {
 		t.Fatal("advancing full scan did not certify complete membership")
 	}
 

@@ -44,7 +44,7 @@ func TestStampedColdProjectionAppliesChangedRowsAndKeepsCompleteHorizon(t *testi
 	if err := n.installWork(first.work); err != nil {
 		t.Fatal(err)
 	}
-	if n.projectedCold != first.work.StampedColdLayout() || len(n.known) != 1025 {
+	if n.projectedCold != first.work.StampedColdPublication() || len(n.known) != 1025 {
 		t.Fatal("the full scoped publication did not establish cold coverage")
 	}
 	n.collectCosts(first.records, 1)
@@ -54,7 +54,7 @@ func TestStampedColdProjectionAppliesChangedRowsAndKeepsCompleteHorizon(t *testi
 		t.Fatal(err)
 	}
 	second := sample()
-	if second.work.StampedColdLayout() != n.projectedCold || second.stats.StampedColdRowsReused != 1025 {
+	if second.work.StampedColdPublication() != n.projectedCold || second.stats.StampedColdRowsReused != 1025 {
 		t.Fatalf("fresh proof did not reuse the established cold layout: %+v", second.stats)
 	}
 	n.collectCosts(second.records, 1)
@@ -97,7 +97,7 @@ func TestStampedColdProjectionAppliesChangedRowsAndKeepsCompleteHorizon(t *testi
 	if err := n.installWork(newScope.work); err != nil {
 		t.Fatal(err)
 	}
-	if n.scopeRevision < deleted.Revision || n.hasLocalReplica(updated.Authority.Entity) || n.projectedCold != nil {
+	if n.scopeRevision < deleted.Revision || n.hasLocalReplica(updated.Authority.Entity) || n.projectedCold != (authority.StampedColdPublication{}) {
 		t.Fatal("roster fallback failed to reconcile absence or invalidate the old projection proof")
 	}
 	var output bytes.Buffer

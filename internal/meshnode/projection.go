@@ -76,28 +76,30 @@ func (n *Node) owns(record authority.Record) bool {
 }
 
 func (n *Node) install(records ...authority.Record) error {
-	return n.installAt(authority.WorkSnapshot{Records: records}, false)
+	return n.installAt(authority.WorkSnapshot{Records: records}, tickPublicationRows{})
 }
 
 func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
-	return n.installAt(snapshot, false)
+	return n.installAt(snapshot, tickPublicationRows{})
 }
 
-// Only the durable Tick can prove that it did not overwrite any scalar cold slot.
-func (n *Node) installAt(snapshot authority.WorkSnapshot, coldSlotsUnchanged bool) (err error) {
+// Only the durable Tick supplies its classification and acknowledged dirty slots.
+func (n *Node) installAt(snapshot authority.WorkSnapshot, rows tickPublicationRows) (err error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
-	if n.config.StickyMotionStampedColdReuse && horizon > 0 {
+	if rows.uncertain {
+		n.invalidateStampedProjectionLocked()
+	}
+	if !rows.uncertain && n.config.StickyMotionStampedColdReuse {
 		previousHorizon := n.scopeRevision
 		defer func() {
-			// Failed or superseded complete publications cannot certify
-			// that every unchanged cold row reached the projected view.
-			n.projectedCold = nil
-			if err == nil && horizon > previousHorizon && n.scopeRevision == horizon {
-				n.projectedCold = snapshot.StampedColdLayout()
-			} else {
-				n.projectionExceptions = nil
+			// Failed or superseded publications cannot certify that all
+			// unchanged cold rows reached the projected view.
+			if err != nil || (horizon > 0 && (horizon <= previousHorizon || n.scopeRevision != horizon)) {
+				n.invalidateStampedProjectionLocked()
+			} else if horizon > 0 {
+				n.projectedCold = snapshot.StampedColdPublication()
 			}
 		}()
 	}
@@ -110,7 +112,7 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot, coldSlotsUnchanged boo
 		return n.installProjectionPatch(records)
 	}
 	if n.config.DurableSparseProjection {
-		if handled, err := n.installSparseProjection(snapshot, coldSlotsUnchanged); handled {
+		if handled, err := n.installSparseProjection(snapshot, rows); handled {
 			return err
 		}
 	}

@@ -123,7 +123,7 @@ func (n *Node) commitColdTickVelocities(ctx context.Context, records []authority
 	commits := make([]tickVelocityCommit, len(batch))
 	for i, record := range updated {
 		records[recordIndices[i]] = record
-		commits[i] = tickVelocityCommit{request: batch[i], owner: record.Authority}
+		commits[i] = tickVelocityCommit{request: batch[i], owner: record.Authority, recordIndex: recordIndices[i]}
 	}
 	return commits, nil, nil
 }

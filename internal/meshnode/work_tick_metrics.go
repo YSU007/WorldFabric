@@ -32,6 +32,7 @@ type workTickSampleMetrics struct {
 	stampedColdRowsReused                                    atomic.Uint64
 	stampedColdScratchRowsReused                             atomic.Uint64
 	stampedScopeReconciliations, stampedScopeExceptionRows   atomic.Uint64
+	stampedScopeSuccessors, stampedScopeAcknowledgedRows     atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
 	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
@@ -223,6 +224,8 @@ func (m *workTickSampleMetrics) writeStampedScopeReuse(out io.Writer) {
 	fmt.Fprintf(out, "# HELP %s Reused projection membership passes and checked exception rows.\n# TYPE %s counter\n", name, name)
 	fmt.Fprintf(out, "%s{kind=\"reconciled\"} %d\n", name, m.stampedScopeReconciliations.Load())
 	fmt.Fprintf(out, "%s{kind=\"exception_rows\"} %d\n", name, m.stampedScopeExceptionRows.Load())
+	fmt.Fprintf(out, "%s{kind=\"direct_successors\"} %d\n", name, m.stampedScopeSuccessors.Load())
+	fmt.Fprintf(out, "%s{kind=\"acknowledged_rows\"} %d\n", name, m.stampedScopeAcknowledgedRows.Load())
 }
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {

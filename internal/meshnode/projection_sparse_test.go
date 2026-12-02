@@ -74,7 +74,7 @@ func TestSparseProjectionHandlesDenseScopedTick(t *testing.T) {
 				row.Revision, row.State.Version, row.State.ViewVersion, row.State.Position.X = 2, 2, 2, 1
 			}
 			n.projectionMu.Lock()
-			handled, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows[:movers], Indexed: indexed, Revision: 2}, false)
+			handled, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows[:movers], Indexed: indexed, Revision: 2}, tickPublicationRows{})
 			n.projectionMu.Unlock()
 			if err != nil || !handled {
 				t.Fatalf("sparse publication declined %d movers and one departure: handled=%t err=%v", movers, handled, err)
@@ -253,7 +253,7 @@ func TestSparseProjectionBudgetFallsBackBeforeMutation(t *testing.T) {
 		rows[i].State.Position.X = 2
 	}
 	n.projectionMu.Lock()
-	applied, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 3}, false)
+	applied, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 3}, tickPublicationRows{})
 	n.projectionMu.Unlock()
 	if err != nil || applied || n.scopeRevision != 2 || n.known[1].revision != 2 || n.projection.Load() != previous {
 		t.Fatalf("staging overflow partially installed a patch: handled=%t, err=%v", applied, err)

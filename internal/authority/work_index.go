@@ -113,7 +113,7 @@ type WorkIndex struct {
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. Indexed
-// contains the membership in ascending EntityID order. A
+// is read-only and contains the membership in ascending EntityID order. A
 // canonical row may describe a newer owner or migration after the index
 // snapshot. Consumers still validate ownership and revisions on use.
 type WorkSnapshot struct {
@@ -123,12 +123,13 @@ type WorkSnapshot struct {
 
 	// The dedicated V2 worker sample supplies scalar rows. Its slots are
 	// private, and the underlying cache remains immutable after publication.
-	coldRows      map[foundation.EntityID]cachedWorkRow
-	coldShards    *coldWorkShards
-	coldSlots     []uint64
-	stampedCold   *StampedColdLayout
-	scratchBorrow uint64
-	scratchFence  stampedColdScratchFence
+	coldRows       map[foundation.EntityID]cachedWorkRow
+	coldShards     *coldWorkShards
+	coldSlots      []uint64
+	stampedCold    *StampedColdLayout
+	stampedIndexed *foundation.EntityID
+	scratchBorrow  uint64
+	scratchFence   stampedColdScratchFence
 }
 
 // PublicViewAt returns a detached public view of a sampled record even when
@@ -610,7 +611,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			stats.MarkerRosterColdCachedRows, stats.MarkerRosterColdCachedBytes = next.shards.count, next.bytes
 		}
 		if layout != nil && next.shards.admitted == 0 {
-			result.stampedCold = layout
+			result.stampedCold, result.stampedIndexed = layout, &result.Indexed[0]
 			result.scratchBorrow, result.scratchFence = scratch.borrow, markerDelta.scratchFence
 			scratch.stampedCold = &stampedColdPlan{
 				layout: layout, markers: markerDelta.rows, shards: next.shards, cell: tickTopology.scalarColdCell,

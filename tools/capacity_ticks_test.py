@@ -93,6 +93,21 @@ class WorkerTickEvidenceTests(unittest.TestCase):
         self.assertEqual(_worker_metrics(tick + name + b"0\n" + name + b"0\n")["hybrid_cadence"],
                          {"coalesced_passes": None})
 
+    def test_stamped_scope_counters_keep_older_worker_samples(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
+        prior = tick + (
+            b'dwe_world_work_tick_stamped_scope_total{kind="reconciled"} 12\n'
+            b'dwe_world_work_tick_stamped_scope_total{kind="exception_rows"} 2\n'
+        )
+        self.assertEqual(_worker_metrics(prior)["work_tick_stamped_scope"], {"reconciled": 12, "exception_rows": 2})
+        evidence = prior + (
+            b'dwe_world_work_tick_stamped_scope_total{kind="direct_successors"} 3\n'
+            b'dwe_world_work_tick_stamped_scope_total{kind="acknowledged_rows"} 9007199254740993\n'
+        )
+        self.assertEqual(_worker_metrics(evidence)["work_tick_stamped_scope"], {
+            "reconciled": 12, "exception_rows": 2, "direct_successors": 3, "acknowledged_rows": 9_007_199_254_740_993,
+        })
+
     def test_lossless_motion_encoder_counters_are_optional(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
         self.assertNotIn("motion_lossless", _worker_metrics(tick))

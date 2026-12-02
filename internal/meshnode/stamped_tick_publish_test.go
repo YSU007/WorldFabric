@@ -68,9 +68,24 @@ func TestStampedTickCostsRetainRealOrderTimersAndMixedOwners(t *testing.T) {
 	if classified < 5 {
 		t.Fatal("fixture did not exercise mixed exact records")
 	}
+	var cold []tickVelocityCommit
+	// Cross the 64-bit boundaries and the end of the original complement.
+	for _, slot := range []int{len(work.Records) - 1, 62, 1, 65} {
+		row := &work.Records[slot]
+		if row.State.Velocity != (foundation.Vec2{}) || !n.owns(*row) || row.Deleted {
+			t.Fatalf("fixture dirty slot %d was not stationary", slot)
+		}
+		row.State.Velocity.X = 2
+		request := &tickVelocityRequest{input: queuedTickVelocityInput(row.Authority.Entity, "histogram-dirty")}
+		cold = append(cold, tickVelocityCommit{recordIndex: slot, request: request, owner: row.Authority})
+	}
+	rows := tickRowsAfterMotion(work, cold, nil)
+	if !rows.classified || !slices.Equal(rows.dirty, []int{1, 62, 65, len(work.Records) - 1}) {
+		t.Fatal("classification did not retain the confirmed sorted complement")
+	}
 	n.collectCosts(work.Records, 77)
 	full := *n.load.entities.Load()
-	n.collectWorkCosts(work, 77, true)
+	n.collectWorkCosts(work, 77, rows)
 	got := *n.load.entities.Load()
 	if got.sampledAt.Before(full.sampledAt) {
 		t.Fatal("the load report did not preserve a fresh monotonic sampling time")
@@ -225,7 +240,7 @@ func TestStampedTickProjectionRollsBackInvalidExactRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	second, err := n.readTickInventory(ctx, tickCombined, true, &n.tickScratch)
-	if err != nil || second.work.StampedColdLayout() == nil || second.work.StampedColdLayout() != n.projectedCold || second.work.Revision <= scope {
+	if err != nil || second.work.StampedColdLayout() == nil || second.work.StampedColdPublication() != n.projectedCold || second.work.Revision <= scope {
 		t.Fatalf("fixture did not prove the same advancing layout: %v", err)
 	}
 	start, end := second.work.NextPreMotionSpan(0)
@@ -236,17 +251,17 @@ func TestStampedTickProjectionRollsBackInvalidExactRow(t *testing.T) {
 	id, known := row.Authority.Entity, n.known[row.Authority.Entity]
 	row.Authority.Epoch = 0
 	row.Revision = second.work.Revision
-	if err := n.installAt(second.work, true); !errors.Is(err, meshreplica.ErrInvalidFeed) {
+	if err := n.installAt(second.work, tickRowsAfterMotion(second.work, nil, nil)); !errors.Is(err, meshreplica.ErrInvalidFeed) {
 		t.Fatalf("invalid exact row returned %v", err)
 	}
-	if n.known[id] != known || n.projection.Load() != previous || n.scopeRevision != scope || n.projectedCold != nil || n.projectionExceptions != nil {
+	if n.known[id] != known || n.projection.Load() != previous || n.scopeRevision != scope || n.projectedCold != (authority.StampedColdPublication{}) || n.projectionExceptions != nil {
 		t.Fatal("failed publication mutated visible state, scope or retained a reuse certificate")
 	}
 	retry, err := n.readTickInventory(ctx, tickCombined, true, &n.tickScratch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := n.installAt(retry.work, true); err != nil || n.scopeRevision != retry.work.Revision || !n.hasLocalReplica(id) {
+	if err := n.installAt(retry.work, tickRowsAfterMotion(retry.work, nil, nil)); err != nil || n.scopeRevision != retry.work.Revision || !n.hasLocalReplica(id) {
 		t.Fatalf("full reconciliation did not recover the valid snapshot: %v", err)
 	}
 }
@@ -284,17 +299,23 @@ func benchmarkStampedTickPublish(b *testing.B, population, moving int) {
 	if len(movers) != moving {
 		b.Fatalf("expected %d exact movers in the proved cold layout, got %d", moving, len(movers))
 	}
-	for _, variant := range []struct {
+	type variant struct {
 		name      string
 		optimized bool
-	}{{"per_row", false}, {"cold_spans", true}} {
-		if population == 125_000 {
+		dirty     bool
+	}
+	variants := []variant{{"per_row", false, false}, {"cold_spans", true, false}}
+	if population == 125_000 {
+		variants = append(variants, variant{"dirty_per_row", false, true}, variant{"dirty_spans", true, true})
+	}
+	for _, variant := range variants {
+		if population == 125_000 && !variant.dirty {
 			b.Run("costs_"+variant.name, func(b *testing.B) {
 				n := &Node{member: fixture.member}
 				b.ReportAllocs()
 				b.ResetTimer()
 				for range b.N {
-					n.collectWorkCosts(work, 1, variant.optimized)
+					n.collectWorkCosts(work, 1, tickPublicationRows{classified: variant.optimized})
 				}
 				b.StopTimer()
 				if costs := n.load.entities.Load(); costs.Real != population || costs.Active != moving || len(costs.Histogram) != 128 {
@@ -310,6 +331,19 @@ func benchmarkStampedTickPublish(b *testing.B, population, moving int) {
 			if err := n.installWork(view); err != nil {
 				b.Fatal(err)
 			}
+			var coldCommits []tickVelocityCommit
+			var coldSlots []int
+			if variant.dirty {
+				coldSlots = []int{0, population / 4, population / 2, population - 3}
+				for _, slot := range coldSlots {
+					if _, exists := slices.BinarySearch(movers, slot); exists {
+						b.Fatalf("slot %d is already hot", slot)
+					}
+					owner := view.Records[slot].Authority
+					request := &tickVelocityRequest{input: queuedTickVelocityInput(owner.Entity, "dirty-start")}
+					coldCommits = append(coldCommits, tickVelocityCommit{owner: owner, request: request, recordIndex: slot})
+				}
+			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
@@ -321,15 +355,25 @@ func benchmarkStampedTickPublish(b *testing.B, population, moving int) {
 					row.State.Version++
 					row.State.ViewVersion++
 				}
-				if err := n.installAt(view, variant.optimized); err != nil {
+				for _, slot := range coldSlots {
+					row := &view.Records[slot]
+					row.Revision = view.Revision
+					row.State.Version++
+					row.State.Velocity.X = 2
+				}
+				var rows tickPublicationRows
+				if variant.optimized {
+					rows = tickRowsAfterMotion(view, coldCommits, nil)
+				}
+				if err := n.installAt(view, rows); err != nil {
 					b.Fatal(err)
 				}
-				n.collectWorkCosts(view, 1, variant.optimized)
+				n.collectWorkCosts(view, 1, rows)
 			}
 			b.StopTimer()
 			replicas := n.localReplicas(n.config.Bounds)
 			if len(replicas) != population || replicas[movers[0]].View.Position.X != float64(view.Revision%3) ||
-				n.load.entities.Load().Real != population || n.load.entities.Load().Active != moving {
+				n.load.entities.Load().Real != population || n.load.entities.Load().Active != moving+len(coldSlots) {
 				b.Fatal("publication or load differed from the fixed inventory")
 			}
 		})

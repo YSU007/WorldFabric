@@ -1,7 +1,6 @@
 package profilemesh
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -78,8 +77,8 @@ func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bo
 		workers.Wait()
 	}()
 	type supplierResult struct {
-		changes []mesh.ReplicaChange
-		err     error
+		rows []supplierRow
+		err  error
 	}
 	results := make([]chan supplierResult, len(manifest.Suppliers))
 	parallel := min(supplierSnapshotParallelism, len(results))
@@ -90,15 +89,13 @@ func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bo
 		go func() {
 			defer workers.Done()
 			changes, err := r.readSupplier(ctx, bounds, manifest, manifest.Suppliers[i])
-			result <- supplierResult{changes, err}
+			result <- supplierResult{packSupplierRows(changes), err}
 		}()
 	}
 	for i := range parallel {
 		launch(i)
 	}
-	var views []entity.View
-	var epochs []foundation.Epoch
-	byID := make(map[foundation.EntityID]int)
+	runs := make([][]supplierRow, len(results))
 	for i := range results {
 		select {
 		case <-ctx.Done():
@@ -110,24 +107,10 @@ func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bo
 			if next := i + parallel; next < len(results) {
 				launch(next)
 			}
-			for _, change := range result.changes {
-				replica := change.Replica
-				index, exists := byID[change.ID]
-				if !exists {
-					byID[change.ID] = len(views)
-					views = append(views, replica.View)
-					epochs = append(epochs, replica.Epoch)
-				} else if replica.Epoch > epochs[index] || (replica.Epoch == epochs[index] && replica.View.Version > views[index].Version) {
-					views[index], epochs[index] = replica.View, replica.Epoch
-				}
-			}
+			runs[i] = result.rows
 		}
 	}
-	slices.SortFunc(views, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return views, nil
+	return mergeSupplierRows(ctx, runs)
 }
 
 func (r *Runtime) readSupplier(ctx context.Context, bounds foundation.Bounds, manifest mesh.SupplierSnapshot,

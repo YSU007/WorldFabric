@@ -59,11 +59,29 @@ class MotionAckVelocityCapacityTests(unittest.TestCase):
 
     def test_cadence_keeps_proof_outcomes_and_lock_duration(self):
         data = b"dwe_world_ticks_total 4\ndwe_world_tick_failures_total 0\n"
-        self.assertNotIn("motion_ack_velocity", _worker_metrics(data))
+        older_worker = _worker_metrics(data)
+        self.assertNotIn("motion_ack_velocity", older_worker)
+        self.assertNotIn("motion_tick_velocity_age", older_worker)
+        self.assertNotIn("motion_tick_velocity_admission_rejects", older_worker)
         data += (b'dwe_world_motion_ack_velocity_total{outcome="hit"} 19\n'
                  b'dwe_world_motion_ack_velocity_total{outcome="compare_fallback"} 2\n'
                  b'dwe_world_guarded_velocity_lock_held_seconds_count{path="command"} 24\n'
-                 b'dwe_world_guarded_velocity_lock_held_seconds_sum{path="command"} 0.048\n')
+                 b'dwe_world_guarded_velocity_lock_held_seconds_sum{path="command"} 0.048\n'
+                 b'dwe_world_motion_tick_velocity_age_seconds_bucket{stage="enqueue_to_claim",le="1"} 23\n'
+                 b'dwe_world_motion_tick_velocity_age_seconds_count{stage="unexpected"} 2\n'
+                 b'dwe_world_motion_tick_velocity_admission_reject_total{reason="unexpected"} 22\n')
+        ages = {"enqueue_to_claim": (24, .75), "enqueue_to_abandon": (5, 6.5),
+                "claim_to_published": (18, 1.25), "claim_to_error": (2, 3), "claim_to_scalar_exit": (4, .5)}
+        for stage, (count, seconds) in ages.items():
+            data += (f'dwe_world_motion_tick_velocity_age_seconds_count{{stage="{stage}"}} {count}\n'
+                     f'dwe_world_motion_tick_velocity_age_seconds_sum{{stage="{stage}"}} {seconds}\n').encode()
+        rejects = {"canceled": 3, "closed": 0, "full": 4}
+        for reason, count in rejects.items():
+            data += f'dwe_world_motion_tick_velocity_admission_reject_total{{reason="{reason}"}} {count}\n'.encode()
         parsed = _worker_metrics(data)
         self.assertEqual(parsed["motion_ack_velocity"], {"hit": 19, "compare_fallback": 2})
         self.assertEqual(parsed["guarded_velocity_lock_held"]["command"], {"count": 24, "sum_seconds": 0.048})
+        self.assertEqual(parsed["motion_tick_velocity_admission_rejects"], rejects)
+        self.assertEqual(parsed["motion_tick_velocity_age"], {
+            stage: {"count": count, "sum_seconds": seconds} for stage, (count, seconds) in ages.items()
+        })

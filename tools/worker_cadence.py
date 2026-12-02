@@ -63,6 +63,9 @@ EVENT_PROJECTION_PATCH_KINDS = ("publications", "changes", "rebuilt_pages", "cop
 TIMER_TOPOLOGY_HINT_KINDS = ("attempted", "avoided_reads", "fallbacks", "confirmed")
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
+    "motion_tick_velocity_age": ("dwe_world_motion_tick_velocity_age_seconds", "stage",
+                                 ("enqueue_to_claim", "enqueue_to_abandon", "claim_to_published", "claim_to_error",
+                                  "claim_to_scalar_exit")),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
     "work_tick_sample": ("dwe_world_work_tick_sample_stage_duration_seconds", "stage",
                          ("marker_range", "canonical_read", "decode_merge", "fused_read", "compact_fused_read")),
@@ -107,6 +110,11 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_motion_tick_velocity_total{{outcome="{outcome}"}}': ("motion_tick_velocity", outcome)
         for outcome in MOTION_TICK_VELOCITY_OUTCOMES
+    },
+    **{
+        f'dwe_world_motion_tick_velocity_admission_reject_total{{reason="{reason}"}}':
+            ("motion_tick_velocity_admission_rejects", reason)
+        for reason in ("canceled", "closed", "full")
     },
     "dwe_world_work_tick_compact_guard_rebased_rows_total": ("compact_guard_rebase", "rebased_rows"),
     "dwe_world_motion_tick_velocity_wait_fallback_total": ("motion_tick_velocity_wait", "fallback"),

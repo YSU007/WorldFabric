@@ -265,6 +265,8 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 
 [Phase 9 · 稀疏投影候选集微基准](phase-9-projection-inventory.md)
 
+[Phase 9 · 百万行供应者快照的进程内聚合](phase-9-supplier-aggregate-merge.md)
+
 ## 本地不连续 Chunk 查询
 
 Apple M4、macOS 26.5、darwin/arm64、Go 1.27.1、`GOMAXPROCS=2`。单 Space 布置 16,384 个整数坐标实体，查询两个对角 Chunk。两组必须返回同样的 128 个 ID 和位置。数据来自本地内存索引。

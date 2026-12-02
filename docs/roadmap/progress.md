@@ -3283,3 +3283,16 @@
 | Known Limitations | 自动拆合回归走逐实体规范记录存储。高容量运动页仍限制动态改界。 |
 | Risks | 高候选规模的持久化负载还需检查供应端分页和存储尾延迟。 |
 | Next Phase | 扩大实际容量窗口并保留原节拍和时隙门槛。 |
+
+### Phase 9 · 有界批量建档和整图快照聚合
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 可选持久 MMO 夹具按顺序批建静止实体。逐供应者合并已有序的整图快照。 |
+| Code Changes | 建档保存幂等回执、封存同一授权并等待所有 Worker 投影。快照仍按权威 Epoch 和公开版本去重。 |
+| Architecture Decisions | 夹具入口要求专用空 World 和两种既有运维凭据。快照保留集群、拓扑和成员复核。 |
+| Test Results | 全库短测试、静态检查及 377 项 Python 测试通过。三投票原生 etcd 回归覆盖双 Worker 和八 Worker 的批次、封存与投影屏障。 |
+| Benchmark Results | 八路百万唯一 ID 的聚合微基准前后均核对完整输出。 [数据](../benchmark/phase-9-supplier-aggregate-merge.md) |
+| Known Limitations | 建档过程只覆盖固定独立权威。整个 Bot 建档中断后，用新的隔离 World 重试。百万行聚合尚未代表百万实体负载窗口。 |
+| Risks | 供应端分页、整体 GC、真实持久化尾延迟仍需联合测量。 |
+| Next Phase | 在同步三投票配置完成较大规模的真实固定供给窗口。 |

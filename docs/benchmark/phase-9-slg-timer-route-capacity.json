@@ -1,0 +1,2063 @@
+{
+  "date": "2026-12-02",
+  "cases": {
+    "hinted": {
+      "commit": "695bcc4b79a23367a445c30586f1053d87855a5b",
+      "passed": false,
+      "issues": [
+        "capacity exited 1",
+        "node-0: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-1: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-2: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-3: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-4: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-5: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-6: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-7: Worker cadence falls below configured coverage or successful Tick Hz",
+        "node-0: 16.137 successful Tick Hz below 18",
+        "node-1: 15.903 successful Tick Hz below 18",
+        "node-2: 16.226 successful Tick Hz below 18",
+        "node-3: 16.292 successful Tick Hz below 18",
+        "node-4: 16.215 successful Tick Hz below 18",
+        "node-5: 16.203 successful Tick Hz below 18",
+        "node-6: 16.009 successful Tick Hz below 18",
+        "node-7: 16.042 successful Tick Hz below 18"
+      ],
+      "entities": 110000,
+      "movers": 10000,
+      "observers": 5000,
+      "elapsed_ns": 180000000000,
+      "work_start_ns": 1796197779321645690,
+      "work_end_ns": 1796197959321645690,
+      "rounds": 3,
+      "slot_overruns": 0,
+      "max_start_lag_ns": 81784834,
+      "max_phase_start_lag_ns": 82090355,
+      "election_log_events": [],
+      "attempts": 58500,
+      "errors": 0,
+      "workers": {
+        "node-0": {
+          "successes": 2898,
+          "failures": 0,
+          "covered_ns": 179590632895,
+          "success_hz": 16.136699076584655,
+          "hints": {
+            "attempted": 1217,
+            "avoided_reads": 1217,
+            "fallbacks": 0,
+            "confirmed": 1217
+          },
+          "surrounding_prom": {
+            "attempted": 1218,
+            "avoided_reads": 1217,
+            "fallbacks": 0,
+            "confirmed": 1217
+          },
+          "target_finalize": {
+            "requested": 1217,
+            "confirmed": 1217,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1197
+          },
+          "stage_mean_ms": {
+            "sample": 10.125690186335405,
+            "entity_jobs": 17.98137214216701,
+            "publish": 1.4919284151138716
+          }
+        },
+        "node-1": {
+          "successes": 2856,
+          "failures": 0,
+          "covered_ns": 179591072722,
+          "success_hz": 15.902794925786633,
+          "hints": {
+            "attempted": 1274,
+            "avoided_reads": 1274,
+            "fallbacks": 0,
+            "confirmed": 1274
+          },
+          "surrounding_prom": {
+            "attempted": 1275,
+            "avoided_reads": 1275,
+            "fallbacks": 0,
+            "confirmed": 1275
+          },
+          "target_finalize": {
+            "requested": 1274,
+            "confirmed": 1274,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1280
+          },
+          "stage_mean_ms": {
+            "sample": 9.510850009453781,
+            "entity_jobs": 20.626047316176468,
+            "publish": 1.6343584040616246
+          }
+        },
+        "node-2": {
+          "successes": 2914,
+          "failures": 0,
+          "covered_ns": 179591758733,
+          "success_hz": 16.225688865446543,
+          "hints": {
+            "attempted": 1293,
+            "avoided_reads": 1293,
+            "fallbacks": 0,
+            "confirmed": 1293
+          },
+          "surrounding_prom": {
+            "attempted": 1294,
+            "avoided_reads": 1294,
+            "fallbacks": 0,
+            "confirmed": 1294
+          },
+          "target_finalize": {
+            "requested": 1293,
+            "confirmed": 1293,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1249
+          },
+          "stage_mean_ms": {
+            "sample": 9.111206035346603,
+            "entity_jobs": 19.016498395332878,
+            "publish": 1.7936693359643103
+          }
+        },
+        "node-3": {
+          "successes": 2926,
+          "failures": 0,
+          "covered_ns": 179592094061,
+          "success_hz": 16.292476655493303,
+          "hints": {
+            "attempted": 1312,
+            "avoided_reads": 1312,
+            "fallbacks": 0,
+            "confirmed": 1312
+          },
+          "surrounding_prom": {
+            "attempted": 1314,
+            "avoided_reads": 1314,
+            "fallbacks": 0,
+            "confirmed": 1314
+          },
+          "target_finalize": {
+            "requested": 1312,
+            "confirmed": 1312,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1330
+          },
+          "stage_mean_ms": {
+            "sample": 9.790604180109366,
+            "entity_jobs": 17.24070611825017,
+            "publish": 1.7084230680109365
+          }
+        },
+        "node-4": {
+          "successes": 2912,
+          "failures": 0,
+          "covered_ns": 179592003021,
+          "success_hz": 16.21453044131088,
+          "hints": {
+            "attempted": 1331,
+            "avoided_reads": 1331,
+            "fallbacks": 0,
+            "confirmed": 1331
+          },
+          "surrounding_prom": {
+            "attempted": 1331,
+            "avoided_reads": 1331,
+            "fallbacks": 0,
+            "confirmed": 1331
+          },
+          "target_finalize": {
+            "requested": 1331,
+            "confirmed": 1331,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1288
+          },
+          "stage_mean_ms": {
+            "sample": 9.376379462225273,
+            "entity_jobs": 19.52350889732143,
+            "publish": 1.845109428228022
+          }
+        },
+        "node-5": {
+          "successes": 2910,
+          "failures": 0,
+          "covered_ns": 179591590381,
+          "success_hz": 16.20343131783895,
+          "hints": {
+            "attempted": 1276,
+            "avoided_reads": 1276,
+            "fallbacks": 0,
+            "confirmed": 1276
+          },
+          "surrounding_prom": {
+            "attempted": 1278,
+            "avoided_reads": 1278,
+            "fallbacks": 0,
+            "confirmed": 1278
+          },
+          "target_finalize": {
+            "requested": 1276,
+            "confirmed": 1276,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1285
+          },
+          "stage_mean_ms": {
+            "sample": 9.324412902405497,
+            "entity_jobs": 18.90065462233677,
+            "publish": 1.8026500419243985
+          }
+        },
+        "node-6": {
+          "successes": 2875,
+          "failures": 0,
+          "covered_ns": 179591040576,
+          "success_hz": 16.008593695871742,
+          "hints": {
+            "attempted": 1257,
+            "avoided_reads": 1257,
+            "fallbacks": 0,
+            "confirmed": 1257
+          },
+          "surrounding_prom": {
+            "attempted": 1262,
+            "avoided_reads": 1262,
+            "fallbacks": 0,
+            "confirmed": 1262
+          },
+          "target_finalize": {
+            "requested": 1257,
+            "confirmed": 1257,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1274
+          },
+          "stage_mean_ms": {
+            "sample": 9.50373201078261,
+            "entity_jobs": 20.10211862017391,
+            "publish": 1.6819159711304348
+          }
+        },
+        "node-7": {
+          "successes": 2881,
+          "failures": 0,
+          "covered_ns": 179591112409,
+          "success_hz": 16.041996518395763,
+          "hints": {
+            "attempted": 1207,
+            "avoided_reads": 1207,
+            "fallbacks": 0,
+            "confirmed": 1207
+          },
+          "surrounding_prom": {
+            "attempted": 1208,
+            "avoided_reads": 1208,
+            "fallbacks": 0,
+            "confirmed": 1208
+          },
+          "target_finalize": {
+            "requested": 1207,
+            "confirmed": 1207,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1264
+          },
+          "stage_mean_ms": {
+            "sample": 9.359683569940993,
+            "entity_jobs": 19.04553512426241,
+            "publish": 1.6653847535577924
+          }
+        }
+      },
+      "stage_worker_median_ms": {
+        "sample": 9.440055736503941,
+        "entity_jobs": 19.031016759797645,
+        "publish": 1.6951695195706855
+      },
+      "slowest_worker_hz": 15.902794925786633,
+      "operation_attempts": {
+        "arrival_poll": 30000,
+        "camera_lod0": 5000,
+        "camera_lod1": 5000,
+        "camera_lod2": 5000,
+        "camera_snapshot": 3,
+        "march": 13497
+      },
+      "timeline": [
+        "expected_shape",
+        "setup_operations",
+        "setup_elapsed_ns",
+        "entities_spawned",
+        "round_schedule",
+        "operations",
+        "expected_operations_for_complete_rounds",
+        "window_unix_ns",
+        "arrivals_observed",
+        "marches_pending_at_bot",
+        "latency_ns",
+        "issues",
+        "slg_troop_parallelism",
+        "slg_phase_rounds"
+      ],
+      "sha256": {
+        "hinted-verified.json": "cbc48981610210422b6cf7b06f90cac80ebf2fc949aad23f6b6261ea05238dd5",
+        "build.json": "c8f486beea95af6ee5adce3d38dd88ad302f8c5c1d9776b4a8dbe79eb687529a",
+        "report.json": "8d6e9428b3b838323227b4d72432558ed08a1a0935123237a3ed4ceeced0cc9a",
+        "bot-schedule.json": "4be8b115c6ff6d92e05e650d1b184a15b7e2079ad0ed1320d5c9108522bb2ea1",
+        "worker-ticks.jsonl": "1fa85a67dd790035fc6e1107730fd79a46088835c2dd4c48ec7a432ff35adcdc",
+        "resource-samples.jsonl": "08034a4d229ec58b90d827db2687da9c1927725ebb6a4cf590651d04177920a7",
+        "etcd-capacity-2.log": "e6db5b67091ba99b99e37e7883c9de0030692a1e8ecccc475752acc501e104ce",
+        "etcd-capacity-1.log": "04b4489a6c261c6c9e45c194856841e79b7390be8813fced398523cb93a5e738",
+        "etcd-capacity-0.log": "6088f51a003bdd0dffaeb7a759590769f4295cf2b2331a676a3bc6f20a22b1eb",
+        "etcd-layout.json": "e145f91c6a8ec4b2e367a16eeaabb46aab9e2e4cb2bbf31ba84e30c7e900f26f"
+      },
+      "hint_totals": {
+        "attempted": 10167,
+        "avoided_reads": 10167,
+        "fallbacks": 0,
+        "confirmed": 10167
+      },
+      "commands": {
+        "driver": [
+          "--source",
+          "{source}",
+          "--etcd",
+          "{etcd}",
+          "--output",
+          "{output}",
+          "--mode",
+          "durable-slg",
+          "--work-cache-rows",
+          "16384",
+          "--event-work-marker-delta",
+          "--event-work-marker-departures",
+          "--slg-size",
+          "standard",
+          "--slg-troop-parallelism",
+          "8",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--event-deadline-work-index",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--durable-event-timer-target-finalize",
+          "--worker-tick-catchup",
+          "--event-deadline-paged-projection",
+          "--replica-spatial-index",
+          "--durable-event-timer-topology-hint"
+        ],
+        "verifier": [
+          "{output}",
+          "{output}-verified.json",
+          "--slg-size",
+          "standard",
+          "--slg-troop-parallelism",
+          "8",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--event-deadline-work-index",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--durable-event-timer-target-finalize",
+          "--worker-tick-catchup",
+          "--event-deadline-paged-projection",
+          "--replica-spatial-index",
+          "--durable-event-timer-topology-hint"
+        ]
+      },
+      "runner_exit": 0,
+      "verifier_exit": 1,
+      "capacity_exit": 1,
+      "build": {
+        "commit": "695bcc4b79a23367a445c30586f1053d87855a5b",
+        "sha256": {
+          "worldd": "743ebb3213408d2e1052e676adadc2507c0a867548a155fa26290be561de0609",
+          "bot": "b85d54bd18d915d1008aa73839a07293434eda7734024542feed616b1661bc72",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+        },
+        "gomaxprocs": 4,
+        "fixture_goarch": "arm64",
+        "versions": {
+          "go": "go version go1.27.1 darwin/arm64",
+          "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+        },
+        "images": {
+          "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+          "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+          "ids": {
+            "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+            "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+          }
+        }
+      },
+      "application_supply": {
+        "expected_shape": {
+          "scenario": "slg",
+          "backend": "mesh",
+          "distribution": "zoom",
+          "simulation_mode": "event",
+          "os": "linux",
+          "architecture": "arm64",
+          "gomaxprocs": 4,
+          "seed": 42,
+          "parallelism": 1,
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "world_nodes": 8,
+          "cells": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 110000,
+          "movers": 10000,
+          "observers": 5000,
+          "batch_aoi": true,
+          "paced": true,
+          "tick_interval_ns": 50000000,
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3
+        },
+        "setup_operations": {
+          "discover": [
+            1,
+            0
+          ],
+          "spawn_city": [
+            50000,
+            0
+          ],
+          "spawn_resource": [
+            50000,
+            0
+          ],
+          "spawn_troop": [
+            10000,
+            0
+          ]
+        },
+        "setup_elapsed_ns": 600238408151,
+        "entities_spawned": 110000,
+        "round_schedule": {
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3,
+          "rounds_completed": 3,
+          "started": 3,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 81784834,
+          "max_allowed_start_lag_ms": 250,
+          "failures": []
+        },
+        "operations": {
+          "arrival_poll": [
+            30000,
+            0
+          ],
+          "camera_lod0": [
+            5000,
+            0
+          ],
+          "camera_lod1": [
+            5000,
+            0
+          ],
+          "camera_lod2": [
+            5000,
+            0
+          ],
+          "camera_snapshot": [
+            3,
+            0
+          ],
+          "march": [
+            13497,
+            0
+          ]
+        },
+        "expected_operations_for_complete_rounds": {
+          "camera_lod0": 5000,
+          "camera_lod1": 5000,
+          "camera_lod2": 5000,
+          "camera_snapshot": 3,
+          "arrival_poll": 30000
+        },
+        "window_unix_ns": [
+          1796197779321645690,
+          1796197959321645690
+        ],
+        "arrivals_observed": 10456,
+        "marches_pending_at_bot": 3041,
+        "latency_ns": {
+          "march": {
+            "p50": 26772155,
+            "p95": 88843371,
+            "p99": 233240172,
+            "p99_9": 1445419204,
+            "max": 2174353466
+          },
+          "arrival_poll": {
+            "p50": 2080095,
+            "p95": 13259726,
+            "p99": 26181955,
+            "p99_9": 99048486,
+            "max": 319397137
+          },
+          "camera_snapshot": {
+            "p50": 1642836270,
+            "p95": 1651805181,
+            "p99": 1651805181,
+            "p99_9": 1651805181,
+            "max": 1651805181
+          },
+          "camera_lod0": {
+            "p50": 6791,
+            "p95": 14667,
+            "p99": 22833,
+            "p99_9": 101749,
+            "max": 2723169
+          },
+          "camera_lod1": {
+            "p50": 1416,
+            "p95": 3500,
+            "p99": 6833,
+            "p99_9": 18375,
+            "max": 122206
+          },
+          "camera_lod2": {
+            "p50": 58580,
+            "p95": 84791,
+            "p99": 119498,
+            "p99_9": 313620,
+            "max": 1030069
+          }
+        },
+        "issues": [],
+        "slg_troop_parallelism": 8,
+        "slg_phase_rounds": [
+          {
+            "round": 0,
+            "started_unix_ns": 1796197779322389346,
+            "elapsed_ns": 42923171973,
+            "launch": {
+              "started_unix_ns": 1796197779322934671,
+              "elapsed_ns": 37595691846,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796197816918695433,
+              "elapsed_ns": 3551535239,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 893,
+              "overdue_observed": 1
+            },
+            "cameras": {
+              "started_unix_ns": 1796197820470231131,
+              "elapsed_ns": 1775327980,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 1,
+            "started_unix_ns": 1796197839323417879,
+            "elapsed_ns": 14477775940,
+            "launch": {
+              "started_unix_ns": 1796197839323756416,
+              "elapsed_ns": 4454908774,
+              "planned": 893,
+              "attempts": 893,
+              "confirmed": 893,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796197843778747105,
+              "elapsed_ns": 8317833782,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 2604,
+              "overdue_observed": 6
+            },
+            "cameras": {
+              "started_unix_ns": 1796197852096581262,
+              "elapsed_ns": 1704610557,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 2,
+            "started_unix_ns": 1796197899403736045,
+            "elapsed_ns": 30361209158,
+            "launch": {
+              "started_unix_ns": 1796197899461925155,
+              "elapsed_ns": 24225231634,
+              "planned": 2604,
+              "attempts": 2604,
+              "confirmed": 2604,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796197923687246954,
+              "elapsed_ns": 4312296459,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 6959,
+              "overdue_observed": 2
+            },
+            "cameras": {
+              "started_unix_ns": 1796197927999543871,
+              "elapsed_ns": 1765400540,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          }
+        ]
+      },
+      "worker_tick_catchup": {
+        "enabled": true,
+        "workers": {
+          "node-0": {
+            "max_retained": 2,
+            "retained": 282,
+            "skipped": 694
+          },
+          "node-1": {
+            "max_retained": 2,
+            "retained": 319,
+            "skipped": 736
+          },
+          "node-2": {
+            "max_retained": 2,
+            "retained": 297,
+            "skipped": 678
+          },
+          "node-3": {
+            "max_retained": 2,
+            "retained": 301,
+            "skipped": 666
+          },
+          "node-4": {
+            "max_retained": 2,
+            "retained": 318,
+            "skipped": 680
+          },
+          "node-5": {
+            "max_retained": 2,
+            "retained": 311,
+            "skipped": 682
+          },
+          "node-6": {
+            "max_retained": 2,
+            "retained": 318,
+            "skipped": 716
+          },
+          "node-7": {
+            "max_retained": 2,
+            "retained": 293,
+            "skipped": 711
+          }
+        }
+      },
+      "timer_topology_hint": {
+        "enabled": true,
+        "workers": {
+          "node-0": {
+            "attempted": 1217,
+            "avoided_reads": 1217,
+            "fallbacks": 0,
+            "confirmed": 1217
+          },
+          "node-1": {
+            "attempted": 1274,
+            "avoided_reads": 1274,
+            "fallbacks": 0,
+            "confirmed": 1274
+          },
+          "node-2": {
+            "attempted": 1293,
+            "avoided_reads": 1293,
+            "fallbacks": 0,
+            "confirmed": 1293
+          },
+          "node-3": {
+            "attempted": 1312,
+            "avoided_reads": 1312,
+            "fallbacks": 0,
+            "confirmed": 1312
+          },
+          "node-4": {
+            "attempted": 1331,
+            "avoided_reads": 1331,
+            "fallbacks": 0,
+            "confirmed": 1331
+          },
+          "node-5": {
+            "attempted": 1276,
+            "avoided_reads": 1276,
+            "fallbacks": 0,
+            "confirmed": 1276
+          },
+          "node-6": {
+            "attempted": 1257,
+            "avoided_reads": 1257,
+            "fallbacks": 0,
+            "confirmed": 1257
+          },
+          "node-7": {
+            "attempted": 1207,
+            "avoided_reads": 1207,
+            "fallbacks": 0,
+            "confirmed": 1207
+          }
+        },
+        "issues": []
+      },
+      "etcd_leader_preference": {
+        "reads_enabled": false,
+        "writes_enabled": false,
+        "workers": {},
+        "issues": []
+      },
+      "deadline_first_tail": {
+        "node-0": {
+          "max": "3.203621114",
+          "last": "0.0"
+        },
+        "node-1": {
+          "max": "3.215497086",
+          "last": "0.0"
+        },
+        "node-2": {
+          "max": "3.313288218",
+          "last": "0.0"
+        },
+        "node-3": {
+          "max": "2.863229556",
+          "last": "0.0"
+        },
+        "node-4": {
+          "max": "3.174885428",
+          "last": "0.0"
+        },
+        "node-5": {
+          "max": "2.609938584",
+          "last": "0.0"
+        },
+        "node-6": {
+          "max": "3.024070022",
+          "last": "0.050361722"
+        },
+        "node-7": {
+          "max": "3.117568978",
+          "last": "0.0"
+        }
+      },
+      "storage": {
+        "layout": {
+          "configured_members": [
+            {
+              "name": "capacity-0",
+              "client": "http://127.0.0.1:42245",
+              "peer": "http://127.0.0.1:50913",
+              "wal_dir": "/bench-wal/dwe-capacity-wal-mytx_nfb/capacity-0"
+            },
+            {
+              "name": "capacity-1",
+              "client": "http://127.0.0.1:58071",
+              "peer": "http://127.0.0.1:49669",
+              "wal_dir": "/bench-wal/dwe-capacity-wal-mytx_nfb/capacity-1"
+            },
+            {
+              "name": "capacity-2",
+              "client": "http://127.0.0.1:56661",
+              "peer": "http://127.0.0.1:46013",
+              "wal_dir": "/bench-wal/dwe-capacity-wal-mytx_nfb/capacity-2"
+            }
+          ],
+          "wal_root": "/bench-wal"
+        },
+        "mounts": {
+          "wal_mount": "/bench-wal",
+          "backend_mount": "/bench-data",
+          "wal_fs": "btrfs",
+          "backend_fs": "btrfs",
+          "wal_bytes": 82611011584,
+          "backend_bytes": 82611011584,
+          "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+          "system": "Linux",
+          "machine": "aarch64",
+          "python_version": "3.13.18",
+          "gomaxprocs": "4",
+          "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+        },
+        "leader": "capacity-1",
+        "voters": {
+          "capacity-0": "follower",
+          "capacity-1": "leader",
+          "capacity-2": "follower"
+        },
+        "leader_histograms": {
+          "wal_fsync": {
+            "count": 28215,
+            "sum_seconds": "86.46097941599990",
+            "mean_seconds": "0.0030643621979797944355839092681197944355839092681198",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                1220
+              ],
+              [
+                "0.002",
+                13444
+              ],
+              [
+                "0.004",
+                23702
+              ],
+              [
+                "0.008",
+                27328
+              ],
+              [
+                "0.016",
+                27945
+              ],
+              [
+                "0.032",
+                28135
+              ],
+              [
+                "0.064",
+                28178
+              ],
+              [
+                "0.128",
+                28200
+              ],
+              [
+                "0.256",
+                28207
+              ],
+              [
+                "0.512",
+                28213
+              ],
+              [
+                "1.024",
+                28214
+              ],
+              [
+                "2.048",
+                28215
+              ],
+              [
+                "4.096",
+                28215
+              ],
+              [
+                "8.192",
+                28215
+              ],
+              [
+                "+Inf",
+                28215
+              ]
+            ],
+            "first_count": 110049,
+            "last_count": 138264,
+            "first_sum_seconds": "177.69662783400426",
+            "last_sum_seconds": "264.15760725000416"
+          },
+          "backend_commit": {
+            "count": 1558,
+            "sum_seconds": "20.824105434000096",
+            "mean_seconds": "0.013365921331193899871630295250320924261874197689345",
+            "p99_bucket_seconds": [
+              "0.064",
+              "0.128"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                4
+              ],
+              [
+                "0.004",
+                355
+              ],
+              [
+                "0.008",
+                1125
+              ],
+              [
+                "0.016",
+                1422
+              ],
+              [
+                "0.032",
+                1494
+              ],
+              [
+                "0.064",
+                1533
+              ],
+              [
+                "0.128",
+                1546
+              ],
+              [
+                "0.256",
+                1552
+              ],
+              [
+                "0.512",
+                1554
+              ],
+              [
+                "1.024",
+                1555
+              ],
+              [
+                "2.048",
+                1557
+              ],
+              [
+                "4.096",
+                1558
+              ],
+              [
+                "8.192",
+                1558
+              ],
+              [
+                "+Inf",
+                1558
+              ]
+            ],
+            "first_count": 5565,
+            "last_count": 7123,
+            "first_sum_seconds": "41.18334871100005",
+            "last_sum_seconds": "62.007454145000146"
+          }
+        }
+      }
+    },
+    "fixed-leader": {
+      "commit": "49859ce0bd478741355c9e2afa7bd8690cb935a5",
+      "passed": true,
+      "issues": [],
+      "entities": 110000,
+      "movers": 10000,
+      "observers": 5000,
+      "elapsed_ns": 180000000000,
+      "work_start_ns": 1796198648719087003,
+      "work_end_ns": 1796198828719087003,
+      "rounds": 3,
+      "slot_overruns": 0,
+      "max_start_lag_ns": 20651845,
+      "max_phase_start_lag_ns": 20727677,
+      "election_log_events": [],
+      "attempts": 58162,
+      "errors": 0,
+      "workers": {
+        "node-0": {
+          "successes": 3348,
+          "failures": 0,
+          "covered_ns": 179741493594,
+          "success_hz": 18.626750746616477,
+          "hints": {
+            "attempted": 1214,
+            "avoided_reads": 1214,
+            "fallbacks": 0,
+            "confirmed": 1214
+          },
+          "surrounding_prom": {
+            "attempted": 1215,
+            "avoided_reads": 1215,
+            "fallbacks": 0,
+            "confirmed": 1215
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4119
+          },
+          "target_finalize": {
+            "requested": 1214,
+            "confirmed": 1214,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1178
+          },
+          "stage_mean_ms": {
+            "sample": 7.405410698626045,
+            "entity_jobs": 11.163863356929511,
+            "publish": 0.9569430872162485
+          }
+        },
+        "node-1": {
+          "successes": 3366,
+          "failures": 0,
+          "covered_ns": 179741574321,
+          "success_hz": 18.72688615705941,
+          "hints": {
+            "attempted": 1259,
+            "avoided_reads": 1259,
+            "fallbacks": 0,
+            "confirmed": 1259
+          },
+          "surrounding_prom": {
+            "attempted": 1261,
+            "avoided_reads": 1261,
+            "fallbacks": 0,
+            "confirmed": 1261
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4302
+          },
+          "target_finalize": {
+            "requested": 1259,
+            "confirmed": 1259,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1251
+          },
+          "stage_mean_ms": {
+            "sample": 6.773331284016635,
+            "entity_jobs": 12.737979215686275,
+            "publish": 1.083279541889483
+          }
+        },
+        "node-2": {
+          "successes": 3346,
+          "failures": 0,
+          "covered_ns": 179741575008,
+          "success_hz": 18.615615223417706,
+          "hints": {
+            "attempted": 1293,
+            "avoided_reads": 1293,
+            "fallbacks": 0,
+            "confirmed": 1293
+          },
+          "surrounding_prom": {
+            "attempted": 1296,
+            "avoided_reads": 1296,
+            "fallbacks": 0,
+            "confirmed": 1296
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4315
+          },
+          "target_finalize": {
+            "requested": 1293,
+            "confirmed": 1293,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1220
+          },
+          "stage_mean_ms": {
+            "sample": 6.826455953676033,
+            "entity_jobs": 12.71858885116557,
+            "publish": 0.9809534632396892
+          }
+        },
+        "node-3": {
+          "successes": 3347,
+          "failures": 0,
+          "covered_ns": 179742002395,
+          "success_hz": 18.621134489448114,
+          "hints": {
+            "attempted": 1304,
+            "avoided_reads": 1304,
+            "fallbacks": 0,
+            "confirmed": 1304
+          },
+          "surrounding_prom": {
+            "attempted": 1304,
+            "avoided_reads": 1304,
+            "fallbacks": 0,
+            "confirmed": 1304
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4454
+          },
+          "target_finalize": {
+            "requested": 1304,
+            "confirmed": 1304,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1324
+          },
+          "stage_mean_ms": {
+            "sample": 6.287798193606213,
+            "entity_jobs": 12.526190748132656,
+            "publish": 0.9413756199581715
+          }
+        },
+        "node-4": {
+          "successes": 3350,
+          "failures": 0,
+          "covered_ns": 179742352867,
+          "success_hz": 18.637788737965536,
+          "hints": {
+            "attempted": 1329,
+            "avoided_reads": 1329,
+            "fallbacks": 0,
+            "confirmed": 1329
+          },
+          "surrounding_prom": {
+            "attempted": 1329,
+            "avoided_reads": 1329,
+            "fallbacks": 0,
+            "confirmed": 1329
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4525
+          },
+          "target_finalize": {
+            "requested": 1329,
+            "confirmed": 1329,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1290
+          },
+          "stage_mean_ms": {
+            "sample": 6.191669514029851,
+            "entity_jobs": 11.812457791940298,
+            "publish": 1.3146302053731345
+          }
+        },
+        "node-5": {
+          "successes": 3364,
+          "failures": 0,
+          "covered_ns": 179742609695,
+          "success_hz": 18.71565126214799,
+          "hints": {
+            "attempted": 1258,
+            "avoided_reads": 1258,
+            "fallbacks": 0,
+            "confirmed": 1258
+          },
+          "surrounding_prom": {
+            "attempted": 1258,
+            "avoided_reads": 1258,
+            "fallbacks": 0,
+            "confirmed": 1258
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4351
+          },
+          "target_finalize": {
+            "requested": 1258,
+            "confirmed": 1258,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1309
+          },
+          "stage_mean_ms": {
+            "sample": 6.244906388525565,
+            "entity_jobs": 11.467507563020215,
+            "publish": 1.2058207440546966
+          }
+        },
+        "node-6": {
+          "successes": 3369,
+          "failures": 0,
+          "covered_ns": 179742679338,
+          "success_hz": 18.743461555197527,
+          "hints": {
+            "attempted": 1246,
+            "avoided_reads": 1246,
+            "fallbacks": 0,
+            "confirmed": 1246
+          },
+          "surrounding_prom": {
+            "attempted": 1246,
+            "avoided_reads": 1246,
+            "fallbacks": 0,
+            "confirmed": 1246
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4319
+          },
+          "target_finalize": {
+            "requested": 1246,
+            "confirmed": 1246,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1276
+          },
+          "stage_mean_ms": {
+            "sample": 7.155469247254379,
+            "entity_jobs": 12.35549907687741,
+            "publish": 1.0965659807064412
+          }
+        },
+        "node-7": {
+          "successes": 3353,
+          "failures": 0,
+          "covered_ns": 179742550923,
+          "success_hz": 18.65445873991403,
+          "hints": {
+            "attempted": 1199,
+            "avoided_reads": 1199,
+            "fallbacks": 0,
+            "confirmed": 1199
+          },
+          "surrounding_prom": {
+            "attempted": 1199,
+            "avoided_reads": 1199,
+            "fallbacks": 0,
+            "confirmed": 1199
+          },
+          "leader_preference": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4194
+          },
+          "target_finalize": {
+            "requested": 1199,
+            "confirmed": 1199,
+            "unsupported": 0,
+            "unresolved": 0,
+            "target_applied": 1254
+          },
+          "stage_mean_ms": {
+            "sample": 5.8105887196540404,
+            "entity_jobs": 10.691288005368328,
+            "publish": 1.1090684873247838
+          }
+        }
+      },
+      "stage_worker_median_ms": {
+        "sample": 6.5305647388114245,
+        "entity_jobs": 12.083978434408854,
+        "publish": 1.089922761297962
+      },
+      "slowest_worker_hz": 18.615615223417706,
+      "operation_attempts": {
+        "arrival_poll": 30000,
+        "camera_lod0": 5000,
+        "camera_lod1": 5000,
+        "camera_lod2": 5000,
+        "camera_snapshot": 3,
+        "march": 13159
+      },
+      "timeline": [
+        "expected_shape",
+        "setup_operations",
+        "setup_elapsed_ns",
+        "entities_spawned",
+        "round_schedule",
+        "operations",
+        "expected_operations_for_complete_rounds",
+        "window_unix_ns",
+        "arrivals_observed",
+        "marches_pending_at_bot",
+        "latency_ns",
+        "issues",
+        "slg_troop_parallelism",
+        "slg_phase_rounds"
+      ],
+      "sha256": {
+        "fixed-leader-verified.json": "76213a5f0aad7aa6e70d23dc8e78aecc5653cb91810f7ba91d7db81c45036d68",
+        "build.json": "d3321c8a1f564edae35b238b4fc879587d892a31498623fe001efbf95e5c4f7a",
+        "report.json": "db2bee4b8cf37f6a8520e094188e1717d8be76b6d793a380f1bce978eeef3dfc",
+        "bot-schedule.json": "93335e7112ddca807befc70fe2a9a582c8146b8ccc3c376ef10d40262615bf55",
+        "worker-ticks.jsonl": "ab711935c860de8b263b29841636543d920a6dcc40d474d91ffef7dca365c7ec",
+        "resource-samples.jsonl": "a20f5320476f5a2bfe7ea2b37fe51224f251003de051ce0bd647840579e0dc66",
+        "etcd-capacity-2.log": "a9cf6ed5b04ee889afd4099b77c880f5170ccfcf9127be32a9b84cef4ad8c5f2",
+        "etcd-capacity-1.log": "a3e7c92158cca7093068c40e4d9f73a1e379ec67b28fa47f5fb9177d2c5b6f7e",
+        "etcd-capacity-0.log": "ed5cac583bdee701ee8a6cbe05ff59f03d5c49912bbec9e0d0934f6ed367b8c8",
+        "etcd-layout.json": "1c102b4a6c803f3c1b00cb39a267836d732c5797a676ee1b7fac13573592ee12"
+      },
+      "hint_totals": {
+        "attempted": 10102,
+        "avoided_reads": 10102,
+        "fallbacks": 0,
+        "confirmed": 10102
+      },
+      "commands": {
+        "driver": [
+          "--source",
+          "{source}",
+          "--etcd",
+          "{etcd}",
+          "--output",
+          "{output}",
+          "--mode",
+          "durable-slg",
+          "--work-cache-rows",
+          "16384",
+          "--event-work-marker-delta",
+          "--event-work-marker-departures",
+          "--slg-size",
+          "standard",
+          "--slg-troop-parallelism",
+          "8",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--event-deadline-work-index",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--durable-event-timer-target-finalize",
+          "--worker-tick-catchup",
+          "--event-deadline-paged-projection",
+          "--replica-spatial-index",
+          "--durable-event-timer-topology-hint",
+          "--etcd-leader-read-preference",
+          "--etcd-leader-write-preference"
+        ],
+        "verifier": [
+          "{output}",
+          "{output}-verified.json",
+          "--slg-size",
+          "standard",
+          "--slg-troop-parallelism",
+          "8",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--event-deadline-work-index",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--durable-event-timer-target-finalize",
+          "--worker-tick-catchup",
+          "--event-deadline-paged-projection",
+          "--replica-spatial-index",
+          "--durable-event-timer-topology-hint",
+          "--etcd-leader-read-preference",
+          "--etcd-leader-write-preference"
+        ]
+      },
+      "runner_exit": 0,
+      "verifier_exit": 0,
+      "capacity_exit": 0,
+      "build": {
+        "commit": "49859ce0bd478741355c9e2afa7bd8690cb935a5",
+        "sha256": {
+          "worldd": "6e404ac93e4e5261486358cf30530e9ac7a554ea08fee60fff6ba4cf17f81816",
+          "bot": "d83ff7fbee59f6f6d6d3fae75f569a97673568be85fcaefae8d1c742b872fe12",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+        },
+        "gomaxprocs": 4,
+        "fixture_goarch": "arm64",
+        "versions": {
+          "go": "go version go1.27.1 darwin/arm64",
+          "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+        },
+        "images": {
+          "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+          "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+          "ids": {
+            "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+            "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+          }
+        }
+      },
+      "application_supply": {
+        "expected_shape": {
+          "scenario": "slg",
+          "backend": "mesh",
+          "distribution": "zoom",
+          "simulation_mode": "event",
+          "os": "linux",
+          "architecture": "arm64",
+          "gomaxprocs": 4,
+          "seed": 42,
+          "parallelism": 1,
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "world_nodes": 8,
+          "cells": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 110000,
+          "movers": 10000,
+          "observers": 5000,
+          "batch_aoi": true,
+          "paced": true,
+          "tick_interval_ns": 50000000,
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3
+        },
+        "setup_operations": {
+          "discover": [
+            1,
+            0
+          ],
+          "spawn_city": [
+            50000,
+            0
+          ],
+          "spawn_resource": [
+            50000,
+            0
+          ],
+          "spawn_troop": [
+            10000,
+            0
+          ]
+        },
+        "setup_elapsed_ns": 638738819158,
+        "entities_spawned": 110000,
+        "round_schedule": {
+          "round_interval_ns": 60000000000,
+          "duration_requested_ns": 180000000000,
+          "rounds_requested": 3,
+          "rounds_completed": 3,
+          "started": 3,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 20651845,
+          "max_allowed_start_lag_ms": 250,
+          "failures": []
+        },
+        "operations": {
+          "arrival_poll": [
+            30000,
+            0
+          ],
+          "camera_lod0": [
+            5000,
+            0
+          ],
+          "camera_lod1": [
+            5000,
+            0
+          ],
+          "camera_lod2": [
+            5000,
+            0
+          ],
+          "camera_snapshot": [
+            3,
+            0
+          ],
+          "march": [
+            13159,
+            0
+          ]
+        },
+        "expected_operations_for_complete_rounds": {
+          "camera_lod0": 5000,
+          "camera_lod1": 5000,
+          "camera_lod2": 5000,
+          "camera_snapshot": 3,
+          "arrival_poll": 30000
+        },
+        "window_unix_ns": [
+          1796198648719087003,
+          1796198828719087003
+        ],
+        "arrivals_observed": 9468,
+        "marches_pending_at_bot": 3691,
+        "latency_ns": {
+          "march": {
+            "p50": 22551062,
+            "p95": 46452057,
+            "p99": 84283281,
+            "p99_9": 783831292,
+            "max": 1510197199
+          },
+          "arrival_poll": {
+            "p50": 1471054,
+            "p95": 9736972,
+            "p99": 15137998,
+            "p99_9": 27258203,
+            "max": 136958009
+          },
+          "camera_snapshot": {
+            "p50": 1369188560,
+            "p95": 1647199666,
+            "p99": 1647199666,
+            "p99_9": 1647199666,
+            "max": 1647199666
+          },
+          "camera_lod0": {
+            "p50": 6375,
+            "p95": 16458,
+            "p99": 37791,
+            "p99_9": 193996,
+            "max": 964982
+          },
+          "camera_lod1": {
+            "p50": 1333,
+            "p95": 3542,
+            "p99": 10083,
+            "p99_9": 46833,
+            "max": 123623
+          },
+          "camera_lod2": {
+            "p50": 54958,
+            "p95": 102789,
+            "p99": 179454,
+            "p99_9": 419534,
+            "max": 731445
+          }
+        },
+        "issues": [],
+        "slg_troop_parallelism": 8,
+        "slg_phase_rounds": [
+          {
+            "round": 0,
+            "started_unix_ns": 1796198648719649242,
+            "elapsed_ns": 37359556361,
+            "launch": {
+              "started_unix_ns": 1796198648719956153,
+              "elapsed_ns": 33072202711,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796198681792222612,
+              "elapsed_ns": 2820815896,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 587,
+              "overdue_observed": 5
+            },
+            "cameras": {
+              "started_unix_ns": 1796198684613038966,
+              "elapsed_ns": 1466165637,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 1,
+            "started_unix_ns": 1796198708723346805,
+            "elapsed_ns": 9408500290,
+            "launch": {
+              "started_unix_ns": 1796198708724147706,
+              "elapsed_ns": 2395136696,
+              "planned": 587,
+              "attempts": 587,
+              "confirmed": 587,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796198711119376484,
+              "elapsed_ns": 5206050659,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 2572,
+              "overdue_observed": 6
+            },
+            "cameras": {
+              "started_unix_ns": 1796198716325427518,
+              "elapsed_ns": 1806417994,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          },
+          {
+            "round": 2,
+            "started_unix_ns": 1796198768739814680,
+            "elapsed_ns": 13801748477,
+            "launch": {
+              "started_unix_ns": 1796198768740637288,
+              "elapsed_ns": 9156154541,
+              "planned": 2572,
+              "attempts": 2572,
+              "confirmed": 2572,
+              "errors": 0
+            },
+            "poll": {
+              "started_unix_ns": 1796198777896803162,
+              "elapsed_ns": 3251421499,
+              "planned": 10000,
+              "attempts": 10000,
+              "confirmed": 10000,
+              "errors": 0,
+              "arrivals": 6309
+            },
+            "cameras": {
+              "started_unix_ns": 1796198781148225119,
+              "elapsed_ns": 1393337454,
+              "planned": 5001,
+              "attempts": 5001,
+              "confirmed": 5001,
+              "errors": 0
+            }
+          }
+        ]
+      },
+      "worker_tick_catchup": {
+        "enabled": true,
+        "workers": {
+          "node-0": {
+            "max_retained": 2,
+            "retained": 231,
+            "skipped": 247
+          },
+          "node-1": {
+            "max_retained": 2,
+            "retained": 280,
+            "skipped": 229
+          },
+          "node-2": {
+            "max_retained": 2,
+            "retained": 278,
+            "skipped": 249
+          },
+          "node-3": {
+            "max_retained": 2,
+            "retained": 238,
+            "skipped": 247
+          },
+          "node-4": {
+            "max_retained": 2,
+            "retained": 241,
+            "skipped": 245
+          },
+          "node-5": {
+            "max_retained": 2,
+            "retained": 232,
+            "skipped": 231
+          },
+          "node-6": {
+            "max_retained": 2,
+            "retained": 256,
+            "skipped": 225
+          },
+          "node-7": {
+            "max_retained": 2,
+            "retained": 248,
+            "skipped": 242
+          }
+        }
+      },
+      "timer_topology_hint": {
+        "enabled": true,
+        "workers": {
+          "node-0": {
+            "attempted": 1214,
+            "avoided_reads": 1214,
+            "fallbacks": 0,
+            "confirmed": 1214
+          },
+          "node-1": {
+            "attempted": 1259,
+            "avoided_reads": 1259,
+            "fallbacks": 0,
+            "confirmed": 1259
+          },
+          "node-2": {
+            "attempted": 1293,
+            "avoided_reads": 1293,
+            "fallbacks": 0,
+            "confirmed": 1293
+          },
+          "node-3": {
+            "attempted": 1304,
+            "avoided_reads": 1304,
+            "fallbacks": 0,
+            "confirmed": 1304
+          },
+          "node-4": {
+            "attempted": 1329,
+            "avoided_reads": 1329,
+            "fallbacks": 0,
+            "confirmed": 1329
+          },
+          "node-5": {
+            "attempted": 1258,
+            "avoided_reads": 1258,
+            "fallbacks": 0,
+            "confirmed": 1258
+          },
+          "node-6": {
+            "attempted": 1246,
+            "avoided_reads": 1246,
+            "fallbacks": 0,
+            "confirmed": 1246
+          },
+          "node-7": {
+            "attempted": 1199,
+            "avoided_reads": 1199,
+            "fallbacks": 0,
+            "confirmed": 1199
+          }
+        },
+        "issues": []
+      },
+      "timer_target_member_fusion": {
+        "enabled": false,
+        "workers": {},
+        "issues": []
+      },
+      "etcd_leader_preference": {
+        "reads_enabled": true,
+        "writes_enabled": true,
+        "workers": {
+          "node-0": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4119
+          },
+          "node-1": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4302
+          },
+          "node-2": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4315
+          },
+          "node-3": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4454
+          },
+          "node-4": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4525
+          },
+          "node-5": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4351
+          },
+          "node-6": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4319
+          },
+          "node-7": {
+            "read_active_samples": 707,
+            "write_active_samples": 707,
+            "preferred_write_acks": 4194
+          }
+        },
+        "issues": []
+      },
+      "deadline_first_tail": {
+        "node-0": {
+          "max": "0.807714934",
+          "last": "0.0"
+        },
+        "node-1": {
+          "max": "1.015289028",
+          "last": "0.0"
+        },
+        "node-2": {
+          "max": "0.989046707",
+          "last": "0.0"
+        },
+        "node-3": {
+          "max": "1.037584711",
+          "last": "0.016723362"
+        },
+        "node-4": {
+          "max": "1.028021162",
+          "last": "0.0"
+        },
+        "node-5": {
+          "max": "1.610671733",
+          "last": "0.0"
+        },
+        "node-6": {
+          "max": "0.995810377",
+          "last": "0.0"
+        },
+        "node-7": {
+          "max": "0.937980986",
+          "last": "0.0"
+        }
+      },
+      "storage": {
+        "layout": {
+          "configured_members": [
+            {
+              "name": "capacity-0",
+              "client": "http://127.0.0.1:32957",
+              "peer": "http://127.0.0.1:42763",
+              "wal_dir": "/bench-wal/dwe-capacity-wal-jzovy6lo/capacity-0"
+            },
+            {
+              "name": "capacity-1",
+              "client": "http://127.0.0.1:59599",
+              "peer": "http://127.0.0.1:42499",
+              "wal_dir": "/bench-wal/dwe-capacity-wal-jzovy6lo/capacity-1"
+            },
+            {
+              "name": "capacity-2",
+              "client": "http://127.0.0.1:42217",
+              "peer": "http://127.0.0.1:58083",
+              "wal_dir": "/bench-wal/dwe-capacity-wal-jzovy6lo/capacity-2"
+            }
+          ],
+          "wal_root": "/bench-wal"
+        },
+        "mounts": {
+          "wal_mount": "/bench-wal",
+          "backend_mount": "/bench-data",
+          "wal_fs": "btrfs",
+          "backend_fs": "btrfs",
+          "wal_bytes": 81604378624,
+          "backend_bytes": 81604378624,
+          "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+          "system": "Linux",
+          "machine": "aarch64",
+          "python_version": "3.13.18",
+          "gomaxprocs": "4",
+          "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+        },
+        "leader": "capacity-2",
+        "voters": {
+          "capacity-0": "follower",
+          "capacity-1": "follower",
+          "capacity-2": "leader"
+        },
+        "leader_histograms": {
+          "wal_fsync": {
+            "count": 25793,
+            "sum_seconds": "77.50434155000007",
+            "mean_seconds": "0.0030048595180863051990850230682743379986818128949715",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                448
+              ],
+              [
+                "0.002",
+                10359
+              ],
+              [
+                "0.004",
+                21825
+              ],
+              [
+                "0.008",
+                25254
+              ],
+              [
+                "0.016",
+                25629
+              ],
+              [
+                "0.032",
+                25763
+              ],
+              [
+                "0.064",
+                25781
+              ],
+              [
+                "0.128",
+                25784
+              ],
+              [
+                "0.256",
+                25788
+              ],
+              [
+                "0.512",
+                25790
+              ],
+              [
+                "1.024",
+                25792
+              ],
+              [
+                "2.048",
+                25793
+              ],
+              [
+                "4.096",
+                25793
+              ],
+              [
+                "8.192",
+                25793
+              ],
+              [
+                "+Inf",
+                25793
+              ]
+            ],
+            "first_count": 110064,
+            "last_count": 135857,
+            "first_sum_seconds": "197.16231083600096",
+            "last_sum_seconds": "274.66665238600103"
+          },
+          "backend_commit": {
+            "count": 1628,
+            "sum_seconds": "14.955260182999896",
+            "mean_seconds": "0.0091862777536854398034398034398034398034398034398034",
+            "p99_bucket_seconds": [
+              "0.032",
+              "0.064"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                2
+              ],
+              [
+                "0.004",
+                326
+              ],
+              [
+                "0.008",
+                1262
+              ],
+              [
+                "0.016",
+                1555
+              ],
+              [
+                "0.032",
+                1609
+              ],
+              [
+                "0.064",
+                1615
+              ],
+              [
+                "0.128",
+                1621
+              ],
+              [
+                "0.256",
+                1623
+              ],
+              [
+                "0.512",
+                1625
+              ],
+              [
+                "1.024",
+                1627
+              ],
+              [
+                "2.048",
+                1628
+              ],
+              [
+                "4.096",
+                1628
+              ],
+              [
+                "8.192",
+                1628
+              ],
+              [
+                "+Inf",
+                1628
+              ]
+            ],
+            "first_count": 5921,
+            "last_count": 7549,
+            "first_sum_seconds": "43.80661175300001",
+            "last_sum_seconds": "58.761871935999906"
+          }
+        }
+      }
+    }
+  },
+  "test_host": "Apple M4, macOS host, OrbStack Linux arm64, 10 virtual CPUs",
+  "slo": {
+    "duration_ns": 180000000000,
+    "worker_minimum_hz": 18,
+    "rounds": 3,
+    "setup_entities": 110000,
+    "troops": 10000,
+    "cameras": 5000,
+    "voters": 3,
+    "worker_count": 8
+  }
+}

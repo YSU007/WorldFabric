@@ -3178,3 +3178,16 @@
 | Known Limitations | 标准视口全部回退扫描。分页节省观察工作，当前全图节拍和稳定 Leader 门槛仍未通过。 |
 | Risks | 存储时延和实体期限任务成本需要分离。聚焦快照每组只有三个延迟样本。 |
 | Next Phase | 优化标准档实体期限处理与存储耗时。物理宿主下线验收需要第三个独立投票故障域。 |
+
+## Phase 9 · V5 到期路由标准容量
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 当前空间跟随 SLG 的 110,000 实体标准档通过。 |
+| Code Changes | 到期跨 Cell 移交可复用 Worker 已观测的拓扑。容量夹具核对拓扑提示和 etcd Leader 读写选路的正式窗口证据。 |
+| Architecture Decisions | 仅以已发布拓扑选择候选 Cell，原 Prepare 的实体、成员和拓扑校验继续约束冻结提交。已确认 Prepare 尚未发起或尚未写入时才可刷新路径。 |
+| Test Results | 全库短竞态、真实 etcd 拓扑及成员故障定向测试、真实 Worker 宕机后恢复、静态检查与工具测试通过。 |
+| Benchmark Results | 180 秒内 3/3 轮，最慢 Worker 18.615615 Hz，零应用、Tick 错误及超时隙。 [实测与复现](../benchmark/phase-9-slg-timer-route-capacity.md) |
+| Known Limitations | 同宿主三投票成员的结果对应已记录的硬件、存储介质及配置。 |
+| Risks | 本次正式通过组同时启用读写优先，单项收益与宿主 I/O 差异尚待独立对照。 |
+| Next Phase | 独立物理投票故障域上的持续写入验收。 |

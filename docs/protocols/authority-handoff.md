@@ -81,6 +81,8 @@ EventDriven Worker 可为到期计时器移交显式启用 `durable_event_timer_
 
 V5 EventDriven Worker 可同时启用 `durable_event_timer_target_finalize`、`durable_event_timer_transfer` 和 `event_deadline_work_index`。新开关默认关闭。源在确认新的到期移交准备后，把原 MigrationID、计时器键和 Prepare 修订发送至已记录的目标实例。已有移交继续按持久阶段推进。
 
+可选的 `durable_event_timer_topology_hint` 用 Worker 已观测的布局选择跨 Cell 目标。Prepare 继续约束当前实体及两侧成员实例、拓扑修订和回执。精确读取确认旧布局且原尝试未落库，或进入 Prepare 前发现目标已注销时，源可重新查询一次拓扑。目标注销的回退需观察到拓扑修订变化。未知写入仍查询原 MigrationID。 [容量与故障回归](../benchmark/phase-9-slg-timer-route-capacity.md)
+
 目标校验准备行及使用标记同为该修订，确认源和目标实例、Cell、Epoch、Fence、几何与拓扑状态，复算最早到期命令和保留计时器。源准备事务保存委托，普通准备的移交无权走此路径。目标在单实体事务中应用 Ready 和 Commit 的校验，提交目标权威、规范状态、回执、移交终态及 V5 工作索引差分。每个实体保有独立提交修订。V5 差分直接从实际的 Transferring 状态计算。
 
 目标确认当前权威和拓扑后在同一个请求内发布投影。源独立读取原移交终态和同修订的业务回执。首次目标调用超时、持久核验返回权威冲突且源请求仍可运行时，源最多重发一次完全相同的委托，再读取原终态和回执。两次目标调用各有一秒截止期限，共用上层取消。重发继续受原 Prepare 修订、Epoch、Fence 与唯一业务回执约束。遇到无法证明的结果时保留原移交，由后续 Tick 按持久记录恢复。明确缺少该端点的目标继续使用旧 Ready 路径。若提交成功但目标无法确认或发布，目标 V5 完整库存可重新发布。容量及客户端可见间隔需要独立测量。

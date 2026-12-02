@@ -188,8 +188,17 @@ class RecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
             (output / "fault-request").write_text(nonce)
+            permit_wall_time = "2026-12-02T10:00:01.123456+00:00"
+
+            def capture_utc():
+                row, = [json.loads(line) for line in samples.getvalue().splitlines()]
+                self.assertEqual((row["phase"], row["outcome"]), ("view_before_permit", "ok"))
+                self.assertFalse((output / "fault-permit.json").exists())
+                return permit_wall_time
 
             def grant(path, record):
+                self.assertEqual(record["permit_recorded_at"], permit_wall_time)
+                self.assertEqual(record["permit_monotonic_ns"], now_ns)
                 path.write_text(json.dumps(record))
                 (output / "fault-applied").write_text(nonce)
 
@@ -197,6 +206,7 @@ class RecoveryTests(unittest.TestCase):
             samples, timeline = io.StringIO(), {}
             with (mock.patch("remote_acceptance.OPENER.open", side_effect=open_request),
                   mock.patch("gateway_recovery_acceptance.save_json", side_effect=grant),
+                  mock.patch("gateway_recovery_acceptance.utcnow", side_effect=capture_utc),
                   mock.patch("gateway_recovery_acceptance.time.monotonic_ns", side_effect=lambda: now_ns),
                   mock.patch("gateway_recovery_acceptance.time.sleep", side_effect=advance)):
                 timings = collect_cutover(args, output, nonce, client, before, fresh, samples, timeline, lambda: ({}, {}))

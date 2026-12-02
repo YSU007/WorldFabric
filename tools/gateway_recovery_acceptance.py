@@ -281,10 +281,12 @@ def collect_cutover(args, output, nonce, client, before, fresh_input, samples, t
     if status != "ok":
         raise ValueError("the established session was not healthy at the fault boundary")
     permit = time.monotonic_ns()
+    permit_recorded_at = utcnow()
     timeline.update(fault_permit_ns=permit, last_healthy_view_ns=last_view)
     save_json(output / "fault-permit.json", {"nonce": nonce, "source": args.source, "successor": args.successor,
               "source_endpoint": args.source_endpoint, "successor_endpoint": args.successor_endpoint,
-              "source_state": source_state, "successor_state": successor_state, "permit_monotonic_ns": permit})
+              "source_state": source_state, "successor_state": successor_state, "permit_monotonic_ns": permit,
+              "permit_recorded_at": permit_recorded_at})
 
     deadline = permit + args.recovery_timeout * 1_000_000_000
     def timeout():

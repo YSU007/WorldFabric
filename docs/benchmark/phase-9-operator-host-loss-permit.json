@@ -1,0 +1,48 @@
+{
+  "binaries_sha256": {
+    "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+    "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+    "gatewayd": "aa300597e69c366091394ca05b6b1cbf0777f074d8ceff075eda8858a3823034",
+    "worldctl": "decfd1a71b70118672e14a01618e2409066459e08d36d43dd75cb85cc4dabd80",
+    "worldd": "70619a3db9a5f0fd34b38d639f97d1ffd075cec5c693184661f15238c15f7e5a"
+  },
+  "engine_source_commit": "e2d567a6177f22203ff5a0a9164c726ddcdf4e7e",
+  "fixture": "single_mac_logical_docker_namespaces",
+  "logical_container_hard_stop_rotation": "passed",
+  "offline_cross_check": {
+    "recomputed_from_raw": true,
+    "retained": 6,
+    "rounds": [
+      "a",
+      "b",
+      "c"
+    ],
+    "sessions": 12
+  },
+  "physical_host_verification": "not_observed",
+  "rounds": {
+    "a": {
+      "permit_record_sha256": "117652968a937c3ed3c49ff446044ad665c93443e326e8271b74f120706ebee4",
+      "permit_to_first_tcp_unavailable_us": 2979943,
+      "recovery_ns": 8029839544,
+      "synthetic_signed_pre_permit_rejected": true
+    },
+    "b": {
+      "permit_record_sha256": "3d3d465506c5f3d02e2e0fcd59ec45b411b3b70983e68f44fc5faa23b618f908",
+      "permit_to_first_tcp_unavailable_us": 2311442,
+      "recovery_ns": 7361988302,
+      "synthetic_signed_pre_permit_rejected": true
+    },
+    "c": {
+      "permit_record_sha256": "001dba9a5eddecc9c41cda3632cb2e1f9371b261580f3a423ab872b63166a3da",
+      "permit_to_first_tcp_unavailable_us": 2949314,
+      "recovery_ns": 8009644719,
+      "synthetic_signed_pre_permit_rejected": true
+    }
+  },
+  "synthetic_facility_signatures_and_chronology": "passed",
+  "tools_sha256": {
+    "gateway_recovery_acceptance.py": "77d9ad3574c1b4c51b7ec5b67894c82e656058286567981c936ac38c0d2e7582",
+    "verify_host_loss_matrix.py": "b201c208813dbe00e116fa6e2b6d292ecac0c7418d7ac4011786dc14306917d3"
+  }
+}

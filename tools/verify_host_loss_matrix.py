@@ -9,13 +9,14 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from verify_gateway_recovery import decode, read_evidence, require
+from verify_gateway_recovery import EVIDENCE_LIMITS, decode, read_evidence, require
 from verify_host_loss_acceptance import verify_run
 
 
 DOMAINS = {"a", "b", "c"}
 FACILITY_NAMESPACE = "dwe-host-loss-v1"
 PHYSICAL_ACTIONS = {"power_off", "all_external_links_disconnected"}
+PERMIT_FILE = "gateway-fault/fault-permit.json"
 
 
 def digest(raw):
@@ -49,23 +50,30 @@ def load_rounds(inputs):
         }
         require(layout is None or layout == current, "rounds do not share the same role, address and Cell layout")
         layout = current
-        permit = result["sha256"]["gateway-fault/fault-permit.json"]
+        permit = result["sha256"][PERMIT_FILE]
         require(permit not in permit_digests, "rounds reused a fault permit")
         permit_digests.add(permit)
 
         rounds[domain] = result
         report_bytes = read_evidence(root, "host-loss.json", limit=1 << 20)
         armed_bytes = read_evidence(root, "quorum-armed.json", limit=1 << 20)
+        permit_bytes = read_evidence(root, PERMIT_FILE, limit=EVIDENCE_LIMITS["fault-permit.json"])
         require(digest(report_bytes) == result["sha256"]["host-loss.json"] and
-                digest(armed_bytes) == result["sha256"]["quorum-armed.json"],
+                digest(armed_bytes) == result["sha256"]["quorum-armed.json"] and digest(permit_bytes) == permit,
                 "capture bytes changed during matrix verification")
-        report, armed = decode(report_bytes), decode(armed_bytes)
+        report, armed, permit_record = map(decode, (report_bytes, armed_bytes, permit_bytes))
         armed_at = utc(armed["recorded_at"])
         finished_at = utc(report["finished_at"])
         outages = [utc(sample["observed_at"]) for sample in report["target_roles_tcp_at_fault"]["samples"].values()]
         require(armed_at <= min(outages) <= max(outages) <= finished_at,
                 f"TCP observations for domain {domain} fall outside the captured fault window")
-        captures[domain] = (armed_at, min(outages), finished_at)
+        permit_at = None
+        if "permit_recorded_at" in permit_record:
+            permit_at = utc(permit_record["permit_recorded_at"])
+            reachable = [utc(sample["observed_at"]) for sample in report["target_workers_tcp_armed"].values()]
+            require(all(armed_at <= at <= permit_at for at in reachable) and armed_at <= permit_at <= min(outages),
+                    f"permit timestamp for domain {domain} falls outside the reachable and unreachable observations")
+        captures[domain] = (permit_at, min(outages), finished_at)
     require(set(rounds) == DOMAINS, "one independently verified round is required for each domain")
     return layout, rounds, captures
 
@@ -101,13 +109,14 @@ def observe_facility(directory, signers, principal, layout, rounds, captures):
     records, intervals = {}, []
     for domain, event in sorted(events.items()):
         host, result = hosts[domain], rounds[domain]
-        armed, unreachable, finished = captures[domain]
+        permit_at, unreachable, finished = captures[domain]
+        require(permit_at is not None, f"facility event {domain} requires a UTC permit timestamp in the original capture")
         require(host["ipv4"] == layout["domains"][domain]["ipv4"] and event["asset_id"] == host["asset_id"] and
                 event["action"] in PHYSICAL_ACTIONS and
-                event["permit_sha256"] == result["sha256"]["gateway-fault/fault-permit.json"],
+                event["permit_sha256"] == result["sha256"][PERMIT_FILE],
                 f"facility event {domain} does not bind the physical asset, action and original fault permit")
         isolated_at, restored_at = utc(event["isolated_at"]), utc(event["restored_at"])
-        require(armed <= isolated_at <= unreachable <= finished <= restored_at,
+        require(permit_at <= isolated_at <= unreachable <= finished <= restored_at,
                 f"facility event {domain} does not cover the witnessed outage and write window")
         evidence = read_evidence(directory, f"{domain}.log", limit=8 << 20)
         require(evidence.strip() and event["record_sha256"] == digest(evidence),

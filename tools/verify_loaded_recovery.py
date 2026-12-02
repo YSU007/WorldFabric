@@ -15,12 +15,15 @@ import time
 
 from container_host_loss import exact_receipt, verify_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
+from loaded_recovery_experiment import NOCOW_ENTRYPOINT, OWNER, mount
 from loaded_recovery_modes import (
     LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PLACEMENT_TIMER_SECONDS,
     SEED, STICKY_25K_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
 )
 from multihost_tls_probe import quorum_result
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
+from verify_wal_media import check_nocow_mounts
+from wal_media_experiment import BACKEND, MOUNTS, WAL
 
 
 NS_PER_MS = 1_000_000
@@ -699,8 +702,23 @@ def verify_placement_workload(mode, config, workers):
             'placement arm did not use the fixed live MMO offer')
 
 
+def verify_nocow_command(command, build, storage):
+    require(command[:2] == ['docker', 'run'] and command.count('--network') == 1 and
+            command[command.index('--network') + 1] == 'none' and command.count(NOCOW_ENTRYPOINT) == 1 and
+            build['images']['python'] in command, 'NOCOW recovery must use the isolated fixture and initializer')
+    require(build.get('mount_initializer_sha256') == hashlib.sha256(MOUNTS.encode()).hexdigest(),
+            'NOCOW recovery has a different mount initializer')
+    token = command[command.index('--name') + 1]
+    mounts = [command[i + 1] for i, item in enumerate(command[:-1]) if item == '--mount']
+    require(re.fullmatch('dwe-loaded-recovery-[0-9a-f]{32}', token) and f'{OWNER}={token}' in command and
+            storage['wal_mount'] == WAL and storage['backend_mount'] == BACKEND and
+            mounts.count(mount('volume', token + '-wal', WAL, 'volume-nocopy')) == 1 and
+            mounts.count(mount('volume', token + '-data', BACKEND, 'volume-nocopy')) == 1,
+            'NOCOW recovery requires freshly owned and separately mounted volumes')
+
+
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-                mmo_round_recovery=False):
+                mmo_round_recovery=False, btrfs_nocow=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     require(not sticky_motion_pages or operator['mode'] in STICKY_MODES,
@@ -719,6 +737,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     require(storage['system'] == 'Linux' and storage['kernel'] and
             storage['backend_fs'] not in ('', 'tmpfs') and storage['wal_fs'] not in ('', 'tmpfs'),
             'missing Linux kernel identity or ordinary storage mounts')
+    check_nocow_mounts(storage, btrfs_nocow)
+    if btrfs_nocow:
+        verify_nocow_command(read(directory / 'command.json'), build, storage)
     if 'boot_id' in storage:
         require(storage['boot_id'] == operator['boot_id'], 'storage evidence was recorded in a different boot')
     raw_bot = read(directory / 'bot-report.json')
@@ -820,6 +841,7 @@ def main():
                         help='verify opt-in logical recovery and separate replay counters in the two-fault fixture')
     parser.add_argument('--require-complete-offer', action='store_true',
                         help='require the complete loaded MMO offer and unaffected Worker cadence to pass')
+    parser.add_argument('--btrfs-nocow', action='store_true', help='require NOCOW inheritance on both fixture volumes')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -843,7 +865,7 @@ def main():
             builds[mode] = verify_build(args.root, directory)
             result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages,
                                  guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
-                                 mmo_round_recovery=args.mmo_round_recovery)
+                                 mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

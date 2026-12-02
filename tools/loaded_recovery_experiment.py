@@ -14,7 +14,7 @@ import uuid
 
 import wal_media_experiment
 from loaded_recovery_modes import MODES, STICKY_MODES, STRICT_OFFER_MODES
-from wal_media_experiment import BACKEND, PYTHON, WAL, check, stage_fixture
+from wal_media_experiment import BACKEND, BTRFS_NOCOW_TREATMENT, PYTHON, WAL, check, stage_fixture
 
 
 OWNER = "dwe.loaded-recovery"
@@ -23,6 +23,7 @@ TOOLS = {"gatewayd": "./cmd/gatewayd", "worldctl": "./cmd/worldctl", "loadedreco
 ENTRYPOINT = """python3 -B /fixture/mounts.py disk
 exec python3 -B /fixture/tools/loaded_recovery_fixture.py "$@"
 """
+NOCOW_ENTRYPOINT = ENTRYPOINT.replace("mounts.py disk\n", f"mounts.py {BTRFS_NOCOW_TREATMENT}\n")
 
 
 def mount(kind, source, target, *options):
@@ -64,7 +65,7 @@ def cleanup(token, volumes, evidence):
 
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-             mmo_round_recovery=False):
+             mmo_round_recovery=False, btrfs_nocow=False):
     if sticky_motion_pages and mode not in STICKY_MODES:
         raise ValueError("--sticky-motion-pages requires a sticky recovery mode")
     if guarded_motion_v2 and not sticky_motion_pages:
@@ -87,7 +88,7 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         "--mount", mount("volume", wal_volume, WAL, "volume-nocopy"),
         "-e", f"TMPDIR={BACKEND}", "-e", "GOMAXPROCS=4",
         "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "--entrypoint", "/bin/sh", PYTHON, "-ec", ENTRYPOINT, "loaded-recovery",
+        "--entrypoint", "/bin/sh", PYTHON, "-ec", NOCOW_ENTRYPOINT if btrfs_nocow else ENTRYPOINT, "loaded-recovery",
         "--mode", mode, "--output", "/evidence",
     ]
     if sticky_motion_pages:
@@ -135,6 +136,7 @@ def main():
     parser.add_argument("--mmo-round-recovery", action="store_true",
                         help="replay round requests within their original slot during the two-fault fixture")
     parser.add_argument("--etcdctl", type=Path, help="Linux arm64 etcdctl from the same pinned release")
+    parser.add_argument("--btrfs-nocow", action="store_true", help="initialize new fixture WAL and data volumes with Btrfs NOCOW")
     args = parser.parse_args()
     if args.sticky_motion_pages and args.mode not in STICKY_MODES:
         parser.error("--sticky-motion-pages requires a sticky recovery mode")
@@ -179,10 +181,12 @@ def main():
             name: hashlib.sha256((fixture / "tools" / name).read_bytes()).hexdigest()
             for name in measured_scripts
         }
+        if args.btrfs_nocow:
+            metadata["mount_initializer_sha256"] = hashlib.sha256((fixture / "mounts.py").read_bytes()).hexdigest()
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
-                        mmo_round_recovery=args.mmo_round_recovery)
+                        mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow)
 
 
 if __name__ == "__main__":

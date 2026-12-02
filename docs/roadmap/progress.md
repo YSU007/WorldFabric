@@ -3390,3 +3390,5 @@
 同一源码的十六 Worker 原生 gRPC 对照在 120 秒内完成 24/24 轮。仍有 8 轮超出时隙、134 次输入报错，最慢 Worker 为 14.389944 Hz，严格容量未通过。轮次、节拍和原生请求数已用两种方式验证。 [原生 gRPC 对照](../benchmark/phase-9-native-split-million.md#十六-worker-原生-grpc-对照)
 
 4×4 分区与已确认脏槽投影的原生 gRPC 组完成百万档 24/24 轮。十六个 Worker 均达到 18 Hz，最慢为 18.020861 Hz。8 轮超出时隙且出现 458 次输入报错，严格容量未通过。已用两种方式验证。 [4×4 复测](../benchmark/phase-9-native-split-million.md#native-grpc-grid16)
+
+在 4×4 组启用冷、热移动合批后，正式窗口确认 3,898 次合并提交，最慢 Worker 为 18.318619 Hz。完成 23/24 轮，276 次输入报错中有 274 次传输超时，严格容量未通过。已用两种方式验证。 [冷、热移动合批复测](../benchmark/phase-9-native-split-million.md#冷热移动合批复测)

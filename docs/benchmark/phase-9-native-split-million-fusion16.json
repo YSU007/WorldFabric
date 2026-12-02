@@ -1,0 +1,5857 @@
+{
+  "source_revision": "38c13024a485fc68613720b2fc42255de23d27c2",
+  "gomaxprocs": 4,
+  "workers_by_host": {
+    "native_mac_arm64": [
+      "node-0",
+      "node-1",
+      "node-2",
+      "node-3",
+      "node-4",
+      "node-5",
+      "node-6",
+      "node-7"
+    ],
+    "native_windows_amd64": [
+      "node-8",
+      "node-9",
+      "node-10",
+      "node-11",
+      "node-12",
+      "node-13",
+      "node-14",
+      "node-15"
+    ]
+  },
+  "three_etcd_voters_on_windows": true,
+  "window_ns": 120000000000,
+  "entities_requested": 1000000,
+  "entities_spawned": 1000000,
+  "movers": 10000,
+  "observers": 10000,
+  "parallelism": 256,
+  "setup_errors": 0,
+  "setup_elapsed_ns": 1229044499700,
+  "established_aoi": {
+    "started_unix_ns": 1796247481465812900,
+    "finished_unix_ns": 1796247485763989600,
+    "elapsed_ns": 4298176700,
+    "projection_revision": 51271,
+    "rows": 1000000,
+    "http": {
+      "requests": 50,
+      "request_payload_bytes": 5885,
+      "response_payload_bytes": 221750560,
+      "payload_bytes_per_second": 51593142.97153023
+    },
+    "supplier": {
+      "snapshots": 1,
+      "delta": {
+        "frames": 0,
+        "changes": 0,
+        "resets": 16,
+        "fallback_snapshots": 0
+      }
+    }
+  },
+  "formal_first_supplier": {
+    "snapshots": 1,
+    "delta": {
+      "frames": 16,
+      "changes": 9984,
+      "resets": 0,
+      "fallback_snapshots": 0
+    }
+  },
+  "formal_supplier_snapshots": 24,
+  "formal_supplier_delta": {
+    "frames": 384,
+    "changes": 238936,
+    "resets": 0,
+    "fallback_snapshots": 0
+  },
+  "rounds_requested": 24,
+  "rounds_completed": 23,
+  "schedule": {
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 120000000000,
+    "rounds_requested": 24,
+    "rounds_completed": 23,
+    "started": 24,
+    "missed": 0,
+    "interrupted": 1,
+    "overran_slot": 9,
+    "max_start_lag_ns": 1260822800,
+    "max_allowed_start_lag_ms": 250,
+    "failures": [
+      "0 unstarted and 1 interrupted of 24 rounds",
+      "9 of 24 rounds overran their assigned slots",
+      "maximum start lag 1260822800 ns exceeds 250 ms"
+    ],
+    "expected_input_attempts": 240000,
+    "input_attempts": 240000
+  },
+  "minimum_worker_hz": 18.31861906908632,
+  "verifier_passed": false,
+  "verifier_issues": [
+    "0 unstarted and 1 interrupted of 24 rounds",
+    "9 of 24 rounds overran their assigned slots",
+    "maximum start lag 1260822800 ns exceeds 250 ms",
+    "rounds_completed differs from planned offer",
+    "operation counts differ from complete fixed-offer rounds",
+    "unexpected application or setup errors",
+    "capacity driver reported a failed gate or a nonzero exit",
+    "missing one of 24 Supplier frames, exact workload operations, initial entities or sixteen Workers"
+  ],
+  "windows_exit": 1,
+  "backend_removed": true,
+  "wal_removed": true,
+  "windows_archive_sha256": "d0da5551c1886d3cabd54bc1b0f69e4ce4fd8b7ea9b47570677d13d35514bc66",
+  "sha256": {
+    "windows/capacity/mmo-16/report.json": "ce3dd7012ea47ef9cde1fb9e26a94a04a3bffc172a006e1afed6564f89bafef4",
+    "windows/capacity/mmo-16/worker-cadence.json": "ed640fec0b42d584fdc2fe39014082f64000bc1ebcc2eebc156ca752387a56be",
+    "windows/capacity/mmo-16/worker-ticks.jsonl": "e9c00264e622d5f04fd8175bd50726c90abacff98c1c6e1a6706bc7c45544d70",
+    "windows/capacity/mmo-16/bot-schedule.json": "e6b8899a70244327fd5c273447b03465ebc202a5d1274aabc9607fd8986dc12c",
+    "windows/capacity/mmo-16/resource-samples.jsonl": "9471f36313c7c7c35b0b2d34c9b285f2d89fe9f087401762dde129870f3154eb",
+    "windows/capacity/mmo-16/split-mac-resources.jsonl": "0578d93fb7c362155bdd25dcf6650a1a5b80a24b63f3b5bbb5159f649a29e010",
+    "windows/split-windows.json": "a1cc63622603f5431b1c41424a6feedba0c7727ed15eb4ae3ea105694632ca50",
+    "mac/split-mac.json": "3e9f751ccf6ce4a766b4c13f539d7d24673b5c17cd9184e218bbde0c4208d263",
+    "mac/mac-samples.jsonl": "35dd231ed64d07c6abdff31f8f98f7a033bba7f0da7903b2c90cdabba82a691a",
+    "windows/capacity/mmo-16/resource-observation.json": "828fed8783906127e71f1432b69b62c8860acc9ad963ccbd3512b20212c4c0b8"
+  },
+  "velocity_cohorts": {
+    "evidence_complete": true,
+    "exercised_in_formal_window": true,
+    "positive_workers": [
+      "node-0",
+      "node-1",
+      "node-11",
+      "node-12",
+      "node-15",
+      "node-2",
+      "node-3",
+      "node-4",
+      "node-5",
+      "node-6",
+      "node-7",
+      "node-8"
+    ],
+    "workers": {
+      "node-0": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 5,
+          "after": 5,
+          "measured_in_window": 5,
+          "bracketed": 5
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 838,
+            "after": 840,
+            "measured_in_window": 835,
+            "bracketed": 840
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 356,
+            "after": 358,
+            "measured_in_window": 356,
+            "bracketed": 358
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 483,
+            "after": 483,
+            "measured_in_window": 480,
+            "bracketed": 483
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 522,
+            "after": 524,
+            "measured_in_window": 522,
+            "bracketed": 524
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 287,
+            "after": 287,
+            "measured_in_window": 287,
+            "bracketed": 287
+          }
+        }
+      },
+      "node-1": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 2,
+          "after": 2,
+          "measured_in_window": 2,
+          "bracketed": 2
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 524,
+            "after": 524,
+            "measured_in_window": 521,
+            "bracketed": 524
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 224,
+            "after": 224,
+            "measured_in_window": 224,
+            "bracketed": 224
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 300,
+            "after": 300,
+            "measured_in_window": 297,
+            "bracketed": 300
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 370,
+            "after": 370,
+            "measured_in_window": 370,
+            "bracketed": 370
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 198,
+            "after": 198,
+            "measured_in_window": 198,
+            "bracketed": 198
+          }
+        }
+      },
+      "node-10": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 35,
+            "after": 35,
+            "measured_in_window": 32,
+            "bracketed": 35
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 35,
+            "after": 35,
+            "measured_in_window": 32,
+            "bracketed": 35
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        }
+      },
+      "node-11": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 7,
+          "after": 7,
+          "measured_in_window": 7,
+          "bracketed": 7
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 399,
+            "after": 399,
+            "measured_in_window": 396,
+            "bracketed": 399
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 177,
+            "after": 177,
+            "measured_in_window": 177,
+            "bracketed": 177
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 226,
+            "after": 226,
+            "measured_in_window": 223,
+            "bracketed": 226
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 308,
+            "after": 308,
+            "measured_in_window": 308,
+            "bracketed": 308
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 160,
+            "after": 160,
+            "measured_in_window": 160,
+            "bracketed": 160
+          }
+        }
+      },
+      "node-12": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 16,
+          "after": 16,
+          "measured_in_window": 16,
+          "bracketed": 16
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 465,
+            "after": 466,
+            "measured_in_window": 463,
+            "bracketed": 466
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 214,
+            "after": 215,
+            "measured_in_window": 214,
+            "bracketed": 215
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 253,
+            "after": 253,
+            "measured_in_window": 251,
+            "bracketed": 253
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 344,
+            "after": 345,
+            "measured_in_window": 344,
+            "bracketed": 345
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 174,
+            "after": 174,
+            "measured_in_window": 174,
+            "bracketed": 174
+          }
+        }
+      },
+      "node-13": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 38,
+            "after": 38,
+            "measured_in_window": 35,
+            "bracketed": 38
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 38,
+            "after": 38,
+            "measured_in_window": 35,
+            "bracketed": 38
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        }
+      },
+      "node-14": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 38,
+            "after": 38,
+            "measured_in_window": 35,
+            "bracketed": 38
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 38,
+            "after": 38,
+            "measured_in_window": 35,
+            "bracketed": 38
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        }
+      },
+      "node-15": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 9,
+          "after": 9,
+          "measured_in_window": 9,
+          "bracketed": 9
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 388,
+            "after": 389,
+            "measured_in_window": 385,
+            "bracketed": 389
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 169,
+            "after": 170,
+            "measured_in_window": 169,
+            "bracketed": 170
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 223,
+            "after": 223,
+            "measured_in_window": 220,
+            "bracketed": 223
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 303,
+            "after": 304,
+            "measured_in_window": 303,
+            "bracketed": 304
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 165,
+            "after": 165,
+            "measured_in_window": 165,
+            "bracketed": 165
+          }
+        }
+      },
+      "node-2": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 3,
+          "after": 3,
+          "measured_in_window": 3,
+          "bracketed": 3
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 437,
+            "after": 437,
+            "measured_in_window": 434,
+            "bracketed": 437
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 191,
+            "after": 191,
+            "measured_in_window": 191,
+            "bracketed": 191
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 247,
+            "after": 247,
+            "measured_in_window": 244,
+            "bracketed": 247
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 320,
+            "after": 320,
+            "measured_in_window": 320,
+            "bracketed": 320
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 164,
+            "after": 164,
+            "measured_in_window": 164,
+            "bracketed": 164
+          }
+        }
+      },
+      "node-3": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 6,
+          "after": 6,
+          "measured_in_window": 6,
+          "bracketed": 6
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 745,
+            "after": 745,
+            "measured_in_window": 742,
+            "bracketed": 745
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 326,
+            "after": 326,
+            "measured_in_window": 326,
+            "bracketed": 326
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 419,
+            "after": 419,
+            "measured_in_window": 416,
+            "bracketed": 419
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 471,
+            "after": 471,
+            "measured_in_window": 471,
+            "bracketed": 471
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 243,
+            "after": 243,
+            "measured_in_window": 243,
+            "bracketed": 243
+          }
+        }
+      },
+      "node-4": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 1,
+          "after": 1,
+          "measured_in_window": 1,
+          "bracketed": 1
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 757,
+            "after": 758,
+            "measured_in_window": 754,
+            "bracketed": 758
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 309,
+            "after": 310,
+            "measured_in_window": 309,
+            "bracketed": 310
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 448,
+            "after": 448,
+            "measured_in_window": 445,
+            "bracketed": 448
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 470,
+            "after": 471,
+            "measured_in_window": 470,
+            "bracketed": 471
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 254,
+            "after": 254,
+            "measured_in_window": 254,
+            "bracketed": 254
+          }
+        }
+      },
+      "node-5": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 1,
+          "after": 1,
+          "measured_in_window": 1,
+          "bracketed": 1
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 515,
+            "after": 516,
+            "measured_in_window": 512,
+            "bracketed": 516
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 215,
+            "after": 216,
+            "measured_in_window": 215,
+            "bracketed": 216
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 301,
+            "after": 301,
+            "measured_in_window": 298,
+            "bracketed": 301
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 376,
+            "after": 376,
+            "measured_in_window": 376,
+            "bracketed": 376
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 199,
+            "after": 199,
+            "measured_in_window": 199,
+            "bracketed": 199
+          }
+        }
+      },
+      "node-6": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 1,
+          "after": 1,
+          "measured_in_window": 1,
+          "bracketed": 1
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 455,
+            "after": 455,
+            "measured_in_window": 452,
+            "bracketed": 455
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 191,
+            "after": 191,
+            "measured_in_window": 191,
+            "bracketed": 191
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 264,
+            "after": 264,
+            "measured_in_window": 261,
+            "bracketed": 264
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 350,
+            "after": 350,
+            "measured_in_window": 350,
+            "bracketed": 350
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 181,
+            "after": 181,
+            "measured_in_window": 181,
+            "bracketed": 181
+          }
+        }
+      },
+      "node-7": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 7,
+          "after": 7,
+          "measured_in_window": 7,
+          "bracketed": 7
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 4,
+            "last_in_window": 725,
+            "after": 725,
+            "measured_in_window": 721,
+            "bracketed": 725
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 312,
+            "after": 312,
+            "measured_in_window": 312,
+            "bracketed": 312
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 4,
+            "last_in_window": 416,
+            "after": 416,
+            "measured_in_window": 412,
+            "bracketed": 416
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 477,
+            "after": 477,
+            "measured_in_window": 477,
+            "bracketed": 477
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 255,
+            "after": 255,
+            "measured_in_window": 255,
+            "bracketed": 255
+          }
+        }
+      },
+      "node-8": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 14,
+          "after": 14,
+          "measured_in_window": 14,
+          "bracketed": 14
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 459,
+            "after": 459,
+            "measured_in_window": 456,
+            "bracketed": 459
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 205,
+            "after": 205,
+            "measured_in_window": 205,
+            "bracketed": 205
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 256,
+            "after": 256,
+            "measured_in_window": 253,
+            "bracketed": 256
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 340,
+            "after": 340,
+            "measured_in_window": 340,
+            "bracketed": 340
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 174,
+            "after": 174,
+            "measured_in_window": 174,
+            "bracketed": 174
+          }
+        }
+      },
+      "node-9": {
+        "limits": [
+          48,
+          48
+        ],
+        "published_above_28": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "roster_ack": {
+          "publish": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 34,
+            "after": 34,
+            "measured_in_window": 32,
+            "bracketed": 34
+          },
+          "stop_confirmed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_confirmed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 34,
+            "after": 34,
+            "measured_in_window": 32,
+            "bracketed": 34
+          },
+          "cold_layout_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "cold_layout_dirty_reuse": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        }
+      }
+    }
+  },
+  "formal_round_overruns": [
+    {
+      "round_index": 4,
+      "start_lag_ns": 1005000,
+      "cost_ns": 5177374000,
+      "overrun_ns": 178379000,
+      "input_ns": 4309080800,
+      "observe_ns": 868293200
+    },
+    {
+      "round_index": 7,
+      "start_lag_ns": 1438500,
+      "cost_ns": 5029647400,
+      "overrun_ns": 31085900,
+      "input_ns": 4304012800,
+      "observe_ns": 725634600
+    },
+    {
+      "round_index": 12,
+      "start_lag_ns": 1363000,
+      "cost_ns": 5058823200,
+      "overrun_ns": 60186200,
+      "input_ns": 4303477800,
+      "observe_ns": 755345400
+    },
+    {
+      "round_index": 15,
+      "start_lag_ns": 1134000,
+      "cost_ns": 5087772300,
+      "overrun_ns": 88906300,
+      "input_ns": 4297770900,
+      "observe_ns": 790001400
+    },
+    {
+      "round_index": 17,
+      "start_lag_ns": 790800,
+      "cost_ns": 5113295600,
+      "overrun_ns": 114086400,
+      "input_ns": 4301643400,
+      "observe_ns": 811652200
+    },
+    {
+      "round_index": 19,
+      "start_lag_ns": 1773600,
+      "cost_ns": 5648288800,
+      "overrun_ns": 650062400,
+      "input_ns": 4304022000,
+      "observe_ns": 1344266800
+    },
+    {
+      "round_index": 20,
+      "start_lag_ns": 650062400,
+      "cost_ns": 5610760400,
+      "overrun_ns": 1260822800,
+      "input_ns": 4656656300,
+      "observe_ns": 954104100
+    },
+    {
+      "round_index": 21,
+      "start_lag_ns": 1260822800,
+      "cost_ns": 3855102200,
+      "overrun_ns": 115925000,
+      "input_ns": 3068388400,
+      "observe_ns": 786713800
+    },
+    {
+      "round_index": 23,
+      "start_lag_ns": 824700,
+      "cost_ns": 5008256400,
+      "overrun_ns": 9081100,
+      "input_ns": 4306556300,
+      "observe_ns": 701700100
+    }
+  ],
+  "completed_overrun_laps": 8,
+  "completed_overrun_lap_ns": {
+    "input_min": 3068388400,
+    "input_median": 4303745300.0,
+    "input_max": 4656656300,
+    "observe_min": 725634600,
+    "observe_median": 800826800.0,
+    "observe_max": 1344266800,
+    "cost_min": 3855102200,
+    "cost_median": 5100533950.0,
+    "cost_max": 5648288800
+  },
+  "formal_phase_latency_ns": {
+    "input": {
+      "p50": 3326004000,
+      "p95": 4309080800,
+      "p99": 4656656300,
+      "p99_9": 4656656300,
+      "max": 4656656300
+    },
+    "observe": {
+      "p50": 790001400,
+      "p95": 1331241500,
+      "p99": 1344266800,
+      "p99_9": 1344266800,
+      "max": 1344266800
+    }
+  },
+  "formal_operations": {
+    "input": {
+      "attempts": 240000,
+      "errors": 276,
+      "successful_per_second": 1997.7,
+      "error_rate": 0.00115,
+      "latency_ns": {
+        "p50": 54000300,
+        "p95": 123081200,
+        "p99": 895262000,
+        "p99_9": 3000204700,
+        "max": 3096660100
+      },
+      "error_classes": {
+        "transport_timeout": 274,
+        "unknown": 2
+      }
+    },
+    "observation_frame": {
+      "attempts": 24,
+      "errors": 0,
+      "successful_per_second": 0.2,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 331229900,
+        "p95": 817952700,
+        "p99": 826390900,
+        "p99_9": 826390900,
+        "max": 826390900
+      }
+    },
+    "observe": {
+      "attempts": 239280,
+      "errors": 28,
+      "successful_per_second": 1993.7666666666667,
+      "error_rate": 0.0001170177198261451,
+      "latency_ns": {
+        "p50": 0,
+        "p95": 1000700,
+        "p99": 1065600,
+        "p99_9": 258140700,
+        "max": 509710400
+      },
+      "error_classes": {
+        "request_deadline": 28
+      }
+    },
+    "profile_tick": {
+      "attempts": 24,
+      "errors": 0,
+      "successful_per_second": 0.2,
+      "error_rate": 0,
+      "latency_ns": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "p99_9": 0,
+        "max": 0
+      }
+    }
+  },
+  "worker_cadence": {
+    "node-0": {
+      "covered_ns": 119617474300,
+      "attempts": 2259,
+      "successes": 2259,
+      "failures": 0,
+      "success_hz": 18.885200621561694,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2259,
+          "sum_seconds": 28.070891365999955,
+          "mean_seconds": 0.012426246731297014
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2259,
+          "sum_seconds": 4.195114891000003,
+          "mean_seconds": 0.0018570672381584784
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2259,
+          "sum_seconds": 7.615635768999994,
+          "mean_seconds": 0.0033712420402833084
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2259,
+          "sum_seconds": 40.122136472999955,
+          "mean_seconds": 0.017761016588313392
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2259,
+          "sum_seconds": 45.417008586,
+          "mean_seconds": 0.02010491747941567
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2259,
+          "sum_seconds": 0.002003889,
+          "mean_seconds": 8.870690571049136e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2259,
+          "sum_seconds": 9.538585446999988,
+          "mean_seconds": 0.0042224813842408095
+        }
+      }
+    },
+    "node-1": {
+      "covered_ns": 119616621700,
+      "attempts": 2325,
+      "successes": 2325,
+      "failures": 0,
+      "success_hz": 19.437098013277197,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2325,
+          "sum_seconds": 26.68516630900001,
+          "mean_seconds": 0.011477490885591402
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2325,
+          "sum_seconds": 2.966399031000009,
+          "mean_seconds": 0.0012758705509677457
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2325,
+          "sum_seconds": 4.743672231000005,
+          "mean_seconds": 0.0020402891316129053
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2325,
+          "sum_seconds": 34.6423516750001,
+          "mean_seconds": 0.014899936204301118
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2325,
+          "sum_seconds": 44.733904794,
+          "mean_seconds": 0.019240389158709677
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2325,
+          "sum_seconds": 0.0022268689999999994,
+          "mean_seconds": 9.577931182795696e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2325,
+          "sum_seconds": 3.8739105129999984,
+          "mean_seconds": 0.0016661980701075261
+        }
+      }
+    },
+    "node-2": {
+      "covered_ns": 119615253100,
+      "attempts": 2323,
+      "successes": 2323,
+      "failures": 0,
+      "success_hz": 19.420600130803887,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2323,
+          "sum_seconds": 27.550510200999952,
+          "mean_seconds": 0.011859883857511817
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2323,
+          "sum_seconds": 2.2853270020000025,
+          "mean_seconds": 0.0009837826095566088
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2323,
+          "sum_seconds": 4.185910656999994,
+          "mean_seconds": 0.0018019417378389987
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2323,
+          "sum_seconds": 34.28141203300004,
+          "mean_seconds": 0.014757387874730968
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2323,
+          "sum_seconds": 45.219497763,
+          "mean_seconds": 0.019465991288420147
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2323,
+          "sum_seconds": 0.002037026000000001,
+          "mean_seconds": 8.768945329315543e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2323,
+          "sum_seconds": 5.581108401999998,
+          "mean_seconds": 0.0024025434360740415
+        }
+      }
+    },
+    "node-3": {
+      "covered_ns": 119613629200,
+      "attempts": 2295,
+      "successes": 2295,
+      "failures": 0,
+      "success_hz": 19.186776752360256,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2294,
+          "sum_seconds": 29.92484986300002,
+          "mean_seconds": 0.01304483429075851
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2294,
+          "sum_seconds": 3.489304454000006,
+          "mean_seconds": 0.0015210568674803864
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2294,
+          "sum_seconds": 6.350489706999994,
+          "mean_seconds": 0.002768304144289448
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2294,
+          "sum_seconds": 40.08704753899997,
+          "mean_seconds": 0.017474737375326926
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2295,
+          "sum_seconds": 45.956977347999995,
+          "mean_seconds": 0.02002482673115468
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2295,
+          "sum_seconds": 0.001997892000000001,
+          "mean_seconds": 8.705411764705887e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2295,
+          "sum_seconds": 5.004059151,
+          "mean_seconds": 0.002180417930718954
+        }
+      }
+    },
+    "node-4": {
+      "covered_ns": 119613231600,
+      "attempts": 2292,
+      "successes": 2292,
+      "failures": 0,
+      "success_hz": 19.161759692813114,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2291,
+          "sum_seconds": 26.703255274000014,
+          "mean_seconds": 0.01165572032911393
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2291,
+          "sum_seconds": 3.6868232840000132,
+          "mean_seconds": 0.0016092637642950735
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2291,
+          "sum_seconds": 6.401462178999992,
+          "mean_seconds": 0.002794178166302921
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2291,
+          "sum_seconds": 37.02968561,
+          "mean_seconds": 0.01616311026189437
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2292,
+          "sum_seconds": 46.562030997,
+          "mean_seconds": 0.020315022250000002
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2292,
+          "sum_seconds": 0.002138819000000002,
+          "mean_seconds": 9.33167102966842e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2292,
+          "sum_seconds": 8.735400064000004,
+          "mean_seconds": 0.0038112565724258305
+        }
+      }
+    },
+    "node-5": {
+      "covered_ns": 119613394800,
+      "attempts": 2330,
+      "successes": 2330,
+      "failures": 0,
+      "success_hz": 19.479423720862407,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2330,
+          "sum_seconds": 29.124720741000033,
+          "mean_seconds": 0.012499880146351946
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2330,
+          "sum_seconds": 2.705636876,
+          "mean_seconds": 0.0011612175433476394
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2330,
+          "sum_seconds": 4.712309282000007,
+          "mean_seconds": 0.0020224503356223206
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2330,
+          "sum_seconds": 36.76695011200002,
+          "mean_seconds": 0.015779806915021465
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2330,
+          "sum_seconds": 45.890360072,
+          "mean_seconds": 0.019695433507296137
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2330,
+          "sum_seconds": 0.0020492659999999992,
+          "mean_seconds": 8.795133047210297e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2330,
+          "sum_seconds": 3.747213027000001,
+          "mean_seconds": 0.0016082459343347642
+        }
+      }
+    },
+    "node-6": {
+      "covered_ns": 119614183800,
+      "attempts": 2332,
+      "successes": 2332,
+      "failures": 0,
+      "success_hz": 19.49601565562829,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 26.058604344000003,
+          "mean_seconds": 0.011174358638078903
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 2.629031920000017,
+          "mean_seconds": 0.0011273721783876573
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 4.254006476000001,
+          "mean_seconds": 0.0018241880257289882
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 33.14129083299997,
+          "mean_seconds": 0.014211531231989696
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 44.147944205,
+          "mean_seconds": 0.018931365439536878
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 0.002215288000000001,
+          "mean_seconds": 9.499519725557465e-07
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 3.570376674000002,
+          "mean_seconds": 0.0015310363096054896
+        }
+      }
+    },
+    "node-7": {
+      "covered_ns": 119609906000,
+      "attempts": 2311,
+      "successes": 2311,
+      "failures": 0,
+      "success_hz": 19.321142180314062,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2311,
+          "sum_seconds": 25.588607863999982,
+          "mean_seconds": 0.011072526120294237
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2311,
+          "sum_seconds": 3.4585816430000023,
+          "mean_seconds": 0.0014965736231068812
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2311,
+          "sum_seconds": 6.083808376999997,
+          "mean_seconds": 0.002632543650800518
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2311,
+          "sum_seconds": 35.40424379299998,
+          "mean_seconds": 0.015319880481609684
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2311,
+          "sum_seconds": 41.254584872,
+          "mean_seconds": 0.017851399771527478
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2311,
+          "sum_seconds": 0.002894802,
+          "mean_seconds": 1.2526187797490265e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2311,
+          "sum_seconds": 4.905298641000002,
+          "mean_seconds": 0.002122587036347902
+        }
+      }
+    },
+    "node-8": {
+      "covered_ns": 119605079100,
+      "attempts": 2215,
+      "successes": 2215,
+      "failures": 0,
+      "success_hz": 18.519280424103663,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2216,
+          "sum_seconds": 19.890328899999986,
+          "mean_seconds": 0.00897578018953068
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2216,
+          "sum_seconds": 2.3867880999999898,
+          "mean_seconds": 0.0010770704422382626
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2216,
+          "sum_seconds": 13.267909299999985,
+          "mean_seconds": 0.005987323691335734
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2216,
+          "sum_seconds": 35.92144940000003,
+          "mean_seconds": 0.0162100403429603
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2216,
+          "sum_seconds": 35.6967031,
+          "mean_seconds": 0.016108620532490976
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2216,
+          "sum_seconds": 0.004641000000000003,
+          "mean_seconds": 2.094314079422384e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2215,
+          "sum_seconds": 12.4812127,
+          "mean_seconds": 0.005634859006772009
+        }
+      }
+    },
+    "node-9": {
+      "covered_ns": 119605372550,
+      "attempts": 2332,
+      "successes": 2332,
+      "failures": 0,
+      "success_hz": 19.49745191442071,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 24.090734200000014,
+          "mean_seconds": 0.010330503516295032
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 0.0,
+          "mean_seconds": 0.0
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 4.887220000000013,
+          "mean_seconds": 0.002095720411663814
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 29.34526660000006,
+          "mean_seconds": 0.01258373353344771
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2333,
+          "sum_seconds": 41.5268178,
+          "mean_seconds": 0.017799750450064298
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2333,
+          "sum_seconds": 0.005844800000000001,
+          "mean_seconds": 2.505272181740249e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2332,
+          "sum_seconds": 5.595489000000015,
+          "mean_seconds": 0.002399437821612356
+        }
+      }
+    },
+    "node-10": {
+      "covered_ns": 119605662900,
+      "attempts": 2335,
+      "successes": 2335,
+      "failures": 0,
+      "success_hz": 19.522487007594687,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2334,
+          "sum_seconds": 23.5597358,
+          "mean_seconds": 0.01009414558697515
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2334,
+          "sum_seconds": 0.012800499999997328,
+          "mean_seconds": 5.48436161096715e-06
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2334,
+          "sum_seconds": 5.00557230000004,
+          "mean_seconds": 0.0021446325192802226
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2334,
+          "sum_seconds": 28.919214199999942,
+          "mean_seconds": 0.012390408826049675
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2334,
+          "sum_seconds": 42.025221499999994,
+          "mean_seconds": 0.018005664738646097
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2334,
+          "sum_seconds": 0.004698299999999999,
+          "mean_seconds": 2.012982005141388e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2335,
+          "sum_seconds": 5.594610900000021,
+          "mean_seconds": 0.0023959789721627496
+        }
+      }
+    },
+    "node-11": {
+      "covered_ns": 119605434900,
+      "attempts": 2242,
+      "successes": 2242,
+      "failures": 0,
+      "success_hz": 18.7449675834087,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 23.940746999999988,
+          "mean_seconds": 0.010673538564422642
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 2.1333230999999984,
+          "mean_seconds": 0.0009511025858225583
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 11.66241389999999,
+          "mean_seconds": 0.005199471199286665
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 38.21823419999998,
+          "mean_seconds": 0.01703889175211769
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 40.6642839,
+          "mean_seconds": 0.018129417699509588
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 0.0161943,
+          "mean_seconds": 7.219928666963887e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2242,
+          "sum_seconds": 10.450575200000003,
+          "mean_seconds": 0.004661273505798396
+        }
+      }
+    },
+    "node-12": {
+      "covered_ns": 119605085500,
+      "attempts": 2191,
+      "successes": 2191,
+      "failures": 0,
+      "success_hz": 18.31861906908632,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2191,
+          "sum_seconds": 24.068033600000007,
+          "mean_seconds": 0.010984953719762668
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2191,
+          "sum_seconds": 2.073754799999989,
+          "mean_seconds": 0.0009464878137836555
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2191,
+          "sum_seconds": 13.038247100000007,
+          "mean_seconds": 0.00595082021907805
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2191,
+          "sum_seconds": 39.577990399999976,
+          "mean_seconds": 0.018063893382017332
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2192,
+          "sum_seconds": 35.658732900000004,
+          "mean_seconds": 0.01626767011861314
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2192,
+          "sum_seconds": 0.007173500000000003,
+          "mean_seconds": 3.2725821167883223e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2191,
+          "sum_seconds": 15.900695000000013,
+          "mean_seconds": 0.0072572774988589744
+        }
+      }
+    },
+    "node-13": {
+      "covered_ns": 119604343450,
+      "attempts": 2336,
+      "successes": 2336,
+      "failures": 0,
+      "success_hz": 19.531063275946607,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 26.62055170000002,
+          "mean_seconds": 0.011395784118150695
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 0.0,
+          "mean_seconds": 0.0
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 4.713468699999993,
+          "mean_seconds": 0.0020177520119862985
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 31.687239400000067,
+          "mean_seconds": 0.013564742893835646
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2335,
+          "sum_seconds": 34.0615402,
+          "mean_seconds": 0.014587383383297646
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2335,
+          "sum_seconds": 0.010102899999999998,
+          "mean_seconds": 4.326723768736616e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 5.136143400000009,
+          "mean_seconds": 0.0021986915239726066
+        }
+      }
+    },
+    "node-14": {
+      "covered_ns": 119603305700,
+      "attempts": 2336,
+      "successes": 2336,
+      "failures": 0,
+      "success_hz": 19.53123273916333,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 21.700895000000003,
+          "mean_seconds": 0.009289766695205481
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 0.0,
+          "mean_seconds": 0.0
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 4.824464199999994,
+          "mean_seconds": 0.002065267208904107
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 26.85966810000002,
+          "mean_seconds": 0.011498145590753434
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 37.62347320000001,
+          "mean_seconds": 0.016105938869863015
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 0.0060459,
+          "mean_seconds": 2.5881421232876713e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2336,
+          "sum_seconds": 5.204199000000003,
+          "mean_seconds": 0.002227824914383563
+        }
+      }
+    },
+    "node-15": {
+      "covered_ns": 119602310600,
+      "attempts": 2244,
+      "successes": 2244,
+      "failures": 0,
+      "success_hz": 18.76217933201033,
+      "scrape_errors": 0,
+      "work_tick_sample": {
+        "marker_range": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 22.479116000000033,
+          "mean_seconds": 0.010021897458760603
+        },
+        "canonical_read": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 2.0540510999999952,
+          "mean_seconds": 0.0009157606330806934
+        },
+        "decode_merge": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 11.598109800000003,
+          "mean_seconds": 0.00517080240748997
+        },
+        "fused_read": {
+          "status": "measured",
+          "count": 0,
+          "sum_seconds": 0.0,
+          "mean_seconds": null
+        }
+      },
+      "durable_tick_stages": {
+        "sample": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 36.532337299999995,
+          "mean_seconds": 0.01628726584930896
+        },
+        "motion_batch": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 40.8674737,
+          "mean_seconds": 0.018220006107891217
+        },
+        "entity_jobs": {
+          "status": "measured",
+          "count": 2243,
+          "sum_seconds": 0.005734800000000002,
+          "mean_seconds": 2.556754346856889e-06
+        },
+        "publish": {
+          "status": "measured",
+          "count": 2244,
+          "sum_seconds": 13.982568499999985,
+          "mean_seconds": 0.006231091131907302
+        }
+      }
+    }
+  },
+  "independent_placement_and_sampling": {
+    "passed": true,
+    "issues": [],
+    "mac_in_window_process_samples": 60,
+    "mac_sample_source": "darwin_proc_pid_rusage_v2",
+    "clock": "Windows Bot phase and collector monotonic with paired Wall anchor"
+  },
+  "independent_established_aoi": true,
+  "independent_etcd_process_and_role_coverage": {
+    "leader": "capacity-0",
+    "voter_covered_ns": {
+      "capacity-0": 118776617450,
+      "capacity-1": 118765649250,
+      "capacity-2": 118753777000
+    },
+    "process_capture": {
+      "status": "captured",
+      "rows": 59,
+      "errors": {},
+      "coverage": {
+        "capacity-0": 59,
+        "capacity-1": 59,
+        "capacity-2": 59,
+        "node-8": 59,
+        "node-9": 59,
+        "node-10": 59,
+        "node-11": 59,
+        "node-12": 59,
+        "node-13": 59,
+        "node-14": 59,
+        "node-15": 59,
+        "bot": 59
+      },
+      "missing_observations": 0,
+      "sources": {
+        "windows_working_set": 59
+      }
+    }
+  },
+  "stamped_cold_scratch": {
+    "node-0": {
+      "before": 0,
+      "first_in_window": 31278143,
+      "last_in_window": 114573704,
+      "after": 114882266,
+      "measured_in_window": 83295561,
+      "bracketed": 114882266
+    },
+    "node-1": {
+      "before": 0,
+      "first_in_window": 25950891,
+      "last_in_window": 136077080,
+      "after": 136636061,
+      "measured_in_window": 110126189,
+      "bracketed": 136636061
+    },
+    "node-10": {
+      "before": 0,
+      "first_in_window": 37816655,
+      "last_in_window": 180034855,
+      "after": 180653195,
+      "measured_in_window": 142218200,
+      "bracketed": 180653195
+    },
+    "node-11": {
+      "before": 0,
+      "first_in_window": 31099435,
+      "last_in_window": 144298475,
+      "after": 144857033,
+      "measured_in_window": 113199040,
+      "bracketed": 144857033
+    },
+    "node-12": {
+      "before": 0,
+      "first_in_window": 36648894,
+      "last_in_window": 141766533,
+      "after": 142260905,
+      "measured_in_window": 105117639,
+      "bracketed": 142260905
+    },
+    "node-13": {
+      "before": 0,
+      "first_in_window": 32077011,
+      "last_in_window": 174826519,
+      "after": 175385347,
+      "measured_in_window": 142749508,
+      "bracketed": 175385347
+    },
+    "node-14": {
+      "before": 0,
+      "first_in_window": 32617215,
+      "last_in_window": 175217288,
+      "after": 175837558,
+      "measured_in_window": 142600073,
+      "bracketed": 175837558
+    },
+    "node-15": {
+      "before": 0,
+      "first_in_window": 26758308,
+      "last_in_window": 139510195,
+      "after": 140065938,
+      "measured_in_window": 112751887,
+      "bracketed": 140065938
+    },
+    "node-2": {
+      "before": 0,
+      "first_in_window": 28637578,
+      "last_in_window": 143464916,
+      "after": 144019118,
+      "measured_in_window": 114827338,
+      "bracketed": 144019118
+    },
+    "node-3": {
+      "before": 0,
+      "first_in_window": 22291467,
+      "last_in_window": 115201594,
+      "after": 115759054,
+      "measured_in_window": 92910127,
+      "bracketed": 115759054
+    },
+    "node-4": {
+      "before": 0,
+      "first_in_window": 49304817,
+      "last_in_window": 140490058,
+      "after": 140983948,
+      "measured_in_window": 91185241,
+      "bracketed": 140983948
+    },
+    "node-5": {
+      "before": 0,
+      "first_in_window": 30032842,
+      "last_in_window": 141181386,
+      "after": 141678178,
+      "measured_in_window": 111148544,
+      "bracketed": 141678178
+    },
+    "node-6": {
+      "before": 0,
+      "first_in_window": 44667631,
+      "last_in_window": 160054427,
+      "after": 160611878,
+      "measured_in_window": 115386796,
+      "bracketed": 160611878
+    },
+    "node-7": {
+      "before": 0,
+      "first_in_window": 35107710,
+      "last_in_window": 130362312,
+      "after": 130919763,
+      "measured_in_window": 95254602,
+      "bracketed": 130919763
+    },
+    "node-8": {
+      "before": 0,
+      "first_in_window": 35694007,
+      "last_in_window": 142695547,
+      "after": 143252881,
+      "measured_in_window": 107001540,
+      "bracketed": 143252881
+    },
+    "node-9": {
+      "before": 0,
+      "first_in_window": 39966980,
+      "last_in_window": 181606071,
+      "after": 182222161,
+      "measured_in_window": 141639091,
+      "bracketed": 182222161
+    }
+  },
+  "native_kv": {
+    "verified": true,
+    "workers": {
+      "node-0": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 8,
+          "first_in_window": 201042,
+          "last_in_window": 204694,
+          "after": 204703,
+          "measured_in_window": 3652,
+          "bracketed": 204695
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 41890,
+          "last_in_window": 44158,
+          "after": 44167,
+          "measured_in_window": 2268,
+          "bracketed": 44166
+        }
+      },
+      "node-1": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 8,
+          "first_in_window": 37094,
+          "last_in_window": 39995,
+          "after": 40004,
+          "measured_in_window": 2901,
+          "bracketed": 39996
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 634,
+          "last_in_window": 2965,
+          "after": 2974,
+          "measured_in_window": 2331,
+          "bracketed": 2973
+        }
+      },
+      "node-10": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 21,
+          "first_in_window": 41248,
+          "last_in_window": 43665,
+          "after": 43675,
+          "measured_in_window": 2417,
+          "bracketed": 43654
+        },
+        "write": {
+          "before": 2,
+          "first_in_window": 617,
+          "last_in_window": 2953,
+          "after": 2963,
+          "measured_in_window": 2336,
+          "bracketed": 2961
+        }
+      },
+      "node-11": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 21,
+          "first_in_window": 37275,
+          "last_in_window": 39956,
+          "after": 39966,
+          "measured_in_window": 2681,
+          "bracketed": 39945
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 627,
+          "last_in_window": 2888,
+          "after": 2897,
+          "measured_in_window": 2261,
+          "bracketed": 2896
+        }
+      },
+      "node-12": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 21,
+          "first_in_window": 39859,
+          "last_in_window": 42524,
+          "after": 42534,
+          "measured_in_window": 2665,
+          "bracketed": 42513
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 606,
+          "last_in_window": 2819,
+          "after": 2828,
+          "measured_in_window": 2213,
+          "bracketed": 2827
+        }
+      },
+      "node-13": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 21,
+          "first_in_window": 37763,
+          "last_in_window": 40182,
+          "after": 40191,
+          "measured_in_window": 2419,
+          "bracketed": 40170
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 621,
+          "last_in_window": 2956,
+          "after": 2966,
+          "measured_in_window": 2335,
+          "bracketed": 2965
+        }
+      },
+      "node-14": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 21,
+          "first_in_window": 36741,
+          "last_in_window": 39159,
+          "after": 39169,
+          "measured_in_window": 2418,
+          "bracketed": 39148
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 602,
+          "last_in_window": 2938,
+          "after": 2948,
+          "measured_in_window": 2336,
+          "bracketed": 2947
+        }
+      },
+      "node-15": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 21,
+          "first_in_window": 37509,
+          "last_in_window": 40189,
+          "after": 40199,
+          "measured_in_window": 2680,
+          "bracketed": 40178
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 617,
+          "last_in_window": 2874,
+          "after": 2884,
+          "measured_in_window": 2257,
+          "bracketed": 2883
+        }
+      },
+      "node-2": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 8,
+          "first_in_window": 34979,
+          "last_in_window": 37763,
+          "after": 37772,
+          "measured_in_window": 2784,
+          "bracketed": 37764
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 618,
+          "last_in_window": 2951,
+          "after": 2960,
+          "measured_in_window": 2333,
+          "bracketed": 2959
+        }
+      },
+      "node-3": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 8,
+          "first_in_window": 36793,
+          "last_in_window": 39805,
+          "after": 39814,
+          "measured_in_window": 3012,
+          "bracketed": 39806
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 665,
+          "last_in_window": 2975,
+          "after": 2984,
+          "measured_in_window": 2310,
+          "bracketed": 2983
+        }
+      },
+      "node-4": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 9,
+          "first_in_window": 43052,
+          "last_in_window": 46096,
+          "after": 46104,
+          "measured_in_window": 3044,
+          "bracketed": 46095
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 633,
+          "last_in_window": 2931,
+          "after": 2940,
+          "measured_in_window": 2298,
+          "bracketed": 2939
+        }
+      },
+      "node-5": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 9,
+          "first_in_window": 37297,
+          "last_in_window": 40172,
+          "after": 40180,
+          "measured_in_window": 2875,
+          "bracketed": 40171
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 624,
+          "last_in_window": 2957,
+          "after": 2965,
+          "measured_in_window": 2333,
+          "bracketed": 2964
+        }
+      },
+      "node-6": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 10,
+          "first_in_window": 42274,
+          "last_in_window": 45097,
+          "after": 45106,
+          "measured_in_window": 2823,
+          "bracketed": 45096
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 628,
+          "last_in_window": 2964,
+          "after": 2973,
+          "measured_in_window": 2336,
+          "bracketed": 2972
+        }
+      },
+      "node-7": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 10,
+          "first_in_window": 36042,
+          "last_in_window": 39074,
+          "after": 39083,
+          "measured_in_window": 3032,
+          "bracketed": 39073
+        },
+        "write": {
+          "before": 1,
+          "first_in_window": 648,
+          "last_in_window": 2975,
+          "after": 2984,
+          "measured_in_window": 2327,
+          "bracketed": 2983
+        }
+      },
+      "node-8": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 22,
+          "first_in_window": 39037,
+          "last_in_window": 41731,
+          "after": 41741,
+          "measured_in_window": 2694,
+          "bracketed": 41719
+        },
+        "write": {
+          "before": 4,
+          "first_in_window": 684,
+          "last_in_window": 2922,
+          "after": 2932,
+          "measured_in_window": 2238,
+          "bracketed": 2928
+        }
+      },
+      "node-9": {
+        "enabled_before": 1,
+        "enabled_after": 1,
+        "formal_samples": 459,
+        "exact_read": {
+          "before": 22,
+          "first_in_window": 41023,
+          "last_in_window": 43434,
+          "after": 43444,
+          "measured_in_window": 2411,
+          "bracketed": 43422
+        },
+        "write": {
+          "before": 4,
+          "first_in_window": 611,
+          "last_in_window": 2943,
+          "after": 2953,
+          "measured_in_window": 2332,
+          "bracketed": 2949
+        }
+      }
+    }
+  },
+  "measured_node_cells": {
+    "node-0": "cell-0",
+    "node-1": "cell-1",
+    "node-2": "cell-2",
+    "node-3": "cell-3",
+    "node-4": "cell-12",
+    "node-5": "cell-13",
+    "node-6": "cell-14",
+    "node-7": "cell-15",
+    "node-8": "cell-4",
+    "node-9": "cell-5",
+    "node-10": "cell-6",
+    "node-11": "cell-7",
+    "node-12": "cell-8",
+    "node-13": "cell-9",
+    "node-14": "cell-10",
+    "node-15": "cell-11"
+  },
+  "velocity_fusion": {
+    "fusion_evidence_complete": true,
+    "candidate_checks_entered": 3900,
+    "confirmed_compound_commits": 3898,
+    "confirmed_commit_observed": true,
+    "confirmed_no_fusion_fallbacks": 8,
+    "unknown_results": 0,
+    "workers": {
+      "node-0": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 482,
+            "after": 482,
+            "measured_in_window": 480,
+            "bracketed": 482
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 479,
+            "after": 479,
+            "measured_in_window": 477,
+            "bracketed": 479
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 3,
+            "after": 3,
+            "measured_in_window": 3,
+            "bracketed": 3
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 56,
+            "last_in_window": 15240,
+            "after": 15240,
+            "measured_in_window": 15184,
+            "bracketed": 15240
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 43,
+            "last_in_window": 15158,
+            "after": 15158,
+            "measured_in_window": 15115,
+            "bracketed": 15158
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 4,
+            "after": 4,
+            "measured_in_window": 4,
+            "bracketed": 4
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 43,
+              "last_in_window": 15162,
+              "after": 15162,
+              "measured_in_window": 15119,
+              "bracketed": 15162
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.863317135",
+              "last_in_window_seconds": "476.082514475",
+              "measured_in_window_seconds": "475.219197340",
+              "bracketed_seconds": "476.082514475",
+              "mean_in_window_seconds": "0.03143191992459818771082743568"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 78,
+              "after": 78,
+              "measured_in_window": 78,
+              "bracketed": 78
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.22294396",
+              "measured_in_window_seconds": "0.22294396",
+              "bracketed_seconds": "0.22294396",
+              "mean_in_window_seconds": "0.002858255897435897435897435897"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 43,
+              "last_in_window": 15151,
+              "after": 15151,
+              "measured_in_window": 15108,
+              "bracketed": 15151
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.322048531",
+              "last_in_window_seconds": "458.148364466",
+              "measured_in_window_seconds": "456.826315935",
+              "bracketed_seconds": "458.148364466",
+              "mean_in_window_seconds": "0.03023737860305798252581413820"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 7,
+              "after": 7,
+              "measured_in_window": 7,
+              "bracketed": 7
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.10712929",
+              "measured_in_window_seconds": "0.10712929",
+              "bracketed_seconds": "0.10712929",
+              "mean_in_window_seconds": "0.01530418428571428571428571429"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 4,
+              "after": 4,
+              "measured_in_window": 4,
+              "bracketed": 4
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.176641667",
+              "measured_in_window_seconds": "0.176641667",
+              "bracketed_seconds": "0.176641667",
+              "mean_in_window_seconds": "0.04416041675"
+            }
+          }
+        }
+      },
+      "node-1": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 299,
+            "after": 299,
+            "measured_in_window": 297,
+            "bracketed": 299
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 299,
+            "after": 299,
+            "measured_in_window": 297,
+            "bracketed": 299
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 56,
+            "last_in_window": 15120,
+            "after": 15120,
+            "measured_in_window": 15064,
+            "bracketed": 15120
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 42,
+            "last_in_window": 15081,
+            "after": 15081,
+            "measured_in_window": 15039,
+            "bracketed": 15081
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 4,
+            "after": 4,
+            "measured_in_window": 4,
+            "bracketed": 4
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 42,
+              "last_in_window": 15085,
+              "after": 15085,
+              "measured_in_window": 15043,
+              "bracketed": 15085
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.037653879",
+              "last_in_window_seconds": "433.800056231",
+              "measured_in_window_seconds": "432.762402352",
+              "bracketed_seconds": "433.800056231",
+              "mean_in_window_seconds": "0.02876835753187529083294555607"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 35,
+              "after": 35,
+              "measured_in_window": 35,
+              "bracketed": 35
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.005670413",
+              "measured_in_window_seconds": "0.005670413",
+              "bracketed_seconds": "0.005670413",
+              "mean_in_window_seconds": "0.0001620118"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 42,
+              "last_in_window": 15081,
+              "after": 15081,
+              "measured_in_window": 15039,
+              "bracketed": 15081
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.164791953",
+              "last_in_window_seconds": "367.477053989",
+              "measured_in_window_seconds": "366.312262036",
+              "bracketed_seconds": "367.477053989",
+              "mean_in_window_seconds": "0.02435748800026597513132522109"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 4,
+              "after": 4,
+              "measured_in_window": 4,
+              "bracketed": 4
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.155301752",
+              "measured_in_window_seconds": "0.155301752",
+              "bracketed_seconds": "0.155301752",
+              "mean_in_window_seconds": "0.038825438"
+            }
+          }
+        }
+      },
+      "node-10": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 34,
+            "after": 34,
+            "measured_in_window": 32,
+            "bracketed": 34
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 32,
+            "after": 32,
+            "measured_in_window": 30,
+            "bracketed": 32
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 2,
+            "after": 2,
+            "measured_in_window": 2,
+            "bracketed": 2
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 51,
+            "last_in_window": 14688,
+            "after": 14688,
+            "measured_in_window": 14637,
+            "bracketed": 14688
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 27,
+            "last_in_window": 14688,
+            "after": 14688,
+            "measured_in_window": 14661,
+            "bracketed": 14688
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 48,
+              "last_in_window": 14688,
+              "after": 14688,
+              "measured_in_window": 14640,
+              "bracketed": 14688
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.8781323",
+              "last_in_window_seconds": "403.1481856",
+              "measured_in_window_seconds": "401.2700533",
+              "bracketed_seconds": "403.1481856",
+              "mean_in_window_seconds": "0.02740915664617486338797814208"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 27,
+              "last_in_window": 14688,
+              "after": 14688,
+              "measured_in_window": 14661,
+              "bracketed": 14688
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.0724868",
+              "last_in_window_seconds": "340.6358512",
+              "measured_in_window_seconds": "339.5633644",
+              "bracketed_seconds": "340.6358512",
+              "mean_in_window_seconds": "0.02316099613941750221676556852"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          }
+        }
+      },
+      "node-11": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 221,
+            "after": 221,
+            "measured_in_window": 219,
+            "bracketed": 221
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 220,
+            "after": 220,
+            "measured_in_window": 218,
+            "bracketed": 220
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 45,
+            "last_in_window": 14952,
+            "after": 14952,
+            "measured_in_window": 14907,
+            "bracketed": 14952
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 36,
+            "last_in_window": 14949,
+            "after": 14949,
+            "measured_in_window": 14913,
+            "bracketed": 14949
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 3,
+            "after": 3,
+            "measured_in_window": 3,
+            "bracketed": 3
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 36,
+              "last_in_window": 14952,
+              "after": 14952,
+              "measured_in_window": 14916,
+              "bracketed": 14952
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.2160064",
+              "last_in_window_seconds": "510.5855285",
+              "measured_in_window_seconds": "509.3695221",
+              "bracketed_seconds": "510.5855285",
+              "mean_in_window_seconds": "0.03414920368061142397425583266"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 36,
+              "last_in_window": 14949,
+              "after": 14949,
+              "measured_in_window": 14913,
+              "bracketed": 14949
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.2524318",
+              "last_in_window_seconds": "435.7580809",
+              "measured_in_window_seconds": "434.5056491",
+              "bracketed_seconds": "435.7580809",
+              "mean_in_window_seconds": "0.02913603226044390799973177764"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 3,
+              "after": 3,
+              "measured_in_window": 3,
+              "bracketed": 3
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.1936646",
+              "measured_in_window_seconds": "0.1936646",
+              "bracketed_seconds": "0.1936646",
+              "mean_in_window_seconds": "0.06455486666666666666666666667"
+            }
+          }
+        }
+      },
+      "node-12": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 247,
+            "after": 247,
+            "measured_in_window": 245,
+            "bracketed": 247
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 1,
+            "last_in_window": 246,
+            "after": 246,
+            "measured_in_window": 245,
+            "bracketed": 246
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 65,
+            "last_in_window": 14448,
+            "after": 14448,
+            "measured_in_window": 14383,
+            "bracketed": 14448
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 34,
+            "last_in_window": 14447,
+            "after": 14447,
+            "measured_in_window": 14413,
+            "bracketed": 14447
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 58,
+              "last_in_window": 14448,
+              "after": 14448,
+              "measured_in_window": 14390,
+              "bracketed": 14448
+            },
+            "aggregate": {
+              "first_in_window_seconds": "2.4906427",
+              "last_in_window_seconds": "521.9603478",
+              "measured_in_window_seconds": "519.4697051",
+              "bracketed_seconds": "521.9603478",
+              "mean_in_window_seconds": "0.03609935407227241139680333565"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 34,
+              "last_in_window": 14447,
+              "after": 14447,
+              "measured_in_window": 14413,
+              "bracketed": 14447
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.5527748",
+              "last_in_window_seconds": "480.9609076",
+              "measured_in_window_seconds": "479.4081328",
+              "bracketed_seconds": "480.9609076",
+              "mean_in_window_seconds": "0.03326220306667591757441198918"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 1,
+              "after": 1,
+              "measured_in_window": 1,
+              "bracketed": 1
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0761466",
+              "measured_in_window_seconds": "0.0761466",
+              "bracketed_seconds": "0.0761466",
+              "mean_in_window_seconds": "0.0761466"
+            }
+          }
+        }
+      },
+      "node-13": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 37,
+            "after": 37,
+            "measured_in_window": 35,
+            "bracketed": 37
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 37,
+            "after": 37,
+            "measured_in_window": 35,
+            "bracketed": 37
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 59,
+            "last_in_window": 14808,
+            "after": 14808,
+            "measured_in_window": 14749,
+            "bracketed": 14808
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 37,
+            "last_in_window": 14808,
+            "after": 14808,
+            "measured_in_window": 14771,
+            "bracketed": 14808
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 55,
+              "last_in_window": 14808,
+              "after": 14808,
+              "measured_in_window": 14753,
+              "bracketed": 14808
+            },
+            "aggregate": {
+              "first_in_window_seconds": "2.4162038",
+              "last_in_window_seconds": "391.7297792",
+              "measured_in_window_seconds": "389.3135754",
+              "bracketed_seconds": "391.7297792",
+              "mean_in_window_seconds": "0.02638877349691588151562394089"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 37,
+              "last_in_window": 14808,
+              "after": 14808,
+              "measured_in_window": 14771,
+              "bracketed": 14808
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.2938957",
+              "last_in_window_seconds": "300.5033165",
+              "measured_in_window_seconds": "299.2094208",
+              "bracketed_seconds": "300.5033165",
+              "mean_in_window_seconds": "0.02025654463475729469907250694"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          }
+        }
+      },
+      "node-14": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 37,
+            "after": 37,
+            "measured_in_window": 35,
+            "bracketed": 37
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 37,
+            "after": 37,
+            "measured_in_window": 35,
+            "bracketed": 37
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 57,
+            "last_in_window": 14352,
+            "after": 14352,
+            "measured_in_window": 14295,
+            "bracketed": 14352
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 46,
+            "last_in_window": 14352,
+            "after": 14352,
+            "measured_in_window": 14306,
+            "bracketed": 14352
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 46,
+              "last_in_window": 14352,
+              "after": 14352,
+              "measured_in_window": 14306,
+              "bracketed": 14352
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.6538829",
+              "last_in_window_seconds": "377.8442032",
+              "measured_in_window_seconds": "376.1903203",
+              "bracketed_seconds": "377.8442032",
+              "mean_in_window_seconds": "0.02629598212638053963372011743"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 46,
+              "last_in_window": 14352,
+              "after": 14352,
+              "measured_in_window": 14306,
+              "bracketed": 14352
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.3634822",
+              "last_in_window_seconds": "306.4538372",
+              "measured_in_window_seconds": "305.0903550",
+              "bracketed_seconds": "306.4538372",
+              "mean_in_window_seconds": "0.02132604187054382776457430449"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          }
+        }
+      },
+      "node-15": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 220,
+            "after": 220,
+            "measured_in_window": 218,
+            "bracketed": 220
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 220,
+            "after": 220,
+            "measured_in_window": 218,
+            "bracketed": 220
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 56,
+            "last_in_window": 14712,
+            "after": 14712,
+            "measured_in_window": 14656,
+            "bracketed": 14712
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 32,
+            "last_in_window": 14710,
+            "after": 14710,
+            "measured_in_window": 14678,
+            "bracketed": 14710
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 2,
+            "after": 2,
+            "measured_in_window": 2,
+            "bracketed": 2
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 51,
+              "last_in_window": 14712,
+              "after": 14712,
+              "measured_in_window": 14661,
+              "bracketed": 14712
+            },
+            "aggregate": {
+              "first_in_window_seconds": "2.1462548",
+              "last_in_window_seconds": "486.2761609",
+              "measured_in_window_seconds": "484.1299061",
+              "bracketed_seconds": "486.2761609",
+              "mean_in_window_seconds": "0.03302161558556715094468317304"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 32,
+              "last_in_window": 14710,
+              "after": 14710,
+              "measured_in_window": 14678,
+              "bracketed": 14710
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.3957317",
+              "last_in_window_seconds": "467.5611124",
+              "measured_in_window_seconds": "466.1653807",
+              "bracketed_seconds": "467.5611124",
+              "mean_in_window_seconds": "0.03175946182722441749557160376"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 2,
+              "after": 2,
+              "measured_in_window": 2,
+              "bracketed": 2
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0854785",
+              "measured_in_window_seconds": "0.0854785",
+              "bracketed_seconds": "0.0854785",
+              "mean_in_window_seconds": "0.04273925"
+            }
+          }
+        }
+      },
+      "node-2": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 243,
+            "after": 243,
+            "measured_in_window": 241,
+            "bracketed": 243
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 243,
+            "after": 243,
+            "measured_in_window": 241,
+            "bracketed": 243
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 44,
+            "last_in_window": 14736,
+            "after": 14736,
+            "measured_in_window": 14692,
+            "bracketed": 14736
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 33,
+            "last_in_window": 14702,
+            "after": 14702,
+            "measured_in_window": 14669,
+            "bracketed": 14702
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 4,
+            "after": 4,
+            "measured_in_window": 4,
+            "bracketed": 4
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 33,
+              "last_in_window": 14706,
+              "after": 14706,
+              "measured_in_window": 14673,
+              "bracketed": 14706
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.748648125",
+              "last_in_window_seconds": "422.866912324",
+              "measured_in_window_seconds": "422.118264199",
+              "bracketed_seconds": "422.866912324",
+              "mean_in_window_seconds": "0.02876836803646152797655557827"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 30,
+              "after": 30,
+              "measured_in_window": 30,
+              "bracketed": 30
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.068477079",
+              "measured_in_window_seconds": "0.068477079",
+              "bracketed_seconds": "0.068477079",
+              "mean_in_window_seconds": "0.0022825693"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 33,
+              "last_in_window": 14696,
+              "after": 14696,
+              "measured_in_window": 14663,
+              "bracketed": 14696
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.092136167",
+              "last_in_window_seconds": "370.89890227",
+              "measured_in_window_seconds": "369.806766103",
+              "bracketed_seconds": "370.89890227",
+              "mean_in_window_seconds": "0.02522040278953829366432517220"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 6,
+              "after": 6,
+              "measured_in_window": 6,
+              "bracketed": 6
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.117704874",
+              "measured_in_window_seconds": "0.117704874",
+              "bracketed_seconds": "0.117704874",
+              "mean_in_window_seconds": "0.019617479"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 4,
+              "after": 4,
+              "measured_in_window": 4,
+              "bracketed": 4
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.189474499",
+              "measured_in_window_seconds": "0.189474499",
+              "bracketed_seconds": "0.189474499",
+              "mean_in_window_seconds": "0.04736862475"
+            }
+          }
+        }
+      },
+      "node-3": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 415,
+            "after": 415,
+            "measured_in_window": 412,
+            "bracketed": 415
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 415,
+            "after": 415,
+            "measured_in_window": 413,
+            "bracketed": 415
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 51,
+            "last_in_window": 15840,
+            "after": 15840,
+            "measured_in_window": 15789,
+            "bracketed": 15840
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 40,
+            "last_in_window": 15795,
+            "after": 15795,
+            "measured_in_window": 15755,
+            "bracketed": 15795
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 6,
+            "after": 6,
+            "measured_in_window": 6,
+            "bracketed": 6
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 51,
+              "last_in_window": 15801,
+              "after": 15801,
+              "measured_in_window": 15750,
+              "bracketed": 15801
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.164193097",
+              "last_in_window_seconds": "492.062992077",
+              "measured_in_window_seconds": "490.898798980",
+              "bracketed_seconds": "492.062992077",
+              "mean_in_window_seconds": "0.03116817771301587301587301587"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 39,
+              "after": 39,
+              "measured_in_window": 39,
+              "bracketed": 39
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.018249712",
+              "measured_in_window_seconds": "0.018249712",
+              "bracketed_seconds": "0.018249712",
+              "mean_in_window_seconds": "0.0004679413333333333333333333333"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 40,
+              "last_in_window": 15795,
+              "after": 15795,
+              "measured_in_window": 15755,
+              "bracketed": 15795
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.223157903",
+              "last_in_window_seconds": "416.393792263",
+              "measured_in_window_seconds": "415.170634360",
+              "bracketed_seconds": "416.393792263",
+              "mean_in_window_seconds": "0.02635167466582037448429070136"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 6,
+              "after": 6,
+              "measured_in_window": 6,
+              "bracketed": 6
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.298177917",
+              "measured_in_window_seconds": "0.298177917",
+              "bracketed_seconds": "0.298177917",
+              "mean_in_window_seconds": "0.0496963195"
+            }
+          }
+        }
+      },
+      "node-4": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 446,
+            "after": 446,
+            "measured_in_window": 443,
+            "bracketed": 446
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 446,
+            "after": 446,
+            "measured_in_window": 444,
+            "bracketed": 446
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 65,
+            "last_in_window": 15096,
+            "after": 15096,
+            "measured_in_window": 15031,
+            "bracketed": 15096
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 55,
+            "last_in_window": 15075,
+            "after": 15075,
+            "measured_in_window": 15020,
+            "bracketed": 15075
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 4,
+            "after": 4,
+            "measured_in_window": 4,
+            "bracketed": 4
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 63,
+              "last_in_window": 15079,
+              "after": 15079,
+              "measured_in_window": 15016,
+              "bracketed": 15079
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.488259416",
+              "last_in_window_seconds": "452.324964349",
+              "measured_in_window_seconds": "450.836704933",
+              "bracketed_seconds": "452.324964349",
+              "mean_in_window_seconds": "0.03002375499021044219499200852"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 17,
+              "after": 17,
+              "measured_in_window": 17,
+              "bracketed": 17
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.041310209",
+              "measured_in_window_seconds": "0.041310209",
+              "bracketed_seconds": "0.041310209",
+              "mean_in_window_seconds": "0.002430012294117647058823529412"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 55,
+              "last_in_window": 15075,
+              "after": 15075,
+              "measured_in_window": 15020,
+              "bracketed": 15075
+            },
+            "aggregate": {
+              "first_in_window_seconds": "2.261275499",
+              "last_in_window_seconds": "440.653840296",
+              "measured_in_window_seconds": "438.392564797",
+              "bracketed_seconds": "440.653840296",
+              "mean_in_window_seconds": "0.02918725464693741677762982690"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 4,
+              "after": 4,
+              "measured_in_window": 4,
+              "bracketed": 4
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.180447041",
+              "measured_in_window_seconds": "0.180447041",
+              "bracketed_seconds": "0.180447041",
+              "mean_in_window_seconds": "0.04511176025"
+            }
+          }
+        }
+      },
+      "node-5": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 299,
+            "after": 299,
+            "measured_in_window": 296,
+            "bracketed": 299
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 299,
+            "after": 299,
+            "measured_in_window": 297,
+            "bracketed": 299
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 54,
+            "last_in_window": 14856,
+            "after": 14856,
+            "measured_in_window": 14802,
+            "bracketed": 14856
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 45,
+            "last_in_window": 14849,
+            "after": 14849,
+            "measured_in_window": 14804,
+            "bracketed": 14849
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 52,
+              "last_in_window": 14850,
+              "after": 14850,
+              "measured_in_window": 14798,
+              "bracketed": 14850
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.224485045",
+              "last_in_window_seconds": "442.28381899",
+              "measured_in_window_seconds": "441.059333945",
+              "bracketed_seconds": "442.28381899",
+              "mean_in_window_seconds": "0.02980533409548587646979321530"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 6,
+              "after": 6,
+              "measured_in_window": 6,
+              "bracketed": 6
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.001323709",
+              "measured_in_window_seconds": "0.001323709",
+              "bracketed_seconds": "0.001323709",
+              "mean_in_window_seconds": "0.0002206181666666666666666666667"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 45,
+              "last_in_window": 14849,
+              "after": 14849,
+              "measured_in_window": 14804,
+              "bracketed": 14849
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.461233625",
+              "last_in_window_seconds": "366.523901773",
+              "measured_in_window_seconds": "365.062668148",
+              "bracketed_seconds": "366.523901773",
+              "mean_in_window_seconds": "0.02465973170413401783301810322"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 1,
+              "after": 1,
+              "measured_in_window": 1,
+              "bracketed": 1
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.063751834",
+              "measured_in_window_seconds": "0.063751834",
+              "bracketed_seconds": "0.063751834",
+              "mean_in_window_seconds": "0.063751834"
+            }
+          }
+        }
+      },
+      "node-6": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 262,
+            "after": 262,
+            "measured_in_window": 259,
+            "bracketed": 262
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 262,
+            "after": 262,
+            "measured_in_window": 260,
+            "bracketed": 262
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 55,
+            "last_in_window": 14975,
+            "after": 14975,
+            "measured_in_window": 14920,
+            "bracketed": 14975
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 40,
+            "last_in_window": 14949,
+            "after": 14949,
+            "measured_in_window": 14909,
+            "bracketed": 14949
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 51,
+              "last_in_window": 14950,
+              "after": 14950,
+              "measured_in_window": 14899,
+              "bracketed": 14950
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.553056508",
+              "last_in_window_seconds": "413.662341618",
+              "measured_in_window_seconds": "412.109285110",
+              "bracketed_seconds": "413.662341618",
+              "mean_in_window_seconds": "0.02766019767165581582656554131"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 25,
+              "after": 25,
+              "measured_in_window": 25,
+              "bracketed": 25
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.016071829",
+              "measured_in_window_seconds": "0.016071829",
+              "bracketed_seconds": "0.016071829",
+              "mean_in_window_seconds": "0.00064287316"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 40,
+              "last_in_window": 14942,
+              "after": 14942,
+              "measured_in_window": 14902,
+              "bracketed": 14942
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.191867368",
+              "last_in_window_seconds": "355.472754447",
+              "measured_in_window_seconds": "354.280887079",
+              "bracketed_seconds": "355.472754447",
+              "mean_in_window_seconds": "0.02377404959596027378875318749"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 7,
+              "after": 7,
+              "measured_in_window": 7,
+              "bracketed": 7
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.236349914",
+              "measured_in_window_seconds": "0.236349914",
+              "bracketed_seconds": "0.236349914",
+              "mean_in_window_seconds": "0.03376427342857142857142857143"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 1,
+              "after": 1,
+              "measured_in_window": 1,
+              "bracketed": 1
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.031777458",
+              "measured_in_window_seconds": "0.031777458",
+              "bracketed_seconds": "0.031777458",
+              "mean_in_window_seconds": "0.031777458"
+            }
+          }
+        }
+      },
+      "node-7": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 411,
+            "after": 411,
+            "measured_in_window": 408,
+            "bracketed": 411
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 3,
+            "last_in_window": 411,
+            "after": 411,
+            "measured_in_window": 408,
+            "bracketed": 411
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 64,
+            "last_in_window": 15431,
+            "after": 15431,
+            "measured_in_window": 15367,
+            "bracketed": 15431
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 61,
+            "last_in_window": 15406,
+            "after": 15406,
+            "measured_in_window": 15345,
+            "bracketed": 15406
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 4,
+            "after": 4,
+            "measured_in_window": 4,
+            "bracketed": 4
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 61,
+              "last_in_window": 15410,
+              "after": 15410,
+              "measured_in_window": 15349,
+              "bracketed": 15410
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.977573829",
+              "last_in_window_seconds": "444.993624312",
+              "measured_in_window_seconds": "444.016050483",
+              "bracketed_seconds": "444.993624312",
+              "mean_in_window_seconds": "0.02892801162831454817903446479"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 21,
+              "after": 21,
+              "measured_in_window": 21,
+              "bracketed": 21
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.006201582",
+              "measured_in_window_seconds": "0.006201582",
+              "bracketed_seconds": "0.006201582",
+              "mean_in_window_seconds": "0.0002953134285714285714285714286"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 61,
+              "last_in_window": 15405,
+              "after": 15405,
+              "measured_in_window": 15344,
+              "bracketed": 15405
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.412866791",
+              "last_in_window_seconds": "385.936770558",
+              "measured_in_window_seconds": "384.523903767",
+              "bracketed_seconds": "385.936770558",
+              "mean_in_window_seconds": "0.02506021270639989572471324296"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 1,
+              "after": 1,
+              "measured_in_window": 1,
+              "bracketed": 1
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.018545958",
+              "measured_in_window_seconds": "0.018545958",
+              "bracketed_seconds": "0.018545958",
+              "mean_in_window_seconds": "0.018545958"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 4,
+              "after": 4,
+              "measured_in_window": 4,
+              "bracketed": 4
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.210349916",
+              "measured_in_window_seconds": "0.210349916",
+              "bracketed_seconds": "0.210349916",
+              "mean_in_window_seconds": "0.052587479"
+            }
+          }
+        }
+      },
+      "node-8": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 251,
+            "after": 251,
+            "measured_in_window": 249,
+            "bracketed": 251
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 250,
+            "after": 250,
+            "measured_in_window": 248,
+            "bracketed": 250
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 1,
+            "after": 1,
+            "measured_in_window": 1,
+            "bracketed": 1
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 59,
+            "last_in_window": 16248,
+            "after": 16248,
+            "measured_in_window": 16189,
+            "bracketed": 16248
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 47,
+            "last_in_window": 16246,
+            "after": 16246,
+            "measured_in_window": 16199,
+            "bracketed": 16246
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 2,
+            "after": 2,
+            "measured_in_window": 2,
+            "bracketed": 2
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 47,
+              "last_in_window": 16248,
+              "after": 16248,
+              "measured_in_window": 16201,
+              "bracketed": 16248
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.8439128",
+              "last_in_window_seconds": "542.0922578",
+              "measured_in_window_seconds": "540.2483450",
+              "bracketed_seconds": "542.0922578",
+              "mean_in_window_seconds": "0.03334660483920745632985618172"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 47,
+              "last_in_window": 16246,
+              "after": 16246,
+              "measured_in_window": 16199,
+              "bracketed": 16246
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.3860446",
+              "last_in_window_seconds": "494.0659076",
+              "measured_in_window_seconds": "492.6798630",
+              "bracketed_seconds": "494.0659076",
+              "mean_in_window_seconds": "0.03041421464287919007346132477"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 2,
+              "after": 2,
+              "measured_in_window": 2,
+              "bracketed": 2
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.074002",
+              "measured_in_window_seconds": "0.074002",
+              "bracketed_seconds": "0.074002",
+              "mean_in_window_seconds": "0.037001"
+            }
+          }
+        }
+      },
+      "node-9": {
+        "formal_samples": 459,
+        "fusion_enabled": {
+          "before": 1,
+          "after": 1,
+          "all_formal_samples": true
+        },
+        "fusion": {
+          "attempted": {
+            "before": 0,
+            "first_in_window": 2,
+            "last_in_window": 33,
+            "after": 33,
+            "measured_in_window": 31,
+            "bracketed": 33
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 1,
+            "last_in_window": 33,
+            "after": 33,
+            "measured_in_window": 32,
+            "bracketed": 33
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "queue_outcomes": {
+          "queued": {
+            "before": 0,
+            "first_in_window": 56,
+            "last_in_window": 14496,
+            "after": 14496,
+            "measured_in_window": 14440,
+            "bracketed": 14496
+          },
+          "committed": {
+            "before": 0,
+            "first_in_window": 32,
+            "last_in_window": 14496,
+            "after": 14496,
+            "measured_in_window": 14464,
+            "bracketed": 14496
+          },
+          "fallback": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "unknown": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "admission_rejections": {
+          "canceled": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "closed": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          },
+          "full": {
+            "before": 0,
+            "first_in_window": 0,
+            "last_in_window": 0,
+            "after": 0,
+            "measured_in_window": 0,
+            "bracketed": 0
+          }
+        },
+        "wait_fallback": {
+          "before": 0,
+          "first_in_window": 0,
+          "last_in_window": 0,
+          "after": 0,
+          "measured_in_window": 0,
+          "bracketed": 0
+        },
+        "queue_age": {
+          "enqueue_to_claim": {
+            "count": {
+              "before": 0,
+              "first_in_window": 51,
+              "last_in_window": 14496,
+              "after": 14496,
+              "measured_in_window": 14445,
+              "bracketed": 14496
+            },
+            "aggregate": {
+              "first_in_window_seconds": "2.4842538",
+              "last_in_window_seconds": "403.2095833",
+              "measured_in_window_seconds": "400.7253295",
+              "bracketed_seconds": "403.2095833",
+              "mean_in_window_seconds": "0.02774145583246798200069228107"
+            }
+          },
+          "enqueue_to_abandon": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_published": {
+            "count": {
+              "before": 0,
+              "first_in_window": 32,
+              "last_in_window": 14496,
+              "after": 14496,
+              "measured_in_window": 14464,
+              "bracketed": 14496
+            },
+            "aggregate": {
+              "first_in_window_seconds": "1.4032924",
+              "last_in_window_seconds": "332.443045",
+              "measured_in_window_seconds": "331.0397526",
+              "bracketed_seconds": "332.443045",
+              "mean_in_window_seconds": "0.02288715103705752212389380531"
+            }
+          },
+          "claim_to_error": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          },
+          "claim_to_scalar_exit": {
+            "count": {
+              "before": 0,
+              "first_in_window": 0,
+              "last_in_window": 0,
+              "after": 0,
+              "measured_in_window": 0,
+              "bracketed": 0
+            },
+            "aggregate": {
+              "first_in_window_seconds": "0.0",
+              "last_in_window_seconds": "0.0",
+              "measured_in_window_seconds": "0.0",
+              "bracketed_seconds": "0.0"
+            }
+          }
+        }
+      }
+    }
+  },
+  "formal_operation_classes": {
+    "input": {
+      "attempts": 240000,
+      "errors": 276,
+      "error_classes": {
+        "transport_timeout": 274,
+        "unknown": 2
+      }
+    },
+    "observation_frame": {
+      "attempts": 24,
+      "errors": 0,
+      "error_classes": {}
+    },
+    "observe": {
+      "attempts": 239280,
+      "errors": 28,
+      "error_classes": {
+        "request_deadline": 28
+      }
+    },
+    "profile_tick": {
+      "attempts": 24,
+      "errors": 0,
+      "error_classes": {}
+    }
+  },
+  "port_plan_sha256": "a0c2bf7738a8d2c8d450f9e3de4e566805b771b62e12f56d6de46b3860e009df"
+}

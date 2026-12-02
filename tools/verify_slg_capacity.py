@@ -371,6 +371,47 @@ def check_replica_selections(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'status': 'measured', 'workers': stats, 'totals': totals, 'issues': issues}
 
 
+def check_etcd_leader_preference(capacity, start, end, workers, reads, writes):
+    wal.require(not writes or reads, 'etcd leader write preference requires read preference')
+    by_worker = defaultdict(list)
+    for row in wal.rows(capacity / 'worker-ticks.jsonl'):
+        if wal.in_window(row, start, end):
+            by_worker[row['worker']].append(row)
+    wal.require(set(by_worker) == set(workers), 'etcd leader hint evidence covers a different Worker set')
+
+    stats, issues = {}, []
+    for worker, samples in sorted(by_worker.items()):
+        entry = {}
+        for mode, enabled in (('read', reads), ('write', writes)):
+            field = f'etcd_leader_{mode}_hint'
+            if not enabled:
+                wal.require(all(field not in row for row in samples),
+                            f'{worker}: etcd leader {mode} hint metrics present in the control arm')
+                continue
+            keys = {'active'} if mode == 'read' else {'active', 'enabled', 'preferred_write_acks'}
+            observations = [row.get(field) for row in samples]
+            wal.require(len(observations) >= 2 and all(isinstance(row, dict) and set(row) == keys
+                                                       for row in observations),
+                        f'{worker}: absent or incomplete etcd leader {mode} hint metrics')
+            wal.require(all(type(row['active']) is int and row['active'] in (0, 1) for row in observations),
+                        f'{worker}: invalid etcd leader {mode} hint gauge')
+            active = sum(row['active'] for row in observations)
+            entry[f'{mode}_active_samples'] = active
+            if not active:
+                issues.append(f'{worker}: no active etcd leader {mode} hint during the workload')
+            if mode == 'write':
+                wal.require(all(type(row['enabled']) is int and row['enabled'] == 1 and
+                                type(row['preferred_write_acks']) is int and row['preferred_write_acks'] >= 0
+                                for row in observations), f'{worker}: invalid etcd leader write metrics')
+                entry['preferred_write_acks'] = wal.delta(
+                    [row['preferred_write_acks'] for row in observations], f'{worker} preferred write acknowledgments')
+        if entry:
+            stats[worker] = entry
+    if writes and not any(row['preferred_write_acks'] for row in stats.values()):
+        issues.append('no acknowledged etcd leader preferred writes during the workload')
+    return {'reads_enabled': reads, 'writes_enabled': writes, 'workers': stats, 'issues': issues}
+
+
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
@@ -379,7 +420,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
                       durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
                       durable_event_timer_topology_hint=False,
-                      replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
+                      replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False,
+                      etcd_leader_read_preference=False, etcd_leader_write_preference=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -402,7 +444,9 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  event_deadline_paged_projection=event_deadline_paged_projection,
                                  replica_spatial_index=replica_spatial_index, slg_chunk_coverage=slg_chunk_coverage,
-                                 slg_focused_cameras=slg_focused_cameras)
+                                 slg_focused_cameras=slg_focused_cameras,
+                                 etcd_leader_read_preference=etcd_leader_read_preference,
+                                 etcd_leader_write_preference=etcd_leader_write_preference)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -419,7 +463,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                  durable_event_timer_activation=False, durable_sticky_ownership=False,
                  durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
                  durable_event_timer_topology_hint=False,
-                 replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
+                 replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False,
+                 etcd_leader_read_preference=False, etcd_leader_write_preference=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -470,6 +515,10 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('SLG authority placement mode differs from the verified offer')
         if run.get('event_anchored_plans', False) is not event_anchored_plans:
             result['issues'].append('SLG anchored plans differ from the verified offer')
+        if run.get('etcd_leader_read_preference', False) is not etcd_leader_read_preference:
+            result['issues'].append('SLG etcd leader read preference differs from the verified offer')
+        if run.get('etcd_leader_write_preference', False) is not etcd_leader_write_preference:
+            result['issues'].append('SLG etcd leader write preference differs from the verified offer')
         if build is not None and (run.get('git_commit') != build.get('commit') or run.get('git_modified') is not False):
             result['issues'].append('Bot report does not identify the staged source')
         workload = capture('workload', lambda: check_slg_workload(run, wal.read(capacity / 'bot-schedule.json'), size,
@@ -504,6 +553,10 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     capacity, start, end, cadence['workers'], replica_spatial_index))
                 if replica_selections is not None:
                     result['issues'].extend(replica_selections['issues'])
+                preference = capture('etcd_leader_preference', lambda: check_etcd_leader_preference(
+                    capacity, start, end, cadence['workers'], etcd_leader_read_preference, etcd_leader_write_preference))
+                if preference is not None:
+                    result['issues'].extend(preference['issues'])
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
@@ -523,7 +576,9 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             event_deadline_paged_projection=event_deadline_paged_projection,
                                                             replica_spatial_index=replica_spatial_index,
                                                             slg_chunk_coverage=slg_chunk_coverage,
-                                                            slg_focused_cameras=slg_focused_cameras))
+                                                            slg_focused_cameras=slg_focused_cameras,
+                                                            etcd_leader_read_preference=etcd_leader_read_preference,
+                                                            etcd_leader_write_preference=etcd_leader_write_preference))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -567,7 +622,13 @@ def main():
                         help='verify that the workload ran in sticky authority mode')
     parser.add_argument('--event-anchored-plans', action='store_true',
                         help='require anchored plans in the experiment command and Worker settings')
+    parser.add_argument('--etcd-leader-read-preference', action='store_true',
+                        help='require an active etcd leader read hint on every Worker')
+    parser.add_argument('--etcd-leader-write-preference', action='store_true',
+                        help='require etcd leader write hints and acknowledged preferred writes')
     args = parser.parse_args()
+    if args.etcd_leader_write_preference and not args.etcd_leader_read_preference:
+        parser.error('--etcd-leader-write-preference requires --etcd-leader-read-preference')
     if args.event_settled_work_cache and not args.event_timer_work_cache:
         parser.error('--event-settled-work-cache requires --event-timer-work-cache')
     if args.event_deadline_work_index and not args.event_settled_work_cache:
@@ -599,7 +660,9 @@ def main():
                               durable_sticky_ownership=args.durable_sticky_ownership,
                               event_deadline_paged_projection=args.event_deadline_paged_projection,
                               replica_spatial_index=args.replica_spatial_index,
-                              slg_chunk_coverage=args.slg_chunk_coverage, slg_focused_cameras=args.slg_focused_cameras)
+                              slg_chunk_coverage=args.slg_chunk_coverage, slg_focused_cameras=args.slg_focused_cameras,
+                              etcd_leader_read_preference=args.etcd_leader_read_preference,
+                              etcd_leader_write_preference=args.etcd_leader_write_preference)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

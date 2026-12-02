@@ -167,7 +167,10 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
                       durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
                       durable_event_timer_topology_hint=False,
-                      replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
+                      replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False,
+                      etcd_leader_read_preference=False, etcd_leader_write_preference=False):
+    if etcd_leader_write_preference and not etcd_leader_read_preference:
+        raise ValueError("--etcd-leader-write-preference requires --etcd-leader-read-preference")
     if worker_tick_catchup and not event_deadline_work_index:
         raise ValueError("--worker-tick-catchup requires --event-deadline-work-index")
     if durable_event_timer_target_finalize and (not durable_event_timer_transfer or
@@ -236,6 +239,10 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--slg-focused-cameras")
     if durable_event_timer_topology_hint:
         args.append("--durable-event-timer-topology-hint")
+    if etcd_leader_read_preference:
+        args.append("--etcd-leader-read-preference")
+    if etcd_leader_write_preference:
+        args.append("--etcd-leader-write-preference")
     return args
 
 
@@ -414,7 +421,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
              replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False,
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
-             durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
+             durable_event_timer_transfer=False, event_work_marker_watch=False,
+             etcd_leader_read_preference=False, etcd_leader_write_preference=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
              durable_event_timer_topology_hint=False,
@@ -427,6 +435,10 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              mmo_duration=None, mmo_setup_budget=None,
              compare_motion_pages=False, sticky_motion_pages=False,
              compaction_batch_limit=None, compaction_sleep_ms=None, btrfs_nocow=False, linux_io_sample_ms=0):
+    if etcd_leader_write_preference and mode != "durable-slg":
+        raise ValueError("--etcd-leader-write-preference requires --mode durable-slg")
+    if etcd_leader_write_preference and not etcd_leader_read_preference:
+        raise ValueError("--etcd-leader-write-preference requires --etcd-leader-read-preference")
     validate_linux_io_mode(linux_io_sample_ms, mode)
     validate_btrfs_nocow(btrfs_nocow, mode, (label,))
     mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
@@ -511,7 +523,9 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  event_deadline_paged_projection=event_deadline_paged_projection,
                                  replica_spatial_index=replica_spatial_index, slg_chunk_coverage=slg_chunk_coverage,
-                                 slg_focused_cameras=slg_focused_cameras)
+                                 slg_focused_cameras=slg_focused_cameras,
+                                 etcd_leader_read_preference=etcd_leader_read_preference,
+                                 etcd_leader_write_preference=etcd_leader_write_preference)
         _, _, bot_timeout = SLG_SIZES[slg_size]
         if retention_seconds is not None:
             args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -653,7 +667,9 @@ def main():
     etcd_compaction.add_arguments(parser)
     linux_io.add_argument(parser)
     parser.add_argument("--etcd-leader-read-preference", action="store_true",
-                        help="prefer current etcd leader for linearizable readings in durable-cross-10k")
+                        help="prefer current etcd leader for linearizable reads in durable-cross-10k or durable-slg")
+    parser.add_argument("--etcd-leader-write-preference", action="store_true",
+                        help="prefer an observed etcd leader for the first SLG write attempt")
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
                         help="enable guarded inputs from acknowledged motion proofs in durable-cross-10k")
     args = parser.parse_args()
@@ -725,8 +741,12 @@ def main():
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
         parser.error("--etcd-quota-backend-bytes must be positive")
-    if args.etcd_leader_read_preference and args.mode != "durable-cross-10k":
-        parser.error("--etcd-leader-read-preference requires --mode durable-cross-10k")
+    if args.etcd_leader_read_preference and args.mode not in ("durable-cross-10k", "durable-slg"):
+        parser.error("--etcd-leader-read-preference requires --mode durable-cross-10k or durable-slg")
+    if args.etcd_leader_write_preference and args.mode != "durable-slg":
+        parser.error("--etcd-leader-write-preference requires --mode durable-slg")
+    if args.etcd_leader_write_preference and not args.etcd_leader_read_preference:
+        parser.error("--etcd-leader-write-preference requires --etcd-leader-read-preference")
     if args.durable_motion_ack_velocity and args.mode != "durable-cross-10k":
         parser.error("--durable-motion-ack-velocity requires --mode durable-cross-10k")
     root = args.output.resolve()
@@ -747,6 +767,7 @@ def main():
                  event_settled_work_cache=args.event_settled_work_cache,
                  durable_event_timer_transfer=args.durable_event_timer_transfer,
                  etcd_leader_read_preference=args.etcd_leader_read_preference,
+                 etcd_leader_write_preference=args.etcd_leader_write_preference,
                  event_work_marker_watch=args.event_work_marker_watch,
                  event_anchored_plans=args.event_anchored_plans,
                  durable_motion_ack_velocity=args.durable_motion_ack_velocity,

@@ -128,6 +128,8 @@ _OPTIONAL_COUNTS = {
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),
     "dwe_world_etcd_leader_read_hint_active": ("etcd_leader_read_hint", "active"),
     "dwe_world_etcd_leader_write_hint_active": ("etcd_leader_write_hint", "active"),
+    "dwe_world_etcd_leader_write_preference_enabled": ("etcd_leader_write_hint", "enabled"),
+    "dwe_world_etcd_leader_preferred_write_acks_total": ("etcd_leader_write_hint", "preferred_write_acks"),
     **{
         f'dwe_world_work_tick_compact_read_fusion_total{{outcome="{outcome}"}}': ("compact_read_fusion", outcome)
         for outcome in ("attempted", "used", "fallback")

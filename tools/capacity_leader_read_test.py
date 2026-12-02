@@ -13,10 +13,12 @@ from worker_cadence import _worker_metrics
 
 OPTION = "--etcd-leader-read-preference"
 KEY = "etcd_leader_read_preference"
+WRITE_OPTION = "--etcd-leader-write-preference"
+WRITE_KEY = "etcd_leader_write_preference"
 
 
 class CapacityLeaderReadTests(unittest.TestCase):
-    def test_cli_selects_only_mmo_workers_and_records_choice(self):
+    def test_cli_selects_mmo_and_slg_workers_and_records_choice(self):
         with TemporaryDirectory() as tmp:
             output = Path(tmp) / "out"
             configs = {}
@@ -34,7 +36,7 @@ class CapacityLeaderReadTests(unittest.TestCase):
                 return capacity.subprocess.CompletedProcess(command, 0)
 
             args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "mmo", "slg",
-                    "--etcd-members", "3", OPTION]
+                    "--etcd-members", "3", OPTION, WRITE_OPTION]
             with (patch("sys.argv", args), patch.object(capacity.shutil, "which", return_value="etcd"),
                   patch.object(capacity, "addresses", return_value=[f"127.0.0.1:{9100+i}" for i in range(8)]),
                   patch.object(capacity, "start_etcd", return_value=voters),
@@ -43,23 +45,25 @@ class CapacityLeaderReadTests(unittest.TestCase):
                   redirect_stdout(StringIO())):
                 capacity.main()
 
-            self.assertEqual(configs["mmo-1"]["store_endpoints"], voters)
-            self.assertIs(configs["mmo-1"][KEY], True)
-            self.assertNotIn(KEY, configs["slg-1"])
-            self.assertEqual(json.loads((output / "mmo-1" / "report.json").read_text()),
-                             {"bot_result": "preserved", KEY: True, "replica_spatial_index": False})
-            self.assertEqual(json.loads((output / "slg-1" / "report.json").read_text()), {"bot_result": "preserved", "replica_spatial_index": False})
+            for case in ("mmo-1", "slg-1"):
+                self.assertEqual(configs[case]["store_endpoints"], voters)
+                self.assertIs(configs[case][KEY], True)
+                self.assertIs(configs[case][WRITE_KEY], True)
+                self.assertEqual(json.loads((output / case / "report.json").read_text()),
+                                 {"bot_result": "preserved", KEY: True, WRITE_KEY: True, "replica_spatial_index": False})
 
-    def test_cli_rejects_non_mmo_and_wrong_voter_count_before_launch(self):
-        for scenario, voters in (("mmo", "1"), ("slg", "3")):
-            with self.subTest(scenario=scenario, voters=voters), TemporaryDirectory() as tmp:
+    def test_cli_rejects_wrong_voter_count_and_write_without_read_before_launch(self):
+        for scenario, voters, option, message in (("mmo", "1", OPTION, "requires exactly three etcd voters"),
+                                                  ("slg", "1", OPTION, "requires exactly three etcd voters"),
+                                                  ("slg", "3", WRITE_OPTION, f"requires {OPTION}")):
+            with self.subTest(scenario=scenario, voters=voters, option=option), TemporaryDirectory() as tmp:
                 output = Path(tmp) / "out"
-                args = ["capacity", "--output", str(output), "--scenarios", scenario, "--etcd-members", voters, OPTION]
+                args = ["capacity", "--output", str(output), "--scenarios", scenario, "--etcd-members", voters, option]
                 stderr = StringIO()
                 with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
                     capacity.main()
                 self.assertEqual(raised.exception.code, 2)
-                self.assertIn("requires MMO and exactly three etcd voters", stderr.getvalue())
+                self.assertIn(message, stderr.getvalue())
                 self.assertFalse(output.exists())
 
     def test_wal_10k_pair_stages_the_exact_single_option_difference(self):
@@ -97,3 +101,9 @@ class CapacityLeaderReadTests(unittest.TestCase):
         for active in (0, 1):
             data = tick + f"dwe_world_etcd_leader_read_hint_active {active}\n".encode()
             self.assertEqual(_worker_metrics(data)[name], {"active": active})
+        self.assertNotIn("etcd_leader_write_hint", _worker_metrics(tick))
+        data = tick + (b"dwe_world_etcd_leader_write_hint_active 0\n"
+                       b"dwe_world_etcd_leader_write_preference_enabled 1\n"
+                       b"dwe_world_etcd_leader_preferred_write_acks_total 9007199254740993\n")
+        self.assertEqual(_worker_metrics(data)["etcd_leader_write_hint"],
+                         {"active": 0, "enabled": 1, "preferred_write_acks": 9_007_199_254_740_993})

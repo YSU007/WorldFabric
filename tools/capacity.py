@@ -256,6 +256,9 @@ def mesh_config(count, scenario, args):
         config["durable_sticky_ownership"] = True
     if getattr(args, "durable_sparse_projection", False):
         config["durable_sparse_projection"] = True
+    for policy in ("etcd_leader_read_preference", "etcd_leader_write_preference"):
+        if getattr(args, policy, False):
+            config[policy] = True
     if scenario == "mmo":
         if getattr(args, "worker_tick_catchup", False):
             config["worker_tick_catchup"] = True
@@ -285,10 +288,6 @@ def mesh_config(count, scenario, args):
             config["sticky_motion_marker_watch"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
             config["sticky_motion_marker_prefetch"] = True
-        if getattr(args, "etcd_leader_read_preference", False):
-            config["etcd_leader_read_preference"] = True
-        if getattr(args, "etcd_leader_write_preference", False):
-            config["etcd_leader_write_preference"] = True
         if getattr(args, "durable_motion_ack_velocity", False):
             config["durable_motion_ack_velocity"] = True
         interval = hybrid_event_interval_ns(getattr(args, "hybrid_event_ms", None))
@@ -672,7 +671,7 @@ def main():
     parser.add_argument("--etcd-leader-write-preference", action="store_true",
                         help="prefer the observed etcd voting leader for the first write attempt")
     parser.add_argument("--etcd-leader-read-preference", action="store_true",
-                        help="prefer the observed etcd leader for linearizable MMO reads with exactly three voters")
+                        help="prefer the observed etcd leader for linearizable reads with exactly three voters")
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
                         help="use acknowledged canonical motion proofs for durable MMO guarded input")
     parser.add_argument("--durable-sticky-ownership", action="store_true",
@@ -793,8 +792,8 @@ def main():
         parser.error("--etcd-quota-backend-bytes must be positive")
     if args.etcd_leader_write_preference and not args.etcd_leader_read_preference:
         parser.error("--etcd-leader-write-preference requires --etcd-leader-read-preference")
-    if args.etcd_leader_read_preference and (args.etcd_members != 3 or "mmo" not in args.scenarios):
-        parser.error("--etcd-leader-read-preference requires MMO and exactly three etcd voters")
+    if args.etcd_leader_read_preference and args.etcd_members != 3:
+        parser.error("--etcd-leader-read-preference requires exactly three etcd voters")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
         parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
     if args.sticky_motion_marker_delta:

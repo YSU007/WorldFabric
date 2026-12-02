@@ -321,6 +321,9 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertEqual(args.count('--event-timer-work-cache'), 1)
                 self.assertEqual(args.count('--event-work-marker-delta'), 1)
                 self.assertIn('--durable-event-timer-transfer', args)
+                self.assertEqual(args[-2:], ['--etcd-leader-read-preference', '--etcd-leader-write-preference'])
+                recorded = json.loads((root / 'A1' / 'command.json').read_text())
+                self.assertEqual(args, recorded)
                 self.assertEqual(kwargs['timeout'], 680)
                 report.parent.mkdir(parents=True)
                 report.write_text('{"entities_spawned":123,"durable_event_timer_transfer":true,"event_timer_work_cache":true,"event_work_marker_delta":true}\n')
@@ -330,7 +333,8 @@ class SLGCapacityTest(unittest.TestCase):
                   patch.object(driver.subprocess, 'run', side_effect=docker_run)):
                 driver.run_case(root / 'fixture', root, 'A1', 'durable-slg', slg_size='intermediate',
                                 event_work_marker_delta=True, event_timer_work_cache=True,
-                                durable_event_timer_transfer=True)
+                                durable_event_timer_transfer=True, etcd_leader_read_preference=True,
+                                etcd_leader_write_preference=True)
             self.assertEqual(len(volumes), 2)
             self.assertEqual(json.loads(report.read_text()), {'entities_spawned': 123, 'durable_event_timer_transfer': True,
                             'event_timer_work_cache': True, 'event_work_marker_delta': True})
@@ -648,6 +652,74 @@ class SLGCapacityTest(unittest.TestCase):
             self.assertEqual(run()['issues'], ['node-1: target did not support the timer finalize endpoint during the workload'])
             samples[3] = window(70, 'node-0')
             self.assertIn('no acknowledged target timer finalize writes during the workload', run()['issues'])
+
+    def test_etcd_leader_preferences_bind_the_exact_slg_command_and_report(self):
+        reads, writes = '--etcd-leader-read-preference', '--etcd-leader-write-preference'
+        read_setting = {'etcd_leader_read_preference': True}
+        both_settings = {**read_setting, 'etcd_leader_write_preference': True}
+        control = driver.slg_capacity_args('intermediate')
+        self.assertEqual(driver.slg_capacity_args('intermediate', **read_setting), [*control, reads])
+        command = driver.slg_capacity_args('intermediate', **both_settings)
+        self.assertEqual(command, [*control, reads, writes])
+        self.assertEqual(command[command.index('--etcd-members') + 1], '3')
+        with self.assertRaisesRegex(ValueError, f'{writes} requires {reads}'):
+            driver.slg_capacity_args('intermediate', etcd_leader_write_preference=True)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            capacity = root / 'A1' / 'capacity' / f'slg-{verify.SLG_WORKERS}'
+            capacity.mkdir(parents=True)
+            (capacity / 'etcd-layout.json').write_text('{}')
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, command)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(root / 'A1', capacity, {}, 'intermediate', 10, 110, **both_settings)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(root / 'A1', capacity, {}, 'intermediate', 10, 110, **read_setting)
+            for fields, expected, bad_modes in (
+                    ({}, {}, []), (both_settings, both_settings, []),
+                    (read_setting, both_settings, ['write']), (both_settings, {}, ['read', 'write']),
+                    ({'etcd_leader_read_preference': 1}, read_setting, ['read'])):
+                (capacity / 'report.json').write_text(json.dumps(fields))
+                result = verify.verify_trial(root, 'intermediate', **expected)
+                for mode in ('read', 'write'):
+                    why = f'SLG etcd leader {mode} preference differs from the verified offer'
+                    self.assertEqual(why in result['issues'], mode in bad_modes)
+
+    def test_etcd_leader_preference_needs_windowed_hints_and_monotonic_acknowledgments(self):
+        with tempfile.TemporaryDirectory() as temp:
+            capacity = Path(temp)
+            base = 9_007_199_254_740_993
+            rows = [{'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1}
+                    for at in (1, 20, 80, 120)]
+
+            def check(reads=True, writes=True):
+                (capacity / 'worker-ticks.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                return verify.check_etcd_leader_preference(capacity, 10, 110, ['node-0'], reads, writes)
+
+            self.assertEqual(check(False, False)['issues'], [])
+            with self.assertRaisesRegex(ValueError, 'absent or incomplete etcd leader read hint metrics'):
+                check()
+            for row, read, write, count in zip(rows, (1, 0, 1, 1), (1, 0, 1, 1), (0, base, base + 3, base + 6)):
+                row['etcd_leader_read_hint'] = {'active': read}
+                row['etcd_leader_write_hint'] = {'active': write, 'enabled': 1, 'preferred_write_acks': count}
+            result = check()
+            self.assertEqual(result['issues'], [])
+            self.assertEqual(result['workers']['node-0'],
+                             {'read_active_samples': 1, 'write_active_samples': 1, 'preferred_write_acks': 3})
+            with self.assertRaisesRegex(ValueError, 'write hint metrics present in the control arm'):
+                check(True, False)
+            later = rows[2]['etcd_leader_write_hint']
+            later['preferred_write_acks'] = base
+            self.assertIn('no acknowledged etcd leader preferred writes during the workload', check()['issues'])
+            later['preferred_write_acks'] = base - 1
+            with self.assertRaisesRegex(ValueError, 'reset or precision loss'):
+                check()
+            later['preferred_write_acks'] = base + 3
+            rows[2]['etcd_leader_read_hint']['active'] = 0
+            self.assertIn('node-0: no active etcd leader read hint during the workload', check()['issues'])
+            rows[2]['etcd_leader_read_hint']['active'] = True
+            with self.assertRaisesRegex(ValueError, 'invalid etcd leader read hint gauge'):
+                check()
 
     def test_timer_topology_hint_requires_its_own_flag_and_observed_route(self):
         common = {'event_work_marker_delta': True, 'event_timer_work_cache': True,

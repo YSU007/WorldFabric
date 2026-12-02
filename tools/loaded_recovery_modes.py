@@ -20,6 +20,12 @@ PRECISE_WORKER_FAULT_FLAG = "--precise-worker-fault"
 SETUP_BUDGET_FLAG = "--setup-budget-seconds"
 REPLICA_QUERY_PARALLELISM_FLAG = "--replica-query-parallelism"
 REPLICA_QUERY_PARALLELISM_FIELD = "replica_query_parallelism"
+STANDBY_COLD_READ_FIELD = "standby_cold_read_parallelism"
+STANDBY_COLD_READ_FLAG = "--standby-cold-read-parallelism"
+STANDBY_COLD_READ_CONFIGS = "standby-cold-worker-configs.json"
+STANDBY_COLD_READ_BEFORE = "standby-cold-before.prom"
+STANDBY_COLD_READ_GAUGE = "dwe_world_standby_cold_read_parallelism"
+STANDBY_COLD_READ_BATCHES = "dwe_world_standby_cold_parallel_batches_total"
 WORKER_FAULT_PREPARE_NS = 750_000_000
 WORKER_FAULT_MAX_LAG_NS = 50_000_000
 WORKER_FAULT_TIME_PAIRS = ("preparation_started", "permit_received", "prekill")
@@ -40,6 +46,12 @@ def validate_precise_fault_mode(mode, enabled, *, mmo_round_recovery):
 def validate_replica_query_parallelism(mode, value):
     if value is not None and (mode != STICKY_25K_SOAK_MODE or type(value) is not int or not 2 <= value <= 16):
         raise ValueError(f"{REPLICA_QUERY_PARALLELISM_FLAG} requires {STICKY_25K_SOAK_MODE} and an integer from 2 to 16")
+
+
+def validate_standby_cold_read(mode, parallelism, *, guarded_motion_v2):
+    if parallelism is not None and (mode != STICKY_25K_SOAK_MODE or not guarded_motion_v2
+                                    or type(parallelism) is not int or not 2 <= parallelism <= 4):
+        raise ValueError(f"{STANDBY_COLD_READ_FLAG} requires guarded V2 in the 25k soak and an integer from 2 to 4")
 
 
 def setup_budget(mode, override):

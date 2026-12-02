@@ -23,9 +23,10 @@ from loaded_recovery_modes import (
     LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD,
     REPLICA_QUERY_PARALLELISM_FLAG, SEED, SETUP_BUDGET_FLAG,
     SOAK_COMPACTION_LIMIT_FLAG,
-    STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
+    STANDBY_COLD_READ_BATCHES, STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS, STANDBY_COLD_READ_FIELD,
+    STANDBY_COLD_READ_FLAG, STANDBY_COLD_READ_GAUGE, STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
     WORKER_FAULT_TIME_PAIRS, recovery_process_timeout, setup_budget, setup_wait_elapsed, soak_compaction_tuning,
-    validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism,
+    validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism, validate_standby_cold_read,
 )
 from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
@@ -722,8 +723,9 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
                              mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False,
                              compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
-                             replica_query_parallelism=None):
+                             replica_query_parallelism=None, standby_cold_read_parallelism=None):
     validate_replica_query_parallelism(mode, replica_query_parallelism)
+    validate_standby_cold_read(mode, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
     setup_budget(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
@@ -753,6 +755,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
         expected.extend((SETUP_BUDGET_FLAG, str(setup_budget_seconds)))
     if replica_query_parallelism is not None:
         expected.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(replica_query_parallelism)))
+    if standby_cold_read_parallelism is not None:
+        expected.extend((STANDBY_COLD_READ_FLAG, str(standby_cold_read_parallelism)))
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
@@ -765,6 +769,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
             sum(arg.split('=', 1)[0] == SETUP_BUDGET_FLAG for arg in command) == int(setup_budget_seconds is not None) and
             sum(arg.split('=', 1)[0] == REPLICA_QUERY_PARALLELISM_FLAG for arg in command) ==
             int(replica_query_parallelism is not None) and
+            sum(arg.split('=', 1)[0] == STANDBY_COLD_READ_FLAG for arg in command) ==
+            int(standby_cold_read_parallelism is not None) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -872,29 +878,50 @@ def verify_guarded_successor(directory, operator, recovery, timing, *, expected_
     return proof
 
 
-def verify_standby_write_preference(directory, operator, recovery, timing, leader_fault, source_metrics):
+def verify_standby_worker_configs(directory, parallelism):
+    document = read(directory / STANDBY_COLD_READ_CONFIGS)
+    require(document.keys() == {'shared', 'standby'}, 'missing both staged Worker configurations')
+    shared, standby = document['shared'], document['standby']
+    expected = shared['settings']
+    require(all(row.keys() == {'path', 'settings'} for row in (shared, standby)) and
+            STANDBY_COLD_READ_FIELD not in expected and
+            type(standby['settings'].get(STANDBY_COLD_READ_FIELD)) is int and
+            standby['settings'] == expected | {STANDBY_COLD_READ_FIELD: parallelism},
+            'standby config must differ only in cold-read parallelism')
+    common = Path(shared['path'])
+    require(common.is_absolute() and common.name == 'mesh.json' and
+            standby['path'] == str(common.with_name('standby-mesh.json')),
+            'standby actual mesh path must be distinct and scoped to the fixture')
+    for key in ('secret', 'client_token', 'admin_token'):
+        require(key not in expected or expected[key] == '[REDACTED]', 'archived mesh config includes credential data')
+    return str(common), standby['path']
+
+
+def verify_worker_commands(directory, operator, recovery, leader_fault, *, standby_writes, cold_read=None):
     worker_commands = read(directory / 'worker-commands.json')
     source, successor = operator['source'], operator['successor']
     nodes = {source, successor, *operator['unaffected_workers']}
-    require(set(worker_commands) == nodes, 'write preference commands do not cover the fixture Workers')
-    common_config = None
+    require(set(worker_commands) == nodes, 'worker commands do not cover the fixture Workers')
+    configs = verify_standby_worker_configs(directory, cold_read) if cold_read is not None else None
+    first = next(iter(worker_commands.values()))
     roles = ('-mesh', '-node', '-listen', '-advertise', '-ops-listen', '-store')
     for node, args in worker_commands.items():
-        prefer = ['-etcd-leader-write-preference'] if node == successor else []
+        prefer = ['-etcd-leader-write-preference'] if standby_writes and node == successor else []
         require(isinstance(args, list) and len(args) == 13 + len(prefer) and args[0] == '/fixture/bin/worldd' and
                 tuple(args[1:13:2]) == roles and args[13:] == prefer and
                 all(isinstance(arg, str) and arg and not arg.startswith('-') for arg in args[2:13:2]),
                 'only the standby Worker may request Leader write preference')
         config, named, listen, advertise, _, stores = args[2:13:2]
-        endpoint = recovery['endpoints']['source'] if node == source else recovery['endpoints']['successor'] if node == successor else advertise
-        require(named == node and advertise == f'http://{listen}' and
-                advertise == endpoint and
+        endpoint = recovery['endpoints'][('source' if node == source else 'successor')] if node in (source, successor) else advertise
+        require(named == node and advertise == f'http://{listen}' and advertise == endpoint and
                 len(stores.split(',')) == 3 and set(stores.split(',')) == set(leader_fault['original_voters']),
-                'write preference commands do not bind the original Workers and voting endpoints')
-        if common_config is None:
-            common_config = config, stores
-        require(common_config == (config, stores), 'standby write preference changed the shared Worker configuration')
+                'worker commands do not bind the original Workers and voting endpoints')
+        mesh = configs[node == successor] if configs else first[2]
+        require((config, stores) == (mesh, first[12]), 'worker commands changed the staged config or shared voting endpoints')
 
+
+def verify_standby_write_preference(directory, operator, recovery, timing, leader_fault, source_metrics, *, cold_read=None):
+    verify_worker_commands(directory, operator, recovery, leader_fault, standby_writes=True, cold_read=cold_read)
     enabled = 'dwe_world_etcd_leader_write_preference_enabled'
     active = 'dwe_world_etcd_leader_write_hint_active'
     acknowledgements = 'dwe_world_etcd_leader_preferred_write_acks_total'
@@ -923,8 +950,80 @@ def verify_standby_write_preference(directory, operator, recovery, timing, leade
     return {**evidence, 'preferred_write_ack_delta': delta}
 
 
+
+def verify_cold_read_offer(directory, build, operator, parallelism, *, guarded_motion_v2):
+    validate_standby_cold_read(operator['mode'], parallelism, guarded_motion_v2=guarded_motion_v2)
+    artifacts = (directory / STANDBY_COLD_READ_CONFIGS, directory / STANDBY_COLD_READ_BEFORE)
+    if parallelism is None:
+        require(STANDBY_COLD_READ_FIELD not in build and STANDBY_COLD_READ_FIELD not in operator and
+                'standby_cold_before_sample' not in operator and not any(path.is_file() for path in artifacts),
+                'standby cold-read evidence requires the explicit fixture option')
+        return
+    require(all(type(evidence.get(STANDBY_COLD_READ_FIELD)) is int and evidence[STANDBY_COLD_READ_FIELD] == parallelism
+                for evidence in (build, operator)), 'standby cold-read value differs between build, fixture and verifier')
+    digest = build.get('fixture_sha256', {}).get('worker_cadence.py', '')
+    require(isinstance(digest, str) and re.fullmatch('[0-9a-f]{64}', digest),
+            'standby cold-read evidence requires the staged Worker metric sampler')
+
+
+def verify_cold_read_samples(directory, operator, recovery, timing, leader_fault, window, parallelism, *, standby_writes):
+    if not standby_writes:
+        verify_worker_commands(directory, operator, recovery, leader_fault, standby_writes=False, cold_read=parallelism)
+    source_metrics = (directory / 'source-at-permit.prom').read_text().splitlines()
+    require(not any(line.startswith((STANDBY_COLD_READ_GAUGE + ' ', STANDBY_COLD_READ_BATCHES + ' '))
+                    for line in source_metrics), 'the source Worker also emitted standby cold-read metrics')
+    evidence = {}
+    for phase, name, sample, lower, upper in (
+        ('before', STANDBY_COLD_READ_BEFORE, operator['standby_cold_before_sample'],
+         leader_fault['recovered_monotonic_ns'], timing['fault_started_ns']),
+        ('after', 'successor-after-recovery.prom', operator['successor_guarded_sample'],
+         timing['recovery_process_exited_ns'], timing['bot_exited_ns']),
+    ):
+        started, ended = sample['started_ns'], sample['ended_ns']
+        require(positive(started) and positive(ended) and lower <= started <= ended <= upper,
+                f'standby cold-read sample {phase} is outside its recovery phase')
+        metrics = (directory / name).read_text().splitlines()
+        verify_worker_identity(metrics, recovery, 'successor')
+        require(required_metric_count(metrics, STANDBY_COLD_READ_GAUGE, phase) == parallelism,
+                f'standby {phase} has a different cold-read parallelism')
+        evidence[phase] = {'sample_monotonic_ns': [started, ended],
+                           'batches': required_metric_count(metrics, STANDBY_COLD_READ_BATCHES, phase)}
+    require(evidence['before']['batches'] == 0 < evidence['after']['batches'],
+            'activated standby did not acknowledge parallel cold-read batches from a zero baseline')
+
+    active = {worker: 0 for worker in [operator['source'], *operator['unaffected_workers']]}
+    successor = operator['successor']
+    last_batch, before_samples, activated_samples = 0, 0, 0
+    for row in rows(directory / 'worker-ticks.jsonl'):
+        if 'error' in row or not window[0] <= row['started_unix_ns'] <= row['ended_unix_ns'] <= window[1]:
+            continue
+        check_scrape_clock(row, timing)
+        node = row['worker']
+        if node in active:
+            require(STANDBY_COLD_READ_FIELD not in row, f'{node} also emitted standby cold-read metrics')
+            active[node] += 1
+        else:
+            values = row.get(STANDBY_COLD_READ_FIELD)
+            require(node == successor and isinstance(values, dict) and values.keys() == {'configured', 'batches'} and
+                    type(values['configured']) is int and values['configured'] == parallelism and
+                    type(values['batches']) is int and values['batches'] >= last_batch,
+                    'unexpected or invalid standby cold-read series')
+            last_batch = values['batches']
+            if row['ended_monotonic_ns'] <= timing['fault_started_ns']:
+                require(last_batch == 0, 'standby acknowledged parallel cold reads before the Worker fault')
+                before_samples += 1
+            if row['started_monotonic_ns'] >= evidence['after']['sample_monotonic_ns'][1]:
+                require(last_batch >= evidence['after']['batches'], 'standby scrape conflicts with the recovered snapshot')
+            if row['started_monotonic_ns'] >= timing['recovered_ns'] and last_batch > 0:
+                activated_samples += 1
+    require(all(active.values()) and before_samples and activated_samples,
+            'cold-read evidence must cover every primary and the recovered standby')
+    return {'configured': parallelism, **evidence, 'acknowledged_parallel_batches': evidence['after']['batches'],
+            'primary_samples_without_opt_in': active, 'passive_standby_samples': before_samples,
+            'activated_standby_samples': activated_samples}
+
 def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False,
-                     btrfs_nocow=False, standby_leader_writes=False, durable_backing=False):
+                     btrfs_nocow=False, standby_leader_writes=False, durable_backing=False, standby_cold_read=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
@@ -935,8 +1034,12 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += ('successor-after-recovery.prom',)
     if leader_first:
         required += ('leader-fault.json', 'resource-observation.json')
+    if standby_leader_writes or standby_cold_read:
+        required += ('worker-commands.json',)
     if standby_leader_writes:
-        required += ('worker-commands.json', 'standby-writes-before.prom', 'standby-writes-after.prom')
+        required += ('standby-writes-before.prom', 'standby-writes-after.prom')
+    if standby_cold_read:
+        required += (STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS)
     if durable_backing:
         required += (durable_volumes.JOURNAL, durable_volumes.CLEANUP, 'resource-samples.jsonl')
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl',
@@ -1045,11 +1148,12 @@ def verify_durable_volumes(directory, build, operator, storage, root):
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
                 compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
-                replica_query_parallelism=None, durable_volume_root=None):
+                replica_query_parallelism=None, durable_volume_root=None, standby_cold_read_parallelism=None):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     verify_setup_offer(build, operator, setup_budget_seconds)
     verify_replica_query_offer(build, operator, replica_query_parallelism)
+    verify_cold_read_offer(directory, build, operator, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
     volume_root = durable_volumes.volume_root(operator['mode'], durable_volume_root, btrfs_nocow=btrfs_nocow)
     soak_compaction_tuning(operator['mode'], compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(operator['mode'], precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
@@ -1149,7 +1253,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                  standby_leader_writes=standby_leader_writes,
                                  compaction_batch_limit=compaction_batch_limit, precise_worker_fault=precise_worker_fault,
                                  setup_budget_seconds=setup_budget_seconds,
-                                 replica_query_parallelism=replica_query_parallelism)
+                                 replica_query_parallelism=replica_query_parallelism,
+                                 standby_cold_read_parallelism=standby_cold_read_parallelism)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -1178,7 +1283,12 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                     'the original Gateway session was not observed before the Leader fault')
         if standby_leader_writes:
             placement['standby_write_preference'] = verify_standby_write_preference(
-                directory, operator, recovery, timing, placement['leader_fault'], metrics)
+                directory, operator, recovery, timing, placement['leader_fault'], metrics,
+                cold_read=standby_cold_read_parallelism)
+        if standby_cold_read_parallelism is not None:
+            placement[STANDBY_COLD_READ_FIELD] = verify_cold_read_samples(
+                directory, operator, recovery, timing, placement['leader_fault'], bot['window_unix_ns'],
+                standby_cold_read_parallelism, standby_writes=standby_leader_writes)
     if replica_query_parallelism is not None:
         metric = 'dwe_world_replica_query_parallelism'
         successor_metrics = (directory / 'successor-after-recovery.prom').read_text().splitlines()
@@ -1201,7 +1311,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             'worker_progress': workers, 'membership': membership, 'resources': resources,
             'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
                                           guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow,
-                                          standby_leader_writes=standby_leader_writes, durable_backing=external_storage is not None),
+                                          standby_leader_writes=standby_leader_writes, durable_backing=external_storage is not None,
+                                          standby_cold_read=standby_cold_read_parallelism is not None),
             **placement, **gateway_proof, **setup}
 
 
@@ -1245,6 +1356,8 @@ def main():
     parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int,
                         help='require this replica query parallelism on every 25k soak Worker (2–16)')
     parser.add_argument(durable_volumes.FLAG, type=Path, help='require this exact external ext4 mount root')
+    parser.add_argument(STANDBY_COLD_READ_FLAG, type=int,
+                        help="verify guarded cold-read parallelism on the activated standby Worker")
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -1265,6 +1378,7 @@ def main():
             validate_precise_fault_mode(mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
             setup_budget(mode, args.setup_budget_seconds)
             validate_replica_query_parallelism(mode, args.replica_query_parallelism)
+            validate_standby_cold_read(mode, args.standby_cold_read_parallelism, guarded_motion_v2=args.guarded_motion_v2)
             durable_volumes.volume_root(mode, args.durable_volume_root, btrfs_nocow=args.btrfs_nocow)
     except ValueError as err:
         parser.error(str(err))
@@ -1286,7 +1400,8 @@ def main():
                                  compaction_batch_limit=args.etcd_compaction_batch_limit,
                                  precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
                                  replica_query_parallelism=args.replica_query_parallelism,
-                                 durable_volume_root=args.durable_volume_root)
+                                 durable_volume_root=args.durable_volume_root,
+                                 standby_cold_read_parallelism=args.standby_cold_read_parallelism)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

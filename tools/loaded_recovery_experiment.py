@@ -17,9 +17,9 @@ import loaded_durable_volumes as durable_volumes
 import wal_media_experiment
 from loaded_recovery_modes import (
     MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
-    SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE,
+    SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STANDBY_COLD_READ_FIELD, STANDBY_COLD_READ_FLAG, STICKY_25K_SOAK_MODE,
     STICKY_MODES, STRICT_OFFER_MODES, recovery_process_timeout, setup_budget, soak_compaction_tuning,
-    validate_precise_fault_mode, validate_replica_query_parallelism,
+    validate_precise_fault_mode, validate_replica_query_parallelism, validate_standby_cold_read,
 )
 from wal_media_experiment import BACKEND, BTRFS_NOCOW_TREATMENT, PYTHON, WAL, check, stage_fixture
 
@@ -83,9 +83,11 @@ def cleanup(token, volumes, evidence):
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
              mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
              compaction_batch_limit=None, precise_worker_fault=False, fixture_goarch="arm64",
-             setup_budget_seconds=None, replica_query_parallelism=None, durable_volume_root=None):
+             setup_budget_seconds=None, replica_query_parallelism=None, durable_volume_root=None,
+             standby_cold_read_parallelism=None):
     root = durable_volumes.volume_root(mode, durable_volume_root, btrfs_nocow=btrfs_nocow)
     validate_replica_query_parallelism(mode, replica_query_parallelism)
+    validate_standby_cold_read(mode, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
     platform = fixture_platform(fixture_goarch)
     process_timeout = recovery_process_timeout(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
@@ -141,6 +143,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         argv.extend((SETUP_BUDGET_FLAG, str(setup_budget_seconds)))
     if replica_query_parallelism is not None:
         argv.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(replica_query_parallelism)))
+    if standby_cold_read_parallelism is not None:
+        argv.extend((STANDBY_COLD_READ_FLAG, str(standby_cold_read_parallelism)))
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     backing = None
     if root:
@@ -206,6 +210,8 @@ def main():
     parser.add_argument(SETUP_BUDGET_FLAG, type=int, help="allow this many seconds for the 25k soak Bot start marker")
     parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int,
                         help="bound concurrent replica queries in the 25k soak (2–16)")
+    parser.add_argument(STANDBY_COLD_READ_FLAG, type=int,
+                        help="opt the standby Worker into guarded cold inventory read parallelism (2–4)")
     parser.add_argument(durable_volumes.FLAG, type=Path,
                         help="use a mounted ext4 device separate from the Docker data root for the 25k soak")
     args = parser.parse_args()
@@ -215,6 +221,8 @@ def main():
         validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
         setup_budget(args.mode, args.setup_budget_seconds)
         validate_replica_query_parallelism(args.mode, args.replica_query_parallelism)
+        validate_standby_cold_read(args.mode, args.standby_cold_read_parallelism,
+                                   guarded_motion_v2=args.guarded_motion_v2)
         durable_root = durable_volumes.volume_root(args.mode, args.durable_volume_root, btrfs_nocow=args.btrfs_nocow)
     except ValueError as err:
         parser.error(str(err))
@@ -260,7 +268,7 @@ def main():
             measured_scripts += ("loaded_recovery_cadence.py",)
         if durable_root is not None:
             measured_scripts += ("loaded_durable_volumes.py",)
-        if args.replica_query_parallelism is not None:
+        if args.replica_query_parallelism is not None or args.standby_cold_read_parallelism is not None:
             measured_scripts += ("worker_cadence.py",)
         if compaction or args.precise_worker_fault:
             measured_scripts += ("capacity.py",)
@@ -282,6 +290,8 @@ def main():
             metadata["process_timeout_seconds"] = recovery_process_timeout(args.mode, args.setup_budget_seconds)
         if args.replica_query_parallelism is not None:
             metadata[REPLICA_QUERY_PARALLELISM_FIELD] = args.replica_query_parallelism
+        if args.standby_cold_read_parallelism is not None:
+            metadata[STANDBY_COLD_READ_FIELD] = args.standby_cold_read_parallelism
         if durable_root is not None:
             metadata[durable_volumes.FIELD] = durable_root
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
@@ -291,7 +301,8 @@ def main():
                         etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
                         compaction_batch_limit=args.etcd_compaction_batch_limit, precise_worker_fault=args.precise_worker_fault,
                         fixture_goarch=metadata["fixture_goarch"], setup_budget_seconds=args.setup_budget_seconds,
-                        replica_query_parallelism=args.replica_query_parallelism, durable_volume_root=durable_root)
+                        replica_query_parallelism=args.replica_query_parallelism, durable_volume_root=durable_root,
+                        standby_cold_read_parallelism=args.standby_cold_read_parallelism)
 
 
 if __name__ == "__main__":

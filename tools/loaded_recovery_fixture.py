@@ -22,11 +22,13 @@ from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, collect_gateway_major
 from loaded_quorum_fault import stop_leader
 from loaded_recovery_modes import (
     LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
-    SEED, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG,
+    SEED, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS,
+    STANDBY_COLD_READ_FIELD, STANDBY_COLD_READ_FLAG,
     STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ, WORKER_FAULT_PREPARE_NS, setup_budget, setup_wait_elapsed,
     soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism,
+    validate_standby_cold_read,
 )
-from remote_acceptance import save_json
+from remote_acceptance import save_json, scrub
 from worker_cadence import collect_worker_ticks
 from workload_schedule import summarize_bot_schedule
 
@@ -192,12 +194,16 @@ def sample_guarded_successor(address, bot, *, wait_for_full_sample=False):
         time.sleep(.25)
 
 
-def capture_standby_writes(output, operator, address, phase):
+def capture_standby_metrics(output, operator, address, phase):
     started = time.monotonic_ns()
     metrics = capacity.fetch_worker_metrics(address)
-    ended = time.monotonic_ns()
-    (output / f"standby-writes-{phase}.prom").write_bytes(metrics)
-    operator.setdefault("standby_preference_samples", {})[phase] = {"started_ns": started, "ended_ns": ended}
+    span = {"started_ns": started, "ended_ns": time.monotonic_ns()}
+    if operator.get("standby_leader_writes", False):
+        (output / f"standby-writes-{phase}.prom").write_bytes(metrics)
+        operator.setdefault("standby_preference_samples", {})[phase] = span
+    if phase == "before" and STANDBY_COLD_READ_FIELD in operator:
+        (output / STANDBY_COLD_READ_BEFORE).write_bytes(metrics)
+        operator["standby_cold_before_sample"] = span
 
 
 def worker_fault_preparation_budget(fault_at):
@@ -293,9 +299,9 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
                 save_json(output / "leader-fault.json", result)
                 if time.time_ns() >= fault_at:
                     raise ValueError("leader recovery consumed the interval before the planned Worker fault")
-            if operator.get("standby_leader_writes", False):
+            if operator.get("standby_leader_writes", False) or STANDBY_COLD_READ_FIELD in operator:
                 wait_for_load_time(fault_at - 1_000_000_000, bot, probe)
-                capture_standby_writes(output, operator, workers[successor].metrics, "before")
+                capture_standby_metrics(output, operator, workers[successor].metrics, "before")
             kill_started = prepare_worker_fault(output, operator, workers, settings, bot, probe, armed, fault_at,
                                                 workload.minimum_source_reals)
             operator.update(bot_alive_at_fault=True, fault_started_monotonic_ns=kill_started)
@@ -317,7 +323,7 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
             fence.stdin.flush()
             operator["fence_evidence"] = fence_line(fence, "passed")
             if operator.get("standby_leader_writes", False):
-                capture_standby_writes(output, operator, workers[successor].metrics, "after")
+                capture_standby_metrics(output, operator, workers[successor].metrics, "after")
             if fixture:
                 remaining = (timer_at - time.time_ns()) / 1_000_000_000
                 operator["timer_evidence"] = fence_line(fence, "settled", timeout=max(10, remaining + 15))
@@ -378,8 +384,10 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
         mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None,
-        precise_worker_fault=False, setup_budget_seconds=None, replica_query_parallelism=None):
+        precise_worker_fault=False, setup_budget_seconds=None, replica_query_parallelism=None,
+        standby_cold_read_parallelism=None):
     validate_replica_query_parallelism(mode, replica_query_parallelism)
+    validate_standby_cold_read(mode, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
     setup_budget(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
@@ -454,19 +462,28 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
                                              "assignments": settings["assignments"], "bounds": settings["bounds"],
                                              "sticky_geometry": settings.get("durable_sticky_geometry", False)}
         config.write_text(json.dumps(settings))
+        standby_config = config
+        if standby_cold_read_parallelism is not None:
+            operator[STANDBY_COLD_READ_FIELD] = standby_cold_read_parallelism
+            standby_config = config.with_name("standby-mesh.json")
+            standby_config.write_text(json.dumps(settings | {STANDBY_COLD_READ_FIELD: standby_cold_read_parallelism}))
+            save_json(output / STANDBY_COLD_READ_CONFIGS, {
+                "shared": {"path": str(config), "settings": json.loads(scrub(config.read_bytes(), settings))},
+                "standby": {"path": str(standby_config), "settings": json.loads(scrub(standby_config.read_bytes(), settings))},
+            })
         workers = {}
         commands = {}
         ready = []
         for node in nodes:
-            command = worker_command(config, node, publics[node], metrics[node], stores)
-            if standby_leader_writes:
-                if node == successor:
-                    command.append("-etcd-leader-write-preference")
-                commands[node] = command
+            worker_config = standby_config if node == successor else config
+            command = worker_command(worker_config, node, publics[node], metrics[node], stores)
+            if standby_leader_writes and node == successor:
+                command.append("-etcd-leader-write-preference")
+            commands[node] = command
             process = services.enter_context(capacity.process(command, output / f"{node}.log"))
             workers[node] = Worker(process, publics[node], metrics[node])
             ready.append((process, publics[node] + "/readyz"))
-        if standby_leader_writes:
+        if standby_leader_writes or standby_cold_read_parallelism is not None:
             save_json(output / "worker-commands.json", commands)
         join = secrets.token_urlsafe(32)
         token = data / "join-token"
@@ -507,12 +524,16 @@ def main():
     parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action="store_true")
     parser.add_argument(SETUP_BUDGET_FLAG, type=int)
     parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int)
+    parser.add_argument(STANDBY_COLD_READ_FLAG, type=int,
+                        help="use guarded cold-read parallelism on the configured standby Worker")
     args = parser.parse_args()
     try:
         soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
         validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
         setup_budget(args.mode, args.setup_budget_seconds)
         validate_replica_query_parallelism(args.mode, args.replica_query_parallelism)
+        validate_standby_cold_read(args.mode, args.standby_cold_read_parallelism,
+                                   guarded_motion_v2=args.guarded_motion_v2)
     except ValueError as err:
         parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
@@ -535,7 +556,8 @@ def main():
             mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv,
             standby_leader_writes=args.standby_leader_writes, compaction_batch_limit=args.etcd_compaction_batch_limit,
             precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
-            replica_query_parallelism=args.replica_query_parallelism)
+            replica_query_parallelism=args.replica_query_parallelism,
+            standby_cold_read_parallelism=args.standby_cold_read_parallelism)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

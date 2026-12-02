@@ -135,6 +135,8 @@ _OPTIONAL_COUNTS = {
         for outcome in ("attempted", "used", "fallback")
     },
     "dwe_world_replica_query_parallelism": ("replica_query_parallelism", "configured"),
+    "dwe_world_standby_cold_read_parallelism": ("standby_cold_read_parallelism", "configured"),
+    "dwe_world_standby_cold_parallel_batches_total": ("standby_cold_read_parallelism", "batches"),
     "dwe_world_retained_regions": ("replica_leases", "regions"),
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),

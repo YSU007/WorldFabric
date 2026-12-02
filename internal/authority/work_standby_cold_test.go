@@ -63,11 +63,31 @@ func (b *standbyColdTestKV) GetManyWithIdentity(ctx context.Context, keys []stri
 	return authoritykv.IdentifiedSnapshot{Values: rows, Revision: revision, ClusterID: testStickyCluster}, err
 }
 
+func (b *standbyColdTestKV) GetManyWithRevisionHints(ctx context.Context, hints []authoritykv.ExactRevisionHint) (authoritykv.RevisionExactSnapshot, error) {
+	keys, revisions := make([]string, len(hints)), make(map[string]int64, len(hints))
+	for i, hint := range hints {
+		keys[i], revisions[hint.Key] = hint.Key, hint.Revision
+	}
+	snapshot, err := b.GetManyWithIdentity(ctx, keys)
+	if err != nil {
+		return authoritykv.RevisionExactSnapshot{}, err
+	}
+	proof := authoritykv.RevisionExactSnapshot{Revision: snapshot.Revision, ClusterID: snapshot.ClusterID, UsedHints: true}
+	for _, row := range snapshot.Values {
+		if revisions[row.Key] == row.Revision {
+			proof.Unchanged = append(proof.Unchanged, authoritykv.Check{Key: row.Key, Revision: row.Revision})
+		} else {
+			proof.Rows = append(proof.Rows, row)
+		}
+	}
+	return proof, nil
+}
+
 func TestStandbyColdMotionInventory(t *testing.T) {
 	const (
 		parallelism = 3
 		movers      = 360
-		stationary  = 60
+		stationary  = 240
 	)
 	ctx, fail := context.WithTimeout(context.Background(), 12*time.Second)
 	defer fail()
@@ -166,10 +186,22 @@ func TestStandbyColdMotionInventory(t *testing.T) {
 		t.Fatalf("parallel snapshot differs from the serial inventory: revision=%d indexed=%d records=%d stats=%+v error=%v",
 			got.snapshot.Revision, len(got.snapshot.Indexed), len(got.snapshot.Records), got.stats, got.err)
 	}
+	gotCache, wantCache := accelerated.cached.Load(), regular.cached.Load()
 	if got.stats.StandbyColdParallelBatches < parallelism || got.stats.CanonicalRequests != wantStats.CanonicalRequests ||
 		got.stats.CanonicalRequestedKeys != wantStats.CanonicalRequestedKeys ||
-		!reflect.DeepEqual(accelerated.cached.Load().compactGuardBases, regular.cached.Load().compactGuardBases) {
+		!reflect.DeepEqual(gotCache.compactGuardBases, wantCache.compactGuardBases) {
 		t.Fatalf("batch envelope or retained guard proofs differ: parallel=%+v serial=%+v", got.stats, wantStats)
+	}
+	if gotCache.compactBases == nil || len(gotCache.compactBases.rows) != maxCompactBaseHints ||
+		!reflect.DeepEqual(gotCache.compactBases, wantCache.compactBases) {
+		t.Fatal("cold sample did not retain the same bounded base hints as the serial read")
+	}
+	firstBaseKey := store.motionPages.physicalRecordKey(store.recordKey(got.snapshot.Indexed[0]))
+	var hintStats WorkTickSampleStats
+	baseRows, err := accelerated.readCompactHints(ctx, backend, []string{firstBaseKey}, got.snapshot.Revision, gotCache.compactBases, &hintStats)
+	if err != nil || len(baseRows) != 1 || !reflect.DeepEqual(baseRows[0], wantCache.compactBases.rows[firstBaseKey]) ||
+		hintStats.CompactBaseHintReads != 1 || hintStats.CompactBaseHintReused != 1 {
+		t.Fatalf("first batch hint was not usable for an exact proof: %+v %v", hintStats, err)
 	}
 	gotTopology, writer, err := got.topology.Topology(ctx, true)
 	if err != nil || writer == nil || !reflect.DeepEqual(gotTopology, wantTopology) {

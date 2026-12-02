@@ -458,7 +458,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	if compactSticky && clusterID != 0 && old == nil && stickyBase == nil && tickTopology.standbyColdReads > 1 &&
 		len(exact) > 2*authoritykv.MaxReadBatch {
 		// No old base hints apply. Each earlier batch reads the full physical
-		// rows; the remaining final batch still captures member and topology.
+		// rows and collects hints. The final batch still captures the controls.
+		if _, supported := s.motionPages.raw.(compactBaseHintReader); supported {
+			next.compactBases = &compactBaseHints{actor: tickTopology.actor}
+		}
 		exact, coldBatches, err = s.loadStandbyColdBatches(ctx, &result, exact, readExact, next, markers, node, tickTopology.standbyColdReads, stats)
 		if err != nil {
 			return WorkSnapshot{}, err
@@ -479,7 +482,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 					// sample that needs an exact fallback.
 					next.compactBases = previous
 				} else {
-					next.compactBases = &compactBaseHints{actor: tickTopology.actor}
+					if next.compactBases == nil {
+						next.compactBases = &compactBaseHints{actor: tickTopology.actor}
+					}
 					readPhysical = w.compactBaseRead(backend, readPhysical, revision, previous, next.compactBases, stats)
 				}
 				if compactFusion.coversFirst(result.Indexed, exact) {

@@ -153,6 +153,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprintf(out, "# HELP dwe_world_etcd_native_kv_requests_total Transactions dispatched to the native etcd KV stub.\n# TYPE dwe_world_etcd_native_kv_requests_total counter\ndwe_world_etcd_native_kv_requests_total{operation=\"exact_read\"} %d\ndwe_world_etcd_native_kv_requests_total{operation=\"write\"} %d\n", exactReads, writes)
 	}
 	c.writeReplicaSelectionMetrics(out)
+	if n.config.ReplicaQueryParallelism > 1 {
+		fmt.Fprintf(out, "# HELP dwe_world_replica_query_parallelism Maximum concurrent Cell pulls within a stateless replica query.\n# TYPE dwe_world_replica_query_parallelism gauge\ndwe_world_replica_query_parallelism %d\n", n.config.ReplicaQueryParallelism)
+	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)

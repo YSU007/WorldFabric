@@ -19,7 +19,8 @@ import (
 )
 
 const (
-	maxDurableTickParallelism = 32
+	maxDurableTickParallelism  = 32
+	maxReplicaQueryParallelism = 16
 
 	// DefaultDurableMotionBatchSize preserves the original same-cell batch size.
 	DefaultDurableMotionBatchSize = 64
@@ -128,6 +129,8 @@ type Config struct {
 
 	// ReplicaSpatialIndex accelerates selective snapshots and replica resets.
 	ReplicaSpatialIndex bool `json:"replica_spatial_index,omitempty"`
+	// ReplicaQueryParallelism limits concurrent Cell pulls in stateless queries.
+	ReplicaQueryParallelism int `json:"replica_query_parallelism,omitempty"`
 
 	// BoundaryGhostMargin extends each durable Worker's replica interest outside its Cell.
 	BoundaryGhostMargin float64 `json:"boundary_ghost_margin,omitempty"`
@@ -501,6 +504,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableTickParallelism < 0 || c.DurableTickParallelism > maxDurableTickParallelism {
 		return nil, fmt.Errorf("durable tick parallelism must be between 1 and %d or zero", maxDurableTickParallelism)
+	}
+	if c.ReplicaQueryParallelism < 0 || c.ReplicaQueryParallelism > maxReplicaQueryParallelism {
+		return nil, fmt.Errorf("replica query parallelism must be between 1 and %d or zero", maxReplicaQueryParallelism)
 	}
 	if size := c.MotionBatchSize(); size < DefaultDurableMotionBatchSize || size > MaxDurableMotionBatchSize {
 		return nil, fmt.Errorf("durable motion batch size must be between %d and %d or zero",

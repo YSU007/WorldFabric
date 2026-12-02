@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -72,7 +74,6 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		_, err := n.activeAssignment(top)
 		leaseSupplier = err == nil
 	}
-	var members map[foundation.NodeID]mesh.Member
 	byID := make(map[foundation.EntityID]ghost.Replica)
 	merge := func(replica ghost.Replica) {
 		current, exists := byID[replica.View.ID]
@@ -81,101 +82,50 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 			byID[replica.View.ID] = replica
 		}
 	}
-	for _, cell := range candidates {
-		owner := top.byCell[cell].Node
-		if owner == n.member.Node {
-			if n.store != nil {
-				if err := n.hydrateTopology(ctx, top); err != nil {
-					return nil, err
-				}
-				var replicas []ghost.Replica
-				var indexed bool
-				if n.config.ReplicaSpatialIndex {
-					replicas, indexed, err = n.feed.IndexedSelection(selection)
+	if observed == nil && n.config.ReplicaQueryParallelism > 1 && len(candidates) > 1 {
+		var members map[foundation.NodeID]mesh.Member
+		var membersErr error
+		for _, cell := range candidates {
+			if top.byCell[cell].Node != n.member.Node {
+				members, membersErr = n.peers(ctx)
+				break
+			}
+		}
+		err = pullReplicaCells(ctx, candidates, n.config.ReplicaQueryParallelism, func(ctx context.Context, cell foundation.CellID) ([]ghost.Replica, error) {
+			owner := top.byCell[cell].Node
+			if owner == n.member.Node {
+				return n.queryLocalReplicas(ctx, top, cell, selection, region)
+			}
+			if membersErr != nil {
+				return nil, membersErr
+			}
+			return n.queryRemoteReplicas(ctx, top, cell, members[owner], selection, nil, false)
+		}, merge)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		var members map[foundation.NodeID]mesh.Member
+		for _, cell := range candidates {
+			owner := top.byCell[cell].Node
+			var replicas []ghost.Replica
+			if owner == n.member.Node {
+				replicas, err = n.queryLocalReplicas(ctx, top, cell, selection, region)
+			} else {
+				if members == nil {
+					members, err = n.peers(ctx)
 					if err != nil {
 						return nil, err
 					}
 				}
-				if !indexed {
-					replicas = n.localSelectedReplicas(selection)
-				}
-				n.load.replicaLocalSelection.record(indexed)
-				for _, replica := range replicas {
-					merge(replica)
-				}
-				continue
+				replicas, err = n.queryRemoteReplicas(ctx, top, cell, members[owner], selection, observed, leaseSupplier)
 			}
-			local, err := n.space.Query(region)
 			if err != nil {
 				return nil, err
 			}
-			for _, view := range local {
-				if selection.Matches(view.Position, view.Kind) {
-					merge(ghost.Replica{Owner: cell, Epoch: 1, View: view})
-				}
+			for _, replica := range replicas {
+				merge(replica)
 			}
-			continue
-		}
-		if members == nil {
-			members, err = n.peers(ctx)
-			if err != nil {
-				return nil, err
-			}
-		}
-		peer, ok := members[owner]
-		if !ok || peer.Cell != cell {
-			return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
-		}
-		regionSource := replicaRegionSource(top, peer, leaseSupplier)
-		if leaseSupplier && n.boundaryGhosts != nil {
-			if strip, ok := n.boundaryGhosts.read(peer, top.byCell[cell].Bounds, regionSource, selection); ok {
-				for _, replica := range strip {
-					merge(replica)
-				}
-				n.boundaryGhosts.hits.Add(1)
-				continue
-			}
-		}
-		fetch := func(ctx context.Context, leaseID string, validUntil int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
-			request.TopologyVersion = top.value.Version
-			var frame mesh.ReplicaFrame
-			var err error
-			if leaseID == "" {
-				frame, err = n.remoteReplicaFrame(ctx, peer, request)
-			} else {
-				frame, err = n.remoteLeasedReplicaFrame(ctx, peer, regionSource, leaseID, validUntil, request)
-			}
-			if err != nil {
-				return mesh.ReplicaFrame{}, err
-			}
-			return checkReplicaSource(peer, frame)
-		}
-		var replicas []ghost.Replica
-		if observed == nil {
-			replicas, err = n.cache.PullSelected(ctx, regionSource.Key, selection, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
-				return fetch(ctx, "", 0, request)
-			})
-		} else {
-			replicas, err = observed.PullSelected(ctx, regionSource, selection, fetch)
-		}
-		if err != nil {
-			if errors.Is(err, meshreplica.ErrObservationLimit) || errors.Is(err, meshreplica.ErrObservationStale) {
-				return nil, err
-			}
-			var status *mesh.HTTPError
-			if (selection.GlobalKind != "" || len(selection.Regions) > 0 || selection.ChunkCoverage != nil) && errors.As(err, &status) &&
-				status.Status == http.StatusBadRequest && status.Code == "invalid_request" {
-				// A legacy peer rejects the optional selector. The profile
-				// can repeat the original full observation in legacy mode.
-				return nil, &mesh.HTTPError{
-					Status: http.StatusNotImplemented, Code: mesh.CandidateUnsupported,
-					Message: "an active cell uses the legacy replica protocol",
-				}
-			}
-			return nil, fmt.Errorf("%w: cell %s: %w", ErrPeerUnavailable, cell, err)
-		}
-		for _, replica := range replicas {
-			merge(replica)
 		}
 	}
 	// A cached peer frame or local projection can outlive the routing
@@ -201,6 +151,143 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	n.load.aoiPairs.Store(int64(len(results)))
 	return results, nil
+}
+
+func (n *Node) queryLocalReplicas(ctx context.Context, top *meshTopology, cell foundation.CellID,
+	selection mesh.ReplicaRequest, region interest.Region,
+) ([]ghost.Replica, error) {
+	if n.store != nil {
+		if err := n.hydrateTopology(ctx, top); err != nil {
+			return nil, err
+		}
+		var replicas []ghost.Replica
+		var indexed bool
+		if n.config.ReplicaSpatialIndex {
+			var err error
+			replicas, indexed, err = n.feed.IndexedSelection(selection)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if !indexed {
+			replicas = n.localSelectedReplicas(selection)
+		}
+		n.load.replicaLocalSelection.record(indexed)
+		return replicas, nil
+	}
+	local, err := n.space.Query(region)
+	if err != nil {
+		return nil, err
+	}
+	replicas := make([]ghost.Replica, 0, len(local))
+	for _, view := range local {
+		if selection.Matches(view.Position, view.Kind) {
+			replicas = append(replicas, ghost.Replica{Owner: cell, Epoch: 1, View: view})
+		}
+	}
+	return replicas, nil
+}
+
+func (n *Node) queryRemoteReplicas(ctx context.Context, top *meshTopology, cell foundation.CellID, peer mesh.Member,
+	selection mesh.ReplicaRequest, observed *meshreplica.Observation, leaseSupplier bool,
+) ([]ghost.Replica, error) {
+	if peer.Node == "" || peer.Cell != cell {
+		return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
+	}
+	regionSource := replicaRegionSource(top, peer, leaseSupplier)
+	if leaseSupplier && n.boundaryGhosts != nil {
+		if strip, ok := n.boundaryGhosts.read(peer, top.byCell[cell].Bounds, regionSource, selection); ok {
+			n.boundaryGhosts.hits.Add(1)
+			return strip, nil
+		}
+	}
+	fetch := func(ctx context.Context, leaseID string, validUntil int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+		request.TopologyVersion = top.value.Version
+		var frame mesh.ReplicaFrame
+		var err error
+		if leaseID == "" {
+			frame, err = n.remoteReplicaFrame(ctx, peer, request)
+		} else {
+			frame, err = n.remoteLeasedReplicaFrame(ctx, peer, regionSource, leaseID, validUntil, request)
+		}
+		if err != nil {
+			return mesh.ReplicaFrame{}, err
+		}
+		return checkReplicaSource(peer, frame)
+	}
+	var replicas []ghost.Replica
+	var err error
+	if observed == nil {
+		replicas, err = n.cache.PullSelected(ctx, regionSource.Key, selection, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+			return fetch(ctx, "", 0, request)
+		})
+	} else {
+		replicas, err = observed.PullSelected(ctx, regionSource, selection, fetch)
+	}
+	if err == nil || errors.Is(err, meshreplica.ErrObservationLimit) || errors.Is(err, meshreplica.ErrObservationStale) {
+		return replicas, err
+	}
+	var status *mesh.HTTPError
+	if (selection.GlobalKind != "" || len(selection.Regions) > 0 || selection.ChunkCoverage != nil) && errors.As(err, &status) &&
+		status.Status == http.StatusBadRequest && status.Code == "invalid_request" {
+		// A legacy peer rejects the optional selector. The profile
+		// can repeat the original full observation in legacy mode.
+		return nil, &mesh.HTTPError{
+			Status: http.StatusNotImplemented, Code: mesh.CandidateUnsupported,
+			Message: "an active cell uses the legacy replica protocol",
+		}
+	}
+	return nil, fmt.Errorf("%w: cell %s: %w", ErrPeerUnavailable, cell, err)
+}
+
+func pullReplicaCells(ctx context.Context, cells []foundation.CellID, limit int,
+	pull func(context.Context, foundation.CellID) ([]ghost.Replica, error), merge func(ghost.Replica),
+) error {
+	ctx, cancel := context.WithCancel(ctx)
+	var workers sync.WaitGroup
+	defer func() {
+		cancel()
+		workers.Wait()
+	}()
+	type result struct {
+		ready    chan struct{}
+		replicas []ghost.Replica
+		err      error
+	}
+	results := make([]result, len(cells))
+	for i := range results {
+		results[i].ready = make(chan struct{})
+	}
+	var next atomic.Uint64
+	for range min(limit, len(cells)) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for ctx.Err() == nil {
+				i := int(next.Add(1) - 1)
+				if i >= len(cells) {
+					return
+				}
+				results[i].replicas, results[i].err = pull(ctx, cells[i])
+				close(results[i].ready)
+			}
+		}()
+	}
+	// Preserve both duplicate precedence and the first error in Cell order.
+	for i := range results {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-results[i].ready:
+			if results[i].err != nil {
+				return results[i].err
+			}
+			for _, replica := range results[i].replicas {
+				merge(replica)
+			}
+		}
+	}
+	return nil
 }
 
 // selectionIntersectsCell is called for valid selectors and tiles that

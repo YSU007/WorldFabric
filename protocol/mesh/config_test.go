@@ -445,6 +445,25 @@ func TestConfigBoundsDurableTickParallelism(t *testing.T) {
 	}
 }
 
+func TestConfigBoundsReplicaQueryParallelism(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+	}
+	for _, test := range []struct {
+		parallelism int
+		valid       bool
+	}{{-1, false}, {0, true}, {1, true}, {16, true}, {17, false}} {
+		config.ReplicaQueryParallelism = test.parallelism
+		if _, err := config.Layout(); (err == nil) != test.valid {
+			t.Errorf("parallelism=%d valid=%t error=%v", test.parallelism, test.valid, err)
+		}
+	}
+}
+
 func TestConfigBoundsDurableMotionBatchSize(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{

@@ -134,6 +134,7 @@ _OPTIONAL_COUNTS = {
         f'dwe_world_work_tick_compact_read_fusion_total{{outcome="{outcome}"}}': ("compact_read_fusion", outcome)
         for outcome in ("attempted", "used", "fallback")
     },
+    "dwe_world_replica_query_parallelism": ("replica_query_parallelism", "configured"),
     "dwe_world_retained_regions": ("replica_leases", "regions"),
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),

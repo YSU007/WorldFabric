@@ -21,9 +21,10 @@ from gateway_recovery_acceptance import preflight
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, collect_gateway_majority
 from loaded_quorum_fault import stop_leader
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, SEED, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG,
+    LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
+    SEED, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG,
     STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ, WORKER_FAULT_PREPARE_NS, setup_budget, setup_wait_elapsed,
-    soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing,
+    soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism,
 )
 from remote_acceptance import save_json
 from worker_cadence import collect_worker_ticks
@@ -377,7 +378,8 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
         mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None,
-        precise_worker_fault=False, setup_budget_seconds=None):
+        precise_worker_fault=False, setup_budget_seconds=None, replica_query_parallelism=None):
+    validate_replica_query_parallelism(mode, replica_query_parallelism)
     setup_budget(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
@@ -437,6 +439,9 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         config = data / "mesh.json"
         settings = fixture_config(workload.workers, source, successor, cell, stores, workload.placement == "sticky",
                                   sticky_motion_pages=sticky_motion_pages, guarded_motion_v2=guarded_motion_v2)
+        if replica_query_parallelism is not None:
+            settings[REPLICA_QUERY_PARALLELISM_FIELD] = replica_query_parallelism
+            operator[REPLICA_QUERY_PARALLELISM_FIELD] = settings[REPLICA_QUERY_PARALLELISM_FIELD]
         if etcd_native_kv:
             settings["etcd_native_kv"] = True
             operator["etcd_native_kv"] = True
@@ -501,11 +506,13 @@ def main():
     parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int)
     parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action="store_true")
     parser.add_argument(SETUP_BUDGET_FLAG, type=int)
+    parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int)
     args = parser.parse_args()
     try:
         soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
         validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
         setup_budget(args.mode, args.setup_budget_seconds)
+        validate_replica_query_parallelism(args.mode, args.replica_query_parallelism)
     except ValueError as err:
         parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
@@ -527,7 +534,8 @@ def main():
             guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
             mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv,
             standby_leader_writes=args.standby_leader_writes, compaction_batch_limit=args.etcd_compaction_batch_limit,
-            precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds)
+            precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
+            replica_query_parallelism=args.replica_query_parallelism)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

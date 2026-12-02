@@ -15,11 +15,13 @@ from uuid import UUID
 import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
 from loaded_recovery_modes import (
-    MODES, PRECISE_WORKER_FAULT_FLAG, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
+    MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
+    SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
     WORKER_FAULT_MAX_LAG_NS, WORKER_FAULT_PREPARE_NS,
 )
 import verify_loaded_recovery as verify
 from wal_media_experiment import BACKEND, MOUNTS, PYTHON, WAL
+from worker_cadence import _worker_metrics
 
 
 MODE = "sticky-cross-10k"
@@ -209,11 +211,53 @@ class LoadedModeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "within its setup budget"):
                 fixture.wait_for_load_start(Path("start"), object(), chosen)
 
+    def test_25k_soak_replica_query_parallelism_is_explicit_and_attested(self):
+        field, flag, mode = REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG, STICKY_25K_SOAK_MODE
+        self.assert_driver_and_fixture_offer(mode, 25_000, 1065, False, 600, 420, (240, 360, 480), True,
+                                             batch_limit=1500, precise=True, setup_seconds=420, query_parallelism=4)
+        for rejected_mode, value in ((MODE, 4), (mode, 1), (mode, 17), (mode, 4.0), (mode, True)):
+            with self.subTest(mode=rejected_mode, value=value), self.assertRaisesRegex(ValueError, flag):
+                driver.run_case(Path(), Path(), rejected_mode, replica_query_parallelism=value)
+
+        manifest = {field: 4, "fixture_sha256": {"worker_cadence.py": "a" * 64}}
+        operator = {"mode": mode, "source": "node-4", "successor": "standby",
+                    "unaffected_workers": ["node-2"], field: 4}
+        verify.verify_replica_query_offer(manifest, operator, 4)
+        for build, selection in (({}, 4), ({**manifest, "fixture_sha256": {}}, 4), (manifest, None),
+                                 ({**manifest, field: 4.0}, 4)):
+            with self.subTest(build=build, selection=selection), self.assertRaisesRegex(ValueError, "replica query"):
+                verify.verify_replica_query_offer(build, operator, selection)
+        verify.verify_replica_query_offer({}, {"mode": mode}, None)
+
+        offset = 1_700_000_000_000_000_000
+        timing = {"fault_started_ns": 200, "recovered_ns": 300, "offset_samples_ns": [offset]}
+        window = [offset + 100, offset + 400]
+        metrics = b"dwe_world_ticks_total 50\ndwe_world_tick_failures_total 0\n"
+        gauge = b"dwe_world_replica_query_parallelism 4\n"
+
+        def sample(name, instant, contents):
+            return {"worker": name, "started_monotonic_ns": instant, "ended_monotonic_ns": instant + 1,
+                    "started_unix_ns": offset + instant, "ended_unix_ns": offset + instant + 1,
+                    **_worker_metrics(metrics + contents)}
+
+        captures = [sample("node-4", 150, gauge), sample("node-2", 180, gauge), sample("standby", 350, gauge)]
+        result = verify.verify_replica_query_samples(captures, operator, timing, window, 4)
+        self.assertEqual(result, {"configured": 4, "active_samples_before_worker_fault": {"node-4": 1, "node-2": 1},
+                                  "standby_samples_after_recovery": 1})
+        for invalid in (b"", gauge + gauge, gauge.replace(b"4", b"5")):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "node-2 formal sample"):
+                verify.verify_replica_query_samples([captures[0], sample("node-2", 180, invalid), captures[2]],
+                                                    operator, timing, window, 4)
+        for misplaced in (sample("standby", 250, gauge), sample("standby", 401, gauge)):
+            with self.assertRaisesRegex(ValueError, "recovered standby"):
+                verify.verify_replica_query_samples([*captures[:2], misplaced], operator, timing, window, 4)
+
     def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred,
-                                        batch_limit=None, precise=False, setup_seconds=None):
+                                        batch_limit=None, precise=False, setup_seconds=None, query_parallelism=None):
         token = "dwe-loaded-recovery-" + "1" * 32
         options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
-                       precise_worker_fault=precise, setup_budget_seconds=setup_seconds)
+                       precise_worker_fault=precise, setup_budget_seconds=setup_seconds,
+                       replica_query_parallelism=query_parallelism)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
@@ -234,11 +278,14 @@ class LoadedModeTests(unittest.TestCase):
                 suffix.append(PRECISE_WORKER_FAULT_FLAG)
             if setup_seconds is not None:
                 suffix.extend((SETUP_BUDGET_FLAG, str(setup_seconds)))
+            if query_parallelism is not None:
+                suffix.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(query_parallelism)))
             self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
                                             leader_first=True, mmo_round_recovery=True, etcd_native_kv=native,
                                             standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
-                                            precise_worker_fault=precise, setup_budget_seconds=setup_seconds)
+                                            precise_worker_fault=precise, setup_budget_seconds=setup_seconds,
+                                            replica_query_parallelism=query_parallelism)
             choices = {key: value for key, value in options.items() if key != "sticky_motion_pages"}
             if batch_limit is not None:
                 option = command.index(SOAK_COMPACTION_LIMIT_FLAG)
@@ -257,6 +304,14 @@ class LoadedModeTests(unittest.TestCase):
                 wrong = [*command[:flag + 1], "200", *command[flag + 2:]]
                 with self.assertRaisesRegex(ValueError, "recorded command"):
                     verify.verify_placement_command(wrong, mode, True, **choices)
+
+            if query_parallelism is not None:
+                flag = command.index(REPLICA_QUERY_PARALLELISM_FLAG)
+                for forged in ([*command[:flag + 1], "2", *command[flag + 2:]],
+                               [f"{REPLICA_QUERY_PARALLELISM_FLAG}=4", *command],
+                               command[:flag]):
+                    with self.assertRaisesRegex(ValueError, "recorded command"):
+                        verify.verify_placement_command(forged, mode, True, **choices)
 
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
@@ -306,6 +361,8 @@ class LoadedModeTests(unittest.TestCase):
             self.assertIs(operator.get("standby_leader_writes", False), preferred)
             self.assertIs(operator.get("precise_worker_fault", False), precise)
             self.assertEqual(operator.get("setup_budget_seconds"), setup_seconds)
+            self.assertEqual(captured["settings"].get(REPLICA_QUERY_PARALLELISM_FIELD), query_parallelism)
+            self.assertEqual(operator.get(REPLICA_QUERY_PARALLELISM_FIELD), query_parallelism)
             if preferred:
                 recorded = json.loads((directory / "worker-commands.json").read_text())
                 self.assertEqual(recorded, dict(zip(captured["worlds"], launched[:-1])))

@@ -18,6 +18,8 @@ STICKY_25K_SOAK_MODE = "sticky-cross-25k-soak"
 SOAK_COMPACTION_LIMIT_FLAG = "--etcd-compaction-batch-limit"
 PRECISE_WORKER_FAULT_FLAG = "--precise-worker-fault"
 SETUP_BUDGET_FLAG = "--setup-budget-seconds"
+REPLICA_QUERY_PARALLELISM_FLAG = "--replica-query-parallelism"
+REPLICA_QUERY_PARALLELISM_FIELD = "replica_query_parallelism"
 WORKER_FAULT_PREPARE_NS = 750_000_000
 WORKER_FAULT_MAX_LAG_NS = 50_000_000
 WORKER_FAULT_TIME_PAIRS = ("preparation_started", "permit_received", "prekill")
@@ -33,6 +35,11 @@ def soak_compaction_tuning(mode, batch_limit, *, guarded_motion_v2):
 def validate_precise_fault_mode(mode, enabled, *, mmo_round_recovery):
     if enabled and (mode != STICKY_25K_SOAK_MODE or not mmo_round_recovery):
         raise ValueError(f"{PRECISE_WORKER_FAULT_FLAG} requires {STICKY_25K_SOAK_MODE} and --mmo-round-recovery")
+
+
+def validate_replica_query_parallelism(mode, value):
+    if value is not None and (mode != STICKY_25K_SOAK_MODE or type(value) is not int or not 2 <= value <= 16):
+        raise ValueError(f"{REPLICA_QUERY_PARALLELISM_FLAG} requires {STICKY_25K_SOAK_MODE} and an integer from 2 to 16")
 
 
 def setup_budget(mode, override):

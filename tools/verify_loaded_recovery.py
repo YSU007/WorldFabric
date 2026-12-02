@@ -19,11 +19,12 @@ from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majori
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, fixture_platform, mount
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, SEED, SETUP_BUDGET_FLAG,
+    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD,
+    REPLICA_QUERY_PARALLELISM_FLAG, SEED, SETUP_BUDGET_FLAG,
     SOAK_COMPACTION_LIMIT_FLAG,
     STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
     WORKER_FAULT_TIME_PAIRS, recovery_process_timeout, setup_budget, setup_wait_elapsed, soak_compaction_tuning,
-    validate_precise_fault_mode, validate_precise_fault_timing,
+    validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism,
 )
 from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
@@ -688,7 +689,9 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
                              mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False,
-                             compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None):
+                             compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
+                             replica_query_parallelism=None):
+    validate_replica_query_parallelism(mode, replica_query_parallelism)
     setup_budget(mode, setup_budget_seconds)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
@@ -716,6 +719,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
         expected.append(PRECISE_WORKER_FAULT_FLAG)
     if setup_budget_seconds is not None:
         expected.extend((SETUP_BUDGET_FLAG, str(setup_budget_seconds)))
+    if replica_query_parallelism is not None:
+        expected.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(replica_query_parallelism)))
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
@@ -726,6 +731,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
             sum(arg.split('=', 1)[0] == SOAK_COMPACTION_LIMIT_FLAG for arg in command) == int(bool(compaction)) and
             sum(arg.split('=', 1)[0] == PRECISE_WORKER_FAULT_FLAG for arg in command) == int(precise_worker_fault) and
             sum(arg.split('=', 1)[0] == SETUP_BUDGET_FLAG for arg in command) == int(setup_budget_seconds is not None) and
+            sum(arg.split('=', 1)[0] == REPLICA_QUERY_PARALLELISM_FLAG for arg in command) ==
+            int(replica_query_parallelism is not None) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -934,12 +941,50 @@ def verify_nocow_command(command, build, storage):
             'NOCOW recovery requires freshly owned and separately mounted volumes')
 
 
+def verify_replica_query_offer(build, operator, parallelism):
+    field = REPLICA_QUERY_PARALLELISM_FIELD
+    validate_replica_query_parallelism(operator['mode'], parallelism)
+    if parallelism is None:
+        require(field not in build and field not in operator,
+                'replica query parallelism evidence requires the explicit fixture option')
+        return
+    require(all(type(evidence.get(field)) is int and evidence[field] == parallelism for evidence in (build, operator)),
+            'replica query parallelism differs between the build, fixture config and verifier')
+    parser_digest = build.get('fixture_sha256', {}).get('worker_cadence.py', '')
+    require(isinstance(parser_digest, str) and re.fullmatch('[0-9a-f]{64}', parser_digest),
+            'replica query parallelism requires the archived Worker metric sampler identity')
+
+
+def verify_replica_query_samples(captures, operator, timing, window, parallelism):
+    active = {worker: 0 for worker in [operator['source'], *operator['unaffected_workers']]}
+    standby, standby_samples = operator['successor'], 0
+    for row in captures:
+        if not window[0] <= row['started_unix_ns'] <= row['ended_unix_ns'] <= window[1] or 'error' in row:
+            continue
+        check_scrape_clock(row, timing)
+        worker = row['worker']
+        gauge = row.get(REPLICA_QUERY_PARALLELISM_FIELD)
+        value = gauge.get('configured') if isinstance(gauge, dict) else None
+        require((worker in active or worker == standby) and type(value) is int and value == parallelism,
+                f'{worker} formal sample lacks the selected replica query parallelism')
+        if worker in active and row['ended_monotonic_ns'] < timing['fault_started_ns']:
+            active[worker] += 1
+        if worker == standby and row['started_monotonic_ns'] >= timing['recovered_ns']:
+            standby_samples += 1
+    require(all(active.values()) and standby_samples > 0,
+            'replica query parallelism must be observed on all original Workers and the recovered standby')
+    return {'configured': parallelism, 'active_samples_before_worker_fault': active,
+            'standby_samples_after_recovery': standby_samples}
+
+
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
-                compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None):
+                compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
+                replica_query_parallelism=None):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     verify_setup_offer(build, operator, setup_budget_seconds)
+    verify_replica_query_offer(build, operator, replica_query_parallelism)
     soak_compaction_tuning(operator['mode'], compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(operator['mode'], precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     require(operator.get('precise_worker_fault', False) is precise_worker_fault and
@@ -1036,7 +1081,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                  mmo_round_recovery=mmo_round_recovery, etcd_native_kv=etcd_native_kv,
                                  standby_leader_writes=standby_leader_writes,
                                  compaction_batch_limit=compaction_batch_limit, precise_worker_fault=precise_worker_fault,
-                                 setup_budget_seconds=setup_budget_seconds)
+                                 setup_budget_seconds=setup_budget_seconds,
+                                 replica_query_parallelism=replica_query_parallelism)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -1066,6 +1112,14 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         if standby_leader_writes:
             placement['standby_write_preference'] = verify_standby_write_preference(
                 directory, operator, recovery, timing, placement['leader_fault'], metrics)
+    if replica_query_parallelism is not None:
+        metric = 'dwe_world_replica_query_parallelism'
+        successor_metrics = (directory / 'successor-after-recovery.prom').read_text().splitlines()
+        require(required_metric_count(metrics, metric, 'source') ==
+                required_metric_count(successor_metrics, metric, 'successor') == replica_query_parallelism,
+                'fault-side scrapes do not match the selected replica query parallelism')
+        placement[REPLICA_QUERY_PARALLELISM_FIELD] = verify_replica_query_samples(
+            rows(directory / 'worker-ticks.jsonl'), operator, timing, bot['window_unix_ns'], replica_query_parallelism)
     if operator['mode'] in STRICT_OFFER_MODES:
         placement['unaffected_worker_cadence'] = summarize_unaffected_worker_cadence(
             rows(directory / 'worker-ticks.jsonl'), raw_bot, operator)
@@ -1117,6 +1171,8 @@ def main():
     parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action='store_true',
                         help='require recorded pre-fault preparation and SIGKILL at the original slot boundary')
     parser.add_argument(SETUP_BUDGET_FLAG, type=int, help='require this separate setup budget for the 600s soak')
+    parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int,
+                        help='require this replica query parallelism on every 25k soak Worker (2–16)')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -1136,6 +1192,7 @@ def main():
             soak_compaction_tuning(mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
             validate_precise_fault_mode(mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
             setup_budget(mode, args.setup_budget_seconds)
+            validate_replica_query_parallelism(mode, args.replica_query_parallelism)
     except ValueError as err:
         parser.error(str(err))
     if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
@@ -1154,7 +1211,8 @@ def main():
                                  mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
                                  etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
                                  compaction_batch_limit=args.etcd_compaction_batch_limit,
-                                 precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds)
+                                 precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
+                                 replica_query_parallelism=args.replica_query_parallelism)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

@@ -13,13 +13,14 @@ import re
 import sys
 import time
 
+import etcd_compaction
 from container_host_loss import exact_receipt, verify_majority
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, mount
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, SEED,
-    STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ,
+    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, SEED, SOAK_COMPACTION_LIMIT_FLAG,
+    STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, soak_compaction_tuning,
 )
 from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
@@ -249,11 +250,14 @@ def worker_progress(directory, operator, timing):
             'workers_with_samples_on_both_sides': overlap, 'scrape_errors_during_outage': {k: dict(v) for k, v in errors.items()}}
 
 
-def verify_membership(directory, storage, *, guarded_motion_v2=False):
+def verify_membership(directory, storage, *, guarded_motion_v2=False, compaction_batch_limit=None):
     layout = read(directory / 'etcd-layout.json')
+    compaction = etcd_compaction.tuning(batch_limit=compaction_batch_limit)
+    require(not compaction or guarded_motion_v2, 'compaction tuning requires guarded V2 storage')
     if guarded_motion_v2:
         require(layout.get('auto_compaction') == {'mode': 'periodic', 'retention_seconds': 30} and
                 layout.get('quota_backend_bytes') == 6442450944, 'unexpected guarded V2 storage policy')
+        etcd_compaction.check_manifest(layout, compaction)
     configured = layout['configured_members']
     peers = {m['peer'] for m in configured}
     require(len(configured) == len(peers) == len({m['name'] for m in configured}) == 3, 'layout does not contain three voters')
@@ -275,7 +279,7 @@ def verify_membership(directory, storage, *, guarded_motion_v2=False):
         require(set(mapping.values()) == peers and mapping.get(local) == m['peer'] and
                 start[0]['advertise-client-urls'] == [m['client']], f'{name} membership does not match planned endpoints')
         if guarded_motion_v2:
-            verify_guarded_voter_launch(log, start[0], name)
+            verify_guarded_voter_launch(log, start[0], name, compaction)
         backend, wal = Path(start[0]['data-dir']), start[0]['wal-dir']
         if 'backend_mount' in storage:
             require(Path(storage['backend_mount']) in backend.parents, f'{name} backend outside recorded mount')
@@ -285,10 +289,13 @@ def verify_membership(directory, storage, *, guarded_motion_v2=False):
         clusters.add(cluster)
     ids = {m['id'] for m in members.values()}
     require(len(clusters) == 1 and len(ids) == 3 and all(set(m['voters']) == ids for m in members.values()), 'voters did not agree on membership')
-    return {'cluster_id': next(iter(clusters)), 'voters': members}
+    result = {'cluster_id': next(iter(clusters)), 'voters': members}
+    if compaction:
+        result['compaction_tuning'] = compaction
+    return result
 
 
-def verify_guarded_voter_launch(log, start, name):
+def verify_guarded_voter_launch(log, start, name, compaction):
     launches = [row['args'] for row in log if row['msg'] == 'Running: ']
     require(len(launches) == 1, f'{name} has no unique guarded V2 launch')
     args = launches[0]
@@ -302,6 +309,10 @@ def verify_guarded_voter_launch(log, start, name):
                         ('--quota-backend-bytes', '6442450944')):
         require(names.count(flag) == 1 and args[names.index(flag):names.index(flag)+2] == [flag, value],
                 f'{name} launch differs from the guarded V2 storage policy')
+    try:
+        etcd_compaction.check_native_launch(args, compaction)
+    except ValueError as err:
+        raise ValueError(f'{name}: {err}') from err
 
 
 def voter_decimal(value):
@@ -566,7 +577,9 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 
 
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
-                             mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False):
+                             mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False,
+                             compaction_batch_limit=None):
+    compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
@@ -586,6 +599,7 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
     if standby_leader_writes:
         require(leader_first, '--standby-leader-writes requires --leader-first')
         expected.append('--standby-leader-writes')
+    expected.extend(etcd_compaction.capacity_args(compaction))
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
@@ -593,6 +607,7 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
             sum(arg.split('=', 1)[0] == '--mmo-round-recovery' for arg in command) == int(mmo_round_recovery) and
             sum(arg.split('=', 1)[0] == '--etcd-native-kv' for arg in command) == int(etcd_native_kv) and
             sum(arg.split('=', 1)[0] == '--standby-leader-writes' for arg in command) == int(standby_leader_writes) and
+            sum(arg.split('=', 1)[0] == SOAK_COMPACTION_LIMIT_FLAG for arg in command) == int(bool(compaction)) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -802,9 +817,11 @@ def verify_nocow_command(command, build, storage):
 
 
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-                mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False):
+                mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
+                compaction_batch_limit=None):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
+    soak_compaction_tuning(operator['mode'], compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     require(operator['mode'] != STICKY_25K_SOAK_MODE or mmo_round_recovery,
             'the soak mode requires two-fault MMO round recovery evidence')
     require(not sticky_motion_pages or operator['mode'] in STICKY_MODES,
@@ -890,7 +907,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         verify_placement_command(command, operator['mode'], sticky_motion_pages,
                                  guarded_motion_v2=guarded_motion_v2, leader_first=leader_first,
                                  mmo_round_recovery=mmo_round_recovery, etcd_native_kv=etcd_native_kv,
-                                 standby_leader_writes=standby_leader_writes)
+                                 standby_leader_writes=standby_leader_writes,
+                                 compaction_batch_limit=compaction_batch_limit)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -902,7 +920,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                 directory, operator, recovery, timing, expected_real_entities=expected_reals, etcd_native_kv=etcd_native_kv)
             if etcd_native_kv:
                 compact['source_native_kv_at_permit'] = verify_native_kv_metrics(metrics, 'source')
-    membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
+    membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2,
+                                  compaction_batch_limit=compaction_batch_limit)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
         if majority_receipts.is_file():
@@ -962,6 +981,8 @@ def main():
     parser.add_argument('--etcd-native-kv', action='store_true', help='verify the native etcd Worker build and actual KV requests')
     parser.add_argument('--standby-leader-writes', action='store_true',
                         help='verify an active Leader write preference and acknowledgements only on the standby Worker')
+    parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int,
+                        help='require this native batch limit in every voter launch in a 600s soak')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -976,6 +997,11 @@ def main():
     if args.standby_leader_writes and not args.leader_first:
         parser.error('--standby-leader-writes requires --leader-first')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
+    try:
+        for mode in modes:
+            soak_compaction_tuning(mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
+    except ValueError as err:
+        parser.error(str(err))
     if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
         parser.error('--require-complete-offer requires 10k or 25k two-fault MMO round recovery evidence')
     if args.sticky_motion_pages and set(modes) - STICKY_MODES:
@@ -990,7 +1016,8 @@ def main():
             result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages,
                                  guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                                  mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
-                                 etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes)
+                                 etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
+                                 compaction_batch_limit=args.etcd_compaction_batch_limit)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

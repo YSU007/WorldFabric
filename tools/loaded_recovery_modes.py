@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, replace
 
+import etcd_compaction
+
 
 TICK_HZ = 20
 SEED = 42
@@ -13,7 +15,14 @@ PLACEMENT_PAIR = ("coupled-cross-all", "sticky-cross-all")
 STICKY_10K_MODE = "sticky-cross-10k"
 STICKY_25K_MODE = "sticky-cross-25k"
 STICKY_25K_SOAK_MODE = "sticky-cross-25k-soak"
+SOAK_COMPACTION_LIMIT_FLAG = "--etcd-compaction-batch-limit"
 STRICT_OFFER_MODES = frozenset((STICKY_10K_MODE, STICKY_25K_MODE, STICKY_25K_SOAK_MODE))
+
+
+def soak_compaction_tuning(mode, batch_limit, *, guarded_motion_v2):
+    if batch_limit is not None and (mode != STICKY_25K_SOAK_MODE or not guarded_motion_v2):
+        raise ValueError(f"{SOAK_COMPACTION_LIMIT_FLAG} requires {STICKY_25K_SOAK_MODE} and --guarded-motion-v2")
+    return etcd_compaction.tuning(batch_limit=batch_limit)
 
 
 @dataclass(frozen=True)

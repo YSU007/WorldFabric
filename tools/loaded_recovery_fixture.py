@@ -20,7 +20,10 @@ from capacity_resources import ResourceTarget, collect_resources, write_resource
 from gateway_recovery_acceptance import preflight
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, collect_gateway_majority
 from loaded_quorum_fault import stop_leader
-from loaded_recovery_modes import LEASE_SECONDS, MODES, SEED, STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ
+from loaded_recovery_modes import (
+    LEASE_SECONDS, MODES, SEED, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ,
+    soak_compaction_tuning,
+)
 from remote_acceptance import save_json
 from worker_cadence import collect_worker_ticks
 from workload_schedule import summarize_bot_schedule
@@ -308,7 +311,8 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-        mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False):
+        mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None):
+    compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
         raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
@@ -353,7 +357,9 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         data = Path(temp)
         wal = Path(services.enter_context(TemporaryDirectory(prefix="dwe-recovery-wal-", dir=mounts["wal_mount"])))
         targets = []
-        storage_policy = GUARDED_MOTION_V2_STORAGE if guarded_motion_v2 else {}
+        storage_policy = dict(GUARDED_MOTION_V2_STORAGE) if guarded_motion_v2 else {}
+        if compaction:
+            storage_policy["compaction_batch_limit"] = compaction["batch_limit"]
         stores = capacity.start_etcd(services, str(BIN / "etcd"), data, output, ports[:3], ports[3:6],
                                      targets=targets, wal_dir=wal, **storage_policy)
         config = data / "mesh.json"
@@ -420,7 +426,12 @@ def main():
     parser.add_argument("--mmo-round-recovery", action="store_true")
     parser.add_argument("--etcd-native-kv", action="store_true")
     parser.add_argument("--standby-leader-writes", action="store_true")
+    parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int)
     args = parser.parse_args()
+    try:
+        soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
+    except ValueError as err:
+        parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
         parser.error("--standby-leader-writes requires --leader-first")
     if args.sticky_motion_pages and args.mode not in STICKY_MODES:
@@ -439,7 +450,7 @@ def main():
         run(args.mode, args.output, operator, sticky_motion_pages=args.sticky_motion_pages,
             guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
             mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv,
-            standby_leader_writes=args.standby_leader_writes)
+            standby_leader_writes=args.standby_leader_writes, compaction_batch_limit=args.etcd_compaction_batch_limit)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

@@ -12,8 +12,12 @@ import subprocess
 from tempfile import TemporaryDirectory
 import uuid
 
+import etcd_compaction
 import wal_media_experiment
-from loaded_recovery_modes import MODES, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES
+from loaded_recovery_modes import (
+    MODES, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES,
+    soak_compaction_tuning,
+)
 from wal_media_experiment import BACKEND, BTRFS_NOCOW_TREATMENT, PYTHON, WAL, check, stage_fixture
 
 
@@ -66,7 +70,9 @@ def cleanup(token, volumes, evidence):
 
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-             mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False):
+             mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
+             compaction_batch_limit=None):
+    compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
         raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
@@ -110,6 +116,7 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         argv.append("--etcd-native-kv")
     if standby_leader_writes:
         argv.append("--standby-leader-writes")
+    argv.extend(etcd_compaction.capacity_args(compaction))
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -151,7 +158,13 @@ def main():
     parser.add_argument("--etcd-native-kv", action="store_true", help="build Workers with and enable the pinned etcd gRPC KV transport")
     parser.add_argument("--standby-leader-writes", action="store_true",
                         help="prefer the current etcd Leader for standby Worker write transactions")
+    parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int, help="bound native etcd compaction batches in the 600s soak")
     args = parser.parse_args()
+    try:
+        compaction = soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit,
+                                            guarded_motion_v2=args.guarded_motion_v2)
+    except ValueError as err:
+        parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
         parser.error("--standby-leader-writes requires --leader-first")
     if args.sticky_motion_pages and args.mode not in STICKY_MODES:
@@ -171,6 +184,8 @@ def main():
     etcdctl = args.etcdctl.resolve(strict=True) if args.leader_first else None
     driver = Path(__file__).resolve()
     host_tools = (driver, Path(wal_media_experiment.__file__).resolve(), driver.with_name("loaded_recovery_modes.py"))
+    if compaction:
+        host_tools += (Path(etcd_compaction.__file__).resolve(),)
     if not (src / "tools" / INNER).is_file():
         parser.error(f"--source checkout must contain tools/{INNER}")
     for tool in host_tools:
@@ -190,6 +205,8 @@ def main():
                             "remote_acceptance.py", "verify_loaded_recovery.py", "verify_gateway_recovery.py")
         if args.mode in STRICT_OFFER_MODES:
             measured_scripts += ("loaded_recovery_cadence.py",)
+        if compaction:
+            measured_scripts += ("capacity.py",)
         if etcdctl is not None:
             copied = fixture / "bin/etcdctl"
             shutil.copy2(etcdctl, copied)
@@ -207,7 +224,8 @@ def main():
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                         mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
-                        etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes)
+                        etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
+                        compaction_batch_limit=args.etcd_compaction_batch_limit)
 
 
 if __name__ == "__main__":

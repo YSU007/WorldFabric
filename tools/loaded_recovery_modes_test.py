@@ -1,4 +1,4 @@
-from contextlib import contextmanager, redirect_stdout
+from contextlib import ExitStack, contextmanager, redirect_stdout
 from hashlib import sha256
 from io import StringIO
 from itertools import count
@@ -13,7 +13,7 @@ from uuid import UUID
 
 import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
-from loaded_recovery_modes import MODES, STICKY_25K_MODE, STICKY_25K_SOAK_MODE
+from loaded_recovery_modes import MODES, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE
 import verify_loaded_recovery as verify
 from wal_media_experiment import BACKEND, MOUNTS, PYTHON, WAL
 
@@ -71,9 +71,24 @@ class LoadedModeTests(unittest.TestCase):
             with self.subTest(mode=mode, native=native, preferred=preferred):
                 self.assert_driver_and_fixture_offer(mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred)
 
-    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred):
+    def test_soak_compaction_batch_limit_preserves_the_offered_workload(self):
+        self.assert_driver_and_fixture_offer(STICKY_25K_SOAK_MODE, 25_000, 845, False,
+                                             600, 420, (240, 360, 480), True, batch_limit=1500)
+        for mode, limit, pattern in ((STICKY_25K_MODE, 1500, 'requires.*sticky-cross-25k-soak'),
+                                     (STICKY_25K_SOAK_MODE, 0, 'must be a positive integer')):
+            options = {**OPTIONS, "compaction_batch_limit": limit}
+            with TemporaryDirectory() as temp, self.subTest(mode=mode, limit=limit):
+                root = Path(temp)
+                with self.assertRaisesRegex(ValueError, pattern):
+                    driver.run_case(root / "fixture", root, mode, **options)
+                with self.assertRaisesRegex(ValueError, pattern):
+                    fixture.run(mode, root, {}, **options)
+                self.assertEqual(list(root.iterdir()), [])
+
+    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred,
+                                        batch_limit=None):
         token = "dwe-loaded-recovery-" + "1" * 32
-        options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred)
+        options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred, compaction_batch_limit=batch_limit)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
@@ -88,10 +103,18 @@ class LoadedModeTests(unittest.TestCase):
                 suffix.append("--etcd-native-kv")
             if preferred:
                 suffix.append("--standby-leader-writes")
+            if batch_limit is not None:
+                suffix.extend((SOAK_COMPACTION_LIMIT_FLAG, str(batch_limit)))
             self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
                                             leader_first=True, mmo_round_recovery=True, etcd_native_kv=native,
-                                            standby_leader_writes=preferred)
+                                            standby_leader_writes=preferred, compaction_batch_limit=batch_limit)
+            if batch_limit is not None:
+                choices = {key: value for key, value in options.items() if key != "sticky_motion_pages"}
+                for forged in (command[:-2], [*command[:-1], "1000"],
+                               [f"{SOAK_COMPACTION_LIMIT_FLAG}=1500", *command]):
+                    with self.assertRaisesRegex(ValueError, "recorded command"):
+                        verify.verify_placement_command(forged, mode, True, **choices)
 
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
@@ -118,10 +141,14 @@ class LoadedModeTests(unittest.TestCase):
             operator = {}
             with (patch.object(Path, "read_text", read), patch.object(fixture, "BIN", directory),
                   patch.object(fixture.capacity, "addresses", side_effect=lambda n: [f"127.0.0.1:{18000 + i}" for i in range(n)]),
-                  patch.object(fixture.capacity, "start_etcd", return_value=["http://127.0.0.1:2379"]),
+                  patch.object(fixture.capacity, "start_etcd", return_value=["http://127.0.0.1:2379"]) as start_etcd,
                   patch.object(fixture.capacity, "process", process), patch.object(fixture.capacity, "wait_ready"),
                   patch.object(fixture, "measure", measure)):
                 fixture.run(mode, directory, operator, **options)
+            self.assertEqual(start_etcd.call_args.kwargs["retention_seconds"], 30)
+            self.assertEqual(start_etcd.call_args.kwargs["quota_backend_bytes"], 6 * (1 << 30))
+            self.assertEqual(start_etcd.call_args.kwargs.get("compaction_batch_limit"), batch_limit)
+            self.assertEqual([len(ports) for ports in start_etcd.call_args.args[-2:]], [3, 3])
             self.assertEqual(captured["worlds"], [*(f"node-{i}" for i in range(8)), "standby"])
             self.assertEqual((operator["source"], operator["cell"], operator["source_pid"]), ("node-4", "cell-4", 104))
             self.assertEqual(operator["placement_fixture"]["mode"], "sticky")
@@ -256,6 +283,71 @@ class LoadedModeTests(unittest.TestCase):
             primary.kill.assert_called_once_with()
             self.assertEqual(operator["source_real_entities_at_fault"], 3104)
             self.assertTrue(operator["bot_alive_at_timer"])
+
+    def test_soak_compaction_replays_every_embedded_etcd_launch_and_retention(self):
+        with TemporaryDirectory() as temp, ExitStack() as services:
+            root = Path(temp)
+            storage = {"backend_mount": temp}
+            trials = {1000: None, 1500: 1500}
+            for default_or_tuned, batch_limit in trials.items():
+                case = root / str(default_or_tuned)
+                case.mkdir()
+                launches = {}
+
+                @contextmanager
+                def process(args, path):
+                    launches[path] = args
+                    yield object()
+
+                with (patch.object(fixture.capacity, "process", process), patch.object(fixture.capacity, "wait_ready")):
+                    fixture.capacity.start_etcd(
+                        services, "etcd", case / "backend", case,
+                        [f"127.0.0.1:{2900 + i}" for i in range(3)],
+                        [f"127.0.0.1:{2950 + i}" for i in range(3)],
+                        retention_seconds=30, quota_backend_bytes=6 * (1 << 30),
+                        wal_dir=case / "wal" / "voters", compaction_batch_limit=batch_limit,
+                    )
+                layout = json.loads((case / "etcd-layout.json").read_text())
+                self.assertEqual(layout.get("compaction_tuning"), None if batch_limit is None else {"batch_limit": 1500})
+                journals = {}
+                members = layout["configured_members"]
+                self.assertEqual(len(launches), 3)
+                for index, (path, args) in enumerate(launches.items()):
+                    member = members[index]
+                    state = {"cluster-id": "aa", "local-member-id": f"{index + 11:x}"}
+                    journal = [{"msg": "Running: ", "args": args},
+                               {"msg": "starting local member", **state},
+                               {"msg": "starting an etcd server", "advertise-client-urls": [member["client"]],
+                                "data-dir": args[args.index("--data-dir") + 1], "wal-dir": member["wal_dir"],
+                                "auto-compaction-mode": "periodic", "auto-compaction-retention": "30s",
+                                "quota-backend-bytes": 6 * (1 << 30)},
+                               *[{"msg": "added member", **state, "added-peer-id": f"{i + 11:x}",
+                                  "added-peer-peer-urls": [other["peer"]], "added-peer-is-learner": False}
+                                 for i, other in enumerate(members)]]
+                    path.write_text("".join(json.dumps(row) + "\n" for row in journal))
+                    journals[path] = journal
+                def inspect(limit=batch_limit):
+                    return verify.verify_membership(case, storage, guarded_motion_v2=True, compaction_batch_limit=limit)
+                result = inspect()
+                self.assertEqual(len(result["voters"]), 3)
+                self.assertEqual(result.get("compaction_tuning"), layout.get("compaction_tuning"))
+                if batch_limit is not None:
+                    with self.assertRaisesRegex(ValueError, "manifest differ"):
+                        inspect(1000)
+                    for path, journal in journals.items():
+                        initial = path.read_text()
+                        settings = journal[0]["args"]
+                        index = settings.index("--compaction-batch-limit")
+                        self.assertEqual(settings[index + 1], "1500")
+                        for original, wrong, pattern in (
+                                ('"--compaction-batch-limit", "1500"', '"--experimental-compaction-batch-limit", "1500"',
+                                 "native etcd launch disagrees"),
+                                ('"auto-compaction-retention": "30s"', '"auto-compaction-retention": "40s"',
+                                 "did not retain the guarded V2 durable storage policy")):
+                            path.write_text(initial.replace(original, wrong))
+                            with self.assertRaisesRegex(ValueError, pattern):
+                                inspect()
+                        path.write_text(initial)
 
     def test_soak_requires_the_two_fault_round_recovery(self):
         with TemporaryDirectory() as temp:

@@ -76,6 +76,7 @@ type Report struct {
 	MMOPhaseLatencyNS      map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
 	MMOFirstRoundLatencyNS map[string]int64       `json:"mmo_first_round_latency_ns,omitempty"`
 	MMORoundRecovery       *MMORoundRecovery      `json:"mmo_round_recovery,omitempty"`
+	GuardedBackupAcks      uint64                 `json:"guarded_backup_acknowledgements,omitempty"`
 
 	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
 	SLGPhaseRounds        []SLGPhaseRound `json:"slg_phase_rounds,omitempty"`
@@ -187,6 +188,11 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	}
 
 	before := snapshotRuntime()
+	meshRuntime, _ := env.runtime.(*profilemesh.Runtime)
+	var initialGuardedBackupAcks uint64
+	if meshRuntime != nil {
+		initialGuardedBackupAcks = meshRuntime.GuardedBackupAcknowledgements()
+	}
 	var initialHTTP HTTPMetrics
 	if env.network != nil {
 		initialHTTP = env.network.snapshot()
@@ -203,6 +209,9 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	}
 	lag, elapsed := runRounds(ctx, config, start, target.step, &report)
 	report.WorkloadEndedUnixNS = start.Add(elapsed).UnixNano()
+	if meshRuntime != nil {
+		report.GuardedBackupAcks = meshRuntime.GuardedBackupAcknowledgements() - initialGuardedBackupAcks
+	}
 	after := snapshotRuntime()
 	report.Runtime = runtimeDelta(before, after)
 	if env.network != nil {

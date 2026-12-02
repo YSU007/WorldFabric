@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -67,12 +68,24 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 	}
 	priorActor := mesh.Identity{Node: primaryMember.Node, Incarnation: primaryMember.Incarnation}
 
-	// Only the standby's publication RPC goes through these gates. All
-	// state and membership reads still use the real three-voter quorum.
+	// Only the standby uses these gates. Every acknowledged read and write
+	// still goes to the real three-voter quorum.
 	probe := *c
 	probe.store = ha.members[0].clientURL
+	upstream := probe.store
+	var lostPageACK *etcdPutGate
+	if guarded {
+		// Pass reservation, the empty target scan and the first source page.
+		// Lose the next acknowledgement, then allow recovery of the last page.
+		var progressAttempts atomic.Uint64
+		matchSecondPage := func(key string) bool {
+			return key == prefix+"standby-recovery" && progressAttempts.Add(1) == 4
+		}
+		lostPageACK = startMatchingEtcdPutGate(t, upstream, matchSecondPage, 0, true)
+		upstream = lostPageACK.endpoint
+	}
 	matchReceipt := func(key string) bool { return strings.HasPrefix(key, prefix+"topology-changes/") }
-	lostACK := startMatchingEtcdPutGate(t, probe.store, matchReceipt, 0, true)
+	lostACK := startMatchingEtcdPutGate(t, upstream, matchReceipt, 0, true)
 	publication := startMatchingEtcdPutGate(t, lostACK.endpoint, matchReceipt, 0, false)
 	spareURL := "http://" + authorityAddresses(t, 1)[0]
 	startGeometryWorker(c, "compact-standby", "spare-west", spareURL, publication.endpoint)
@@ -101,6 +114,16 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 	}
 	traveler, observer := join("compact-west-traveler", -0.04), join("compact-east-observer", 4)
 	id := traveler.Entity
+	var cohort []mesh.Authority
+	if guarded {
+		for range 61 {
+			var actor mesh.Authority
+			if err := c.call(ctx, c.west, "/v1/spawn", entity.Spec{Kind: "stationary", Position: foundation.Vec2{X: -8}}, &actor); err != nil {
+				t.Fatal(err)
+			}
+			cohort = append(cohort, actor)
+		}
+	}
 	baseKey := prefix + fmt.Sprintf("motion-records/v1/%x", uint64(id))
 	cohortKey := func(node foundation.NodeID) string {
 		return part(string(node)) + fmt.Sprintf("/%x", (uint64(id)-1)/128)
@@ -294,6 +317,9 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 
 	publication.armed.Store(true)
 	lostACK.armed.Store(true)
+	if lostPageACK != nil {
+		lostPageACK.armed.Store(true)
+	}
 	c.westProcess.stop()
 	status, ok := c.westProcess.command.ProcessState.Sys().(syscall.WaitStatus)
 	if !ok || !status.Signaled() || status.Signal() != syscall.SIGKILL {
@@ -316,6 +342,9 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 		case <-deadline.Done():
 			t.Fatalf("%s: %v", reason, deadline.Err())
 		}
+	}
+	if lostPageACK != nil {
+		awaitGate(lostPageACK.dropped, "standby did not lose a committed page acknowledgement")
 	}
 	awaitGate(publication.reached, "standby did not stage before publication")
 	if err := store.CheckMember(ctx, priorActor); !errors.Is(err, authority.ErrNoMember) {
@@ -349,6 +378,17 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 	if guarded {
 		requireGuardAt(priorActor.Node, staged.Revision)
 		requireGuardAt(spare.Node, staged.Revision)
+		pageRevisions := map[int64]bool{staged.Revision: true}
+		for _, original := range cohort {
+			current := failoverRecord(t, ctx, store, original.Entity)
+			if current.Authority.Node != spare.Node || current.Authority.Epoch != original.Epoch+1 || current.Deleted {
+				t.Fatalf("ambiguous standby page skipped or rewrote an entity: original=%+v staged=%+v", original, current.Authority)
+			}
+			pageRevisions[current.Revision] = true
+		}
+		if len(pageRevisions) != 3 || !pageRevisions[pending.Revision] || staged.Revision >= pending.Revision {
+			t.Fatalf("expected three atomic pages before publishing, got revisions %v, cursor %d", pageRevisions, pending.Revision)
+		}
 	}
 	if _, present := historicalMotionPageKey(t, &probe, ctx, pageKey(spare.Node), staged.Revision); present {
 		t.Fatal("standby moved the staged actor before authority publication")

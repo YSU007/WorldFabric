@@ -49,6 +49,7 @@ func TestLeaderWritePreferenceRefreshAndExpiration(t *testing.T) {
 	now := time.Unix(10, 0)
 	p := &leaderReadPreference{preferWrites: true, now: func() time.Time { return now }}
 	e.readLeader.Store(p)
+	var wantAcks uint64
 	write := func(want string, active bool) {
 		t.Helper()
 		e.next.Store(0) // All unhinted operations must start at a.
@@ -58,6 +59,12 @@ func TestLeaderWritePreferenceRefreshAndExpiration(t *testing.T) {
 		if err != nil || !ok || revision != 9 || !slices.Equal(attempts, []string{want}) || e.LeaderWriteHintActive() != active {
 			t.Fatalf("write preference active=%t attempts=%v result=(%t,%d,%v), want active=%t attempt=%q",
 				e.LeaderWriteHintActive(), attempts, ok, revision, err, active, want)
+		}
+		if active {
+			wantAcks++
+		}
+		if got := e.LeaderPreferredWriteAcks(); got != wantAcks {
+			t.Fatalf("preferred write acknowledgements = %d, want %d", got, wantAcks)
 		}
 	}
 	write("a", false)
@@ -133,6 +140,9 @@ func TestLeaderWritePreferenceFallbackUsesOnlyDefiniteDialFailure(t *testing.T) 
 			if err != nil || !ok || revision != 9 || !slices.Equal(dialed, variant.attempt) {
 				t.Fatalf("got %t/%d/%v with dial attempts %v, want %v", ok, revision, err, dialed, variant.attempt)
 			}
+			if got := e.LeaderPreferredWriteAcks(); got != 0 {
+				t.Fatalf("fallback acknowledgements inflated preferred counter: %d", got)
+			}
 		})
 	}
 }
@@ -174,6 +184,42 @@ func TestLeaderWritePreferenceNeverReplaysAmbiguousWrite(t *testing.T) {
 			if ok || revision != 0 || !errors.Is(err, variant.wantErr) || !slices.Equal(attempts, []string{"b"}) {
 				t.Fatalf("got %t/%d/%v with attempts %v, want false/0/%v and b only",
 					ok, revision, err, attempts, variant.wantErr)
+			}
+			if got := e.LeaderPreferredWriteAcks(); got != 0 {
+				t.Fatalf("unapplied or invalid acknowledgement inflated preferred counter: %d", got)
+			}
+		})
+	}
+}
+
+func TestLeaderPreferredWriteAcksRequiresMutationFromExpectedCluster(t *testing.T) {
+	for _, variant := range []struct {
+		name    string
+		writes  []Write
+		body    string
+		wantErr error
+	}{
+		{name: "comparison only", body: `{"header":{"cluster_id":"1","revision":"9"},"succeeded":true,"responses":[]}`},
+		{name: "wrong cluster", writes: []Write{{Key: "k", Data: []byte("v")}}, wantErr: ErrClusterChanged,
+			body: `{"header":{"cluster_id":"2","revision":"9"},"succeeded":true,"responses":[{}]}`},
+	} {
+		t.Run(variant.name, func(t *testing.T) {
+			e := newLeaderReadTestClient(t, func(request *http.Request) (*http.Response, error) {
+				if request.URL.Host != "b" || request.URL.Path != txnPath {
+					t.Fatalf("unexpected write target %s", request.URL)
+				}
+				return leaderReadResponse(http.StatusOK, variant.body)
+			})
+			now := time.Unix(10, 0)
+			p := &leaderReadPreference{preferWrites: true, now: func() time.Time { return now }}
+			p.hint.Store(&readLeaderHint{index: 1, expires: now.Add(readLeaderTTL)})
+			e.readLeader.Store(p)
+			ok, _, err := e.TransactRevisionForCluster(context.Background(), 1, []Check{{Key: "k", Revision: 1}}, variant.writes)
+			if ok != (variant.wantErr == nil) || !errors.Is(err, variant.wantErr) {
+				t.Fatalf("transaction applied=%t error=%v, want error=%v", ok, err, variant.wantErr)
+			}
+			if got := e.LeaderPreferredWriteAcks(); got != 0 {
+				t.Fatalf("non-mutating or unidentified acknowledgement inflated preferred counter: %d", got)
 			}
 		})
 	}

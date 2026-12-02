@@ -97,6 +97,9 @@ func (n *Node) runStandby(ctx context.Context) {
 	var probe *standbyProbe
 	if n.config.StandbyFailureProbeGrace != 0 {
 		probe = newStandbyProbe(n.http)
+		if probe.client != nil {
+			defer probe.client.CloseIdleConnections()
+		}
 	}
 	ticker := time.NewTicker(min(n.membership.interval, standbyProbeInterval))
 	defer ticker.Stop()

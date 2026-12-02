@@ -15,6 +15,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -45,11 +46,31 @@ type standbyProbeReservation struct {
 }
 
 func newStandbyProbe(client *http.Client) *standbyProbe {
-	if client == nil {
-		client = http.DefaultClient
+	transport := http.DefaultTransport
+	if client != nil && client.Transport != nil {
+		transport = telemetry.BaseHTTPTransport(client.Transport)
+	}
+	peer, ok := transport.(*http.Transport)
+	if !ok {
+		return &standbyProbe{} // An opaque transport cannot ensure a direct anonymous probe.
+	}
+	tlsConfig := peer.TLSClientConfig.Clone()
+	if tlsConfig != nil {
+		tlsConfig.Certificates = nil
+		tlsConfig.GetClientCertificate = nil
+		tlsConfig.ClientSessionCache = nil
+	}
+	network := &http.Transport{
+		DialContext:         (&net.Dialer{}).DialContext,
+		TLSClientConfig:     tlsConfig,
+		ForceAttemptHTTP2:   true,
+		MaxIdleConns:        1,
+		MaxIdleConnsPerHost: 1,
+		MaxConnsPerHost:     1,
+		IdleConnTimeout:     2 * standbyProbeInterval,
 	}
 	return &standbyProbe{client: &http.Client{
-		Transport:     client.Transport,
+		Transport:     network,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 }
@@ -75,7 +96,7 @@ func (p *standbyProbe) recordFailure(revision int64, source authority.LeasedMemb
 }
 
 func (p *standbyProbe) sourceUnreachable(ctx context.Context, endpoint string) bool {
-	if !mesh.ValidEndpoint(endpoint) || ctx.Err() != nil {
+	if p.client == nil || !mesh.ValidEndpoint(endpoint) || ctx.Err() != nil {
 		return false
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, standbyProbeTimeout)

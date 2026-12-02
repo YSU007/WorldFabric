@@ -90,6 +90,15 @@ func (t *Telemetry) Client(client *http.Client) *http.Client {
 	return &clone
 }
 
+// BaseHTTPTransport removes this package's tracing wrapper, preserving any
+// other transport policy.
+func BaseHTTPTransport(transport http.RoundTripper) http.RoundTripper {
+	if traced, ok := transport.(*tracedTransport); ok {
+		return traced.base
+	}
+	return transport
+}
+
 // Close drains the exporter until ctx expires. If the deadline expires, the
 // in-flight export is canceled and its remaining spans are discarded.
 func (t *Telemetry) Close(ctx context.Context) error {

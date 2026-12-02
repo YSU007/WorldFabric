@@ -3,7 +3,6 @@ package meshnode
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -53,6 +52,12 @@ func TestStandbyProbeKeepsExactOriginAndSendsNoCredentials(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer target.Close()
+	proxied := make(chan struct{}, 1)
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxied <- struct{}{}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer proxy.Close()
 	request := make(chan *http.Request, 1)
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		request <- r
@@ -68,7 +73,15 @@ func TestStandbyProbeKeepsExactOriginAndSendsNoCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	jar.SetCookies(u, []*http.Cookie{{Name: "secret", Value: "auth"}})
-	probe := newStandbyProbe(&http.Client{Jar: jar})
+	proxyURL, err := url.Parse(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxyURL.User = url.UserPassword("proxy", "secret")
+	probe := newStandbyProbe(&http.Client{
+		Jar: jar, Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)},
+	})
+	defer probe.client.CloseIdleConnections()
 	if probe.sourceUnreachable(context.Background(), source.URL+"/") {
 		t.Fatal("HTTP redirect was mistaken for a transport failure")
 	}
@@ -84,6 +97,8 @@ func TestStandbyProbeKeepsExactOriginAndSendsNoCredentials(t *testing.T) {
 	select {
 	case <-redirected:
 		t.Fatal("followed the health redirect")
+	case <-proxied:
+		t.Fatal("accessed proxy instead of using a direct probe")
 	default:
 	}
 }
@@ -103,7 +118,7 @@ func TestStandbyProbeTransportClassification(t *testing.T) {
 		{&net.DNSError{IsTimeout: true}, true, false},
 		{&net.OpError{Op: "proxyconnect", Err: syscall.ECONNREFUSED}, false, false},
 		{syscall.EADDRINUSE, false, false},
-		{fmt.Errorf("certificate failed"), true, false},
+		{errors.New("certificate failed"), true, false},
 	} {
 		if got := isStandbyTransportFailure(tc.err, tc.timedOut); got != tc.want {
 			t.Errorf("%T (%v) network timeout=%t: suspicious=%t, want %t", tc.err, tc.err, tc.timedOut, got, tc.want)

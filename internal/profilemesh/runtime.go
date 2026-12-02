@@ -184,13 +184,9 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 		directBackup := !route.relay && route.endpoint >= len(r.endpoints)
 		if route.relay {
 			path, retryAfter = mesh.RoutedGuardedVelocityPath, &r.relayRetry[route.endpoint]
-			if route.hint != nil && route.hint.endpoint >= len(r.endpoints) && routeFailure == nil {
-				routeFailure = ErrUnavailable
-			}
 		}
 		if time.Now().UnixNano() < retryAfter.Load() {
 			if directBackup {
-				routeFailure = ErrUnavailable
 				continue
 			}
 			break
@@ -221,7 +217,6 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 			if directBackup {
 				// Only a confirmed missing route is safe to resolve again.
 				// The trusted ingress performs the guarded relay on refresh.
-				routeFailure = status
 				continue
 			}
 			break

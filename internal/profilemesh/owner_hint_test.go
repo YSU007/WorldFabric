@@ -519,14 +519,15 @@ func TestGuardedBackupEndpointIsOnlyUsedForExplicitlyAllowedFencedWrites(t *test
 	command := entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 2}}
 	condition := entity.PublicUintCondition{Kind: "player", Key: "health", NonZero: true}
 	for _, tc := range []struct {
-		name      string
-		owner     string
-		guardHost string
-		guardPath string
-		status    int
-		wantAcks  uint64
-		unknown   bool
-		missing   bool
+		name       string
+		owner      string
+		guardHost  string
+		guardPath  string
+		status     int
+		wantAcks   uint64
+		unknown    bool
+		missing    bool
+		suppressed bool
 	}{
 		{name: "direct configured backup", owner: backup, guardHost: "backup", guardPath: mesh.GuardedVelocityPath,
 			status: http.StatusOK, wantAcks: 1},
@@ -537,6 +538,10 @@ func TestGuardedBackupEndpointIsOnlyUsedForExplicitlyAllowedFencedWrites(t *test
 		{name: "unknown direct write is not retried", owner: backup, guardHost: "backup", guardPath: mesh.GuardedVelocityPath, unknown: true},
 		{name: "missing backup route keeps guarded ingress fallback", owner: backup, guardHost: "ingress",
 			guardPath: mesh.RoutedGuardedVelocityPath, status: http.StatusOK, missing: true},
+		{name: "missing direct route and unsupported relay permit legacy input", owner: backup, guardHost: "ingress",
+			guardPath: mesh.RoutedGuardedVelocityPath, status: http.StatusNotImplemented, missing: true},
+		{name: "suppressed backup and unsupported relay permit legacy input", owner: backup, guardHost: "ingress",
+			guardPath: mesh.RoutedGuardedVelocityPath, status: http.StatusNotImplemented, suppressed: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var guardCalls, views, ordinary int
@@ -570,6 +575,10 @@ func TestGuardedBackupEndpointIsOnlyUsedForExplicitlyAllowedFencedWrites(t *test
 					if tc.unknown {
 						return nil, io.ErrUnexpectedEOF
 					}
+					if tc.status == http.StatusNotImplemented {
+						return admissionResponse(t, tc.status, "", mesh.HTTPError{Code: mesh.GuardedVelocityUnsupported,
+							Message: "owner has no guarded route"}), nil
+					}
 					resp := admissionResponse(t, tc.status, "", mesh.Authority{Entity: id, Endpoint: tc.owner})
 					if tc.status == http.StatusTemporaryRedirect {
 						resp.Header.Set("Location", elsewhere+mesh.GuardedVelocityPath)
@@ -596,13 +605,19 @@ func TestGuardedBackupEndpointIsOnlyUsedForExplicitlyAllowedFencedWrites(t *test
 			// The trusted list is copied once. A caller cannot modify it
 			// after creating the runtime.
 			config.GuardedInputEndpoints[0] = elsewhere
+			if tc.suppressed {
+				runtime.rememberOwner(id, backup)
+				runtime.guardRetry[len(runtime.endpoints)].Store(time.Now().Add(time.Minute).UnixNano())
+			}
 			ctx := context.Background()
 			handled, err := runtime.ApplyGuardedVelocity(ctx, "stable", command, condition)
 			wantCalls := 1
 			if tc.missing {
 				wantCalls++
 			}
-			if !handled || (err == nil) != (tc.status == http.StatusOK) || guardCalls != wantCalls || views != wantCalls {
+			legacy := tc.status == http.StatusNotImplemented
+			if handled == legacy || (err == nil) != (tc.status == http.StatusOK || legacy) ||
+				guardCalls != wantCalls || views != wantCalls {
 				t.Fatalf("guarded input result: handled=%t calls=%d views=%d err=%v", handled, guardCalls, views, err)
 			}
 			if acks := runtime.GuardedBackupAcknowledgements(); acks != tc.wantAcks {

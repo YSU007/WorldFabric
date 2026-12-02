@@ -109,3 +109,38 @@ Windows ext4 第二轮以 420 秒独立建档预算完成初始化，单调时�
 构建 `3d2ecca` 使用原输入 ID 以 100 毫秒间隔执行有界重试。分段时钟、原会话、双成员精确回执和过期写入拒绝均通过核验。120,000 次输入全部成功，最慢存活 Worker 为 19.835 Hz。唯一未通过的轮次仍是源 Worker 故障轮。该轮观察帧未返回，时隙超出 0.763383 毫秒。负载和故障取证已用两种方式验证。 [原始证据摘要](phase-9-recovery-25k-current.json)
 
 构建 `0e6bf6e` 启用四路无状态副本查询。八个原始 Worker 与接管 Worker 的实际指标均核验配置生效。与前一实载窗比较，观察阶段 P50 从 400.918428 毫秒降至 317.302424 毫秒，输入阶段 P50 从 786.812259 毫秒升至 794.047396 毫秒。各配置仅运行一次，无法分离查询并发与负载期间其他波动的贡献。最慢存活 Worker 为 18.345 Hz，原会话与多数派回执继续通过。110/120 轮完成，664 次输入和一次观察帧失败。两个存活票在最后一个时隙分别记录约 2.848 秒和 2.895 秒的 WAL 同步停顿。相关数据已用两种方式验证。 [配置、回执及性能证据](phase-9-recovery-25k-current.json)
+
+## Windows H 盘固定 VHDX 复测
+
+构建 `ddcb41e` 在专用 Hyper-V Linux amd64 虚机中运行。使用 8 vCPU、10 GiB 内存和普通 ext4。WAL 和数据库绑定到 H 盘新建的 12 GiB 固定 VHDX，容器内两个挂载点均落在来宾设备 `8:16`。Windows H 盘为 SSD 设备 2，原来宾系统及 Docker 数据根位于 C 盘 SSD 设备 3，对应来宾设备 `8:1`。三名 etcd 3.7.1 投票成员使用同步写盘、30 秒历史和 1,500 项物理压缩批量。复测启用备用 Worker 的 Leader 优先写入及 Replica 查询并行度 4。实测建档等待 334.148191228 秒，低于 420 秒预算。负载窗口、故障时隙和验收门槛沿用原设置。 [核验摘要与原始证据哈希](phase-9-recovery-25k-soak.json)
+
+| 严格验收项目 | 实测 |
+|---|---:|
+| 完整轮次 | 119/120 |
+| 输入发出 | 120,000 次 |
+| 观察发出 | 119,000 次 |
+| 应用错误 | 143 次输入、1 次观察帧 |
+| 中断和超时隙 | 同一轮，超过 0.705801 ms |
+| 最大轮次启动延迟 | 4.018325 ms |
+| 七个未停机 Worker 最低全窗成功 Tick | 19.591667 Hz |
+| Leader 硬停至原多数派确认写入 | 2.414756841 s |
+| 许可至原 Gateway 会话首笔新写入 | 6.321545510 s |
+| 源 SIGKILL 执行结束至原会话首笔新输入确认 | 5.909596247 s |
+
+**严格容量未通过。** 唯一中断和超时隙都位于源 Worker 停机所在轮。全窗记录 144 次逻辑操作错误，观察供给未完成。原多数派确认新写入，备用接管原 Cell 的 3,104 个权威实体，旧 Fence 拒写，定时器单次结算。两个原存活成员在正式窗内各自线性读取原会话的两条旧回执及一条新回执，内容和摘要一致。故障前八个活动 Worker 和恢复后的备用均观测到并行度 4。供给、节拍、恢复时点及存储归属已用 Python 与 Ruby 两种方式验证。
+
+C 盘普通卷的上一窗口完成 110/120 轮，记录 665 次逻辑操作错误。H 盘窗口完成 119/120 轮，记录 144 次。H 盘窗口的输入和观察阶段 P50 均上升。两组各一轮，无法单独归因于存储介质。已下载原始证据，清理两只 Docker 试验卷、停用 H 盘来宾挂载并删除试验 VHDX。虚机恢复为 2 vCPU、动态内存及原运行状态。所有投票者仍在同一台 Windows 物理宿主上。任意物理宿主退出后继续写入的验收需要第三个独立投票故障域。
+
+在独立 Linux amd64 Docker 环境复现，先准备已挂载且可写的独立 ext4 目录 `$dwe_ext4` 和固定 Linux amd64 版 etcd、etcdctl。以下两条命令绑定相同的存储根和验收参数。
+
+```sh
+python3 -B tools/loaded_recovery_experiment.py --source "$PWD" --output "$dwe_out" \
+  --etcd "$dwe_etcd" --etcdctl "$dwe_etcdctl" --mode sticky-cross-25k-soak \
+  --sticky-motion-pages --guarded-motion-v2 --leader-first --mmo-round-recovery \
+  --standby-leader-writes --etcd-compaction-batch-limit 1500 --precise-worker-fault \
+  --setup-budget-seconds 420 --replica-query-parallelism 4 --durable-volume-root "$dwe_ext4"
+python3 -B tools/verify_loaded_recovery.py "$dwe_out" "$dwe_out/verified.json" sticky-cross-25k-soak \
+  --sticky-motion-pages --guarded-motion-v2 --leader-first --mmo-round-recovery \
+  --standby-leader-writes --etcd-compaction-batch-limit 1500 --precise-worker-fault \
+  --setup-budget-seconds 420 --replica-query-parallelism 4 --durable-volume-root "$dwe_ext4" --require-complete-offer
+```

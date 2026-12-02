@@ -255,6 +255,8 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 
 [Phase 9 · 25,000 实体十分钟双故障与严格供给通过](phase-9-recovery-25k-soak.md#合并源标记读取后通过十分钟严格验收)
 
+[Phase 9 · Windows H 盘 25,000 实体双故障复测](phase-9-recovery-25k-soak.md#windows-h-盘固定-vhdx-复测)
+
 ## 本地不连续 Chunk 查询
 
 Apple M4、macOS 26.5、darwin/arm64、Go 1.27.1、`GOMAXPROCS=2`。单 Space 布置 16,384 个整数坐标实体，查询两个对角 Chunk。两组必须返回同样的 128 个 ID 和位置。数据来自本地内存索引。

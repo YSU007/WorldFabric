@@ -689,6 +689,99 @@ class SLGCapacityTest(unittest.TestCase):
             del rows[1]['worker_tick_catchup'], rows[2]['worker_tick_catchup']
             self.assertEqual(verify_rows(False)['workers'], {})
 
+    def test_replica_spatial_and_camera_options_bind_driver_command_and_report(self):
+        options = {
+            'replica_spatial_index': 'SLG replica spatial index differs from the verified offer',
+            'slg_chunk_coverage': 'SLG chunk coverage differs from the verified offer',
+            'slg_focused_cameras': 'SLG focused cameras differ from the verified offer',
+        }
+        flags = ['--' + option.replace('_', '-') for option in options]
+        expected = dict.fromkeys(options, True)
+        control = driver.slg_capacity_args('intermediate')
+        treatment = driver.slg_capacity_args('intermediate', **expected)
+        self.assertEqual(treatment, control + flags)
+        self.assertEqual(treatment[treatment.index('--slg-distribution') + 1], 'zoom')
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            trial = root / 'A1'
+            capacity = trial / 'capacity/slg-8'
+            capacity.mkdir(parents=True)
+            (capacity / 'etcd-layout.json').write_text('{}')
+            report = capacity / 'report.json'
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, treatment)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(trial, capacity, {}, 'intermediate', 10, 11, **expected)
+                for name in options:
+                    with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                        verify.check_slg_storage(trial, capacity, {}, 'intermediate', 10, 11,
+                                                 **dict(expected, **{name: False}))
+            for recorded, selected, matches in (({}, {}, True), ({}, expected, False),
+                                                 (expected, expected, True), (expected, {}, False),
+                                                 (dict.fromkeys(options, 1), expected, False)):
+                with self.subTest(recorded=recorded, selected=selected):
+                    report.write_text(json.dumps(recorded))
+                    issues = verify.verify_trial(root, 'intermediate', **selected)['issues']
+                    self.assertTrue(all((message not in issues) is matches for message in options.values()), issues)
+
+            for flag in flags:
+                args = ['driver', '--source', temp, '--output', str(root / 'mmo'), '--etcd', '/unused',
+                        '--mode', 'durable-cross-10k', flag]
+                stderr = StringIO()
+                with (self.subTest(flag=flag), patch('sys.argv', args), redirect_stderr(stderr),
+                      self.assertRaises(SystemExit) as raised):
+                    driver.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn(f'{flag} requires durable-slg', stderr.getvalue())
+
+    def test_replica_selection_deltas_bind_worker_coverage_without_index_hit_requirement(self):
+        def sample(at, worker, *, reset_index=0, reset_scan=0, local_index=0, local_scan=0):
+            return {'worker': worker, 'started_unix_ns': at, 'ended_unix_ns': at + 1,
+                    'replica_selections': {'reset_index': reset_index, 'reset_scan': reset_scan,
+                                           'local_index': local_index, 'local_scan': local_scan}}
+
+        with tempfile.TemporaryDirectory() as temp:
+            capacity = Path(temp)
+            rows = [sample(0, 'outside', local_index=500), sample(11, 'node-0', local_scan=3),
+                    sample(12, 'node-1', reset_scan=5), sample(31, 'node-0', local_scan=15),
+                    sample(32, 'node-1', reset_scan=8), sample(49, 'node-1', local_index=500)]
+            workers = {'node-0': {}, 'node-1': {}}
+
+            def verify_rows(enabled):
+                (capacity / 'worker-ticks.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                return verify.check_replica_selections(capacity, 10, 45, workers, enabled)
+
+            treatment = verify_rows(True)
+            self.assertEqual(treatment['status'], 'measured')
+            self.assertEqual(treatment['issues'], [])
+            self.assertEqual(treatment['totals'], {'reset_index': 0, 'reset_scan': 3, 'local_index': 0, 'local_scan': 12})
+            node_0 = treatment['workers']['node-0']
+            self.assertEqual(node_0['samples'], 2)
+            self.assertEqual(node_0['window_unix_ns'], [11, 32])
+            self.assertEqual((node_0['first']['local_scan'], node_0['last']['local_scan']), (3, 15))
+            self.assertEqual(node_0['delta']['local_scan'], 12)
+            self.assertEqual(verify_rows(False)['issues'], [])
+            rows[3]['replica_selections']['local_index'] = 1
+            self.assertEqual(verify_rows(True)['totals']['local_index'], 1)
+            self.assertEqual(verify_rows(False)['issues'], ['node-0: indexed replica selections in the scan control arm'])
+
+            rows[3]['replica_selections']['local_scan'] = 1
+            with self.assertRaisesRegex(ValueError, 'replica selection local_scan reset'):
+                verify_rows(True)
+            rows[3]['replica_selections']['local_scan'] = True
+            with self.assertRaisesRegex(ValueError, 'invalid replica selection counters'):
+                verify_rows(True)
+            rows[3].pop('replica_selections')
+            for enabled in (True, False):
+                with self.subTest(enabled=enabled), self.assertRaisesRegex(ValueError, 'incomplete replica selection'):
+                    verify_rows(enabled)
+            for row in rows:
+                row.pop('replica_selections', None)
+            self.assertEqual(verify_rows(False), {'enabled': False, 'status': 'unavailable', 'workers': {}, 'issues': []})
+            with self.assertRaisesRegex(ValueError, 'incomplete replica selection'):
+                verify_rows(True)
+
     def test_optional_process_loss_keeps_exact_etcd_proof(self):
         def etcd_rows(voter, index):
             return [{

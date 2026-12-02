@@ -253,3 +253,35 @@ func TestSLGDispatchLegacyReportAndValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestFocusedCamerasPreserveSeededMarchOffers(t *testing.T) {
+	ctx := context.Background()
+	plain, _ := newDispatchScenario(t, 8, 12)
+	focused, _ := newDispatchScenario(t, 8, 12)
+	const chunk = 4
+	origin := foundation.Vec2{X: 64, Y: 64}
+	focused.config.SLGFocusedCameras = true
+	for _, scenario := range []*slgScenario{plain, focused} {
+		scenario.config.ChunkSize = chunk
+		scenario.origin = origin
+	}
+	for round := range 3 {
+		regularMarches, regularCameras := plain.planDispatchRound(ctx, round)
+		focusedMarches, cameras := focused.planDispatchRound(ctx, round)
+		if len(cameras) != len(regularCameras) || !reflect.DeepEqual(regularMarches, focusedMarches) {
+			t.Fatal("focused cameras changed the number of observations or the offered marches")
+		}
+		center := origin.X + float64(round-1)*chunk
+		for i, selection := range cameras {
+			box := selection.Camera.Bounds
+			x, y := (box.Min.X+box.Max.X)/2, (box.Min.Y+box.Max.Y)/2
+			if x < center-3*chunk || x > center+3*chunk || y < origin.Y-3*chunk || y > origin.Y+3*chunk ||
+				selection.Actor != regularCameras[i].Actor || selection.Camera.Zoom != regularCameras[i].Camera.Zoom {
+				t.Fatalf("camera %d has invalid focus or LOD in round %d: %+v", i, round, selection)
+			}
+		}
+	}
+	if plain.random.Int63() != focused.random.Int63() {
+		t.Fatal("focused cameras consumed a different portion of the seeded sequence")
+	}
+}

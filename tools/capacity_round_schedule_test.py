@@ -108,7 +108,7 @@ class BotRoundScheduleTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0)
 
         def worker_summary(dest, report, workers, interval, min_hz):
-            self.assertEqual(report, incomplete)
+            self.assertEqual(report, {**incomplete, "replica_spatial_index": False})
             self.assertEqual(interval, 250)
             summary = {"gate": {"failures": ["worker cadence low"], "min_hz": min_hz}}
             (dest / "worker-cadence.json").write_text(json.dumps(summary))

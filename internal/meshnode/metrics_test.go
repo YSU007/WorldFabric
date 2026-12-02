@@ -50,3 +50,24 @@ func TestWorkerTickCatchupExportsOneSamplePerSeries(t *testing.T) {
 		}
 	}
 }
+
+func TestReplicaSelectionMetricsDistinguishReadPaths(t *testing.T) {
+	var node Node
+	node.load.replicaResetSelection.record(true)
+	node.load.replicaResetSelection.record(true)
+	node.load.replicaResetSelection.record(false)
+	node.load.replicaLocalSelection.record(false)
+
+	var output strings.Builder
+	node.load.writeReplicaSelectionMetrics(&output)
+	for _, line := range []string{
+		`dwe_mesh_replica_selections_total{path="reset",mode="index"} 2`,
+		`dwe_mesh_replica_selections_total{path="reset",mode="scan"} 1`,
+		`dwe_mesh_replica_selections_total{path="local",mode="index"} 0`,
+		`dwe_mesh_replica_selections_total{path="local",mode="scan"} 1`,
+	} {
+		if !strings.Contains(output.String(), line+"\n") {
+			t.Fatalf("missing counter %q in\n%s", line, output.String())
+		}
+	}
+}

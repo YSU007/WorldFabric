@@ -7,6 +7,7 @@ import hashlib
 from io import StringIO
 import json
 from pathlib import Path
+import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 import uuid
@@ -61,11 +62,13 @@ def cleanup(token, volumes, evidence):
         (evidence / "cleanup.json").write_text(json.dumps(steps, indent=2) + "\n")
 
 
-def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False):
+def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False):
     if sticky_motion_pages and mode != "sticky-cross-all":
         raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
     if guarded_motion_v2 and not sticky_motion_pages:
         raise ValueError("--guarded-motion-v2 requires --sticky-motion-pages")
+    if leader_first and not guarded_motion_v2:
+        raise ValueError("--leader-first requires --guarded-motion-v2")
     token = "dwe-loaded-recovery-" + uuid.uuid4().hex
     owner = f"{OWNER}={token}"
     data_volume, wal_volume = token + "-data", token + "-wal"
@@ -87,6 +90,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         argv.append("--sticky-motion-pages")
     if guarded_motion_v2:
         argv.append("--guarded-motion-v2")
+    if leader_first:
+        argv.append("--leader-first")
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -119,13 +124,20 @@ def main():
                         help="use compact motion storage and marker delta in the sticky standby fixture")
     parser.add_argument("--guarded-motion-v2", action="store_true",
                         help="enable guarded V2 motion in the compact sticky standby fixture")
+    parser.add_argument("--leader-first", action="store_true", help="stop the storage Leader before the Worker fault")
+    parser.add_argument("--etcdctl", type=Path, help="Linux arm64 etcdctl from the same pinned release")
     args = parser.parse_args()
     if args.sticky_motion_pages and args.mode != "sticky-cross-all":
         parser.error("--sticky-motion-pages requires --mode sticky-cross-all")
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
         parser.error("--guarded-motion-v2 requires --sticky-motion-pages")
+    if args.leader_first and not args.guarded_motion_v2:
+        parser.error("--leader-first requires --guarded-motion-v2")
+    if args.leader_first != (args.etcdctl is not None):
+        parser.error("--leader-first and --etcdctl must be used together")
     src = args.source.resolve(strict=True)
     etcd = args.etcd.resolve(strict=True)
+    etcdctl = args.etcdctl.resolve(strict=True) if args.leader_first else None
     driver = Path(__file__).resolve()
     host_tools = (driver, Path(wal_media_experiment.__file__).resolve())
     if not (src / "tools" / INNER).is_file():
@@ -144,13 +156,19 @@ def main():
         metadata = json.loads((stage_root / "build.json").read_text())
         measured_scripts = (driver.name, host_tools[1].name, INNER, "gateway_recovery_acceptance.py", "remote_acceptance.py",
                             "verify_loaded_recovery.py", "verify_gateway_recovery.py")
+        if etcdctl is not None:
+            copied = fixture / "bin/etcdctl"
+            shutil.copy2(etcdctl, copied)
+            with copied.open("rb") as binary:
+                metadata["sha256"]["etcdctl"] = hashlib.file_digest(binary, "sha256").hexdigest()
+            measured_scripts += ("loaded_quorum_fault.py", "container_host_loss.py", "multihost_tls_probe.py")
         metadata["fixture_sha256"] = {
             name: hashlib.sha256((fixture / "tools" / name).read_bytes()).hexdigest()
             for name in measured_scripts
         }
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
-                        guarded_motion_v2=args.guarded_motion_v2)
+                        guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first)
 
 
 if __name__ == "__main__":

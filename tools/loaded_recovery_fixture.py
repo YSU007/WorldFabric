@@ -18,6 +18,7 @@ import time
 import capacity
 from capacity_resources import ResourceTarget, collect_resources, write_resource_observation
 from gateway_recovery_acceptance import preflight
+from loaded_quorum_fault import stop_leader
 from remote_acceptance import save_json
 from worker_cadence import collect_worker_ticks
 from workload_schedule import summarize_bot_schedule
@@ -168,7 +169,7 @@ def recovery_command(config, settings, output, stores, gateway, token, source, s
             "--arm-timeout", "90", "--recovery-timeout", "45", "--request-timeout", "2", "--probe-ms", "100"]
 
 
-def inject_fault(output, operator, workers, config, settings, recovery, bot, beginning):
+def inject_fault(output, operator, workers, config, settings, recovery, bot, beginning, *, voters=()):
     source, successor = operator["source"], operator["successor"]
     primary = workers[source].process
     rec_dir = output / "recovery"
@@ -188,6 +189,16 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
         with fence_process(config, actor, source, successor, output, fixture) as fence:
             operator["fence_before"] = fence_line(fence, "armed")
             fault_at = beginning + MODES[operator["mode"]][5] * 1_000_000_000
+            if voters:
+                leader_at = beginning + (fault_at - beginning) // 2
+                while time.time_ns() < leader_at:
+                    if bot.poll() is not None or probe.poll() is not None:
+                        raise ValueError("background load or the armed probe ended before the storage fault")
+                    time.sleep(.025)
+                result = stop_leader(BIN / "etcdctl", voters, bot, clock_pair)
+                save_json(output / "leader-fault.json", result)
+                if time.time_ns() >= fault_at:
+                    raise ValueError("leader recovery consumed the interval before the planned Worker fault")
             while time.time_ns() < fault_at:
                 if bot.poll() is not None or probe.poll() is not None:
                     raise ValueError("background load or the armed probe ended before the planned fault")
@@ -236,7 +247,7 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
                 raise ValueError("fence witness returned a failure")
 
 
-def measure(output, operator, workers, config, recovery, marker, targets, bot_args):
+def measure(output, operator, workers, config, recovery, marker, targets, bot_args, *, leader_first=False):
     settings = json.loads(config.read_text())
     operator["clock_before"] = clock_pair()
     failure = None
@@ -247,7 +258,8 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
         beginning = wait_file(marker, bot, lambda text: int(text.strip()), 80)
         operator["bot_start_marker_unix_ns"] = beginning
         try:
-            inject_fault(output, operator, workers, config, settings, recovery, bot, beginning)
+            inject_fault(output, operator, workers, config, settings, recovery, bot, beginning,
+                         voters=targets if leader_first else ())
         except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as err:
             failure = err
         operator["bot_exit_code"] = bot.wait(timeout=MODES[operator["mode"]][3] + 15)
@@ -261,11 +273,13 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
         raise failure
 
 
-def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False):
+def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False):
     if sticky_motion_pages and mode != "sticky-cross-all":
         raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
     if guarded_motion_v2 and not sticky_motion_pages:
         raise ValueError("--guarded-motion-v2 requires --sticky-motion-pages")
+    if leader_first and not guarded_motion_v2:
+        raise ValueError("--leader-first requires --guarded-motion-v2")
     active_count, entities, movers, duration, pace, _, distribution = MODES[mode]
     active = [f"node-{i}" for i in range(active_count)]
     # These strips share edges of equal length. The hotspot workload chooses
@@ -280,7 +294,8 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
     if mounts["wal_fs"] == "tmpfs" or mounts["backend_fs"] == "tmpfs":
         raise ValueError("the loaded recovery fixture requires ordinary storage volumes")
     hashes = {}
-    for command in ("worldd", "bot", "gatewayd", "worldctl", "loadedrecovery", "etcd"):
+    binaries = ("worldd", "bot", "gatewayd", "worldctl", "loadedrecovery", "etcd")
+    for command in (*binaries, *(("etcdctl",) if leader_first else ())):
         with (BIN / command).open("rb") as binary:
             hashes[command] = hashlib.file_digest(binary, "sha256").hexdigest()
     save_json(output / "binary-sha256.json", hashes)
@@ -332,7 +347,7 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
                     "-round-interval", f"{pace}s", "-seed", "42", "-aoi-limit", "512",
                     "-parallelism", "8" if mode == "pilot" else "16", "-batch-aoi", "-workload-start-file", str(marker)]
         recovery = recovery_command(config, settings, output / "recovery", stores, gateway, token, source, successor, publics)
-        measure(output, operator, workers, config, recovery, marker, targets, bot_args)
+        measure(output, operator, workers, config, recovery, marker, targets, bot_args, leader_first=leader_first)
 
 
 def main():
@@ -341,16 +356,19 @@ def main():
     parser.add_argument("--mode", choices=tuple(MODES), required=True)
     parser.add_argument("--sticky-motion-pages", action="store_true")
     parser.add_argument("--guarded-motion-v2", action="store_true")
+    parser.add_argument("--leader-first", action="store_true")
     args = parser.parse_args()
     if args.sticky_motion_pages and args.mode != "sticky-cross-all":
         parser.error("--sticky-motion-pages requires --mode sticky-cross-all")
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
         parser.error("--guarded-motion-v2 requires --sticky-motion-pages")
+    if args.leader_first and not args.guarded_motion_v2:
+        parser.error("--leader-first requires --guarded-motion-v2")
     os.umask(0o077)
     operator = {"status": "failed"}
     try:
         run(args.mode, args.output, operator, sticky_motion_pages=args.sticky_motion_pages,
-            guarded_motion_v2=args.guarded_motion_v2)
+            guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

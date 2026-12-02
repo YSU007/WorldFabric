@@ -264,8 +264,8 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 	return r.query(ctx, region, false)
 }
 
-// QuerySnapshot uses paged queries for a complete shared frame. It falls back
-// to the original query when the selected worker predates pagination.
+// QuerySnapshot reads a complete shared frame. Ordinary regions try paged
+// queries first. A CellSet can use the candidate protocol and its paging.
 func (r *Runtime) QuerySnapshot(ctx context.Context, region interest.Region) ([]entity.View, error) {
 	return r.query(ctx, region, true)
 }
@@ -273,6 +273,12 @@ func (r *Runtime) QuerySnapshot(ctx context.Context, region interest.Region) ([]
 func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst bool) ([]entity.View, error) {
 	if !region.Valid() {
 		return nil, interest.ErrRegion
+	}
+	if cells := region.CellBounds(); len(cells) > 0 && len(cells) <= profile.MaxCandidateRegions {
+		candidates, err := r.QueryCandidates(ctx, cells, "")
+		if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
+			return filterRegion(candidates, region), err
+		}
 	}
 	var views []entity.View
 	bounds := region.Bounds()
@@ -300,7 +306,11 @@ func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst 
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(views, func(view entity.View) bool { return !region.Contains(view.Position) }), nil
+	return filterRegion(views, region), nil
+}
+
+func filterRegion(views []entity.View, region interest.Region) []entity.View {
+	return slices.DeleteFunc(views, func(view entity.View) bool { return !region.Contains(view.Position) })
 }
 
 func (r *Runtime) queryPages(ctx context.Context, endpoint string, bounds foundation.Bounds) ([]entity.View, error) {

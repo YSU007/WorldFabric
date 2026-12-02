@@ -26,6 +26,12 @@ func (r *Runtime) QueryObserved(ctx context.Context, observer *profile.Observer,
 	if !region.Valid() {
 		return nil, interest.ErrRegion
 	}
+	if cells := region.CellBounds(); len(cells) > 0 && len(cells) <= profile.MaxCandidateRegions {
+		candidates, err := r.QueryObservedCandidates(ctx, observer, cells, "")
+		if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
+			return filterRegion(candidates, region), err
+		}
+	}
 	request := mesh.ObservedQuery{ObserverOperation: r.observerOperation(observer), Bounds: region.Bounds()}
 	results, err := r.queryObserved(ctx, observer, mesh.ObservedQueryPath, request, func(ctx context.Context) ([]entity.View, error) {
 		return r.Query(ctx, region)
@@ -33,7 +39,7 @@ func (r *Runtime) QueryObserved(ctx context.Context, observer *profile.Observer,
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(results, func(view entity.View) bool { return !region.Contains(view.Position) }), nil
+	return filterRegion(results, region), nil
 }
 
 func (r *Runtime) QueryObservedCandidates(ctx context.Context, observer *profile.Observer, regions []foundation.Bounds, globalKind string) ([]entity.View, error) {

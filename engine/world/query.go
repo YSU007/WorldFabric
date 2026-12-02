@@ -17,17 +17,28 @@ func (s *Space) Query(region interest.Region) ([]entity.View, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	if s.single != nil {
-		ids := s.single.real.Query(nil, region.Bounds())
-		slices.Sort(ids)
-		return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
-	}
 	var ids []foundation.EntityID
-	for _, id := range s.topology.layout.Intersect(nil, region.Bounds()) {
-		ids = s.cells[id].real.Query(ids, region.Bounds())
+	if cells := region.CellBounds(); len(cells) != 0 {
+		for _, bounds := range cells {
+			ids = s.queryRealIDs(ids, bounds)
+		}
+		slices.Sort(ids)
+		ids = slices.Compact(ids)
+	} else {
+		ids = s.queryRealIDs(ids, region.Bounds())
+		slices.Sort(ids)
 	}
-	slices.Sort(ids)
 	return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
+}
+
+func (s *Space) queryRealIDs(ids []foundation.EntityID, bounds foundation.Bounds) []foundation.EntityID {
+	if s.single != nil {
+		return s.single.real.Query(ids, bounds)
+	}
+	for _, id := range s.topology.layout.Intersect(nil, bounds) {
+		ids = s.cells[id].real.Query(ids, bounds)
+	}
+	return ids
 }
 
 // QueryCell returns spatially indexed Reals and current Ghosts at a Cell.

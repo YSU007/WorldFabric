@@ -11,3 +11,11 @@
 Phase 2 已实现全域的分 Cell Real 查询和 Cell 局部 Real/Ghost 观察者。连续可见的实体跨界时保留同一观察身份。
 
 MMO Gateway 可启用请求端显式订阅。相同入口 Worker 按远端权威世代和精确区域共享复制游标。生命周期绑定会话观察序列。移动、离开、空闲或拓扑换代会释放相应引用，失联的引用按时清理。视图交给 Profile 处理真实兴趣范围及客户端可见性。 [多进程验收](../benchmark/phase-9-gateway-retained-regions.md)
+
+## Cell 集合
+
+`interest.CellSet(layout, ids...)` 从不可变分区快照构造一个 `Region`。选择按 CellID 去重和排序。空选择和未知 ID 返回 `ErrRegion`。区域保留快照中的空间范围，调用者可在拓扑变更后用新布局重新构造选择。共享边界按布局的半开归属判定，世界最大边界保持排除。
+
+`Space.Query` 逐个选中范围查询索引并按实体去重，观察者继续执行可见性授权和 Enter、Leave、Resync。Mesh Runtime 通过已有候选查询协议发送子区域，分页仍可用于超大回复。保留观察使用同一组子区域订阅远端供应者。遇到早期协议或选择超过现有候选范围预算时，使用外包络查询并精确过滤。位置与权威解耦时，Mesh 仍会向可能持有选中实体的权威供应者取候选。
+
+真实进程回归覆盖不连续选择、半开边界、实体跨越未选 Cell、未选 Worker 停机后的选中结果，以及两个观察者共享和释放同一远端订阅。 [原生测试](../../tests/distributed/cell_set_aoi_test.go)

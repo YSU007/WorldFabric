@@ -20,6 +20,7 @@ const (
 	circle
 	polygon
 	planarSlice
+	cellSet
 )
 
 type Region struct {
@@ -30,11 +31,12 @@ type Region struct {
 	detail *regionDetail
 }
 
-// Polygon and volume sections share this optional storage. Rectangles and
-// circles have no detail, and the Region value carries a single pointer.
+// Composite shapes share this optional storage. Rectangles and circles have
+// no detail, and the Region value carries a single pointer.
 type regionDetail struct {
 	vertices []foundation.Vec2
 	section  func(foundation.Vec2) bool
+	cells    []foundation.Bounds
 }
 
 func Rectangle(bounds foundation.Bounds) (Region, error) {
@@ -69,6 +71,13 @@ func (r Region) Contains(p foundation.Vec2) bool {
 		return r.detail.containsPolygon(p)
 	case planarSlice:
 		return r.detail.section(p)
+	case cellSet:
+		for _, cell := range r.detail.cells {
+			if cell.Contains(p) {
+				return true
+			}
+		}
+		return false
 	default:
 		return true
 	}

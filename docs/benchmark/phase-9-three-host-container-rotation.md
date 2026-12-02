@@ -24,7 +24,7 @@ A 和 B 轮由 C 观察。C 轮由 A 观察，A 通过位于 A 自身的透明 T
 
 固定拓扑的原有 Python 离线 verifier 复查故障许可、端点时序、会话、两名原存活投票成员及回执。用独立的 Ruby 程序从原始探针复算整数纳秒，通过会话和投票成员逐项枚举回执，并用 Ruby `Digest::SHA256` 再核对原始证据摘要。已用两种方式验证。 [脱敏机器可读归档](phase-9-three-host-container-rotation.json)
 
-部署暂存 Go 可执行文件的内嵌版本均为 `5d44bda434ef08167e7bdedc3bec232d1b8ca182`、`go1.27.1`。归档逐文件保留 SHA-256 及原始 `vcs.modified` 标记。构建期间检查到的差异为工作树中的构建产物，Linux amd64 与 Darwin 暂存文件标记仍为 `true`。
+部署暂存 Go 可执行文件的内嵌版本均为 `5d44bda434ef08167e7bdedc3bec232d1b8ca182`、`go1.27.1`。归档逐文件保留 SHA-256 及原始 `vcs.modified` 标记。构建期间检查到的差异为工作树中的构建产物，Linux amd64 与 Darwin 暂存文件标记仍为 `true`。 从同一提交复建 Linux amd64 三个程序，复现原构建附带未跟踪产物的标记。逐文件字节比较和 SHA-256 均与实际部署二进制一致。
 
 使用实际部署的私有轮次目录复核，无需访问测试主机。每个目录提供 `plan.json`、`topology.json`、`audit/mesh.json`、操作记录及其原始 `evidence`。前两次 C 尝试传入各自的原故障证据目录。`PRIVATE_LAB/binaries` 存放本轮暂存二进制，复核使用 `go version -m` 读取其构建标记。
 
@@ -35,5 +35,7 @@ python3 -B tools/archive_container_group_rotation.py --build-root "$PRIVATE_LAB"
 ```
 
 ## 验收边界
+
+恢复三个原投票成员后，停止专用应用组并撤销两台 Windows 的临时端口映射、防火墙规则和 A 的测试转发。撤销后，两台 Windows 各八个测试 TCP 端口均无法从 A 建连，SSH 仍可建立连接。
 
 本轮验证了三台物理主机部署中的应用容器组退出及剩余两组持续写入。整机断电、切断所有外部网络链路及外部设施签名取证仍待验收。原有物理设施签名门槛沿用独立的 [三宿主运行手册](../../deployments/ha/multi-host/README.md)。本轮使用指定会话及回执核验，不用于证明十分钟持续容量。

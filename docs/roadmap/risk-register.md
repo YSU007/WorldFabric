@@ -24,7 +24,7 @@
 | 独立权威的跨区查询扩大故障范围 | 固定布局最多 16 个分配。查询按实际位置匹配，并依赖全部权威供应者。下一阶段验证可证明覆盖率的空间目录。 [运行边界](../architecture/durable-independent-placement.md) |
 | 独立权威排空延长入站暂停 | 排空仅影响目标 Worker 的新建和迁入。已确认的创建可重放，存量权威继续服务。用拓扑进度恢复或取消，持续负载下的暂停时长和尾延迟待现场测量。 [运维](../architecture/sticky-automatic-balance.md) |
 | 标准 MMO 长窗节拍衰退 | V2 无损运动页与提交后基行缓存更新已通过一个本机严格十分钟窗口。早期样本出现分段节拍下降和发压超时隙。双机 6+2 扩展档观察到跨机输入超时和 Windows WAL 同步尾延迟，保留逐分钟证据。目标部署继续测量压缩阶段、尾部节拍、卷配额和等负载规模。 [双机 6+2](../benchmark/phase-9-native-split-mac-six-10k.json) · [V2 十分钟复测](../benchmark/phase-9-guard-proved-motion-capacity.md) · [压缩批量对照](../benchmark/phase-9-compact-motion-compaction-batch.md) |
-| 物理主机退出导致多数派丢失 | 双机配置验证了 Windows 容器组退出后继续提交，两个投票成员仍在 Mac。任意一台物理主机退出后继续写入，需要第三个独立投票故障域、存活入口及实际整机故障证据。 [双机实测](../benchmark/phase-9-two-host-nat-recheck.md#双机功能和故障) |
+| 物理主机退出导致多数派丢失 | 双机配置验证了 Windows 容器组退出及双向应用链路隔离后的持续提交，两个投票成员仍在 Mac。任一物理主机退出后继续写入需要第三个独立投票故障域、存活入口及实际整机故障证据。 [容器退出](../benchmark/phase-9-two-host-nat-recheck.md#双机功能和故障) · [应用分区](../benchmark/phase-9-two-physical-host-partition.md) |
 | 外部依赖及参考代码许可 | 项目采用 Apache-2.0。引入外部代码或运行时时记录来源、固定版本、许可及使用范围。 [项目许可](../../LICENSE) · [来源记录](../research/license-analysis.md) |
 
 快照切点之后丢失的确认记录由灾难恢复对账处理。使用原快照修订核对选定的已确认命令，在恢复侧 Worker 开放写入前归档结果。常态 quorum 故障转移与离线快照切换各有独立演练。 [Phase 8 观测](../benchmark/phase-8-results.md) · [精确回执对账](../benchmark/phase-9-live-recovery-evidence.md#精确回执对账)

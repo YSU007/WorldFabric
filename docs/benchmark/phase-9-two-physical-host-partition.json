@@ -1,0 +1,168 @@
+{
+  "cleanup": {
+    "forward": true,
+    "guest_alias": true,
+    "guest_alias_absent": true,
+    "guest_compose_project_absent": true,
+    "guest_image": true,
+    "guest_services": true,
+    "mac_image": true,
+    "mac_services": true,
+    "network": true,
+    "owned_scratch_directories_removed": 3,
+    "relay": true
+  },
+  "configuration": {
+    "gateway_recovery_deadline_seconds": 45,
+    "membership_lease_ttl_ns": 9000000000,
+    "request_timeout_seconds": 5,
+    "route_watchdog_limit_seconds": 90,
+    "transport_tls": true
+  },
+  "date": "2026-12-02",
+  "gateway": {
+    "durable_receipt_revisions": [
+      9,
+      11,
+      20
+    ],
+    "entity_epoch_after": 2,
+    "entity_epoch_before": 1,
+    "original_input_replay_unchanged": true,
+    "probe_counts": {
+      "fresh_input": {
+        "ok": 1
+      },
+      "source_health": {
+        "transport_unavailable": 1
+      },
+      "view": {
+        "ok": 7,
+        "transport_unavailable": 2
+      }
+    },
+    "receipt_evidence": {
+      "acknowledged_before": 2,
+      "changed": 0,
+      "lost": 0,
+      "retained": 2
+    },
+    "same_session": true,
+    "source": {
+      "incarnation": "654d89adb1995a0b3cde28768c869a38",
+      "node": "east",
+      "topology_version": 1
+    },
+    "successor": {
+      "incarnation": "fadc3bcadb528a50cfb9bfc3c3e886ed",
+      "node": "spare-east",
+      "topology_version": 2
+    },
+    "timings_ns": {
+      "client_recovery_upper_bound_ns": 16167424282,
+      "fresh_input_from_permit_ns": 16059212324,
+      "fresh_view_from_permit_ns": 16167424282,
+      "observed_view_gap_ns": 15376566445
+    }
+  },
+  "partition": {
+    "cut_ack_to_both_links_restored_ack_ns": 15256099459,
+    "exact_guest_ipv4_routes": 2,
+    "guest_worker_local_https_status": 200,
+    "isolated_window_lower_bound_ns": 14312617417,
+    "mac_relay_stopped": true,
+    "original_guest_app_processes_checked": 2,
+    "original_mac_app_processes_checked": 5,
+    "route_prefix_bits": 32
+  },
+  "physical_host_power_loss": "not_observed",
+  "physical_hosts": [
+    "macos-arm64",
+    "windows-hyper-v-linux-amd64"
+  ],
+  "placement": {
+    "etcd_version": "3.7.1",
+    "mac": [
+      "etcd-a",
+      "etcd-b",
+      "gateway",
+      "spare-east",
+      "west"
+    ],
+    "voters_per_host": [
+      2,
+      1
+    ],
+    "windows_guest": [
+      "east",
+      "etcd-c"
+    ]
+  },
+  "quorum": {
+    "isolated_key_absent_on_majority_during_and_all_voters_after_restore": true,
+    "isolated_write_exit_code": 1,
+    "isolated_write_rejected": true,
+    "leader_at_arm": "etcd-c",
+    "leader_at_restore": "etcd-b",
+    "leader_during_cut": "etcd-b",
+    "majority_write_revisions": [
+      12,
+      13
+    ],
+    "original_endpoints_reading_both_acknowledged_writes_after_restore": 3,
+    "original_majority_voters_reachable_during_cut": 2,
+    "original_voters": 3,
+    "raft_terms": [
+      2,
+      3,
+      3
+    ]
+  },
+  "scope": "two_physical_hosts_application_network_partition",
+  "source_commit": "07a94e98b9f5d114779260522dd68a98bd4f7846",
+  "status": "passed",
+  "verification": {
+    "independent_raw_receipt_ruby_replay": true,
+    "live_python_and_stock_gateway_replay": true,
+    "private_raw_evidence_sha256": {
+      "all-voters-restored-reads.json": "93f931655128bec312d41375a8f714b5a0cb8e75f95f283c2e45712bda895460",
+      "cleanup.json": "be7d92491fa7190680de316205f7f8ef9176d89b0b30d211cfc83e8fb229a54b",
+      "gateway-fault/armed.json": "0c37e871f8caa142a2c5a07989ea22e9601466ded3277b91ae15f4e555008de0",
+      "gateway-fault/client-probes.jsonl": "adb02d9d099fddd18f9c0c50211d5179f339b5f4348622fef167b7c1dc959932",
+      "gateway-fault/fault-applied": "85cd8c4a368c9e395d6387e62a5ffd0456412d16c4cb77c516cdb2006b859d37",
+      "gateway-fault/fault-permit.json": "16f719c39a8baf1eac8e4e5c2253c0c67c34481515e629dfa11cbe387832c50d",
+      "gateway-fault/fault-request": "85cd8c4a368c9e395d6387e62a5ffd0456412d16c4cb77c516cdb2006b859d37",
+      "gateway-fault/recovery.json": "55664abf800084fcd9ae24de6926ee5dd2e2031ec434f84b47173994f7ed32af",
+      "gateway-verified.json": "89139c5df93e157c1c78c65f45c35a8b85ec91498e67fa4f84d123a8b040c3a1",
+      "guest-images.json": "e1376b04d9e15a40a4adf9237429264e2e7b0f498cef14f82bbbde3fbdfebdf9",
+      "guest-minority-rejected.json": "cc52e9093a974015f7b622397bc60d857bea723f2875ec242ddddd403df5120d",
+      "guest-process-after-probe.json": "bd8507b2961a054f325095fb66e1997a9a18cc1dce7e591f5c3bdcd31105872b",
+      "guest-process-before.json": "e3b6574e177a1b6ce2d845c93447c4f30668e53e10eff9a013c6b3cd245495c4",
+      "guest-process-during.json": "bd8507b2961a054f325095fb66e1997a9a18cc1dce7e591f5c3bdcd31105872b",
+      "guest-routes-cut.json": "82ce32318bb37014a8cdcb6dc6e606a0a35eb1fc82019b7bb0c89c56ae74efab",
+      "guest-scratch-cleanup.json": "12580c9df96179d948ba43c0c1a047fa86c166704ff53246a2cfb6d7c9fd2aa1",
+      "guest-worker-health-during.json": "196696c529282381958c81f47a4fcc642ab40ccd5a59e9d3315f02f7533f902a",
+      "link-rollback.json": "fbf4691f2bc69ab4ab7f1adfd1ed03d647b3c7ae8bbd894bb723c4cfcd43ad6e",
+      "mac-process-before.json": "1dcdc1f3f4b495f1fed0ada54afd1f13558e93b0a80abae16fba6c3f7a020995",
+      "majority-writes-during.json": "ba9c4e494a0b10dabf105c0d5a50e09cc19fb8ac6321f1ba06a3b32c8f63dd40",
+      "minority-absent-during.json": "ec21a2ceb94afb706b0788d8385dc87559a61a608b1ac843aef6fb338c04660f",
+      "minority-before.json": "85a1b562c5381b89cc49cbd22b7263eb5f1d7b87e04521e67248c2191c63d2c9",
+      "original-guest-voter-restored.json": "07ac02326aa7de87c9c9f1f4ccc84d069dec94af48266ad9534161d259d62083",
+      "preflight.json": "668ba3a35ba09ac244d44936b3e24443a863592998d96944deec09b4d554bb5b",
+      "quorum-before.json": "4fb651903bd6ed83b1301ae5315ad9a2f8e41b2a717554bf6edd431ff96561e0",
+      "quorum-during.json": "22e170329076225d505855db6af8f7f0d857af5a2a3ccb52eb808b75ddd1b0e2",
+      "quorum-restored.json": "fdabb164501cf36028946226637a0104fd967b90e0df969e9f31575d28578915",
+      "quorum-windows-leader.json": "cc11aa06276c081446c91f3135b9fc7c985461ed25033b72d4737876b19bcff9",
+      "result.json": "abcc79234a95ee068684fdfb709fdb839d2a74b33406305f1991cb4a11b739ac",
+      "time-marks.json": "a7273ca98e9226d5b4362578c4247b2ec55f67a71fd3a726ce41ca8f652e5f8f"
+    },
+    "private_supervisor_sha256": {
+      "cleanup-guest-scratch.py": "c010daa6e319b841a94a7902336b69d53f77aa6a5375c224441c72aee39e2172",
+      "guest_partition.py": "9b110d159c5182ae43fd77a173a9ad232e6eef3ce57e1e5e1af9366399e892e8",
+      "live_fixture.py": "25797c5cbeb9f747a14e741e056b90e3cebbaed61aefd1c2f8703bd4a9395451",
+      "live_trial.py": "f360667b5466eb3182a66aeac99452bcaff39d356655629879076f550d346c13",
+      "verify-independent.rb": "476869ea57326d7bccfae6e5dc43046a7b95ca2447f7d7fa743e7c1389a6ca8a"
+    },
+    "recorded_clock_domains_compared_by_subtraction": false
+  }
+}

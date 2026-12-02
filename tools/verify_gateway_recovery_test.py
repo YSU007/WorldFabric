@@ -99,6 +99,7 @@ class GatewayOfflineRecoveryTests(unittest.TestCase):
                 self.assertEqual(result['status'], 'verified')
                 self.assertEqual(result['mode'], mode)
                 self.assertEqual(result['physical_host_verification'], 'external')
+                self.assertEqual(result['session_busy_probes'], 0)
                 for key in ('receipt_evidence', 'timings', 'client_stream'):
                     self.assertEqual(result[key], expected['recovery.json'][key])
                 self.assertEqual(result['receipt_scope'], 'acknowledged_test_inputs')
@@ -106,6 +107,46 @@ class GatewayOfflineRecoveryTests(unittest.TestCase):
                                                    for name in expected})
                 with self.assertRaisesRegex(ValueError, 'expected scope'):
                     verify_run(directory, world='wrong')
+
+    def test_checks_busy_gateway_probes_without_counting_them_as_success(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            files = artifacts(MODES[0])
+            probes = files['client-probes.jsonl']
+            probes[2].pop('frame')
+            for index in (2, 4):
+                probes[index].update(outcome='http_429', code='session_busy')
+            write(directory, files)
+            verified = verify_run(directory)
+            self.assertEqual(verified['session_busy_probes'], 2)
+            self.assertEqual(verified['probe_counts']['view'], {'http_429': 1, 'ok': 1})
+            self.assertEqual(verified['probe_counts']['fresh_input'], {'http_429': 1, 'ok': 1})
+            self.assertEqual(verified['timings'], files['recovery.json']['timings'])
+            files['recovery.json']['recovery_timeout_ns'] = 28 * SECOND
+            write(directory, files)
+            with self.assertRaisesRegex(ValueError, 'recorded recovery deadline'):
+                verify_run(directory)
+
+    def test_rejects_unqualified_busy_and_requires_recovery_after_it(self):
+        for index, edits, issue in (
+            (0, {'outcome': 'http_429', 'code': 'session_busy'}, 'pre-permit view'),
+            (1, {'outcome': 'http_429', 'code': 'session_busy'}, 'pre-permit view'),
+            (1, {'code': 'session_busy'}, 'invalid Gateway session_busy'),
+            (3, {'outcome': 'http_429', 'code': 'session_busy'}, 'invalid Gateway session_busy'),
+            (4, {'phase': 'command', 'outcome': 'http_429', 'code': 'session_busy'}, 'invalid Gateway session_busy'),
+            (4, {'start_ns': 29 * SECOND, 'outcome': 'http_429', 'code': 'session_busy'}, 'probe timestamps'),
+            (4, {'outcome': 'http_429'}, 'invalid post-permit probe'),
+            (4, {'outcome': 'http_429', 'code': 'capacity'}, 'invalid post-permit probe'),
+            (4, {'outcome': 'http_503', 'code': 'session_busy'}, 'invalid Gateway session_busy'),
+            (6, {'outcome': 'http_429', 'code': 'session_busy'}, 'missing successful recovery'),
+        ):
+            with self.subTest(index=index, edits=edits), tempfile.TemporaryDirectory() as temp:
+                directory = Path(temp)
+                files = artifacts(MODES[0])
+                files['client-probes.jsonl'][index].update(edits)
+                write(directory, files)
+                with self.assertRaisesRegex(ValueError, issue):
+                    verify_run(directory)
 
     def test_rejects_altered_frames(self):
         for label, edit, issue in (

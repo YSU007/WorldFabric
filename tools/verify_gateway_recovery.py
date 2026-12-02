@@ -91,10 +91,15 @@ def verify_probes(probes, timeline):
         start, end = row['start_ns'], row['end_ns']
         require(positive(start) and positive(end) and prev <= start <= end, 'client probe timestamps are not serial')
         prev = end
+        busy = outcome == 'http_429' and row.get('code') == 'session_busy'
+        if row.get('code') == 'session_busy':
+            require(busy and i >= 2 and start >= permit and phase in ('view', 'fresh_input'),
+                    'invalid Gateway session_busy response')
         if i < 2:
             continue
         require(start >= permit and phase in ('source_health', 'view', 'fresh_input') and
-                (outcome in UNAVAILABLE or outcome == 'ok' or outcome == 'incomplete' and phase == 'view'), 'invalid post-permit probe')
+                (outcome in UNAVAILABLE or busy or outcome == 'ok' or outcome == 'incomplete' and phase == 'view'),
+                'invalid post-permit probe')
         counts[phase][outcome] += 1
         if phase == 'source_health':
             require(start >= operator_seen and 'source_unavailable_ns' not in result, 'direct source probe is outside fault phase')
@@ -114,6 +119,8 @@ def verify_probes(probes, timeline):
                 result['first_recovered_input_ns'] = end
             else:
                 result.setdefault('first_unavailable_input_ns', end)
+    require('first_recovered_view_ns' in result and 'first_recovered_input_ns' in result,
+            'missing successful recovery view or input probe')
     for key in ('first_unavailable_view_ns', 'first_unavailable_input_ns'):
         require(result.get(key) == timeline.get(key), f'raw probe disagrees with {key}')
     require(all(timeline[k] == v for k, v in result.items()), 'raw probes disagree with reported recovery timeline')
@@ -126,10 +133,13 @@ def verify_probes(probes, timeline):
             'independent duration computation disagrees')
     reduced = sum(row['outcome'] == 'incomplete' for row in probes[2:])
     unavailable = sum(row['outcome'] in UNAVAILABLE for row in probes[2:])
+    session_busy = sum(row['outcome'] == 'http_429' and row.get('code') == 'session_busy' for row in probes[2:])
     require(reduced == sum(values['incomplete'] for values in counts.values()) and
-            unavailable == sum(values[status] for values in counts.values() for status in UNAVAILABLE), 'probe outcome counts disagree')
+            unavailable == sum(values[status] for values in counts.values() for status in UNAVAILABLE) and
+            session_busy == sum(values['http_429'] for values in counts.values()), 'probe outcome counts disagree')
     return result, durations, {'counts_by_phase': {k: dict(v) for k, v in counts.items()},
                               'reduced_probes': reduced, 'unavailable_probes': unavailable,
+                              'session_busy_probes': session_busy,
                               'observation_scope': 'each client phase through its first recovered probe', 'raw_samples': probes}
 
 
@@ -291,6 +301,7 @@ def verify_run(root, *, world=None, space=None):
         'successor': {'node': recovery['successor'], **recovery['successor_after']},
         'timings': durations, 'recovery_timeout_ns': deadline, 'allowed_client_recovery_ms': limit,
         'client_stream': stream, 'probe_counts': observations['counts_by_phase'],
+        'session_busy_probes': observations['session_busy_probes'],
         'receipt_evidence': receipt_evidence, 'receipt_scope': 'acknowledged_test_inputs',
         'fresh_successor_revision': snapshots['fresh_receipt_revision'],
         'original_input_replay_unchanged': snapshots['replay_unchanged'],

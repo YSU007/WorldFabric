@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest import mock
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 from gateway_recovery_acceptance import (
-    AcceptanceHTTPStatus, Client, audit_counts, fault_marker, fixture_held_actor, inspect, operation_id,
+    AcceptanceHTTPStatus, Client, audit_counts, collect_cutover, fault_marker, fixture_held_actor, inspect, operation_id,
     timed_probe, verify_cutover, verify_gateway_scope, verify_initial,
 )
 
@@ -114,6 +114,107 @@ class RecoveryTests(unittest.TestCase):
                 timed_probe(lambda: client.observe({}, 1), "view", capture)
         conflict = json.loads(capture.getvalue().splitlines()[-1])
         self.assertEqual((conflict["outcome"], conflict["code"]), ("http_409", "resync_required"))
+
+    def test_session_busy_is_fatal_outside_permitted_gateway_probes(self):
+        for phase, status, code, after_permit in (
+            ("initial_view", 429, "session_busy", False),
+            ("view_before_permit", 429, "session_busy", False),
+            ("view", 429, "session_busy", False),
+            ("fresh_input", 429, "session_busy", False),
+            ("source_health", 429, "session_busy", True),
+            ("gateway_health", 429, "session_busy", True),
+            ("input", 429, "session_busy", True),
+            ("view", 429, None, True),
+            ("fresh_input", 429, "capacity", True),
+            ("fresh_input", 503, "session_busy", True),
+        ):
+            with self.subTest(phase=phase, status=status, code=code, after_permit=after_permit):
+                capture = io.StringIO()
+                rejected = AcceptanceHTTPStatus("http://localhost", "/probe", status, code)
+                with self.assertRaises(AcceptanceHTTPStatus):
+                    timed_probe(mock.Mock(side_effect=rejected), phase, capture, after_permit=after_permit)
+                row = json.loads(capture.getvalue())
+                self.assertEqual((row["outcome"], row.get("code")), (f"http_{status}", code))
+
+    def test_cutover_retries_only_bounded_busy_probes_with_original_input(self):
+        class OK(io.BytesIO):
+            status = 200
+
+        before, _ = self.snapshots()
+        actor = before["entity"]
+        args = SimpleNamespace(arm_timeout=1, recovery_timeout=45, request_timeout=2, probe_ms=100,
+                               source="west", successor="spare", source_endpoint="http://localhost:9002",
+                               successor_endpoint="http://localhost:9003")
+        nonce = "test-run"
+        fresh = nonce + "-resumed"
+        inputs = []
+        now_ns = 1_000_000_000
+
+        def advance(seconds):
+            nonlocal now_ns
+            now_ns += round(seconds * 1_000_000_000)
+
+        def frame(sequence, reliable):
+            return {"position_sequence": sequence, "reliable": reliable, "positions": [
+                {"entity": actor, "version": before["view_version"], "position": {"x": -8, "y": 0}},
+            ]}
+
+        busy = {"code": "session_busy", "message": "private response detail"}
+        responses = iter([
+            ("/v1/observe", 200, frame(1, {"sequence": 1, "reset": True})),
+            ("/healthz", ConnectionError, None),
+            ("/v1/observe", TimeoutError, None),
+            ("/v1/input", 429, busy),
+            ("/v1/observe", 429, busy),
+            ("/v1/input", 200, {}),
+            ("/v1/observe", 200, frame(2, None)),
+        ])
+
+        def open_request(request, *, timeout):
+            path, status, data = next(responses)
+            self.assertEqual(request.selector, path)
+            self.assertGreater(timeout, 0)
+            self.assertLessEqual(timeout, args.request_timeout)
+            if path == "/v1/input":
+                inputs.append(json.loads(request.data))
+            advance(0.25)
+            if status in (ConnectionError, TimeoutError):
+                raise status()
+            payload = json.dumps(data).encode()
+            if status == 429:
+                raise HTTPError(request.full_url, status, "busy", None, io.BytesIO(payload))
+            return OK(payload)
+
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            (output / "fault-request").write_text(nonce)
+
+            def grant(path, record):
+                path.write_text(json.dumps(record))
+                (output / "fault-applied").write_text(nonce)
+
+            client = Client("http://localhost:9001", "session", actor)
+            samples, timeline = io.StringIO(), {}
+            with (mock.patch("remote_acceptance.OPENER.open", side_effect=open_request),
+                  mock.patch("gateway_recovery_acceptance.save_json", side_effect=grant),
+                  mock.patch("gateway_recovery_acceptance.time.monotonic_ns", side_effect=lambda: now_ns),
+                  mock.patch("gateway_recovery_acceptance.time.sleep", side_effect=advance)):
+                timings = collect_cutover(args, output, nonce, client, before, fresh, samples, timeline, lambda: ({}, {}))
+        self.assertEqual(inputs, [{"id": fresh, "velocity": {"X": 0, "Y": 0}}] * 2)
+        rows = [json.loads(line) for line in samples.getvalue().splitlines()]
+        self.assertEqual([(row["phase"], row["outcome"], row.get("code")) for row in rows], [
+            ("view_before_permit", "ok", None),
+            ("source_health", "transport_unavailable", None),
+            ("view", "transport_unavailable", None),
+            ("fresh_input", "http_429", "session_busy"),
+            ("view", "http_429", "session_busy"),
+            ("fresh_input", "ok", None),
+            ("view", "ok", None),
+        ])
+        self.assertEqual(timeline["first_recovered_input_ns"], rows[-2]["end_ns"])
+        self.assertEqual(timeline["first_recovered_view_ns"], rows[-1]["end_ns"])
+        self.assertEqual(timings["client_recovery_upper_bound_ns"], rows[-1]["end_ns"] - timeline["fault_permit_ns"])
+        self.assertNotIn("private response detail", samples.getvalue())
 
     def test_proxy_eof_is_transport_loss_but_tls_verification_errors_are_fatal(self):
         tls_eof = ssl.SSLEOFError(8, "peer closed before TLS handshake")

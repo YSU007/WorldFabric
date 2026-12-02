@@ -27,7 +27,8 @@ from remote_acceptance import (
 
 ZERO = {"X": 0, "Y": 0}
 TEMPORARY_STATUS = {502, 503, 504}
-GATEWAY_ERROR_CODES = ("conflict", "join_claim_required", "resync_required", "session_exhausted", "unavailable")
+SESSION_BUSY = "session_busy"
+GATEWAY_ERROR_CODES = ("conflict", "join_claim_required", "resync_required", SESSION_BUSY, "session_exhausted", "unavailable")
 SNAPSHOT_STATE = ("entity", "deleted", "version", "view_version", "position", "velocity")
 AUDIT_FIELDS = {*SNAPSHOT_STATE, "node", "cell", "epoch", "record_revision", "receipts"}
 RECEIPT_FIELDS = {"id", "found", "revision", "outcome", "owner", "epoch", "version", "view_version"}
@@ -188,7 +189,7 @@ class ViewProbe:
     frame: dict
 
 
-def timed_probe(call, phase, samples):
+def timed_probe(call, phase, samples, *, after_permit=False):
     start = time.monotonic_ns()
     code = None
     frame = None
@@ -202,7 +203,11 @@ def timed_probe(call, phase, samples):
     except AcceptanceHTTPStatus as err:
         outcome = f"http_{err.status}"
         code = err.code
-        if err.status not in TEMPORARY_STATUS:
+        if code == SESSION_BUSY:
+            # The Gateway did not acquire the session gate or run the handler.
+            if not (after_permit and phase in ("view", "fresh_input") and err.status == 429):
+                rejection = err
+        elif err.status not in TEMPORARY_STATUS:
             rejection = err
     except URLError as err:
         if not isinstance(err.reason, (TimeoutError, ConnectionError, socket.gaierror, ssl.SSLEOFError)):
@@ -302,7 +307,7 @@ def collect_cutover(args, output, nonce, client, before, fresh_input, samples, t
             if status != "ok":
                 timeline.update(source_unavailable_ns=end, source_probe_outcome=status)
         if "first_recovered_view_ns" not in timeline:
-            status, end = timed_probe(lambda: client.observe(before, timeout()), "view", samples)
+            status, end = timed_probe(lambda: client.observe(before, timeout()), "view", samples, after_permit=True)
             if status != "ok":
                 timeline.setdefault("first_unavailable_view_ns", end)
             elif "source_unavailable_ns" in timeline:
@@ -310,7 +315,8 @@ def collect_cutover(args, output, nonce, client, before, fresh_input, samples, t
             else:
                 timeline["last_healthy_view_ns"] = end
         if "source_unavailable_ns" in timeline and "first_recovered_input_ns" not in timeline:
-            status, end = timed_probe(lambda: client.input(fresh_input, ZERO, timeout()), "fresh_input", samples)
+            status, end = timed_probe(lambda: client.input(fresh_input, ZERO, timeout()), "fresh_input", samples,
+                                      after_permit=True)
             if status == "ok":
                 timeline["first_recovered_input_ns"] = end
             else:

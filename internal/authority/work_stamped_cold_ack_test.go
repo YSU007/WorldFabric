@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,19 +13,28 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-func TestStampedColdAckReusesOnlyPairedMissRefresh(t *testing.T) {
+func TestStampedColdAckRequiresPairedPublication(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		want bool
+		name  string
+		want  bool
+		cold  bool
+		mixed bool
 	}{
 		{name: "confirmed stop", want: true},
-		{name: "cold slot refreshed"},
+		{name: "cold slot refreshed", want: true, cold: true},
+		{name: "mixed stop and cold start", want: true, cold: true, mixed: true},
 		{name: "unknown acknowledgement"},
 		{name: "foreign roster revision"},
 		{name: "changed topology proof"},
 		{name: "changed member proof"},
 		{name: "marker publication only"},
 		{name: "cache publication only"},
+		{name: "cold unknown acknowledgement", cold: true},
+		{name: "cold foreign roster revision", cold: true},
+		{name: "cold changed topology proof", cold: true},
+		{name: "cold changed member proof", cold: true},
+		{name: "cold marker publication only", cold: true},
+		{name: "cold cache publication only", cold: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
@@ -53,7 +63,7 @@ func TestStampedColdAckReusesOnlyPairedMissRefresh(t *testing.T) {
 			read()
 			work, proof, _ := read()
 			layout := work.StampedColdLayout()
-			if layout == nil || layout.entries[0] != nil || layout.entries[1] == nil || len(layout.misses) != 1 {
+			if layout == nil || layout.entry(0) != nil || layout.entry(1) == nil || len(layout.misses) != 1 {
 				t.Fatal("fixture lacks the original cold layout and moving miss")
 			}
 			_, writer, err := proof.Topology(ctx, true)
@@ -64,16 +74,22 @@ func TestStampedColdAckReusesOnlyPairedMissRefresh(t *testing.T) {
 			oldMarker, oldCache := index.stickyMarkers.Load(), index.cached.Load()
 			var updated []Record
 			var applied bool
-			if tc.name == "cold slot refreshed" {
+			scenario := strings.TrimPrefix(tc.name, "cold ")
+			if scenario == "unknown acknowledgement" {
+				backend.afterCommit = authoritykv.ErrResultUnknown
+			}
+			if tc.mixed {
+				if rows, ok, err := writer.TryCommitPageGuarded(ctx, work.Records[:1], time.Now(), time.Second, nil); err != nil || !ok || len(rows) != 1 {
+					t.Fatalf("guarded stop did not commit: %t %v", ok, err)
+				}
+			}
+			if tc.cold {
 				updated, applied, err = proof.TryCommitColdVelocities(ctx, actor, member.Cell, writer.TopologyRevision(),
 					[]MotionVelocityInput{input})
 			} else {
-				if tc.name == "unknown acknowledgement" {
-					backend.afterCommit = authoritykv.ErrResultUnknown
-				}
 				updated, applied, err = writer.TryCommitPageGuarded(ctx, work.Records[:1], time.Now(), time.Second, nil)
 			}
-			if tc.name == "unknown acknowledgement" {
+			if scenario == "unknown acknowledgement" {
 				if applied || !errors.Is(err, authoritykv.ErrResultUnknown) {
 					t.Fatalf("unexpected unknown outcome: %t %v", applied, err)
 				}
@@ -82,21 +98,21 @@ func TestStampedColdAckReusesOnlyPairedMissRefresh(t *testing.T) {
 			}
 			proof.PublishRosterAcknowledgements(writer)
 			marker, cache := index.stickyMarkers.Load(), index.cached.Load()
-			if tc.name == "cold slot refreshed" || tc.name == "unknown acknowledgement" {
+			if scenario == "unknown acknowledgement" {
 				if marker.coldAck != nil || cache.coldAck != nil {
-					t.Fatal("changed cold row or unknown result acquired a layout witness")
+					t.Fatal("unknown result acquired a layout witness")
 				}
 			} else if marker.coldAck == nil || marker.coldAck != cache.coldAck {
-				t.Fatal("confirmed moving miss did not publish a shared witness")
+				t.Fatal("confirmed refresh did not publish a paired witness")
 			}
 
 			var foreign foundation.EntityID
-			switch tc.name {
+			switch scenario {
 			case "foreign roster revision":
 				foreign = createRosterCacheRow(t, store, actor, "foreign to the cursor").Authority.Entity
 			case "changed topology proof", "changed member proof":
 				key := store.topologyKey()
-				if tc.name == "changed member proof" {
+				if scenario == "changed member proof" {
 					key = store.memberKey(actor.Node)
 				}
 				control, found, err := backend.Get(ctx, key)
@@ -111,7 +127,13 @@ func TestStampedColdAckReusesOnlyPairedMissRefresh(t *testing.T) {
 			case "cache publication only":
 				index.stickyMarkers.Store(oldMarker)
 			}
+			var physicalBase, physicalPage bool
+			backend.observeKeys = func(keys []string) {
+				physicalBase = physicalBase || slices.Contains(keys, store.motionPages.physicalRecordKey(store.recordKey(cold.Authority.Entity)))
+				physicalPage = physicalPage || slices.Contains(keys, store.motionPages.pageKey(actor.Node, cold.Authority.Entity))
+			}
 			got, _, stats := read()
+			backend.observeKeys = nil
 			if stats.stampedColdAckReused != tc.want ||
 				(index.RosterAckMetrics()["cold_layout_reuse"] != 0) != tc.want {
 				t.Fatalf("reuse=%t counter=%d want=%t", stats.stampedColdAckReused, index.RosterAckMetrics()["cold_layout_reuse"], tc.want)
@@ -119,12 +141,30 @@ func TestStampedColdAckReusesOnlyPairedMissRefresh(t *testing.T) {
 			if foreign != 0 && !slices.Contains(got.Indexed, foreign) {
 				t.Fatal("foreign admission was hidden by a stale roster")
 			}
-			if tc.want && (stats.StampedColdRowsReused != 1025 || got.StampedColdLayout() != nil || scratch.stampedCold != nil) {
+			if tc.want && !tc.cold && (stats.StampedColdRowsReused != 1025 || got.StampedColdLayout() != nil || scratch.stampedCold != nil) {
 				t.Fatal("the newly admitted stopped row failed to revoke the reused layout after this sample")
 			}
-			if tc.name == "cold slot refreshed" {
+			if tc.mixed {
+				if !physicalBase || !physicalPage || !stats.stampedColdDirtyReused || got.StampedColdLayout() != nil ||
+					scratch.stampedCold != nil || stats.StampedColdRowsReused != 1024 ||
+					got.Records[0].State.Velocity != (foundation.Vec2{}) || index.cached.Load().shards.admitted != 1 {
+					t.Fatalf("new stop admission must invalidate the trimmed layout: %+v", stats)
+				}
+			} else if tc.cold && tc.want {
+				if !physicalBase || !physicalPage || !stats.stampedColdDirtyReused || got.StampedColdLayout() == nil || got.StampedColdLayout() == layout ||
+					got.StampedColdLayout().entry(1) != nil || layout.entry(1) == nil || stats.StampedColdRowsReused != 1024 ||
+					stats.MarkerRosterColdCachedRows != 1024 || stats.MarkerRosterColdCachedBytes != oldCache.bytes-layout.entry(1).size ||
+					oldCache.shards.count != 1025 || got.coldShards.ref(cold.Authority.Entity) != nil || oldCache.shards.ref(cold.Authority.Entity) == nil ||
+					stats.CanonicalRequests == 0 || stats.MarkerRosterColdShardRowsCopied == 0 || stats.StampedColdScratchRowsReused != 0 {
+					t.Fatalf("changed slot was not copied, accounted and materialized separately: %+v", stats)
+				}
 				if got.Records[1].Authority.Entity != cold.Authority.Entity || got.Records[1].State.Velocity != input.Command.Vector {
 					t.Fatal("changed cold row did not reach the canonical read path")
+				}
+			}
+			if tc.cold {
+				if got.Records[1].Authority.Entity != cold.Authority.Entity || got.Records[1].State.Velocity != input.Command.Vector {
+					t.Fatal("canonical activation did not survive refresh rejection")
 				}
 			} else if got.Records[0].Authority.Entity != mover.Authority.Entity ||
 				got.Records[0].State.Velocity != (foundation.Vec2{}) || got.Records[0].Revision <= mover.Revision {
@@ -137,7 +177,7 @@ func TestStampedColdAckReusesOnlyPairedMissRefresh(t *testing.T) {
 func TestStampedColdAckBoundsWitness(t *testing.T) {
 	cursor := &rosterWriteCursor{
 		changes:    make(map[int]int64, maxEventMarkerChanges+1),
-		coldLayout: &StampedColdLayout{entries: make([]*cachedWorkRow, maxEventMarkerChanges+1)},
+		coldLayout: newStampedColdLayout(maxEventMarkerChanges + 1),
 	}
 	for i := range maxEventMarkerChanges + 1 {
 		cursor.changes[i] = 1
@@ -153,7 +193,7 @@ func BenchmarkStampedColdAckWitness(b *testing.B) {
 	store := &Store{}
 	cursor := &rosterWriteCursor{
 		base: &eventWorkMarkers{rows: make([]eventWorkMarker, 125_000)}, stamp: 3,
-		changes: make(map[int]int64, changes), coldLayout: &StampedColdLayout{entries: make([]*cachedWorkRow, 125_000)},
+		changes: make(map[int]int64, changes), coldLayout: newStampedColdLayout(125_000),
 	}
 	for i := range changes {
 		cursor.changes[i] = 3

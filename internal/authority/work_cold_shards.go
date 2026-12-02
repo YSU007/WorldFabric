@@ -13,7 +13,7 @@ type coldWorkShards struct {
 	encodedBytes [coldWorkShardCount]int
 	shared       [coldWorkShardCount / 64]uint64
 	count        int
-	copied       int // Rows copied to detach shared buckets during admission.
+	copied       int // Rows copied to detach shared buckets during writes.
 	admitted     int
 }
 
@@ -34,13 +34,9 @@ func (s *coldWorkShards) ref(id foundation.EntityID) *cachedWorkRow {
 
 func (s *coldWorkShards) add(id foundation.EntityID, entry cachedWorkRow) {
 	shard := coldWorkShard(id)
-	rows := s.rows[shard]
+	rows := s.detach(shard)
 	if rows == nil {
 		rows = make(map[foundation.EntityID]*cachedWorkRow)
-	} else if bit := uint64(1) << (shard % 64); s.shared[shard/64]&bit != 0 {
-		s.copied += len(rows)
-		rows = maps.Clone(rows)
-		s.shared[shard/64] &^= bit
 	}
 	if _, exists := rows[id]; !exists {
 		s.count++
@@ -48,6 +44,30 @@ func (s *coldWorkShards) add(id foundation.EntityID, entry cachedWorkRow) {
 	rows[id], s.rows[shard] = &entry, rows
 	s.encodedBytes[shard] += entry.size
 	s.admitted++
+}
+
+// remove requires a previously checked key in this private successor.
+func (s *coldWorkShards) remove(id foundation.EntityID) {
+	shard := coldWorkShard(id)
+	rows := s.detach(shard)
+	s.encodedBytes[shard] -= rows[id].size
+	s.count--
+	delete(rows, id)
+	if len(rows) == 0 {
+		s.rows[shard] = nil
+	}
+}
+
+func (s *coldWorkShards) detach(shard int) map[foundation.EntityID]*cachedWorkRow {
+	rows := s.rows[shard]
+	bit := uint64(1) << (shard % 64)
+	if s.shared[shard/64]&bit != 0 {
+		s.copied += len(rows)
+		rows = maps.Clone(rows)
+		s.rows[shard] = rows
+		s.shared[shard/64] &^= bit
+	}
+	return rows
 }
 
 // The layout only supplies columns from the exact same immutable cache.

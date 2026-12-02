@@ -1,6 +1,7 @@
 package authority
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -23,7 +24,7 @@ type rosterAckTransactionMetrics struct {
 type rosterAckMetrics struct {
 	stop, cold                                            rosterAckTransactionMetrics
 	publish, publishMiss, cachePublishMiss                atomic.Uint64
-	coldLayoutReuse                                       atomic.Uint64
+	coldLayoutReuse, coldLayoutDirtyReuse                 atomic.Uint64
 	coldStopEligible, coldStopConfirmed, coldStopFallback atomic.Uint64
 }
 
@@ -36,7 +37,7 @@ func (w *WorkIndex) RosterAckMetrics() map[string]uint64 {
 		"cold_attempt": m.cold.attempt.Load(), "cold_confirmed": m.cold.confirmed.Load(),
 		"cold_compare_miss": m.cold.compareMiss.Load(), "cold_budget_skip": m.cold.budgetSkip.Load(), "cold_unknown": m.cold.unknown.Load(),
 		"publish": m.publish.Load(), "publish_miss": m.publishMiss.Load(), "cache_publish_miss": m.cachePublishMiss.Load(),
-		"cold_layout_reuse": m.coldLayoutReuse.Load(),
+		"cold_layout_reuse": m.coldLayoutReuse.Load(), "cold_layout_dirty_reuse": m.coldLayoutDirtyReuse.Load(),
 	}
 	if w.coldStopProof {
 		counts["cold_stop_eligible"] = m.coldStopEligible.Load()
@@ -71,7 +72,7 @@ func (w *WorkIndex) rosterWriteCursor(sample *eventWorkMarkers, cache *workCache
 		return nil
 	}
 	cursor := &rosterWriteCursor{index: w, base: base, cache: cache, stamp: read.stamp, revision: base.revision}
-	if layout != nil && len(base.rows) == len(layout.entries) && len(base.rows) == len(sample.rows) &&
+	if layout != nil && len(base.rows) == layout.count && len(base.rows) == len(sample.rows) &&
 		&base.rows[0] == &sample.rows[0] {
 		cursor.coldLayout = layout
 	}
@@ -209,25 +210,30 @@ func (p *WorkTickTopology) PublishRosterAcknowledgements(writer *MotionWriter) {
 	}
 }
 
-// At this point the receipt path has checked existence of every changed work
-// marker and rejected inserts and deletes. The layout is eligible only when
-// all of those refreshes are already on its exact read path.
+// The durable receipt path checked every changed work marker and rejected
+// inserts and deletes. A bounded set of changed cold slots can be removed
+// from a successor layout only after the reader proves the paired witness.
 func (p *WorkTickTopology) stampedColdAcknowledgement(cursor *rosterWriteCursor) *stampedColdAck {
 	layout := cursor.coldLayout
 	if layout == nil || len(cursor.changes) > maxEventMarkerChanges {
 		return nil
 	}
-	for index := range cursor.changes {
-		if layout.entries[index] != nil {
-			return nil
+	var dirty []stampedColdChange
+	for index, revision := range cursor.changes {
+		if layout.entry(index) != nil {
+			if len(dirty) == maxStampedColdDirtySlots {
+				return nil
+			}
+			dirty = append(dirty, stampedColdChange{index: index, id: cursor.base.rows[index].id, revision: revision})
 		}
 	}
+	slices.SortFunc(dirty, func(a, b stampedColdChange) int { return cmp.Compare(a.index, b.index) })
 	member := p.reads.values[p.store.memberKey(p.actor.Node)].Revision
 	topology := p.reads.values[p.store.topologyKey()].Revision
 	if member <= 0 || topology <= 0 {
 		return nil
 	}
 	return &stampedColdAck{
-		previous: &cursor.base.rows[0], layout: layout, stamp: cursor.stamp, member: member, topology: topology,
+		previous: &cursor.base.rows[0], layout: layout.token, stamp: cursor.stamp, member: member, topology: topology, dirty: dirty,
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 
 	"distributed_world_engine/internal/authoritykv"
@@ -30,7 +31,7 @@ type compactBaseHints struct {
 }
 
 func (w *WorkIndex) compactBaseRead(backend compactBaseHintReader, exact readWorkBatch, minimum int64,
-	old, next *compactBaseHints, stats *WorkTickSampleStats,
+	old, next *compactBaseHints, stats *WorkTickSampleStats, physicalKeys ...string,
 ) readWorkBatch {
 	prefix := w.store.motionPages.basePrefix
 	if old != nil && old.actor != next.actor {
@@ -39,7 +40,9 @@ func (w *WorkIndex) compactBaseRead(backend compactBaseHintReader, exact readWor
 	return func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 		var rows []authoritykv.Value
 		var err error
-		if old != nil {
+		if old != nil && (len(physicalKeys) == 0 || !slices.ContainsFunc(physicalKeys, func(key string) bool {
+			return slices.Contains(keys, key)
+		})) {
 			rows, err = w.readCompactHints(ctx, backend, keys, minimum, old, stats)
 		}
 		if err == nil && rows == nil {

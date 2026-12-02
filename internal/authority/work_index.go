@@ -404,10 +404,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	var layout *StampedColdLayout
 	var exact, retained []int
+	var dirty []stampedColdChange
 	rowLimit := max(baseWorkTickScratchRows, w.cacheRows)
 	planCold := scratch.canPlanStampedCold(markerDelta, old, next, tickTopology)
 	if planCold {
-		layout, exact = scratch.reuseStampedCold(&result, markerDelta, old, next, tickTopology.scalarColdCell, rowLimit, stats)
+		layout, exact, dirty = scratch.reuseStampedCold(&result, markerDelta, old, next, tickTopology.scalarColdCell, rowLimit, stats)
 	}
 	if layout == nil {
 		result.Records = scratch.sampleRecords(len(result.Indexed), rowLimit)
@@ -455,10 +456,20 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			return WorkSnapshot{}, err
 		}
 		if stats.CompactGuardReuseAttempts != 0 {
-			stats.CompactGuardReuseMissRows = len(exact)
-			if stats.CompactGuardReuseRows != 0 && len(exact) == 0 {
+			stats.CompactGuardReuseMissRows = len(exact) + len(dirty)
+			if stats.CompactGuardReuseRows != 0 && stats.CompactGuardReuseMissRows == 0 {
 				stats.CompactGuardReuseFullSamples++
 			}
+		}
+	}
+	// Former cold entries were trimmed from the successor layout. Only a
+	// physical base and page read may supply their changed values.
+	var physicalKeys []string
+	if len(dirty) != 0 {
+		exact = mergeStampedColdMisses(exact, dirty)
+		physicalKeys = make([]string, len(dirty))
+		for i, change := range dirty {
+			physicalKeys[i] = s.motionPages.physicalRecordKey(s.recordKey(change.id))
 		}
 	}
 	firstBatch := 0
@@ -503,9 +514,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 					if next.compactBases == nil {
 						next.compactBases = &compactBaseHints{actor: tickTopology.actor}
 					}
-					readPhysical = w.compactBaseRead(backend, readPhysical, revision, previous, next.compactBases, stats)
+					readPhysical = w.compactBaseRead(backend, readPhysical, revision, previous, next.compactBases, stats, physicalKeys...)
 				}
-				if compactFusion.coversFirst(result.Indexed, exact) {
+				if len(dirty) == 0 && compactFusion.coversFirst(result.Indexed, exact) {
 					firstBatch = len(compactFusion.ids)
 					readPhysical, err = w.compactFusionRead(compactFusion, readPhysical, next.compactBases, stats)
 					if err != nil {
@@ -550,6 +561,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion, compact, firstBatch); err != nil {
 		return WorkSnapshot{}, err
+	}
+	for _, change := range dirty {
+		if result.Records[change.index].Revision < change.revision {
+			return WorkSnapshot{}, ErrWorkIndexSchema
+		}
 	}
 	if clusterID != 0 && tickTopology.reads.values == nil {
 		rows, err := readExact(ctx, []string{s.memberKey(node), s.topologyKey()})
@@ -625,6 +641,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if stats != nil && stats.stampedColdAckReused {
 		w.rosterAckMetrics.coldLayoutReuse.Add(1)
+		if stats.stampedColdDirtyReused {
+			w.rosterAckMetrics.coldLayoutDirtyReuse.Add(1)
+		}
 	}
 	if usedFusion {
 		stats.FusionUsed = true

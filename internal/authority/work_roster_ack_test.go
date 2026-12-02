@@ -18,6 +18,14 @@ type rosterAckTestBackend struct {
 	clusterWrites, plainWrites int
 	checks                     []authoritykv.Check
 	afterCommit                error
+	observeKeys                func([]string)
+}
+
+func (b *rosterAckTestBackend) GetManyWithIdentity(ctx context.Context, keys []string) (authoritykv.IdentifiedSnapshot, error) {
+	if b.observeKeys != nil {
+		b.observeKeys(keys)
+	}
+	return b.rosterStampTestBackend.GetManyWithIdentity(ctx, keys)
 }
 
 func (b *rosterAckTestBackend) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {

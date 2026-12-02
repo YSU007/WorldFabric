@@ -77,7 +77,7 @@ type WorkTickSampleStats struct {
 	MarkerRosterColdSharded                                                     bool
 	StampedColdRowsReused                                                       int
 	StampedColdScratchRowsReused                                                int
-	stampedColdAckReused                                                        bool
+	stampedColdAckReused, stampedColdDirtyReused                                bool
 	MarkerWatchFloorAttempts, MarkerWatchFloorProofs, MarkerWatchFloorRetained  int
 	MarkerWatchFloorAhead, MarkerWatchFloorFallbacks                            int
 

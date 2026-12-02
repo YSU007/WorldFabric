@@ -196,7 +196,7 @@ func BenchmarkStampedColdLayout125k(b *testing.B) {
 				for i := range 28 {
 					ack.rows[i].revision = 2
 				}
-				ack.coldAck = &stampedColdAck{previous: &sealed.rows[0], layout: layout, stamp: 2}
+				ack.coldAck = &stampedColdAck{previous: &sealed.rows[0], layout: layout.token, stamp: 2}
 				advanced.revision, advanced.coldAck = 2, ack.coldAck
 			}
 			b.ReportAllocs()
@@ -205,7 +205,7 @@ func BenchmarkStampedColdLayout125k(b *testing.B) {
 				sample := WorkSnapshot{Indexed: ids}
 				next := makeCache()
 				if name == "stamped" || name == "ack" {
-					found, missed := scratch.reuseStampedCold(&sample, ack, &advanced, next, owner.Cell, count, &stats)
+					found, missed, _ := scratch.reuseStampedCold(&sample, ack, &advanced, next, owner.Cell, count, &stats)
 					if found != layout || len(missed) != active {
 						b.Fatal("stamped sample lost a cold row or an exact candidate")
 					}

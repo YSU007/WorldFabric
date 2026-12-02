@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 import time
 
+from container_host_loss import exact_receipt, verify_majority
+from multihost_tls_probe import quorum_result
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
 
 
@@ -19,6 +21,8 @@ NS_PER_MS = 1_000_000
 CLOCK_TOLERANCE_NS = 25 * NS_PER_MS
 PLACEMENT_MODES = {'coupled-cross-all': 'coupled', 'sticky-cross-all': 'sticky'}
 PLACEMENT_TIMER_SECONDS = 90
+LEADER_FAULT_SECONDS = 20
+WORKER_FAULT_SECONDS = 40
 
 
 def require(condition, message):
@@ -267,6 +271,94 @@ def verify_guarded_voter_launch(log, start, name):
                 f'{name} launch differs from the guarded V2 storage policy')
 
 
+def voter_decimal(value):
+    require(re.fullmatch('[0-9a-f]{1,16}', value) and int(value, 16) > 0, 'invalid bootstrapped voting identity')
+    return str(int(value, 16))
+
+
+def verify_quorum_write(write, quorum, *, after_revision=0):
+    key, value, header = write['key'], write['value'], write['put']['header']
+    members = quorum['member_ids']
+    cluster = quorum['cluster_id']
+    revision = header['revision']
+    require(re.fullmatch('[0-9a-f]{32}', value) and positive(revision) and revision > after_revision and
+            str(header['cluster_id']) == cluster and str(header['member_id']) == quorum['leader_id'] and
+            set(write['reads']) == set(members), 'write lacks an ordered Leader acknowledgement and exact reads from the expected voters')
+    return {'key': key, 'revision': revision, 'acknowledging_voter_id': str(header['member_id']),
+            'reads': {url: exact_receipt(write['reads'][url], key, value, revision, cluster, member)
+                      for url, member in members.items()}}
+
+
+def verify_leader_fault(directory, membership, operator, timing, bot_window):
+    fault = read(directory / 'leader-fault.json')
+    configured = read(directory / 'etcd-layout.json')['configured_members']
+    named = {member['name']: member['client'] for member in configured}
+    target = fault['member']
+    endpoint = fault['endpoint']
+    require(len(named) == len(set(named.values())) == 3 and set(named) == set(membership['voters']) and
+            target in named and named[target] == endpoint, 'fault does not identify one original voting endpoint')
+    original = {url: voter_decimal(membership['voters'][name]['id']) for name, url in named.items()}
+    cluster = voter_decimal(membership['cluster_id'])
+    survivor_urls = tuple(url for url in original if url != endpoint)
+    before, after = (quorum_result(urls, fault[phase]['statuses'], fault[phase]['health'], {})
+                     for phase, urls in (('before', tuple(original)), ('after', survivor_urls)))
+    require(before['cluster_id'] == cluster and before['member_ids'] == original and
+            before['leader_endpoint'] == endpoint, 'fault target was not the Leader of the original voting membership')
+    verify_majority(before, after, endpoint)
+
+    original_write, fresh_write = (fault[name] for name in ('before_write', 'after_write'))
+    prefix = re.fullmatch(r'(/dwe-loaded-quorum/[0-9a-f]{32})/before', original_write['key'])
+    require(prefix and fresh_write['key'] == prefix[1] + '/after' and fresh_write['value'] != original_write['value'],
+            'storage witnesses must use distinct values and keys in the same isolated test prefix')
+    accepted = verify_quorum_write(original_write, before)
+    require(set(fault['retained_reads']) == set(survivor_urls), 'retained receipt must be read through both original survivors')
+    retained = {url: exact_receipt(fault['retained_reads'][url], accepted['key'], original_write['value'],
+                                   accepted['revision'], cluster, original[url]) for url in survivor_urls}
+    fresh = verify_quorum_write(fresh_write, after, after_revision=accepted['revision'])
+    before_revisions, after_revisions = ([row['Status']['header']['revision'] for row in fault[phase]['statuses']]
+                                         for phase in ('before', 'after'))
+    require(all(positive(value) and value >= accepted['revision'] for value in before_revisions + after_revisions) and
+            max(after_revisions) < fresh['revision'], 'voter snapshots do not bracket the retained and fresh commit revisions')
+
+    started, complete, recovered, wall = (fault[key] for key in ('fault_started_monotonic_ns',
+        'fault_completed_monotonic_ns', 'recovered_monotonic_ns', 'fault_wall_unix_ns'))
+    worker_fault = timing['fault_started_ns']
+    targets = read(directory / 'resource-observation.json')['targets']
+    voter_targets = {row['name']: (row['endpoint'], row['pid']) for row in targets if row['role'] == 'etcd'}
+    require(len(voter_targets) == sum(row['role'] == 'etcd' for row in targets) == 3 and
+            {name: url for name, (url, _) in voter_targets.items()} == named and
+            len({pid for _, pid in voter_targets.values() if positive(pid)}) == 3 and
+            voter_targets[target] == (endpoint, fault['pid']),
+            'Leader process does not match the recorded vote target')
+    require(positive(fault['pid']) and fault['pid'] not in (operator['bot_pid'], operator['source_pid']) and
+            type(fault['exit_code']) is int and fault['exit_code'] == -9,
+            'no observed Leader SIGKILL on a process separate from the Bot and Worker')
+    require(all(positive(value) for value in (started, complete, recovered, wall)) and
+            operator['clock_before']['monotonic_ns'] <= started <= complete < recovered < worker_fault,
+            'storage recovery was not completed before the subsequent Worker fault')
+    offsets = [*timing['offset_samples_ns'], clock_offset({'monotonic_ns': complete, 'unix_ns': wall})]
+    low, high = min(offsets), max(offsets)
+    require(high - low <= CLOCK_TOLERANCE_NS, 'Leader fault does not share the operator wall/monotonic clock')
+    bounds = [started + low - CLOCK_TOLERANCE_NS, recovered + high + CLOCK_TOLERANCE_NS]
+    load_start, load_end = bot_window
+    require(load_start <= bounds[0] <= wall <= bounds[1] <= load_end and
+            started + high + CLOCK_TOLERANCE_NS >= load_start + LEADER_FAULT_SECONDS * 1_000_000_000 and
+            worker_fault + high + CLOCK_TOLERANCE_NS >= load_start + WORKER_FAULT_SECONDS * 1_000_000_000,
+            'Leader fault, quorum recovery or Worker fault does not match the loaded schedule')
+    between = worker_progress(directory, operator, {**timing, 'source_unavailable_ns': recovered,
+        'recovered_ns': worker_fault, 'fault_completed_ns': recovered, 'offset_samples_ns': offsets})
+    progressing = sorted(set(between['tick_workers']) & set(between['motion_workers']))
+    require(progressing, 'no unaffected Worker acknowledges motion and successful ticks between the two faults')
+    return {'failed_member': target, 'failed_endpoint': endpoint, 'failed_pid': fault['pid'],
+            'fault_monotonic_ns': [started, complete], 'recovered_monotonic_ns': recovered,
+            'recovery_upper_bound_ns': recovered - started, 'wall_bounds_unix_ns': bounds,
+            'original_voters': original, 'original_cluster_id': cluster, 'successor_leader_id': after['leader_id'],
+            'surviving_voters': after['member_ids'], 'before_write': accepted, 'retained_reads': retained,
+            'after_write': fresh, 'progress_before_worker_fault': {
+                'sample_window_monotonic_ns': [recovered, worker_fault],
+                'workers': {name: between['progress_by_worker'][name] for name in progressing}}}
+
+
 def optional_resources(directory, membership, timing, window):
     manifest_path = directory / 'resource-observation.json'
     if not manifest_path.exists():
@@ -432,17 +524,21 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
             'timer_deadline_unix_ns': due, 'timer_observation_lateness_ns': observed - due}
 
 
-def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False):
+def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False):
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
+    require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     expected = ['--mode', mode, '--output', '/evidence']
     if sticky_motion_pages:
         require(mode == 'sticky-cross-all', '--sticky-motion-pages requires the sticky-cross-all fixture')
         expected.append('--sticky-motion-pages')
     if guarded_motion_v2:
         expected.append('--guarded-motion-v2')
+    if leader_first:
+        expected.append('--leader-first')
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
+            sum(arg.split('=', 1)[0] == '--leader-first' for arg in command) == int(leader_first) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -534,7 +630,7 @@ def verify_guarded_successor(directory, operator, recovery, timing):
     return {'sample_monotonic_ns': [started, ended], **verify_guarded_motion_metrics(metrics, 'successor')}
 
 
-def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False):
+def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
@@ -543,18 +639,24 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += ('command.json',)
     if guarded_motion_v2:
         required += ('successor-after-recovery.prom',)
+    if leader_first:
+        required += ('leader-fault.json', 'resource-observation.json')
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl')
     names = (*required, *(f'etcd-{member}.log' for member in members),
-             *(name for name in optional if (directory / name).is_file()))
+             *(name for name in optional if name not in required and (directory / name).is_file()))
     return {name: sha256(directory / name) for name in sorted(names)}
 
 
-def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False):
+def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     require(not sticky_motion_pages or operator['mode'] == 'sticky-cross-all',
             '--sticky-motion-pages requires the sticky-cross-all fixture')
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
+    require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
+    require(not leader_first or 'etcdctl' in build['sha256'], 'missing pinned etcdctl build identity for the Leader fault')
+    require((directory / 'leader-fault.json').is_file() == leader_first,
+            'Leader fault evidence must be present only with --leader-first')
     exit_code = (directory / 'fixture.exit').read_text().strip()
     if exit_code != '0' or operator['status'] != 'passed':
         raise ValueError(f'fixture did not pass (exit {exit_code}, recovery exit {operator.get("recovery_exit_code")}); '
@@ -605,7 +707,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     placement = {}
     if operator['mode'] in PLACEMENT_MODES:
         command = read(directory / 'command.json')
-        verify_placement_command(command, operator['mode'], sticky_motion_pages, guarded_motion_v2=guarded_motion_v2)
+        verify_placement_command(command, operator['mode'], sticky_motion_pages,
+                                 guarded_motion_v2=guarded_motion_v2, leader_first=leader_first)
         require(bot['config'] == {
             'entities_spawned': 5000, 'world_nodes': 8, 'movers': 256, 'observers': 256,
             'round_interval_ns': 5_000_000_000, 'duration_requested_ns': 120_000_000_000, 'seed': 42,
@@ -618,13 +721,16 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         if guarded_motion_v2:
             compact['successor_guarded_motion_after_recovery'] = verify_guarded_successor(directory, operator, recovery, timing)
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
+    if leader_first:
+        placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
     resources = optional_resources(directory, membership, timing, bot['window_unix_ns'])
     return {'mode': operator['mode'], 'storage': storage, 'bot': bot, 'clock': timing, 'client': client,
             'recovery_durations_ns': durations, 'client_probe_evidence': observation, 'authority': snapshots, 'fence': fence,
             'source_real_entities_at_fault': source_real[0],
             'worker_progress': workers, 'membership': membership, 'resources': resources,
             'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
-                                          guarded_motion_v2=guarded_motion_v2), **placement, **gateway_proof}
+                                          guarded_motion_v2=guarded_motion_v2, leader_first=leader_first),
+            **placement, **gateway_proof}
 
 
 def main():
@@ -636,11 +742,15 @@ def main():
                         help='verify explicit compact motion storage and marker delta in the sticky-cross-all fixture')
     parser.add_argument('--guarded-motion-v2', action='store_true',
                         help='verify guarded V2 activity on the source and the recovered Worker')
+    parser.add_argument('--leader-first', action='store_true',
+                        help='verify the Leader SIGKILL and durable majority recovery before the Worker fault')
     args = parser.parse_args()
     if args.sticky_motion_pages and args.modes and args.modes != ['sticky-cross-all']:
         parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
         parser.error('--guarded-motion-v2 requires --sticky-motion-pages')
+    if args.leader_first and not args.guarded_motion_v2:
+        parser.error('--leader-first requires --guarded-motion-v2')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
     if args.sticky_motion_pages and modes != ['sticky-cross-all']:
         parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
@@ -652,7 +762,7 @@ def main():
             directory = args.root / mode
             builds[mode] = verify_build(args.root, directory)
             result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages,
-                                 guarded_motion_v2=args.guarded_motion_v2)
+                                 guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

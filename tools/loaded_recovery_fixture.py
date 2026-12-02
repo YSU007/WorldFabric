@@ -45,6 +45,7 @@ GUARDED_MOTION_V2_KEYS = (
     "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
 )
 GUARDED_MOTION_V2_STORAGE = {"retention_seconds": 30, "quota_backend_bytes": 6 * 1024**3}
+GUARD_FULL_SAMPLE_SERIES = b'dwe_world_work_tick_compact_guard_reuse_total{kind="full_samples"}'
 
 
 @dataclass(frozen=True)
@@ -169,6 +170,28 @@ def recovery_command(config, settings, output, stores, gateway, token, source, s
             "--arm-timeout", "90", "--recovery-timeout", "45", "--request-timeout", "2", "--probe-ms", "100"]
 
 
+def wait_for_load_time(at, *children):
+    while time.time_ns() < at:
+        if any(child.poll() is not None for child in children):
+            raise ValueError("background load or the armed probe ended before the planned fault")
+        time.sleep(.025)
+
+
+def sample_guarded_successor(address, bot, *, wait_for_full_sample=False):
+    # The placed recovery timer requires an exact row while it remains pending.
+    # After settlement, allow a later Tick to exercise complete warm reuse.
+    deadline = time.monotonic() + 10
+    while True:
+        started = time.monotonic_ns()
+        body = capacity.fetch_worker_metrics(address)
+        ended = time.monotonic_ns()
+        if (not wait_for_full_sample or time.monotonic() >= deadline or bot.poll() is not None
+                or any(line.startswith(GUARD_FULL_SAMPLE_SERIES + b" ") and int(line.split()[1]) > 0
+                       for line in body.splitlines())):
+            return body, {"started_ns": started, "ended_ns": ended}
+        time.sleep(.25)
+
+
 def inject_fault(output, operator, workers, config, settings, recovery, bot, beginning, *, voters=()):
     source, successor = operator["source"], operator["successor"]
     primary = workers[source].process
@@ -177,6 +200,11 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
     if placement_mode:
         timer_at = beginning + PLACEMENT_TIMER_SECONDS * 1_000_000_000
         recovery = [*recovery, "--fixture-placement", placement_mode, "--fixture-timer-at-ns", str(timer_at)]
+    if voters:
+        # Warm the guarded workload before creating the held timer, while still
+        # admitting the original Gateway session before the first fault.
+        wait_for_load_time(beginning + 8_000_000_000, bot)
+        (output / "source-before-armed.prom").write_bytes(capacity.fetch_worker_metrics(workers[source].metrics))
     with capacity.process(recovery, output / "recovery.log") as probe:
         armed = read_nonce(rec_dir / "armed.json", probe, source)
         actor = armed.get("player")
@@ -191,18 +219,12 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
             fault_at = beginning + MODES[operator["mode"]][5] * 1_000_000_000
             if voters:
                 leader_at = beginning + (fault_at - beginning) // 2
-                while time.time_ns() < leader_at:
-                    if bot.poll() is not None or probe.poll() is not None:
-                        raise ValueError("background load or the armed probe ended before the storage fault")
-                    time.sleep(.025)
+                wait_for_load_time(leader_at, bot, probe)
                 result = stop_leader(BIN / "etcdctl", voters, bot, clock_pair)
                 save_json(output / "leader-fault.json", result)
                 if time.time_ns() >= fault_at:
                     raise ValueError("leader recovery consumed the interval before the planned Worker fault")
-            while time.time_ns() < fault_at:
-                if bot.poll() is not None or probe.poll() is not None:
-                    raise ValueError("background load or the armed probe ended before the planned fault")
-                time.sleep(.025)
+            wait_for_load_time(fault_at, bot, probe)
             operator["standby_before"] = preflight(workers[successor].public, settings, successor, operator["cell"], source, 2)
             source_metrics = capacity.fetch_worker_metrics(workers[source].metrics)
             (output / "source-at-permit.prom").write_bytes(source_metrics)
@@ -238,11 +260,9 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
                 if not operator["bot_alive_at_timer"]:
                     raise ValueError("Bot ended before timer settlement was independently verified")
             if settings.get("sticky_motion_page_wire_v2"):
-                started = time.monotonic_ns()
-                body = capacity.fetch_worker_metrics(workers[successor].metrics)
-                ended = time.monotonic_ns()
+                body, span = sample_guarded_successor(workers[successor].metrics, bot, wait_for_full_sample=bool(voters))
                 (output / "successor-after-recovery.prom").write_bytes(body)
-                operator["successor_guarded_sample"] = {"started_ns": started, "ended_ns": ended}
+                operator["successor_guarded_sample"] = span
             if fence.wait(timeout=3) != 0:
                 raise ValueError("fence witness returned a failure")
 

@@ -86,7 +86,8 @@ func (w *timerTopologyHintWitness) TransactRevision(ctx context.Context, checks 
 
 func TestDueTimerTopologyHintPreservesFencedRoutes(t *testing.T) {
 	for _, variant := range []string{"baseline", "saved", "frozen", "frozen_after_read",
-		"boundary_before_read", "boundary_after_read", "source_replaced", "same_cell", "out_of_bounds", "ordinary", "unknown_prepare", "unknown_unobserved"} {
+		"boundary_before_read", "boundary_after_read", "boundary_target_detached", "unchanged_target_detached",
+		"source_replaced", "same_cell", "out_of_bounds", "ordinary", "unknown_prepare", "unknown_unobserved"} {
 		t.Run(variant, func(t *testing.T) {
 			verifyDueTimerTopologyHint(t, authoritykv.NewMemory(), variant)
 		})
@@ -165,7 +166,7 @@ func verifyDueTimerTopologyHint(t *testing.T, backend timerFinalizeBackend, vari
 		w.beforePrepare = func(ctx context.Context) error {
 			return freezeDueTimerHintTopology(ctx, backend, fixture.prefix+"topology", old.revision)
 		}
-	case "boundary_before_read", "source_replaced":
+	case "boundary_before_read", "boundary_target_detached", "source_replaced":
 		if err := newBoundary(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -182,6 +183,11 @@ func verifyDueTimerTopologyHint(t *testing.T, backend timerFinalizeBackend, vari
 	case "unknown_prepare", "unknown_unobserved":
 		w.losePrepare = true
 		w.loseReadback = variant == "unknown_unobserved"
+	}
+	if variant == "boundary_target_detached" || variant == "unchanged_target_detached" {
+		if err := target.store.Detach(ctx, target.identity()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	w.points.Store(0)
 	w.prepareReads.Store(0)
@@ -218,11 +224,14 @@ func verifyDueTimerTopologyHint(t *testing.T, backend timerFinalizeBackend, vari
 		if points != 0 || writes != 0 {
 			t.Fatalf("replaced source used routing fallback: reads=%d writes=%d", points, writes)
 		}
-	case "boundary_before_read", "boundary_after_read":
+	case "boundary_before_read", "boundary_after_read", "boundary_target_detached", "unchanged_target_detached":
 		wantAttempt, wantFallback = 1, 1
 		wantWrites := uint64(0)
 		if variant == "boundary_after_read" {
 			wantWrites = 1 // The attempted migration CAS must reject the changed topology revision.
+		}
+		if variant == "unchanged_target_detached" {
+			wantErr = authority.ErrNoMember
 		}
 		if points != 1 || writes != wantWrites || w.preparedID != "" {
 			t.Fatalf("stale prepare reached storage or did not refresh once: reads=%d writes=%d prepared=%s", points, writes, w.preparedID)

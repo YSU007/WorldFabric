@@ -1,6 +1,7 @@
 package meshnode
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"sync/atomic"
@@ -8,6 +9,9 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 )
+
+// This marker is only returned by the target lookup before Prepare starts.
+var errTimerRouteTargetMissing = errors.New("timer route hint has no active target member")
 
 // dueTimerRouteHint identifies a likely cross-cell route. The target and
 // both member incarnations must still pass the exact prepare read and CAS.

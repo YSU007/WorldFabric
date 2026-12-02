@@ -27,7 +27,7 @@ func unfinished(stage authority.Stage) bool {
 }
 
 func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current authority.Record, cell foundation.CellID,
-	update authority.Update, dueCutoff time.Time,
+	update authority.Update, dueCutoff time.Time, hinted bool,
 ) (_ authority.Record, handoffErr error) {
 	ctx, endHandoff := telemetry.StartWorkerSpan(ctx, "world.handoff")
 	defer func() { endHandoff(handoffErr) }()
@@ -36,6 +36,9 @@ func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current aut
 	}
 	target, err := n.targetMember(ctx, top.byCell[cell].Node, "")
 	if err != nil {
+		if hinted && errors.Is(err, authority.ErrNoMember) {
+			return authority.Record{}, errors.Join(errTimerRouteTargetMissing, err)
+		}
 		return authority.Record{}, err
 	}
 	id, err := randomID()

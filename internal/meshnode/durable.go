@@ -200,27 +200,40 @@ func (n *Node) applyDurableAt(ctx context.Context, current authority.Record, com
 	}
 	change.State = record.Snapshot()
 	if command.Moves() {
+		var top *meshTopology
 		if n.config.DurableEventTimerTopologyHint && !dueCutoff.IsZero() && key != nil {
-			top, cell := n.dueTimerRouteHint(current, command.Vector)
-			if top != nil {
+			hint, cell := n.dueTimerRouteHint(current, command.Vector)
+			if hint != nil {
 				stats := &n.load.timerTopologyHint
 				stats.attempted.Add(1)
 				start := time.Now()
-				result, err := n.moveAuthority(ctx, top, current, cell, change, dueCutoff)
-				if !errors.Is(err, authority.ErrDueTimerTopologyStale) || errors.Is(err, authoritykv.ErrResultUnknown) {
+				result, moveErr := n.moveAuthority(ctx, hint, current, cell, change, dueCutoff, true)
+				missingTarget := errors.Is(moveErr, errTimerRouteTargetMissing)
+				staleTopology := errors.Is(moveErr, authority.ErrDueTimerTopologyStale)
+				if (!missingTarget && !staleTopology) || errors.Is(moveErr, authoritykv.ErrResultUnknown) {
 					stats.avoidedReads.Add(1)
-					if err == nil {
+					if moveErr == nil {
 						stats.confirmed.Add(1)
 					}
-					n.recordDurableHandoff(start, err)
-					return result, err
+					n.recordDurableHandoff(start, moveErr)
+					return result, moveErr
 				}
 				stats.fallbacks.Add(1)
+				var readErr error
+				top, readErr = n.currentTopology(ctx)
+				if readErr != nil || (missingTarget && top.revision == hint.revision) {
+					err := errors.Join(moveErr, readErr)
+					n.recordDurableHandoff(start, err)
+					return authority.Record{}, err
+				}
 			}
 		}
-		top, err := n.currentTopology(ctx)
-		if err != nil {
-			return authority.Record{}, err
+		if top == nil {
+			var err error
+			top, err = n.currentTopology(ctx)
+			if err != nil {
+				return authority.Record{}, err
+			}
 		}
 		if top.value.StickyOwnership {
 			if !top.value.Bounds.Owns(command.Vector) {
@@ -234,7 +247,7 @@ func (n *Node) applyDurableAt(ctx context.Context, current authority.Record, com
 		}
 		if cell != current.Authority.Cell {
 			start := time.Now()
-			result, err := n.moveAuthority(ctx, top, current, cell, change, dueCutoff)
+			result, err := n.moveAuthority(ctx, top, current, cell, change, dueCutoff, false)
 			n.recordDurableHandoff(start, err)
 			return result, err
 		}

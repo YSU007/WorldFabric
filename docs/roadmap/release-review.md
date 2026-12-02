@@ -170,9 +170,11 @@ Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机
 
 Mac 与 Windows 双物理主机已完成双向应用网络分区实测。Windows 原 Leader 所在少数派拒写，Mac 原两票继续提交，复通后原三票读回相同修订。原 Gateway 会话恢复上界为 16.167424282 秒，保留两条已确认回执。结果已用两种方式验证。 [实测与适用范围](../benchmark/phase-9-two-physical-host-partition.md)
 
+Mac 与两台 Windows 各部署一个投票成员、一个 Gateway 和两个 Worker。三个应用容器组轮流停机，每轮两个原存活投票端均读回原回执和三个 Cell 的新写入。原 Gateway 会话恢复上界分别为 8.790608678、18.000315461 和 11.080147496 秒，均通过 30 秒门槛。已用两种方式验证。 [三宿主轮换](../benchmark/phase-9-three-host-container-rotation.md)
+
 ## 发布边界
 
-- 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。双机已通过 Windows 侧容器组退出和双向应用链路隔离的持续提交验证。两轮独立的 2+1 布局分别由 Mac 或 Windows 保有多数派。覆盖任一物理宿主退出需要同一部署中的三个独立投票故障域及真实整机故障实测。 [双机部署与故障域](../../deployments/ha/two-host/README.md)
+- 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。三台物理宿主已完成逐组停机。整机断电或全部外部链路隔离，以及恢复后三个原投票端一致读回，仍须按现场流程实测。 [三宿主运行手册](../../deployments/ha/multi-host/README.md#执行端到端故障验收)
 - V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。V2 带载连续进程故障在本机有独立证据。目标部署的业务 RPO/RTO 和实际整机故障仍需实测。本机矩阵已覆盖 10、20 和 30 Hz 的 1、2、4、8 Worker 固定供给，各阶段记录对应构建。扩大实体规模和跨物理宿主对照仍需补齐。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [连续故障](../benchmark/phase-9-v2-loaded-quorum-loss.md) · [性能验证方法](../benchmark/methodology.md)
 - 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。

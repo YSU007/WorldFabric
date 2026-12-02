@@ -246,6 +246,8 @@ python3 -B tools/host_loss_acceptance.py \
 
 成功结果写入 `host-loss.json`，同目录保留完整的投票基线、许可前和两次故障后观测，以及 `gateway-fault/` 下的客户端时间与回执。工具从每个存活投票成员读回失效入口的原确认回执和三个 Cell 的新回执。新版离线复核从客户端原始探针核对许可前写入的窗口，以及故障前后共同的 Gateway 和 Cell 路径。可使用 `--max-recovery-ms` 检查项目指定的客户端恢复上界。`physical_host_verification` 记录为 `not_observed`。独立设施记录与应用结果一同归档。分别选择 `b`、`c` 并使用新目录复验。
 
+整机演练由现场人员或独立于目标主机的设施通路恢复供电或链路。在启动下一轮前，对三个原投票端重新采集线性一致健康、集群身份及成员表。按故障报告的会话与命令标识逐端运行 `worldctl inspect-receipts`，保存各端读到的停机期间新回执，复核回执与停机时捕获的结果一致。每轮使用独立测试 World 和故障许可。 [投票端核验](#记录故障前后的投票成员)
+
 采集结束后，在离线机器上复核每轮产物。保留生成时的拓扑和 Mesh。复核只读取 Mesh 中的 `world`、`space`、`assignments` 和 `standby`，可提供仅包含这四个字段的副本。输出包含原始产物的 SHA-256、经核对的原投票成员、可写 Cell 和会话恢复上界。
 
 ~~~sh
@@ -304,6 +306,8 @@ collect_quorum() {
 collect_quorum > "$evidence/before.json"
 # 记录故障时间及现场观测。在授权故障域断开后，执行下一条命令。
 collect_quorum --failed "$failed" --before "$evidence/before.json" > "$evidence/after.json"
+# 由设施通路恢复目标主机后，重新采集整个原集群。
+collect_quorum > "$evidence/restored.json"
 ~~~
 
 工具逐个使用 mTLS 读取存活端点的线性一致健康、端点状态和完整成员列表。故障阶段核对原集群及完整投票成员表保持一致，核对 Leader 仍在原存活成员中，并在采集前后各测试一次故障端点的原 TCP 地址。成员表要求每个投票成员公布一个客户端地址和一个 Raft 地址。Leader 选举期间若命令失败，记录失败并在收敛后重试，保留故障时间及恢复观测。输出的 `physical_host_verification` 为 `not_observed`。整机验收另存物理隔离的现场证据、Gateway 会话与新写入证据、两个原投票端的精确业务回执。 [本机演练](../../../docs/benchmark/phase-9-etcd-quorum-audit.md)

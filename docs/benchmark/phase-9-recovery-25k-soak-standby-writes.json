@@ -1,0 +1,372 @@
+{
+  "mode": "sticky-cross-25k-soak",
+  "build": {
+    "commit": "8237b4c3ae1dd762f528c13517c4a3689f8de12c",
+    "sha256": {
+      "worldd": "ed5476d81dec15d6935552255a9c1379b551edb4349b92b9d4c52884d8d07e65",
+      "bot": "83d964eea1f5e3cc7abea300b0f8fa5c7a1d930c569602d273bac698afacbb54",
+      "gatewayd": "5168660da095524f44e01fe770d2c0773e8a12f83fb85fe2e4873b29321d2bc9",
+      "worldctl": "6e98630c3878180c8a4b01f97f340a917cb4b73a20a9d74a0b000e4453f1e555",
+      "loadedrecovery": "bc3988f1e9ffd540589e25467a7cbcaca588909ea3d00517ec76c136d0982b99",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+      "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c"
+    },
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    },
+    "fixture_sha256": {
+      "loaded_recovery_experiment.py": "5734fd6e64709bb9176052c1c6fc4f548ae6fbeda47ae0f328fdbb655abd1afb",
+      "wal_media_experiment.py": "a7dd272f6ffb1787cef4c0effeb8cd3f2e347df0245ef03844ea12a7a506026c",
+      "loaded_recovery_modes.py": "f706a7d087eb8a3362b0e3996a263580d48b311d00440ed3a8a8dfe613078c61",
+      "loaded_recovery_fixture.py": "202915ca23e66b17098cf0fef9ae5e7f8f0a70f0274f294d4fa7862e2c990db8",
+      "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+      "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+      "verify_loaded_recovery.py": "0c9699dc346c96a4253f3b50a4d9e5be8924e24e5df8cd91e3d910c426f62b53",
+      "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+      "loaded_recovery_cadence.py": "05fc6534b055e913d3bc9095e21ffef3edb5a2a952d8daf5d8ccc0087bcbb674",
+      "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+      "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+      "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6"
+    }
+  },
+  "storage": {
+    "wal_mount": "/bench-wal",
+    "backend_mount": "/bench-data",
+    "wal_fs": "btrfs",
+    "backend_fs": "btrfs",
+    "wal_bytes": 94287953920,
+    "backend_bytes": 94287953920,
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "system": "Linux",
+    "machine": "aarch64",
+    "python_version": "3.13.18",
+    "gomaxprocs": "4",
+    "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+    "btrfs_nocow": {
+      "wal": {
+        "root_flags": "---------------C----",
+        "child_flags": "---------------C----",
+        "file_flags": "---------------C----"
+      },
+      "backend": {
+        "root_flags": "---------------C----",
+        "child_flags": "---------------C----",
+        "file_flags": "---------------C----"
+      }
+    }
+  },
+  "workload": {
+    "entities_spawned": 25000,
+    "world_nodes": 8,
+    "movers": 1000,
+    "observers": 1000,
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 600000000000,
+    "seed": 42,
+    "tick_interval_ns": 50000000,
+    "parallelism": 64,
+    "distribution": "cross-all"
+  },
+  "start_lag_ns": 34709686,
+  "round_overruns": [
+    {
+      "round_index": 72,
+      "start_lag_ns": 232978,
+      "cost_ns": 5000431119,
+      "overrun_ns": 664097,
+      "input_ns": 4752996811,
+      "observe_ns": 247411142
+    }
+  ],
+  "strict_issues": [
+    "interrupted_rounds",
+    "overran_slots",
+    "workload_errors",
+    "bot_exit_code",
+    "incomplete_observation_offer"
+  ],
+  "standby_write_preference": {
+    "before": {
+      "sample_monotonic_ns": [
+        2397059988164865,
+        2397059988614902
+      ],
+      "preferred_write_acks": 0
+    },
+    "after": {
+      "sample_monotonic_ns": [
+        2397066106181583,
+        2397066107875735
+      ],
+      "preferred_write_acks": 155
+    },
+    "preferred_write_ack_delta": 155
+  },
+  "recount": {
+    "source": "8237b4c3ae1dd762f528c13517c4a3689f8de12c",
+    "rounds": {
+      "requested": 120,
+      "completed": 119,
+      "overruns": 1
+    },
+    "operation_counts": {
+      "input": {
+        "attempts": 120000,
+        "errors": 32
+      },
+      "observation_frame": {
+        "attempts": 120,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 119000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 120,
+        "errors": 0
+      }
+    },
+    "total_errors": 33,
+    "worker_successes": {
+      "node-0": 11781,
+      "node-1": 11765,
+      "node-2": 11777,
+      "node-3": 11770,
+      "node-5": 11780,
+      "node-6": 11774,
+      "node-7": 11874
+    },
+    "window_ns": 600000000000,
+    "source_entities": 3104,
+    "fresh_write_ns": 4410574553,
+    "quorum_ns": 1327289761,
+    "preferred_write_acks": [
+      0,
+      155
+    ],
+    "preferred_write_ack_delta": 155,
+    "schedule_elapsed_ns": {
+      "leader": 240216307553,
+      "worker": 360287913013,
+      "timer": 480000000000
+    },
+    "evidence_sha256": {
+      "build.json": "e5c8ce67f8fffe8af6746df4127c925f2fac7c5fa6b9ca1db138a18a2459b10c",
+      "binary-sha256.json": "137bc46853b9190ad77dbbe87cf6178b72eed71c6f6a5135b8dfa375dc6610fe",
+      "operator.json": "f89bdb7022ca12baa88fe129d7f26cc1e9447c2701aed5b6e964acf8fcb2bd5f",
+      "bot-report.json": "afbb909908f9a3e4299683dfa6b916ac9d8e4d0e65cce92106b62986b369d057",
+      "worker-ticks.jsonl": "10c00112639414b6f8b8eabe679b9545641b07e16cdbdb893d6512acb1c4b34e",
+      "leader-fault.json": "d98980d59640ab81fed533dd7ffbd0c7272e70b907fb78372e6098693f24fdfd",
+      "standby.log": "c6eddd88bce90ed785b9d99e2fd28ecdc3ac7c1e62daf6d31c09821ce9e2ad84",
+      "recovery/recovery.json": "e47d6a84caa83dc879b84caadc4b5a19cccee539172f977103b05414a1c68d27",
+      "recovery/client-probes.jsonl": "17daf0674025270ead63e3050107ae57945068533937ac92d19094cf41fdf23f",
+      "worker-commands.json": "859d2c7582ad193454d87a2d74f51c5db8ae76c5d0575048f3c1f5a5378c4a4e",
+      "standby-writes-before.prom": "717111bc1550745df2855d4d29df7fdbfb60a5c2f6b33b9c93f68a8dfc679840",
+      "standby-writes-after.prom": "044be36f582eb5646113382b3724907d1d97f8804caed9ac3313698e09c7dbe9"
+    }
+  },
+  "standby_phases": {
+    "attempts": [
+      {
+        "source": "node-4",
+        "target": "standby",
+        "error": "<nil>",
+        "total_ns": 950238457,
+        "control_ns": 11437023,
+        "reserve_ns": 21709974,
+        "retarget_ns": 0,
+        "marker_ns": 154406589,
+        "record_ns": 897829595,
+        "plan_ns": 62206330,
+        "commit_ns": 1530848391,
+        "publish_ns": 5924823,
+        "window_ns": 908239746,
+        "checkpoint_ns": 23660458,
+        "marker_reads": 23,
+        "record_reads": 87,
+        "stage_attempts": 88,
+        "commit_attempts": 88,
+        "acknowledged_pages": 88,
+        "prepared_rows": 3104,
+        "budget_splits": 0
+      }
+    ],
+    "totals": {
+      "acknowledged_pages": 88,
+      "budget_splits": 0,
+      "checkpoint_ns": 23660458,
+      "commit_attempts": 88,
+      "commit_ns": 1530848391,
+      "control_ns": 11437023,
+      "marker_ns": 154406589,
+      "marker_reads": 23,
+      "plan_ns": 62206330,
+      "prepared_rows": 3104,
+      "publish_ns": 5924823,
+      "record_ns": 897829595,
+      "record_reads": 87,
+      "reserve_ns": 21709974,
+      "retarget_ns": 0,
+      "stage_attempts": 88,
+      "total_ns": 950238457,
+      "window_ns": 908239746
+    }
+  },
+  "tick_gate": {
+    "min_success_hz": 18,
+    "min_coverage": 0.8,
+    "failures": []
+  },
+  "unaffected_worker_tick_hz": {
+    "node-0": 19.635,
+    "node-1": 19.608333333333334,
+    "node-2": 19.628333333333334,
+    "node-3": 19.616666666666667,
+    "node-5": 19.633333333333333,
+    "node-6": 19.623333333333335,
+    "node-7": 19.79
+  },
+  "minute_tick_diagnostic": {
+    "interval_ns": 60000000000,
+    "successful_ticks": [
+      {
+        "node-0": 1121,
+        "node-1": 1115,
+        "node-2": 1123,
+        "node-3": 1117,
+        "node-5": 1120,
+        "node-6": 1117,
+        "node-7": 1150
+      },
+      {
+        "node-0": 1190,
+        "node-1": 1189,
+        "node-2": 1191,
+        "node-3": 1190,
+        "node-5": 1192,
+        "node-6": 1191,
+        "node-7": 1195
+      },
+      {
+        "node-0": 1154,
+        "node-1": 1149,
+        "node-2": 1150,
+        "node-3": 1149,
+        "node-5": 1153,
+        "node-6": 1150,
+        "node-7": 1178
+      },
+      {
+        "node-0": 1159,
+        "node-1": 1155,
+        "node-2": 1157,
+        "node-3": 1158,
+        "node-5": 1154,
+        "node-6": 1157,
+        "node-7": 1183
+      },
+      {
+        "node-0": 1162,
+        "node-1": 1161,
+        "node-2": 1159,
+        "node-3": 1160,
+        "node-5": 1161,
+        "node-6": 1161,
+        "node-7": 1163
+      },
+      {
+        "node-0": 1191,
+        "node-1": 1191,
+        "node-2": 1191,
+        "node-3": 1191,
+        "node-5": 1191,
+        "node-6": 1191,
+        "node-7": 1192
+      },
+      {
+        "node-0": 1188,
+        "node-1": 1188,
+        "node-2": 1190,
+        "node-3": 1190,
+        "node-5": 1190,
+        "node-6": 1190,
+        "node-7": 1192
+      },
+      {
+        "node-0": 1187,
+        "node-1": 1187,
+        "node-2": 1188,
+        "node-3": 1187,
+        "node-5": 1188,
+        "node-6": 1187,
+        "node-7": 1187
+      },
+      {
+        "node-0": 1192,
+        "node-1": 1194,
+        "node-2": 1192,
+        "node-3": 1192,
+        "node-5": 1195,
+        "node-6": 1193,
+        "node-7": 1196
+      },
+      {
+        "node-0": 1192,
+        "node-1": 1190,
+        "node-2": 1190,
+        "node-3": 1191,
+        "node-5": 1190,
+        "node-6": 1192,
+        "node-7": 1193
+      }
+    ]
+  },
+  "unchanged_gateway_receipts": {
+    "acknowledged_before": 2,
+    "changed": 0,
+    "lost": 0,
+    "retained": 2
+  },
+  "successor_real_entities_after_timer": 3104,
+  "timer_settled_replayed_once": true,
+  "canonical_sha256": "5a9b0ada2d1da523cabff9af21e065d76af237105e938f6e78dfe8b3ab6835f5",
+  "raw_sha256": {
+    "binary-sha256.json": "137bc46853b9190ad77dbbe87cf6178b72eed71c6f6a5135b8dfa375dc6610fe",
+    "bot-report.json": "afbb909908f9a3e4299683dfa6b916ac9d8e4d0e65cce92106b62986b369d057",
+    "bot-schedule.json": "60e6f721fcae01d2961137dd44a094fe51c5a3e03e892224eb94009945023207",
+    "build.json": "e5c8ce67f8fffe8af6746df4127c925f2fac7c5fa6b9ca1db138a18a2459b10c",
+    "command.json": "2aa845c9d2a82c3727568f88a7f29356799f21185913593285f8cf1f8af2e15b",
+    "etcd-capacity-0.log": "6e76fc2e76f81f3ba915f3f0519bcdf4eb96b197c1a96475fd0d92197699b1d2",
+    "etcd-capacity-1.log": "db2bb0775091c666bdeb0c9ddb0d91828852b3e2f9dd23d7f81c35de14dd2993",
+    "etcd-capacity-2.log": "96525cda342bdc7d2a4f91b25a09f82e06267ae350777e5ee01bed5126508abb",
+    "etcd-layout.json": "3bc04e5930605fe2dd8d9697aee737095323ac0bc4e5695551a9b32f844b062e",
+    "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "leader-fault.json": "d98980d59640ab81fed533dd7ffbd0c7272e70b907fb78372e6098693f24fdfd",
+    "operator.json": "f89bdb7022ca12baa88fe129d7f26cc1e9447c2701aed5b6e964acf8fcb2bd5f",
+    "recovery/armed.json": "e05ed2f03a2d33e608f3d7058e0ce36b13a20b8cbe756dccc1441165dba52e63",
+    "recovery/client-probes.jsonl": "17daf0674025270ead63e3050107ae57945068533937ac92d19094cf41fdf23f",
+    "recovery/fault-applied": "e7ddf38edf27b2f964a85efd41b2200720d8e4119bb5eecf8bce6e880948e32c",
+    "recovery/fault-permit.json": "20897201ec640a60173b710b1f34ca28a825ffc4071b2200e9e8d14ccf164d93",
+    "recovery/fault-request": "e7ddf38edf27b2f964a85efd41b2200720d8e4119bb5eecf8bce6e880948e32c",
+    "recovery/recovery.json": "e47d6a84caa83dc879b84caadc4b5a19cccee539172f977103b05414a1c68d27",
+    "resource-observation.json": "87dd6440d88ea843b4b91b4c9abd0809ca3f160593fe6d0add53da86e3a46f06",
+    "resource-samples.jsonl": "d8b78944a19103791e110e0b83cafd5f827c1595a5db64a9491c55dfba48bbae",
+    "source-at-permit.prom": "dcc8fdaf717b5a9e2226be630e611408b295e33144a34bafcaf9fdc1c9f13ed1",
+    "standby-writes-after.prom": "044be36f582eb5646113382b3724907d1d97f8804caed9ac3313698e09c7dbe9",
+    "standby-writes-before.prom": "717111bc1550745df2855d4d29df7fdbfb60a5c2f6b33b9c93f68a8dfc679840",
+    "storage-layout.json": "b52b8fcb1ce5c27e85b0c3aac2c565f33e66e124e04fde8090b95aeca397c7ca",
+    "successor-after-recovery.prom": "de1c8ead97fc5fa49cddfe1793d868af5fa6128b40827405b9d0d557ec8d87ab",
+    "worker-commands.json": "859d2c7582ad193454d87a2d74f51c5db8ae76c5d0575048f3c1f5a5378c4a4e",
+    "worker-ticks.jsonl": "10c00112639414b6f8b8eabe679b9545641b07e16cdbdb893d6512acb1c4b34e"
+  }
+}

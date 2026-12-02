@@ -16,7 +16,9 @@ import (
 	"distributed_world_engine/engine/balance"
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/gateway"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -81,6 +83,86 @@ func TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart(t *test
 	childEndpoint := "http://" + authorityAddresses(t, 1)[0]
 	startGeometryWorker(c, "sticky-balance-child", string(admission.Node), childEndpoint, c.store)
 	awaitStickyResizeReady(t, c, childEndpoint, http.StatusServiceUnavailable)
+
+	const joinToken = "sticky-balance-mmo-join"
+	gatewayAddress := authorityAddresses(t, 1)[0]
+	gatewayEndpoint := "http://" + gatewayAddress
+	process := startService(t, c.work, "sticky-balance-mmo-gateway", buildGateway(t, c),
+		"-listen", gatewayAddress, "-mesh", c.configPath, "-worlds", c.east, "-join-token", joinToken,
+		"-npc=false", "-retain-remote-regions")
+	waitHealthy(t, c.ctx, "MMO gateway", c.client, gatewayEndpoint, process)
+	join := func(name string, x float64) gateway.JoinResponse {
+		t.Helper()
+		var session gateway.JoinResponse
+		if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/join", joinToken,
+			profile.JoinRequest{Name: name, Position: foundation.Vec2{X: x}}, &session); err != nil {
+			t.Fatal(err)
+		}
+		return session
+	}
+	mover := join("balanced-mover", rightX)
+	observer := join("east-observer", guardX)
+	moverBefore, _ := resizePlacement(t, c, store, mover.Entity)
+	requireAuthority(t, moverBefore.Authority, mover.Entity, "west", 1)
+	var ack uint64
+	observeMover := func(minimumVersion foundation.Version, at func(float64) bool) {
+		t.Helper()
+		waitFor(t, c.ctx, "retained MMO observer sees one current mover", func(ctx context.Context) error {
+			var frame gateway.ObserveResponse
+			if err := mesh.Call(ctx, c.client, gatewayEndpoint, "/v1/observe", observer.Token,
+				gateway.ObserveRequest{Ack: ack}, &frame); err != nil {
+				return err
+			}
+			if frame.Reliable != nil {
+				ack = frame.Reliable.Sequence
+			}
+			seen := false
+			for _, row := range frame.Positions {
+				if row.Entity != mover.Entity {
+					continue
+				}
+				if seen {
+					t.Fatal("observer received two copies of the same mover")
+				}
+				seen = true
+				if row.Version < minimumVersion || !at(row.Position.X) {
+					return fmt.Errorf("stale mover position or version: %+v", row)
+				}
+			}
+			if !seen {
+				return fmt.Errorf("observation did not include the mover")
+			}
+			return nil
+		})
+	}
+	observeMover(moverBefore.State.ViewVersion, func(x float64) bool { return x == rightX })
+	input := func(id string, x float64) {
+		t.Helper()
+		if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/input", mover.Token,
+			profile.InputRequest{ID: id, Velocity: foundation.Vec2{X: x}}, nil); err != nil {
+			t.Fatalf("input %q on original MMO session: %v", id, err)
+		}
+	}
+	readMover := func(owner, physicalCell foundation.CellID, epoch foundation.Epoch,
+		geometry uint64, afterX float64) authority.Record {
+		t.Helper()
+		var row authority.Record
+		waitFor(t, c.ctx, "MMO mover advances under the current balanced topology", func(ctx context.Context) error {
+			var placement authority.SpatialPlacement
+			var err error
+			row, placement, err = store.GetActivePlacement(ctx, mover.Entity)
+			if err != nil {
+				return err
+			}
+			if row.Authority.Cell != owner || row.Authority.Node != foundation.NodeID(owner) || row.Authority.Epoch != epoch ||
+				placement.Cell != physicalCell ||
+				placement.GeometryVersion != geometry || row.State.Position.X <= afterX {
+				return fmt.Errorf("mover authority=%+v placement=%+v x=%g", row.Authority, placement, row.State.Position.X)
+			}
+			return nil
+		})
+		return row
+	}
 
 	c.config.BalanceLeader, c.config.BalanceInterval = "east", 150*time.Millisecond
 	c.config.BalancePolicy = &balance.Policy{
@@ -166,8 +248,20 @@ func TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart(t *test
 	_, heatPlacement := resizePlacement(t, c, store, heatRight.Entity)
 	awaitStickyBalanceLoad(t, c, childEndpoint, inChild.Authority, heatPlacement.TopologyRevision, 4, rightX)
 	c.awaitTopologyViews(c.east, map[foundation.EntityID]float64{
-		left.Entity: leftX, right.Entity: rightX, heatLeft.Entity: leftX, heatRight.Entity: rightX, guard.Entity: guardX,
+		left.Entity: leftX, right.Entity: rightX, heatLeft.Entity: leftX, heatRight.Entity: rightX,
+		guard.Entity: guardX, mover.Entity: rightX, observer.Entity: guardX,
 	})
+
+	// Wait for redistribution before moving across the eastern geometry.
+	parked := readMover(admission.Cell, admission.Cell, moverBefore.Authority.Epoch+1,
+		split.EffectiveGeometryVersion(), rightX-1)
+	input("walk-into-east-after-split", 4)
+	crossed := readMover(admission.Cell, "east", parked.Authority.Epoch, split.EffectiveGeometryVersion(), 0)
+	if crossed.Authority != parked.Authority || crossed.Fencing != parked.Fencing ||
+		crossed.State.ViewVersion <= parked.State.ViewVersion || crossed.State.Velocity.X != 4 {
+		t.Fatalf("crossing changed sticky authority or lost motion: %+v", crossed)
+	}
+	observeMover(crossed.State.ViewVersion, func(x float64) bool { return x > 0 })
 
 	secondScheduler := restartScheduler("sticky-balance-scheduler-reopened")
 	if secondScheduler.Incarnation == firstScheduler.Incarnation || !reflect.DeepEqual(c.topology(c.east), split) {
@@ -235,7 +329,20 @@ func TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart(t *test
 			t.Fatalf("replaying the original command changed the drained record: %+v", inspection)
 		}
 	}
-	c.awaitTopologyViews(c.east, map[foundation.EntityID]float64{left.Entity: leftX, right.Entity: rightX, guard.Entity: guardX})
+	mergedMover := readMover("west", "east", crossed.Authority.Epoch+1, merged.EffectiveGeometryVersion(), crossed.State.Position.X)
+	if mergedMover.State.Velocity.X != 4 || mergedMover.Fencing == crossed.Fencing {
+		t.Fatalf("drain failed to retain motion or invalidate child fence: %+v", mergedMover)
+	}
+	input("stop-with-original-session-after-merge", 0)
+	settled, placed := resizePlacement(t, c, store, mover.Entity)
+	if settled.Authority != mergedMover.Authority || settled.State.Velocity != (foundation.Vec2{}) || placed.Cell != "east" {
+		t.Fatalf("original MMO session did not submit a stop to the merged authority: %+v %+v", settled, placed)
+	}
+	observeMover(settled.State.ViewVersion, func(x float64) bool { return x == settled.State.Position.X })
+	c.awaitTopologyViews(c.east, map[foundation.EntityID]float64{
+		left.Entity: leftX, right.Entity: rightX, guard.Entity: guardX,
+		mover.Entity: settled.State.Position.X, observer.Entity: guardX,
+	})
 	t.Logf("automatic sticky balance geometry %d -> %d -> %d, Epoch %d -> %d -> %d, transfer revisions %d and %d",
 		initial.EffectiveGeometryVersion(), split.EffectiveGeometryVersion(), merged.EffectiveGeometryVersion(),
 		before.Authority.Epoch, inChild.Authority.Epoch, final.Authority.Epoch, splitStamp.Revision, drainStamp.Revision)

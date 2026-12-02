@@ -3339,3 +3339,16 @@
 | Known Limitations | 输入和 Worker 节拍未达门槛，观察帧零错误。 |
 | Risks | 慢权威队列与每 Tick CPU 成本会同时约束输入阶段。 |
 | Next Phase | 在现有权威和事务预算下测量静止布局、发布与命令队列优化。 |
+
+### Phase 9 · 持久冷热路径与分批输入
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 合并已确认名册布局复用、稳定静止区间发布及按物理页分批的速度输入。 |
+| Code Changes | 复用只接纳有双发布凭证且原本需要精确读取的槽位更新。发布和负载统计复用冷区间。可选模式每 Tick 接纳最多 48 条输入。 |
+| Architecture Decisions | 单笔事务维持 28 条输入和原物理预算。冷启动或结果不明使用原逐行发布检查。 |
+| Test Results | 全库短测试、静态检查、定向竞态及 388 项 Python 测试通过。三投票原生回归核对单 Tick 的 48 条精确命令回执。 |
+| Benchmark Results | 本地 125,000 行布局处理、发布和负载统计均记录配对微基准。 [冷热路径](../benchmark/phase-9-stamped-cold-reuse.md) · [分批输入](../benchmark/phase-9-velocity-cohorts.md) |
+| Known Limitations | 同页输入仍受物理页上限和背压约束，真正发布量从正式窗口计量。 |
+| Risks | 状态频繁变化会使冷区间回退，更多合法输入可能增加事务和发布耗时。 |
+| Next Phase | 以同样的双机百万实体负载、时隙和节拍门槛复测组合版本。 |

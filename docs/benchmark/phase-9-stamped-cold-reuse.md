@@ -55,3 +55,14 @@ GOMAXPROCS=1 go test ./internal/authority -run '^$' \
 GOMAXPROCS=2 go test -p=2 ./internal/meshnode -run '^$' \
   -bench '^BenchmarkStampedTickPublish125k$' -benchtime=20x -count=5
 ```
+
+## 已确认标记变更
+
+若一次本地确认更新只刷新原布局需要精确读取的已有 ID，便可在下一轮保留其余冷行。必须同时取得标记表和缓存发布的同一份更新凭证，重新核对名册戳、成员和拓扑修订，并读取原精确候选。原冷槽刷新、准入新冷行、未确认、外部变化及单侧发布均触发原检查。实际命中数由 `dwe_world_work_tick_roster_ack_total{outcome="cold_layout_reuse"}` 记录。
+
+Apple M4 上以同构建对照 125,000 条记录、1,250 条精确候选和 28 条只刷新精确候选的已确认更新。完整布局处理五次的中位耗时为 8.449950 ms，复用为 1.794278 ms，每步分配分别为 2,044,416 和 12,720 字节。耗时减少 78.765815%。已用两种方式验证。实际窗口的凭证命中比例须由运行指标复核。
+
+```sh
+GOMAXPROCS=1 go test ./internal/authority -run '^$' \
+  -bench 'BenchmarkStampedColdLayout125k/(ack|ack_rebuild)$' -benchtime=200ms -count=5
+```

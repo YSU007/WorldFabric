@@ -271,7 +271,7 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 
 [Phase 9 · Windows 250,000 实体两／四 Worker 容量](phase-9-windows-native-250k.md)
 
-[Phase 9 · 已校验的静止实体布局](phase-9-stamped-cold-reuse.md) · [供应者整图增量](phase-9-supplier-delta.md)
+[Phase 9 · 已校验的静止实体布局](phase-9-stamped-cold-reuse.md) · [供应者整图增量](phase-9-supplier-delta.md) · [物理页分批输入](phase-9-velocity-cohorts.md)
 
 [Phase 9 · Mac 250,000 实体对照](phase-9-mac-native-250k.md) · [Windows 百万实体冷启动](phase-9-windows-native-million.md) · [双物理宿主百万实体试验](phase-9-native-split-million.md)
 

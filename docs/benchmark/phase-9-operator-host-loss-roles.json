@@ -1,0 +1,160 @@
+{
+  "scope": "single_mac_logical_docker_namespaces",
+  "physical_host_verification": "not_observed",
+  "operator_source_commit": "507ae98b5b4802c353d3e0a578927c1b4dea15fd",
+  "operator_tool_sha256": "7f13ab56a773227afc5ef1c6358f819f12fd0a5fda0146be74b1751b8a6cb519",
+  "binaries_sha256": {
+    "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+    "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+    "gatewayd": "c604468a4e4608c4fd4fbde227c42f923968e4789fb4b5e80bbcc56abba48d38",
+    "worldctl": "5c9a7859204f79a79dc5fa0bb1557c929c6aeea943f380731ac6e454f2617526",
+    "worldd": "fc75a80c5bacb8cc8c9a200d31fc066f78e16bdccbb035e8d6331079c2b1b2ff"
+  },
+  "cases": {
+    "a": {
+      "status": "passed",
+      "confirmed_surviving_voters": 2,
+      "confirmed_surviving_gateways": 2,
+      "confirmed_unaffected_cells": [
+        "east",
+        "middle"
+      ],
+      "offline_target_roles": [
+        "gateway",
+        "voter",
+        "worker:spare-east",
+        "worker:west"
+      ],
+      "post_fault_sessions": 4,
+      "observed_fault_boundary_ns": 1007033868,
+      "original_session_recovery_ns": 7747678377,
+      "operator_exit_code": 0,
+      "target_container_exit_code": 137,
+      "raw_sha256": {
+        "host-loss.json": "624c73f75163989fb4eeabdce40cbac0f6f0842831192649f2745b889911dfc8",
+        "gateway-fault/armed.json": "a7e55d7882554357e63afe6e1ca8267a6c8f5b65284bce119a3bc7585f44e90a",
+        "gateway-fault/recovery.json": "59973c21302bfea39548399c6043bb888f4303b6cba3cd7d868f4acc89f810f0",
+        "gateway-fault/client-probes.jsonl": "47128d75177afd6c8f84cfd3ec1ce0f69287ae407dae7429c07985040e11f441",
+        "gateway-fault/fault-request": "b0c96eac8ea08e1cabbed4d5b2574865e1673738b2b7209039af8352b049f3a3",
+        "gateway-fault/fault-permit.json": "07278b07a395b5a8896744f7be726c8492805ee4f776934ee354f99c1e8c8eda",
+        "gateway-fault/fault-applied": "b0c96eac8ea08e1cabbed4d5b2574865e1673738b2b7209039af8352b049f3a3",
+        "quorum-before.json": "aeaad1c91ddfe0b2fe10678527ec271e064685f882aba490e4590a9135c01c0a",
+        "quorum-armed.json": "8786b461fcdd768339e5910a519ada3d77e31aeebb079f52b709db358d875f15",
+        "quorum-after.json": "57565e9d38d59f5a5a63fd07d6c63ba086c3fe5877bc7d0bc756004853d2e276",
+        "quorum-final.json": "36b7efa7f1dba3d5c40bb3f0df47f6c6a67549e538eddf00d5bf06df1fd2edf3",
+        "topology.json": "f928ddb639a8cdec87c5e6a986e11559da55fe762a5f6a19ff638debb9ea9c94"
+      },
+      "original_target_role_endpoints": {
+        "gateway": "https://gateway-a.dwe.example:8445",
+        "voter": "https://etcd-a.dwe.example:2379",
+        "worker:spare-east": "https://spare-east.dwe.example:8444",
+        "worker:west": "https://west.dwe.example:8443"
+      }
+    },
+    "b": {
+      "status": "passed",
+      "confirmed_surviving_voters": 2,
+      "confirmed_surviving_gateways": 2,
+      "confirmed_unaffected_cells": [
+        "east",
+        "west"
+      ],
+      "offline_target_roles": [
+        "gateway",
+        "voter",
+        "worker:middle",
+        "worker:spare-west"
+      ],
+      "post_fault_sessions": 4,
+      "observed_fault_boundary_ns": 1011128604,
+      "original_session_recovery_ns": 7300393293,
+      "operator_exit_code": 0,
+      "target_container_exit_code": 137,
+      "raw_sha256": {
+        "host-loss.json": "a5c375c72fe3cb48334f8c78057795d9c427776e441374f3788a89a5015d3bdf",
+        "gateway-fault/armed.json": "c9d9f9705d70ae3bfc77fc1fd943fde16c729e5872f25159d156eca67306840e",
+        "gateway-fault/recovery.json": "37eb68ab33225e3bad7e8fac200f9ac2053ca623b142ca9c7befa3993a185922",
+        "gateway-fault/client-probes.jsonl": "21fdd7cee7c2224031bd5b01ac6f65926bdbca6998c939685cc79de03dbd61a5",
+        "gateway-fault/fault-request": "092a0e6c52836f2fc3dc95c6e04633f2f8361de05017e98c71a0f4483eed425d",
+        "gateway-fault/fault-permit.json": "605c709cadb7fe91e453149b86d41330fda19099e9e189561d14bd206360ecfa",
+        "gateway-fault/fault-applied": "092a0e6c52836f2fc3dc95c6e04633f2f8361de05017e98c71a0f4483eed425d",
+        "quorum-before.json": "93631b56cbb624d14c59468030f91950120df5df55e33a0d0b7140db13325995",
+        "quorum-armed.json": "6e640f5a78fe17d66ad9f32ff209c83325f31e864bbdd59bcea32f03b85a00f9",
+        "quorum-after.json": "1d28b45d88242a541f7b755402b39a4415eec401320646ae9d91153db8819346",
+        "quorum-final.json": "cc3a8c598fc11005271e36365c6a3458f4bdab055f87540acdd3c372bfa83f04",
+        "topology.json": "40b465d1ca09fa5174e9b8014656e53001c4e4870c9dd56f691058e1f7ab2693"
+      },
+      "original_target_role_endpoints": {
+        "gateway": "https://gateway-b.dwe.example:8445",
+        "voter": "https://etcd-b.dwe.example:2379",
+        "worker:middle": "https://middle.dwe.example:8443",
+        "worker:spare-west": "https://spare-west.dwe.example:8444"
+      }
+    },
+    "c": {
+      "status": "passed",
+      "confirmed_surviving_voters": 2,
+      "confirmed_surviving_gateways": 2,
+      "confirmed_unaffected_cells": [
+        "middle",
+        "west"
+      ],
+      "offline_target_roles": [
+        "gateway",
+        "voter",
+        "worker:east",
+        "worker:spare-middle"
+      ],
+      "post_fault_sessions": 4,
+      "observed_fault_boundary_ns": 1006933448,
+      "original_session_recovery_ns": 7578780782,
+      "operator_exit_code": 0,
+      "target_container_exit_code": 137,
+      "raw_sha256": {
+        "host-loss.json": "d19e25cb04d20b5cd226ccf9d65f0457b982ca48034956fbd05965f519a13502",
+        "gateway-fault/armed.json": "77febb8837ce3e3c8db685a9d3c372b3d16207d6c4dc297d2311adb4c9117f4a",
+        "gateway-fault/recovery.json": "65fc38c8ccd94d5e26815c0bcdd92272ff87a264e8bf928541237078ea10da28",
+        "gateway-fault/client-probes.jsonl": "8486f370da541ebe5a51a717fc1dfb149892fe1da087e4120ea0ef8b75505c36",
+        "gateway-fault/fault-request": "792a26cad3364aa839b2b2c89d30834ffce9b1fcfcecfb77566514eb2c2cff2f",
+        "gateway-fault/fault-permit.json": "2788b2b98a85fbc48a29f9ea1ff9f27bb8c5c7df03e3e601b2cfd07673f859a0",
+        "gateway-fault/fault-applied": "792a26cad3364aa839b2b2c89d30834ffce9b1fcfcecfb77566514eb2c2cff2f",
+        "quorum-before.json": "c88e0a57b12edbcbd29903be03c25e57c7d9e33f8455deb35c69e07b20cbfecd",
+        "quorum-armed.json": "0f68122d81b8f8633017fedec8d32d93bc4acce782b362e43819a4803133f285",
+        "quorum-after.json": "c57698c49c462f7cbb8a7c6e64eef59255b77c4d7846d4925260e9025ba5abf6",
+        "quorum-final.json": "3a2fa77132c6110509b9acc3d9d214165c5935d874ab79019edf4b54419cc6ca",
+        "topology.json": "0a21df5408bc236be8c5363ab3f188870e766710423442529ccb2cc5f68ce5bb"
+      },
+      "original_target_role_endpoints": {
+        "gateway": "https://gateway-c.dwe.example:8445",
+        "voter": "https://etcd-c.dwe.example:2379",
+        "worker:east": "https://east.dwe.example:8443",
+        "worker:spare-middle": "https://spare-middle.dwe.example:8444"
+      }
+    },
+    "partial": {
+      "status": "rejected",
+      "retained_standby_direct_tcp": "reachable",
+      "error": "worker:spare-east: expected the target endpoint to be unreachable during the outage at its original address: the selected unavailable endpoint still accepts TCP connections",
+      "remaining_voters": 2,
+      "operator_exit_code": 1,
+      "raw_sha256": {
+        "host-loss.json": "db26cc36d6961d6d05f54b2b7fc7b176184494c1259f80cf3b2692bdf2719b3a",
+        "gateway-fault/armed.json": "107df3a09d7c01c0bca82ca2a8310ecccf17f6a6e28b0df696a3dcb60ab495e3",
+        "gateway-fault/recovery.json": "a250bac84fb9429b36370043cbcc6c06ba9b713895e13a230f719e2826d927fe",
+        "gateway-fault/client-probes.jsonl": "5db8cbb8e03ffb7fce04d595607f43bc2ceac6105759668027cce51d27f6a071",
+        "gateway-fault/fault-request": "3820b51e8b644a3441ec285f9aace2cedaecd3059a77d883c41d140abe65e9c2",
+        "gateway-fault/fault-permit.json": "3d760f92608693a8f2c20e1c0cfd4d35bb2febdd3084bf0d69c1d04d2c8f9445",
+        "gateway-fault/fault-applied": "3820b51e8b644a3441ec285f9aace2cedaecd3059a77d883c41d140abe65e9c2",
+        "quorum-before.json": "0cbf4789f04bf0c0407aa56e7e4706a74bcdf970d29d54e3650b02218fc429c3",
+        "quorum-armed.json": "3182692196d40cb125373736579371a5b47fec67cf7bdc4e90cab830e7afa082",
+        "topology.json": "a2426c7c769c32394b4b1e4528624fac65214c8afae05c047107f854f68ca99c"
+      },
+      "original_target_role_endpoints": {
+        "gateway": "https://gateway-a.dwe.example:8445",
+        "voter": "https://etcd-a.dwe.example:2379",
+        "worker:spare-east": "https://spare-east.dwe.example:8444",
+        "worker:west": "https://west.dwe.example:8443"
+      }
+    }
+  }
+}

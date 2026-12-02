@@ -221,7 +221,7 @@ systemctl enable --now dwe-gatewayd.service
 
 生成的 `assignments` 覆盖 west、middle、east 三个 Cell，`standby` 将它们关联到对应备用 Worker。每个 Gateway 配置三个活动 Worker 作为发现端点。客户端持有独立入口地址，失效入口的进程内会话需在存活入口重新建立。服务前的负载均衡或地址选择也需保有可达路径。
 
-逐个故障域在独立运行中验收。故障前经计划下线入口保留已确认回执。故障后通过两个存活入口各建会话，经接管 Cell 提交写入，并通过两个原存活投票端读取新回执。对照失效前已确认的回执，另记存活入口原会话的观测恢复上界。生成配置已在同一宿主的三个 Docker 网络命名空间中通过逐组硬停。物理隔离和链路故障使用实际部署设施复验。 [生成配置演练](../../../docs/benchmark/phase-9-three-domain-deployment.md)
+逐个故障域在独立运行中验收。故障前经计划下线入口保留已确认回执。故障后通过两个存活入口各建会话，经接管 Cell 提交写入。两个未换主的 Cell 同样提交新写入。所有会话由两个原存活投票端读取精确回执，并核对实际结算的原权威或备用权威。对照失效前已确认的回执，另记存活入口原会话的观测恢复上界。生成配置已在同一宿主的三个 Docker 网络命名空间中通过逐组硬停。物理隔离和链路故障使用实际部署设施复验。 [生成配置演练](../../../docs/benchmark/phase-9-three-domain-deployment.md)
 
 ### 执行端到端故障验收
 
@@ -240,7 +240,9 @@ python3 -B tools/host_loss_acceptance.py \
 
 操作者等待 `host-loss-a/gateway-fault/armed.json`。取其中的 `nonce` 单行写入临时文件，再原子重命名为同目录的 `fault-request`。工具复核原成员与 Leader、原权威和已建立的会话，写入同 nonce 的 `fault-permit.json`。收到许可后，操作者通过授权设施对目标组实施真正的整机隔离，并将同 nonce 单行写入 `fault-applied`，同时留存独立的设施事件记录。保持失效组离线直至工具成功或报错结束。工具只执行探测和隔离世界的测试写入，故障动作由操作者执行。
 
-成功结果写入 `host-loss.json`，同目录保留完整的投票基线、许可前和两次故障后观测，以及 `gateway-fault/` 下的客户端时间与回执。工具从每个存活投票成员读回失效入口的原确认回执和两个存活入口的新回执。可使用 `--max-recovery-ms` 检查项目指定的客户端恢复上界。`physical_host_verification` 记录为 `not_observed`。独立设施记录与应用结果一同归档。分别选择 `b`、`c` 并使用新目录复验。
+故障许可前，工具直接检查计划下线主机的两个 Worker。收到 `fault-applied` 后，在采集首个恢复帧和写入前，并行检查该主机的原 IP 上的两个 Worker、Gateway 和 etcd 客户端端口均不可达。只要任一端口仍接受连接，本轮就失败。上界从许可起算，包含连通性验证和客户端采样时间。新写入前后再次检查下线主机的两个 Worker 和 Gateway。
+
+成功结果写入 `host-loss.json`，同目录保留完整的投票基线、许可前和两次故障后观测，以及 `gateway-fault/` 下的客户端时间与回执。工具从每个存活投票成员读回失效入口的原确认回执和三个 Cell 的新回执。可使用 `--max-recovery-ms` 检查项目指定的客户端恢复上界。`physical_host_verification` 记录为 `not_observed`。独立设施记录与应用结果一同归档。分别选择 `b`、`c` 并使用新目录复验。
 
 ### 记录故障前后的投票成员
 

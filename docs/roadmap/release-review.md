@@ -36,6 +36,8 @@ Mac 16K Bot 通过因果窗口的正式取证，输入和观察各 1,200,000 次
 
 现场工具已在单宿主 Docker 逐组通过人工许可、原投票身份和 Gateway 精确回执联合验收。目标在线的对照轮仅提供故障完成标记时被拒绝。实际整机退出需独立设施证据。 [人工验收命令](../../deployments/ha/multi-host/README.md#执行端到端故障验收) · [演练数据](../benchmark/phase-9-operator-host-loss.md)
 
+现场工具进一步检查目标域两个 Worker、Gateway 和投票端先全部不可达，再采集原会话恢复。单宿主三个逻辑组轮换均通过，三个 Cell 都有新回执，两个存活投票端读回一致结果。目标域备用 Worker 仍在线的反例在采集恢复回执前被拒绝。结果已用两种方式验证。 [完整角色与各 Cell 复测](../benchmark/phase-9-operator-host-loss.md#全部角色下线与各-cell-写入)
+
 V2 带载组合已在本机硬停 etcd Leader，再硬停主 Worker。原投票多数派确认新写入后，未受影响 Worker 继续 Tick 和提交运动。原 Gateway 会话恢复、旧围栏拒写及定时器单次结算均通过。固定供给完成 24/24 轮，记录 37 次全窗应用错误。数据已用两种方式验证。 [连续故障证据](../benchmark/phase-9-v2-loaded-quorum-loss.md)
 
 同一带载组合中，用同一构建对照固定时隙的 MMO 客户端重放。关闭组记录 40 次应用错误；启用组完成 24/24 轮，6,144 次输入及 6,144 次观察，零应用错误和轮次超时。恢复时间和计数已用两种方式验证。 [时隙恢复对照](../benchmark/phase-9-mmo-slot-recovery.md)

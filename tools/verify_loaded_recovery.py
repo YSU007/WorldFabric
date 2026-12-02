@@ -343,7 +343,7 @@ def verify_membership(directory, storage, *, guarded_motion_v2=False, compaction
     return result
 
 
-def verify_guarded_voter_launch(log, start, name, compaction):
+def verify_guarded_voter_launch(log, start, name, compaction=None):
     launches = [row['args'] for row in log if row['msg'] == 'Running: ']
     require(len(launches) == 1, f'{name} has no unique guarded V2 launch')
     args = launches[0]
@@ -358,7 +358,7 @@ def verify_guarded_voter_launch(log, start, name, compaction):
         require(names.count(flag) == 1 and args[names.index(flag):names.index(flag)+2] == [flag, value],
                 f'{name} launch differs from the guarded V2 storage policy')
     try:
-        etcd_compaction.check_native_launch(args, compaction)
+        etcd_compaction.check_native_launch(args, compaction or {})
     except ValueError as err:
         raise ValueError(f'{name}: {err}') from err
 

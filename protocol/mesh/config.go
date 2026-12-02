@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/url"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -21,6 +24,8 @@ import (
 const (
 	maxDurableTickParallelism  = 32
 	maxReplicaQueryParallelism = 16
+	maxGuardedInputEndpoints   = 16
+	maxGuardedEndpointBytes    = 512
 
 	// DefaultDurableMotionBatchSize preserves the original same-cell batch size.
 	DefaultDurableMotionBatchSize = 64
@@ -210,6 +215,8 @@ type Config struct {
 	StickyMotionTickVelocityMaxWait time.Duration `json:"sticky_motion_tick_velocity_max_wait,omitempty"`
 	// StickyMotionGuardedRouteHint lets fenced writes try an older configured owner endpoint.
 	StickyMotionGuardedRouteHint bool `json:"sticky_motion_guarded_route_hint,omitempty"`
+	// GuardedInputEndpoints adds explicitly trusted standby URLs for direct guarded input only.
+	GuardedInputEndpoints []string `json:"guarded_input_endpoints,omitempty"`
 	// StickyMotionBaseHints proves unchanged compact bases during each page sample.
 	StickyMotionBaseHints bool `json:"sticky_motion_base_hints,omitempty"`
 	// StickyMotionPrelockRead samples the compact work inventory before taking the motion lock.
@@ -270,6 +277,65 @@ func (c Config) TickVelocityLimit() int {
 		return DefaultTickVelocityLimit
 	}
 	return c.StickyMotionTickVelocityLimit
+}
+
+// ValidateGuardedInputEndpoints checks the explicit guard-only extension to a
+// caller's ingress list. A nil ingress checks the standalone mesh config.
+func (c Config) ValidateGuardedInputEndpoints(ingress []string) error {
+	extra := c.GuardedInputEndpoints
+	if len(extra) == 0 {
+		return nil
+	}
+	if !c.StickyMotionGuardedRouteHint || !c.DurableStickyOwnership || len(c.Standby) == 0 {
+		return errors.New("guarded_input_endpoints requires sticky guarded route hints and configured standbys")
+	}
+	if len(extra) > min(maxGuardedInputEndpoints, len(c.Standby)) {
+		return errors.New("too many guarded input endpoints")
+	}
+	configured := make(map[string]bool, len(ingress)+len(extra))
+	for _, endpoint := range ingress {
+		if key, ok := guardedEndpointKey(endpoint); ok {
+			configured[key] = true
+		}
+	}
+	for _, endpoint := range extra {
+		if len(endpoint) > maxGuardedEndpointBytes {
+			return errors.New("guarded input endpoint exceeds length limit")
+		}
+		key, ok := guardedEndpointKey(endpoint)
+		if !ok {
+			return errors.New("invalid guarded input endpoint")
+		}
+		if configured[key] {
+			return errors.New("duplicate guarded input endpoint")
+		}
+		configured[key] = true
+	}
+	return nil
+}
+
+func guardedEndpointKey(endpoint string) (string, bool) {
+	if !ValidEndpoint(endpoint) {
+		return "", false
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return "", false
+	}
+	host := strings.ToLower(u.Host)
+	if port := u.Port(); port != "" {
+		n, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || n == 0 {
+			return "", false
+		}
+		host = strings.TrimSuffix(host, ":"+port)
+		if !(u.Scheme == "http" && n == 80 || u.Scheme == "https" && n == 443) {
+			host += ":" + strconv.FormatUint(n, 10)
+		}
+	} else if strings.HasSuffix(host, ":") {
+		return "", false
+	}
+	return u.Scheme + "://" + host, true
 }
 
 func (c Config) Layout() (*partition.Fixed, error) {
@@ -410,6 +476,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionGuardedRouteHint && !c.DurableStickyOwnership {
 		return nil, errors.New("sticky_motion_guarded_route_hint requires durable_sticky_ownership")
+	}
+	if err := c.ValidateGuardedInputEndpoints(nil); err != nil {
+		return nil, err
 	}
 	if c.StickyMotionTickVelocity && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_tick_velocity requires sticky_motion_page_guards")

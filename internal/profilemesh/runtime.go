@@ -25,6 +25,7 @@ type Runtime struct {
 	world                foundation.WorldID
 	space                foundation.SpaceID
 	endpoints            []string
+	guardedEndpoints     []string
 	internal             string
 	clientKey            string
 	client               *http.Client
@@ -33,6 +34,7 @@ type Runtime struct {
 	guardClient          *http.Client
 	guardRetry           []atomic.Int64
 	relayRetry           []atomic.Int64
+	guardedBackupAcks    atomic.Uint64
 }
 
 var (
@@ -49,6 +51,9 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 			return nil, world.ErrConfig
 		}
 	}
+	if err := config.ValidateGuardedInputEndpoints(endpoints); err != nil {
+		return nil, fmt.Errorf("%w: %w", world.ErrConfig, err)
+	}
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
@@ -61,14 +66,24 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	guardClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
+	ingress := slices.Clone(endpoints)
+	guardedEndpoints := ingress
+	if len(config.GuardedInputEndpoints) != 0 {
+		guardedEndpoints = slices.Concat(ingress, config.GuardedInputEndpoints)
+	}
 	return &Runtime{
 		world: config.World, space: config.Space,
-		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
+		endpoints: ingress, guardedEndpoints: guardedEndpoints,
+		internal: config.Secret, clientKey: config.ClientToken, client: client,
 		ownerHints: make(ownerHintCache, hints), guardClient: &guardClient,
 		stickyGuardRouteHint: stickyGuardRouteHint,
-		guardRetry:           make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
+		guardRetry:           make([]atomic.Int64, len(guardedEndpoints)), relayRetry: make([]atomic.Int64, len(ingress)),
 	}, nil
 }
+
+// GuardedBackupAcknowledgements counts successful direct guarded calls to an
+// explicitly configured endpoint outside the ordinary ingress list.
+func (r *Runtime) GuardedBackupAcknowledgements() uint64 { return r.guardedBackupAcks.Load() }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
 	return r.spawn(ctx, spec, false)
@@ -136,7 +151,7 @@ func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) 
 
 func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command entity.Command, condition entity.PublicUintCondition) (bool, error) {
 	var route guardedVelocityRoute
-	if hint := r.cachedGuardedOwner(command.Target); hint != nil {
+	if hint := r.cachedGuardedOwner(command.Target); hint != nil && !r.backupGuardSuppressed(hint.endpoint) {
 		route = guardedVelocityRoute{endpoint: hint.endpoint, hint: hint}
 	} else {
 		if r.ownerHints == nil {
@@ -166,19 +181,30 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 			break
 		}
 		path, retryAfter := mesh.GuardedVelocityPath, &r.guardRetry[route.endpoint]
+		directBackup := !route.relay && route.endpoint >= len(r.endpoints)
 		if route.relay {
 			path, retryAfter = mesh.RoutedGuardedVelocityPath, &r.relayRetry[route.endpoint]
+			if route.hint != nil && route.hint.endpoint >= len(r.endpoints) && routeFailure == nil {
+				routeFailure = ErrUnavailable
+			}
 		}
 		if time.Now().UnixNano() < retryAfter.Load() {
+			if directBackup {
+				routeFailure = ErrUnavailable
+				continue
+			}
 			break
 		}
 		var current mesh.Authority
-		err := mesh.Call(ctx, r.guardClient, r.endpoints[route.endpoint], path, r.internal, request, &current)
+		err := mesh.Call(ctx, r.guardClient, r.guardedEndpoints[route.endpoint], path, r.internal, request, &current)
 		if err == nil {
 			if current.Entity != command.Target {
 				return true, ErrUnavailable
 			}
 			r.rememberOwner(current.Entity, current.Endpoint)
+			if directBackup {
+				r.guardedBackupAcks.Add(1)
+			}
 			return true, nil
 		}
 		var status *mesh.HTTPError
@@ -192,6 +218,12 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 		}
 		if status.MissingRoute() {
 			retryAfter.Store(time.Now().Add(time.Minute).UnixNano())
+			if directBackup {
+				// Only a confirmed missing route is safe to resolve again.
+				// The trusted ingress performs the guarded relay on refresh.
+				routeFailure = status
+				continue
+			}
 			break
 		}
 		if route.relay && status.Status == http.StatusNotImplemented && status.Code == mesh.GuardedVelocityUnsupported {
@@ -218,6 +250,10 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 		return true, fmt.Errorf("%w: %w", ErrUnavailable, routeFailure)
 	}
 	return false, nil
+}
+
+func (r *Runtime) backupGuardSuppressed(endpoint int) bool {
+	return endpoint >= len(r.endpoints) && time.Now().UnixNano() < r.guardRetry[endpoint].Load()
 }
 
 func waitRetry(ctx context.Context, delay time.Duration) error {

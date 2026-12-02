@@ -1098,6 +1098,43 @@ func TestStickyMotionPagesLeasedStandbyConfig(t *testing.T) {
 	}
 }
 
+func TestGuardedInputEndpointsValidation(t *testing.T) {
+	base := Config{DurableStickyOwnership: true, StickyMotionGuardedRouteHint: true,
+		Standby:               []Standby{{Node: "west-spare", Cell: "west"}, {Node: "east-spare", Cell: "east"}},
+		GuardedInputEndpoints: []string{"http://backup:9031", "https://other"}}
+	if err := base.ValidateGuardedInputEndpoints([]string{"http://ingress"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		changes func(*Config)
+		ingress []string
+	}{
+		{name: "guarded routing disabled", changes: func(c *Config) { c.StickyMotionGuardedRouteHint = false }},
+		{name: "sticky disabled", changes: func(c *Config) { c.DurableStickyOwnership = false }},
+		{name: "standby absent", changes: func(c *Config) { c.Standby = nil }},
+		{name: "too many", changes: func(c *Config) { c.GuardedInputEndpoints = append(c.GuardedInputEndpoints, "http://third") }},
+		{name: "bad port", changes: func(c *Config) { c.GuardedInputEndpoints = []string{"http://backup:123456"} }},
+		{name: "has path", changes: func(c *Config) { c.GuardedInputEndpoints = []string{"http://backup/other"} }},
+		{name: "has user info", changes: func(c *Config) { c.GuardedInputEndpoints = []string{"http://user@backup"} }},
+		{name: "too long", changes: func(c *Config) {
+			c.GuardedInputEndpoints = []string{"http://" + strings.Repeat("x", maxGuardedEndpointBytes)}
+		}},
+		{name: "duplicate allowlist", changes: func(c *Config) { c.GuardedInputEndpoints = []string{"https://backup", "https://BACKUP:443/"} }},
+		{name: "duplicate ingress", ingress: []string{"http://BACKUP:9031/"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := base
+			if tc.changes != nil {
+				tc.changes(&config)
+			}
+			if err := config.ValidateGuardedInputEndpoints(tc.ingress); err == nil {
+				t.Fatal("accepted an invalid guard-only allowlist")
+			}
+		})
+	}
+}
+
 func TestStandbyColdReadParallelismConfig(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	c := Config{

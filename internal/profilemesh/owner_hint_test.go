@@ -258,6 +258,7 @@ func TestOwnerHintPreservesCommandIDDuringEndpointFallback(t *testing.T) {
 func TestOwnerHintExpiresAndBoundsCollisionStorage(t *testing.T) {
 	const entityID = foundation.EntityID(7)
 	runtime := &Runtime{endpoints: []string{"http://first", "http://preferred"}, ownerHints: make(ownerHintCache, ownerHintSlots)}
+	runtime.guardedEndpoints = runtime.endpoints
 	runtime.rememberOwner(entityID, "http://preferred")
 	if runtime.preferredOwner(entityID) != 1 {
 		t.Fatal("fresh hint was ignored")
@@ -509,5 +510,137 @@ func TestStickyGuardedHintsRetainLargeActiveRoster(t *testing.T) {
 		if hint := runtime.cachedGuardedOwner(id); hint == nil || hint.endpoint != 0 {
 			t.Fatalf("lost guarded routing hint for entity %d", id)
 		}
+	}
+}
+
+func TestGuardedBackupEndpointIsOnlyUsedForExplicitlyAllowedFencedWrites(t *testing.T) {
+	const ingress, backup, elsewhere = "http://ingress", "http://backup", "http://elsewhere"
+	const id foundation.EntityID = 42
+	command := entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 2}}
+	condition := entity.PublicUintCondition{Kind: "player", Key: "health", NonZero: true}
+	for _, tc := range []struct {
+		name      string
+		owner     string
+		guardHost string
+		guardPath string
+		status    int
+		wantAcks  uint64
+		unknown   bool
+		missing   bool
+	}{
+		{name: "direct configured backup", owner: backup, guardHost: "backup", guardPath: mesh.GuardedVelocityPath,
+			status: http.StatusOK, wantAcks: 1},
+		{name: "unlisted owner stays on ingress relay", owner: elsewhere, guardHost: "ingress", guardPath: mesh.RoutedGuardedVelocityPath,
+			status: http.StatusOK},
+		{name: "direct write never follows redirect", owner: backup, guardHost: "backup", guardPath: mesh.GuardedVelocityPath,
+			status: http.StatusTemporaryRedirect},
+		{name: "unknown direct write is not retried", owner: backup, guardHost: "backup", guardPath: mesh.GuardedVelocityPath, unknown: true},
+		{name: "missing backup route keeps guarded ingress fallback", owner: backup, guardHost: "ingress",
+			guardPath: mesh.RoutedGuardedVelocityPath, status: http.StatusOK, missing: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var guardCalls, views, ordinary int
+			client := &http.Client{Transport: guardedRouteTransport(func(req *http.Request) (*http.Response, error) {
+				defer req.Body.Close()
+				switch req.URL.Path {
+				case mesh.ProfileEntityPath:
+					views++
+					if req.URL.Host != "ingress" || !mesh.Authorized(req, "peer") {
+						t.Fatalf("View escaped authenticated ingress: %s", req.URL)
+					}
+					return admissionResponse(t, http.StatusOK, tc.owner, entity.View{ID: id}), nil
+				case mesh.GuardedVelocityPath, mesh.RoutedGuardedVelocityPath:
+					guardCalls++
+					var input mesh.GuardedVelocityRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil ||
+						input.ID != "stable" || !reflect.DeepEqual(input.Command, command) || input.Condition != condition ||
+						!mesh.Authorized(req, "peer") {
+						t.Fatalf("guarded write escaped its contract: %s %+v %v", req.URL, input, err)
+					}
+					if tc.missing && guardCalls == 1 {
+						if req.URL.Host != "backup" || req.URL.Path != mesh.GuardedVelocityPath {
+							t.Fatalf("first write must use backup: %s", req.URL)
+						}
+						return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Content-Type": {"text/plain; charset=utf-8"}},
+							Body: io.NopCloser(strings.NewReader("404 page not found\n"))}, nil
+					}
+					if req.URL.Host != tc.guardHost || req.URL.Path != tc.guardPath {
+						t.Fatalf("guarded write sent to unexpected address: %s", req.URL)
+					}
+					if tc.unknown {
+						return nil, io.ErrUnexpectedEOF
+					}
+					resp := admissionResponse(t, tc.status, "", mesh.Authority{Entity: id, Endpoint: tc.owner})
+					if tc.status == http.StatusTemporaryRedirect {
+						resp.Header.Set("Location", elsewhere+mesh.GuardedVelocityPath)
+					}
+					return resp, nil
+				case "/v2/command":
+					ordinary++
+					if req.URL.Host != "ingress" || !mesh.Authorized(req, "client") {
+						t.Fatalf("ordinary command escaped ingress: %s", req.URL)
+					}
+					return admissionResponse(t, http.StatusOK, "", mesh.Empty{}), nil
+				default:
+					t.Fatalf("unexpected request: %s", req.URL)
+					return nil, nil
+				}
+			})}
+			config := mesh.Config{Secret: "peer", ClientToken: "client", StickyMotionGuardedRouteHint: true,
+				DurableStickyOwnership: true, Standby: []mesh.Standby{{Node: "spare", Cell: "west"}},
+				GuardedInputEndpoints: []string{backup}}
+			runtime, err := New(config, []string{ingress}, client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The trusted list is copied once. A caller cannot modify it
+			// after creating the runtime.
+			config.GuardedInputEndpoints[0] = elsewhere
+			ctx := context.Background()
+			handled, err := runtime.ApplyGuardedVelocity(ctx, "stable", command, condition)
+			wantCalls := 1
+			if tc.missing {
+				wantCalls++
+			}
+			if !handled || (err == nil) != (tc.status == http.StatusOK) || guardCalls != wantCalls || views != wantCalls {
+				t.Fatalf("guarded input result: handled=%t calls=%d views=%d err=%v", handled, guardCalls, views, err)
+			}
+			if acks := runtime.GuardedBackupAcknowledgements(); acks != tc.wantAcks {
+				t.Fatalf("backup ack counter %d, want %d", acks, tc.wantAcks)
+			}
+			// Refresh an ordinary View too. Its owner hint must still
+			// remain ineligible for ordinary owner-cache routing.
+			if _, err := runtime.View(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			if _, cached := runtime.cachedOwner(id); cached {
+				t.Fatal("guard-only endpoint entered the ordinary owner cache path")
+			}
+			if err := runtime.Apply(ctx, "ordinary", command); err != nil || ordinary != 1 {
+				t.Fatalf("ordinary command: calls=%d error=%v", ordinary, err)
+			}
+		})
+	}
+}
+
+func TestGuardedBackupHintDoesNotEvictCollidingOrdinaryOwner(t *testing.T) {
+	const ingress, owner, backup = "http://ingress", "http://owner", "http://backup"
+	config := mesh.Config{Secret: "peer", ClientToken: "client", StickyMotionGuardedRouteHint: true,
+		DurableStickyOwnership: true, Standby: []mesh.Standby{{Node: "spare", Cell: "west"}},
+		GuardedInputEndpoints: []string{backup}}
+	runtime, err := New(config, []string{ingress, owner}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id foundation.EntityID = 42
+	collision := id + foundation.EntityID(len(runtime.ownerHints))
+	runtime.rememberOwner(id, owner)
+	runtime.rememberAdmittedOwner(collision, backup)
+	hint := runtime.rememberOwner(collision, backup)
+	if hint == nil || hint.endpoint != 2 {
+		t.Fatal("current guarded resolution lost its trusted endpoint")
+	}
+	if ordinary, ok := runtime.cachedOwner(id); !ok || ordinary != 1 {
+		t.Fatal("guard-only cache writes evicted another entity's ingress hint")
 	}
 }

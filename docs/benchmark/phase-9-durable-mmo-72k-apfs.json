@@ -1,0 +1,714 @@
+{
+  "schema_version": 1,
+  "scope": "native macOS APFS, one physical host, two Worker processes, 120 seconds",
+  "environment": {
+    "macos": "26.5",
+    "darwin_release": "25.5.0",
+    "os_build": "25F71",
+    "architecture": "arm64",
+    "logical_cpus": 10,
+    "bot_gomaxprocs": 10,
+    "go": "1.27.1",
+    "etcd": "3.7.1",
+    "etcd_build_commit": "5e7fd0de9"
+  },
+  "workload": {
+    "profile": "mmo",
+    "placement": "fixed sticky",
+    "distribution": "walk",
+    "fixed_seed": 42,
+    "world_extent": 4096,
+    "chunk_size": 16,
+    "entities": 72000,
+    "movers": 1000,
+    "observers": 1000,
+    "worker_count": 2,
+    "rounds": 24,
+    "offer_round_seconds": 5,
+    "requested_worker_hz": 20,
+    "min_success_worker_hz": 18,
+    "max_start_lag_ms": 250
+  },
+  "storage": {
+    "backend": "APFS",
+    "wal": "APFS",
+    "etcd_voters": 3,
+    "compaction_retention_s": 30,
+    "quota_backend_bytes": 6442450944,
+    "unsafe_no_fsync_flag_present": false,
+    "disk_stop_floor_bytes": 3489660928
+  },
+  "native_capacity_argv_template": [
+    "--output",
+    "{output}",
+    "--scenarios",
+    "mmo",
+    "--workers",
+    "2",
+    "--etcd-members",
+    "3",
+    "--etcd-wal-root",
+    "{wal_root}",
+    "--entities",
+    "72000",
+    "--observers",
+    "1000",
+    "--movers",
+    "1000",
+    "--duration",
+    "120s",
+    "--round-interval",
+    "5s",
+    "--max-bot-start-lag-ms",
+    "250",
+    "--batch-aoi",
+    "--revisioned-work-index",
+    "--durable-tick-parallelism",
+    "8",
+    "--world-size",
+    "4096",
+    "--chunk-size",
+    "16",
+    "--tick-hz",
+    "20",
+    "--tick-sample-ms",
+    "250",
+    "--min-worker-tick-hz",
+    "18",
+    "--seed",
+    "42",
+    "--timeout",
+    "3720",
+    "--mmo-distribution",
+    "walk",
+    "--parallelism",
+    "128",
+    "--aoi-limit",
+    "512",
+    "--durable-motion-batch-size",
+    "94",
+    "--etcd-sample-ms",
+    "2000",
+    "--etcd-retention-seconds",
+    "30",
+    "--etcd-quota-backend-bytes",
+    "6442450944",
+    "--etcd-leader-read-preference",
+    "--durable-motion-ack-velocity",
+    "--durable-sticky-ownership",
+    "--sticky-motion-marker-delta",
+    "--compare-motion-pages",
+    "--sticky-motion-pages",
+    "--sticky-motion-base-hints",
+    "--sticky-motion-page-guards",
+    "--sticky-motion-page-wire-v2",
+    "--sticky-motion-guard-reuse",
+    "--sticky-motion-guard-reuse-rebase",
+    "--sticky-motion-tick-velocity",
+    "--sticky-motion-guarded-route-hint",
+    "--process-sample-ms",
+    "2000",
+    "--worker-tick-catchup",
+    "--replica-supplier-snapshot",
+    "--etcd-leader-write-preference",
+    "--sticky-motion-marker-watch",
+    "--sticky-motion-large-page-guard-batch",
+    "--durable-sparse-projection",
+    "--sticky-motion-wide-pages",
+    "--sticky-motion-tick-velocity-limit",
+    "28",
+    "--sticky-motion-guarded-stop-batch",
+    "--sticky-motion-guarded-overlay-prune",
+    "--sticky-motion-guarded-velocity-precheck",
+    "--sticky-motion-guarded-velocity-plan-reuse",
+    "--sticky-motion-cold-velocity-batch",
+    "--sticky-motion-ack-roster-stamp",
+    "--sticky-motion-sharded-cold-roster",
+    "--sticky-motion-cold-guard-rebase",
+    "--sticky-motion-roster-watch-floor",
+    "--sticky-motion-roster-stamp",
+    "--sticky-motion-compact-velocity-receipts",
+    "--sticky-motion-lossless-pages",
+    "--work-cache-rows",
+    "{work_cache_rows}"
+  ],
+  "measurements": {
+    "control": {
+      "source_commit": "5d44bda434ef08167e7bdedc3bec232d1b8ca182",
+      "git_modified": false,
+      "work_cache_rows": 16384,
+      "native_runner_return_code": 1,
+      "setup_elapsed_ns": 1139700743250,
+      "setup_errors": 0,
+      "entities_spawned": 72000,
+      "window": {
+        "start_unix_ns": 1796222633534357000,
+        "end_unix_ns": 1796222753534357000,
+        "seconds": 120
+      },
+      "schedule": {
+        "started": 7,
+        "completed": 6,
+        "missed": 17,
+        "interrupted": 1,
+        "overran_slot": 7,
+        "max_start_lag_ns": 75461395000,
+        "schedule_gate_failures": [
+          "17 unstarted and 1 interrupted of 24 rounds",
+          "7 of 7 rounds overran their assigned slots",
+          "maximum start lag 75461395000 ns exceeds 250 ms",
+          "recorded 7000 MMO inputs, expected 24000"
+        ]
+      },
+      "workload_operations": {
+        "input": {
+          "attempts": 7000,
+          "errors": 889,
+          "latency_ns": {
+            "p50": 2010427250,
+            "p95": 3001056250,
+            "p99": 3618668125,
+            "p99_9": 3916454208,
+            "max": 4582469875
+          }
+        },
+        "observation_frame": {
+          "attempts": 6,
+          "errors": 0,
+          "latency_ns": {
+            "p50": 387670667,
+            "p95": 431620291,
+            "p99": 431620291,
+            "p99_9": 431620291,
+            "max": 431620291
+          }
+        },
+        "observe": {
+          "attempts": 6000,
+          "errors": 0,
+          "latency_ns": {
+            "p50": 11375,
+            "p95": 31834,
+            "p99": 162500,
+            "p99_9": 3059166,
+            "max": 3927125
+          }
+        },
+        "profile_tick": {
+          "attempts": 6,
+          "errors": 0,
+          "latency_ns": {
+            "p50": 2083,
+            "p95": 6041,
+            "p99": 6041,
+            "p99_9": 6041,
+            "max": 6041
+          }
+        }
+      },
+      "supplier_snapshots": 6,
+      "worker_gate_failures": [
+        "node-0: 0.961 successful Tick Hz below 18",
+        "node-1: 0.961 successful Tick Hz below 18"
+      ],
+      "workers": {
+        "node-0": {
+          "scrapes": 475,
+          "scrape_errors": 0,
+          "covered_ns": 119677759355,
+          "success_hz": 0.9609137121198571,
+          "counter_first": {
+            "tick_attempts": 10382,
+            "tick_failures": 0,
+            "marker_rows": 107298716,
+            "full_marker_rows": 2301774,
+            "canonical_requests": 93863,
+            "canonical_values": 7819428,
+            "marker_watch_attempts": 7321,
+            "marker_watch_proofs": 7292,
+            "marker_watch_fallbacks": 29,
+            "marker_delta_proofs": 2019,
+            "roster_stamp_attempts": 10315,
+            "roster_stamp_proofs": 1003,
+            "retained_tick_deadlines": 1547,
+            "skipped_tick_deadlines": 12413
+          },
+          "counter_last": {
+            "tick_attempts": 10497,
+            "tick_failures": 0,
+            "marker_rows": 111445838,
+            "full_marker_rows": 6448896,
+            "canonical_requests": 118703,
+            "canonical_values": 10083153,
+            "marker_watch_attempts": 7321,
+            "marker_watch_proofs": 7292,
+            "marker_watch_fallbacks": 29,
+            "marker_delta_proofs": 2019,
+            "roster_stamp_attempts": 10315,
+            "roster_stamp_proofs": 1003,
+            "retained_tick_deadlines": 1662,
+            "skipped_tick_deadlines": 14698
+          },
+          "counter_adjacent_sum": {
+            "tick_attempts": 115,
+            "tick_failures": 0,
+            "marker_rows": 4147122,
+            "full_marker_rows": 4147122,
+            "canonical_requests": 24840,
+            "canonical_values": 2263725,
+            "marker_watch_attempts": 0,
+            "marker_watch_proofs": 0,
+            "marker_watch_fallbacks": 0,
+            "marker_delta_proofs": 0,
+            "roster_stamp_attempts": 0,
+            "roster_stamp_proofs": 0,
+            "retained_tick_deadlines": 115,
+            "skipped_tick_deadlines": 2285
+          },
+          "stages": {
+            "sample": {
+              "count": 115,
+              "sum_s": 116.64224961699995
+            },
+            "motion_batch": {
+              "count": 115,
+              "sum_s": 2.3230748739999996
+            },
+            "publish": {
+              "count": 115,
+              "sum_s": 1.0230771240000003
+            },
+            "marker_range": {
+              "count": 115,
+              "sum_s": 27.056971626999996
+            },
+            "canonical_read": {
+              "count": 115,
+              "sum_s": 85.42465358000004
+            },
+            "decode_merge": {
+              "count": 115,
+              "sum_s": 4.153453259000003
+            }
+          },
+          "cache_rows_min": 16384,
+          "cache_rows_max": 16384
+        },
+        "node-1": {
+          "scrapes": 475,
+          "scrape_errors": 0,
+          "covered_ns": 119677230021,
+          "success_hz": 0.9609179622541458,
+          "counter_first": {
+            "tick_attempts": 10471,
+            "tick_failures": 0,
+            "marker_rows": 107926299,
+            "full_marker_rows": 2262204,
+            "canonical_requests": 93404,
+            "canonical_values": 7775635,
+            "marker_watch_attempts": 7520,
+            "marker_watch_proofs": 7498,
+            "marker_watch_fallbacks": 22,
+            "marker_delta_proofs": 1854,
+            "roster_stamp_attempts": 10405,
+            "roster_stamp_proofs": 1052,
+            "retained_tick_deadlines": 1546,
+            "skipped_tick_deadlines": 12305
+          },
+          "counter_last": {
+            "tick_attempts": 10586,
+            "tick_failures": 0,
+            "marker_rows": 112059130,
+            "full_marker_rows": 6395035,
+            "canonical_requests": 118128,
+            "canonical_values": 10025012,
+            "marker_watch_attempts": 7520,
+            "marker_watch_proofs": 7498,
+            "marker_watch_fallbacks": 22,
+            "marker_delta_proofs": 1854,
+            "roster_stamp_attempts": 10405,
+            "roster_stamp_proofs": 1052,
+            "retained_tick_deadlines": 1661,
+            "skipped_tick_deadlines": 14594
+          },
+          "counter_adjacent_sum": {
+            "tick_attempts": 115,
+            "tick_failures": 0,
+            "marker_rows": 4132831,
+            "full_marker_rows": 4132831,
+            "canonical_requests": 24724,
+            "canonical_values": 2249377,
+            "marker_watch_attempts": 0,
+            "marker_watch_proofs": 0,
+            "marker_watch_fallbacks": 0,
+            "marker_delta_proofs": 0,
+            "roster_stamp_attempts": 0,
+            "roster_stamp_proofs": 0,
+            "retained_tick_deadlines": 115,
+            "skipped_tick_deadlines": 2289
+          },
+          "stages": {
+            "sample": {
+              "count": 115,
+              "sum_s": 116.839461046
+            },
+            "motion_batch": {
+              "count": 115,
+              "sum_s": 2.248673867
+            },
+            "publish": {
+              "count": 115,
+              "sum_s": 1.0966075009999976
+            },
+            "marker_range": {
+              "count": 115,
+              "sum_s": 26.929099835000002
+            },
+            "canonical_read": {
+              "count": 115,
+              "sum_s": 85.95587089699995
+            },
+            "decode_merge": {
+              "count": 115,
+              "sum_s": 3.948531605999989
+            }
+          },
+          "cache_rows_min": 16384,
+          "cache_rows_max": 16384
+        }
+      },
+      "disk_available_start_bytes": 6873329664,
+      "disk_available_min_bytes": 5419589632,
+      "resource_samples": {
+        "status": "partial",
+        "etcd_coverage_by_voter": {
+          "capacity-0": 60,
+          "capacity-1": 60,
+          "capacity-2": 60
+        },
+        "process_sampling_errors": 60,
+        "process_sampling_error_kind": "ps_permission"
+      },
+      "raw_artifact_sha256": {
+        "manifest.json": "f45a2f79b9c78026c6348a8b7a3abacc1ae348be30c47db7a07497b0dec8059c",
+        "status.json": "2ef01c7d0dc369a0bc291a9fa7c4c4bd4aa3f5869adc6d7a79fbb2a089d61aa9",
+        "disk.jsonl": "71cc3fea018521b5939158a66aa8b8fd4d771bb1b7a0e7a78bdcd9b93c1a34fc",
+        "summary.json": "5bd604508b96dcde96b9366ee459a13a1a29a7967ff6e1bf03d7d39c259ef4d0",
+        "capacity/mmo-2/report.json": "e1e5d25768cfac2f5cefb55e4dc6abddb648b1d544a9b3ea73ada2f6c6489608",
+        "capacity/mmo-2/bot-schedule.json": "82f65fe03e8313435ec3fa56e4aeefaeed9f33302fc3d22cc0221587e68cd5a8",
+        "capacity/mmo-2/worker-cadence.json": "81cbd4ed85731e4f4c08df3c0d9ad5ca9a6fca43487ef48a12673cfc21f8c8d2",
+        "capacity/mmo-2/worker-ticks.jsonl": "e2a2ee4efef68fd1837b15c2e45a2eee0debfa0d0cc1b75df2b82be70df9eb08",
+        "capacity/mmo-2/etcd-layout.json": "dcee797196e9f3f581c808b073bd78873ea3a63eece0a6f9d862a3084b6271db",
+        "capacity/mmo-2/resource-observation.json": "1f85ef22b6d3a1a141880889ca5ba3f1343c6eec48ed284538732f0e2b52f5d4",
+        "capacity/mmo-2/resource-samples.jsonl": "d9e277ded07ac7699ee12037856c4ef2396545dc917d3f2b1f4cd465b09522ce",
+        "capacity/mmo-2/etcd-capacity-0.log": "81a34f8b168590c6554093f072b2759a914d038fbf5ab330516df6594097cc9a",
+        "capacity/mmo-2/etcd-capacity-1.log": "7139e4135e6e0621c022eb0a9c2f1c15418b691107ef936e8816168eaf748f89",
+        "capacity/mmo-2/etcd-capacity-2.log": "cc024adece1998cf06524004b324f6ece28ee816b671a17ad1ca0a0eeaee8c95"
+      }
+    },
+    "extended_cache": {
+      "source_commit": "22e5545a040a0305d10897d063d27818fe8913e9",
+      "git_modified": false,
+      "work_cache_rows": 65536,
+      "native_runner_return_code": 0,
+      "setup_elapsed_ns": 1016236183667,
+      "setup_errors": 0,
+      "entities_spawned": 72000,
+      "window": {
+        "start_unix_ns": 1796223901313432000,
+        "end_unix_ns": 1796224021313432000,
+        "seconds": 120
+      },
+      "schedule": {
+        "started": 24,
+        "completed": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 3088875,
+        "schedule_gate_failures": []
+      },
+      "workload_operations": {
+        "input": {
+          "attempts": 24000,
+          "errors": 0,
+          "latency_ns": {
+            "p50": 120321292,
+            "p95": 224572958,
+            "p99": 285926375,
+            "p99_9": 333141416,
+            "max": 369760500
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "latency_ns": {
+            "p50": 198140083,
+            "p95": 255353084,
+            "p99": 263937000,
+            "p99_9": 263937000,
+            "max": 263937000
+          }
+        },
+        "observe": {
+          "attempts": 24000,
+          "errors": 0,
+          "latency_ns": {
+            "p50": 6208,
+            "p95": 14333,
+            "p99": 33125,
+            "p99_9": 342500,
+            "max": 1371583
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "latency_ns": {
+            "p50": 1500,
+            "p95": 2459,
+            "p99": 9875,
+            "p99_9": 9875,
+            "max": 9875
+          }
+        }
+      },
+      "supplier_snapshots": 24,
+      "worker_gate_failures": [],
+      "workers": {
+        "node-0": {
+          "scrapes": 472,
+          "scrape_errors": 0,
+          "covered_ns": 119707645521,
+          "success_hz": 19.47244045987922,
+          "counter_first": {
+            "tick_attempts": 19415,
+            "tick_failures": 0,
+            "marker_rows": 363064340,
+            "full_marker_rows": 0,
+            "canonical_requests": 16957,
+            "canonical_values": 70004,
+            "marker_watch_attempts": 11693,
+            "marker_watch_proofs": 11622,
+            "marker_watch_fallbacks": 71,
+            "marker_delta_proofs": 5346,
+            "roster_stamp_attempts": 19415,
+            "roster_stamp_proofs": 2447,
+            "retained_tick_deadlines": 3566,
+            "skipped_tick_deadlines": 924
+          },
+          "counter_last": {
+            "tick_attempts": 21746,
+            "tick_failures": 0,
+            "marker_rows": 447124862,
+            "full_marker_rows": 0,
+            "canonical_requests": 16964,
+            "canonical_values": 70502,
+            "marker_watch_attempts": 11694,
+            "marker_watch_proofs": 11622,
+            "marker_watch_fallbacks": 72,
+            "marker_delta_proofs": 5347,
+            "roster_stamp_attempts": 21746,
+            "roster_stamp_proofs": 4777,
+            "retained_tick_deadlines": 4026,
+            "skipped_tick_deadlines": 989
+          },
+          "counter_adjacent_sum": {
+            "tick_attempts": 2331,
+            "tick_failures": 0,
+            "marker_rows": 84060522,
+            "full_marker_rows": 0,
+            "canonical_requests": 7,
+            "canonical_values": 498,
+            "marker_watch_attempts": 1,
+            "marker_watch_proofs": 0,
+            "marker_watch_fallbacks": 1,
+            "marker_delta_proofs": 1,
+            "roster_stamp_attempts": 2331,
+            "roster_stamp_proofs": 2330,
+            "retained_tick_deadlines": 460,
+            "skipped_tick_deadlines": 65
+          },
+          "stages": {
+            "sample": {
+              "count": 2331,
+              "sum_s": 45.08500177999997
+            },
+            "motion_batch": {
+              "count": 2331,
+              "sum_s": 45.136891121000005
+            },
+            "publish": {
+              "count": 2331,
+              "sum_s": 10.801572644000004
+            },
+            "marker_range": {
+              "count": 2331,
+              "sum_s": 5.896296800999977
+            },
+            "canonical_read": {
+              "count": 2331,
+              "sum_s": 0.018802875999995194
+            },
+            "decode_merge": {
+              "count": 2331,
+              "sum_s": 39.034491608999986
+            }
+          },
+          "cache_rows_min": 35537,
+          "cache_rows_max": 35978
+        },
+        "node-1": {
+          "scrapes": 472,
+          "scrape_errors": 0,
+          "covered_ns": 119707444354,
+          "success_hz": 19.556010176586614,
+          "counter_first": {
+            "tick_attempts": 19160,
+            "tick_failures": 0,
+            "marker_rows": 350806858,
+            "full_marker_rows": 0,
+            "canonical_requests": 16692,
+            "canonical_values": 69350,
+            "marker_watch_attempts": 8622,
+            "marker_watch_proofs": 8517,
+            "marker_watch_fallbacks": 105,
+            "marker_delta_proofs": 8184,
+            "roster_stamp_attempts": 19160,
+            "roster_stamp_proofs": 2459,
+            "retained_tick_deadlines": 4239,
+            "skipped_tick_deadlines": 1177
+          },
+          "counter_last": {
+            "tick_attempts": 21501,
+            "tick_failures": 0,
+            "marker_rows": 434937716,
+            "full_marker_rows": 0,
+            "canonical_requests": 16699,
+            "canonical_values": 69812,
+            "marker_watch_attempts": 8623,
+            "marker_watch_proofs": 8517,
+            "marker_watch_fallbacks": 106,
+            "marker_delta_proofs": 8185,
+            "roster_stamp_attempts": 21501,
+            "roster_stamp_proofs": 4799,
+            "retained_tick_deadlines": 4715,
+            "skipped_tick_deadlines": 1233
+          },
+          "counter_adjacent_sum": {
+            "tick_attempts": 2341,
+            "tick_failures": 0,
+            "marker_rows": 84130858,
+            "full_marker_rows": 0,
+            "canonical_requests": 7,
+            "canonical_values": 462,
+            "marker_watch_attempts": 1,
+            "marker_watch_proofs": 0,
+            "marker_watch_fallbacks": 1,
+            "marker_delta_proofs": 1,
+            "roster_stamp_attempts": 2341,
+            "roster_stamp_proofs": 2340,
+            "retained_tick_deadlines": 476,
+            "skipped_tick_deadlines": 56
+          },
+          "stages": {
+            "sample": {
+              "count": 2341,
+              "sum_s": 44.74583214699999
+            },
+            "motion_batch": {
+              "count": 2341,
+              "sum_s": 45.175008886
+            },
+            "publish": {
+              "count": 2342,
+              "sum_s": 10.922989920999996
+            },
+            "marker_range": {
+              "count": 2341,
+              "sum_s": 5.464865094000004
+            },
+            "canonical_read": {
+              "count": 2341,
+              "sum_s": 0.02402083300000868
+            },
+            "decode_merge": {
+              "count": 2341,
+              "sum_s": 39.08903668299996
+            }
+          },
+          "cache_rows_min": 35463,
+          "cache_rows_max": 35882
+        }
+      },
+      "disk_available_start_bytes": 6300000256,
+      "disk_available_min_bytes": 3971342336,
+      "resource_samples": {
+        "status": "partial",
+        "etcd_coverage_by_voter": {
+          "capacity-0": 60,
+          "capacity-1": 60,
+          "capacity-2": 60
+        },
+        "process_sampling_errors": 60,
+        "process_sampling_error_kind": "ps_permission"
+      },
+      "raw_artifact_sha256": {
+        "manifest.json": "2c8534cffd723adc77c98cd7c945a80709357749833f445cde35cf867f718434",
+        "status.json": "ed31c941197c3502dd1fdb4710a83c628dee7436275cfb4eaaa0b65fd861d1f3",
+        "disk.jsonl": "8a450056fae29dd20696cba0356ddde50a135d25152f06a07561619126169191",
+        "summary.json": "dce54c0a07ad930c3d971f148697ab0a283a56b9c906d628b88c82c0f841dfb1",
+        "capacity/mmo-2/report.json": "d5fea17d86c6b61417f58cbecf830dcc79a6b69414c739fa9ff52f9d0f323423",
+        "capacity/mmo-2/bot-schedule.json": "a0f047c35d40a3bbbe47cc75e72d3b85ca48fbf3b2f9a1da67b7b31adee730d7",
+        "capacity/mmo-2/worker-cadence.json": "8fe3c832b0af394857d18a89f172a0ef0427e05af5d7805903c5f1c972849303",
+        "capacity/mmo-2/worker-ticks.jsonl": "67edab3011f175c12fdd7076e278f7661018f3b420b5eda9286bfb0b10d76086",
+        "capacity/mmo-2/etcd-layout.json": "15a8d83cb88a06e70d4b65ae507f3cf9b35e9e63671e130c1012a93cde964ff6",
+        "capacity/mmo-2/resource-observation.json": "2ee902913d8a41b3c4c34ccb315542f300f249217f4ecf8e3cb616b79902280a",
+        "capacity/mmo-2/resource-samples.jsonl": "845082db5dac27c61d47d0ea7fc3e2a02757ac7169d95c4c4b234936433ce6ff",
+        "capacity/mmo-2/etcd-capacity-0.log": "3153b22736cda1b2cbf47637bf4fdf8be359d98a3f6e2761fff0cbd0655183f3",
+        "capacity/mmo-2/etcd-capacity-1.log": "98e61e1539b2b4173220614fe161e8c67e2300689f8c72b77d2a671eb19c764e",
+        "capacity/mmo-2/etcd-capacity-2.log": "de30246daa97e65b03d3fe028cb69829ccc31ae40dffc00d74cb4d12e6af69b8"
+      }
+    }
+  },
+  "supplier_protocol_regression": {
+    "source_commit": "5d44bda434ef08167e7bdedc3bec232d1b8ca182",
+    "etcd_voters": 3,
+    "workers": 2,
+    "test": "TestNativeSupplierSnapshotExceedsAggregateBudget",
+    "test_source": "internal/meshnode/supplier_snapshot_test.go",
+    "legacy_public_http_status": 503,
+    "legacy_public_http_error": "observation_limit",
+    "per_cursor_limit_bytes": 67108864,
+    "client_reassembled_entities": 800,
+    "supplier_wire_bytes": [
+      35021916,
+      35021755
+    ],
+    "combined_supplier_wire_bytes": 70043671,
+    "test_stdout": [
+      "=== RUN   TestNativeSupplierSnapshotExceedsAggregateBudget",
+      "    supplier_snapshot_test.go:160: reassembled 800 public views from 35021916 and 35021755 actual supplier wire bytes",
+      "--- PASS: TestNativeSupplierSnapshotExceedsAggregateBudget (0.48s)",
+      "PASS",
+      "ok  \tdistributed_world_engine/internal/meshnode\t1.216s"
+    ],
+    "test_stdout_sha256": "800616aa8a86549219ad586b7d4ff06b38358f5f1517532fc13be9548e1b55c5",
+    "bot_path_smoke": {
+      "entities": 64,
+      "completed_rounds": 2,
+      "inputs": 8,
+      "observes": 8,
+      "supplier_snapshots": 2,
+      "errors": 0,
+      "schedule_gate_failures": [],
+      "raw_report_sha256": "41fbe6dbddf98325b3cd7ff1bd25d9db1a241301ebc5a51b9b94b186b80e83ad",
+      "raw_schedule_sha256": "8a00df7c6eccc6bba35c9be522e6082b30660a65c18dab9e8fa197dc1395b747"
+    }
+  },
+  "checks": {
+    "capacity": "official worker cadence/schedule plus sum of adjacent independent counter samples and exact fractions",
+    "bytes": "wire bytes from each Worker and checked aggregate limit; synthetic public aggregate returns observation_limit"
+  }
+}

@@ -3300,3 +3300,16 @@
 在同一两核 Linux 来宾，两组分别建齐 2,048 个实体。批量组建档耗时从 331.082331 秒降至 55.297863 秒。两组各完成 24 轮，但最慢 Worker 均低于 18 Hz。耗时及节拍已用两种方式验证。 [实测](../benchmark/phase-9-mmo-setup-batch.md)
 
 同一 Windows 原生引擎和同步 NTFS 分盘环境完成两组 250,000 实体夹具。两 Worker 组未通过，最慢 11.806264 Hz。四 Worker 组通过 120 秒严格窗口，最慢 18.706621 Hz，输入和观察各 60,000 次且零错误。数据已用两种方式验证。 [实测](../benchmark/phase-9-windows-native-250k.md)
+
+### Phase 9 · 扩大冷启动与稳态试验
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 记录 Mac 250,000 实体对照及 Windows 百万实体冷启动两组结果。 |
+| Code Changes | 增加独立的已建立 AOI 工况和有界的投影退订例外检查，默认配置维持原样。 |
+| Architecture Decisions | 初始全量同步留有独立证据。正式窗口的固定供给、权威及可见性围栏沿用原契约。 |
+| Test Results | 全库短测试、静态检查、382 项 Python 测试及定向竞态回归通过。 |
+| Benchmark Results | Mac 优化组完成 24/24 轮，节拍与时隙未通过。Windows 单机百万优化组完成 10/24 轮，节拍与轮次未通过。 [Mac](../benchmark/phase-9-mac-native-250k.md) · [Windows](../benchmark/phase-9-windows-native-million.md) |
+| Known Limitations | 百万实体冷启动暂缺严格通过样本。 |
+| Risks | 多宿主路径的事务延迟及稳态节拍仍需实际测量。 |
+| Next Phase | 验证同一百万供给在原生双宿主及已建立 AOI 下的节拍。 |

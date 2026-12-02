@@ -1,0 +1,378 @@
+{
+  "schema_version": 1,
+  "scope": "one_arm64_macos_host_two_native_workers_synchronous_etcd",
+  "workload": {
+    "entities": 250000,
+    "movers": 2500,
+    "observers": 2500,
+    "world_size": 4096,
+    "chunk_size": 16,
+    "seed": 42,
+    "distribution": "walk",
+    "workers": 2,
+    "etcd_sync_voters": 3,
+    "etcd_version": "3.7.1",
+    "backend": "APFS",
+    "wal": "APFS",
+    "parallelism": 128,
+    "work_cache_rows": 131072,
+    "target_worker_hz": 20,
+    "min_worker_hz": 18,
+    "max_round_start_lag_ns": 250000000,
+    "round_interval_ns": 5000000000,
+    "duration_ns": 120000000000
+  },
+  "measurements": {
+    "serial": {
+      "source_revision": "a978ace3b21ab70bf7e29eca02144b91e3e8b744",
+      "go_version": "go1.27.1",
+      "setup": {
+        "attempts": 250001,
+        "errors": 0,
+        "successful_per_second": 60.803501358015055,
+        "error_rate": 0,
+        "elapsed_ns": 4111621772042,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.0002432130325799299,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3476459,
+              "p95": 3476459,
+              "p99": 3476459,
+              "p99_9": 3476459,
+              "max": 3476459
+            }
+          },
+          "join_player": {
+            "attempts": 2500,
+            "errors": 0,
+            "successful_per_second": 0.6080325814498247,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 12182500,
+              "p95": 25469667,
+              "p99": 31374916,
+              "p99_9": 41649125,
+              "max": 49248833
+            }
+          },
+          "spawn_npc": {
+            "attempts": 247500,
+            "errors": 0,
+            "successful_per_second": 60.195225563532645,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 12064208,
+              "p95": 36827750,
+              "p99": 59278959,
+              "p99_9": 94326250,
+              "max": 609297208
+            }
+          }
+        }
+      },
+      "rounds_completed": 15,
+      "round_schedule": {
+        "started": 16,
+        "missed": 8,
+        "interrupted": 1,
+        "overran_slot": 16
+      },
+      "round_lag_ns": {
+        "p50": 18203075125,
+        "p95": 42922244250,
+        "p99": 42922244250,
+        "p99_9": 42922244250,
+        "max": 42922244250
+      },
+      "supplier_snapshots": 15,
+      "supplier_delta": null,
+      "operations": {
+        "input": {
+          "attempts": 38356,
+          "errors": 128,
+          "successful_per_second": 318.56666666666666,
+          "error_rate": 0.0033371571592449682,
+          "latency_ns": {
+            "p50": 340810416,
+            "p95": 652478542,
+            "p99": 774820375,
+            "p99_9": 895262208,
+            "max": 1029661625
+          }
+        },
+        "observation_frame": {
+          "attempts": 15,
+          "errors": 0,
+          "successful_per_second": 0.125,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 810631458,
+            "p95": 985344083,
+            "p99": 985344083,
+            "p99_9": 985344083,
+            "max": 985344083
+          }
+        },
+        "observe": {
+          "attempts": 37500,
+          "errors": 0,
+          "successful_per_second": 312.5,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 23375,
+            "p95": 43750,
+            "p99": 250250,
+            "p99_9": 16707541,
+            "max": 18288000
+          }
+        },
+        "profile_tick": {
+          "attempts": 15,
+          "errors": 0,
+          "successful_per_second": 0.125,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1584,
+            "p95": 2375,
+            "p99": 2375,
+            "p99_9": 2375,
+            "max": 2375
+          }
+        }
+      },
+      "workers": {
+        "node-0": {
+          "successes": 782,
+          "covered_ns": 119767348396,
+          "success_hz": 6.529325483723553,
+          "failures": 0,
+          "scrape_errors": 0,
+          "stage_mean_s": {
+            "sample": 0.08013420065089519,
+            "motion_batch": 0.05137254192838874,
+            "entity_jobs": 1.4107895140664968e-05,
+            "publish": 0.021626685681585666
+          },
+          "stamped_cold_rows_reused_lifetime_at_exit": null
+        },
+        "node-1": {
+          "successes": 794,
+          "covered_ns": 119767222792,
+          "success_hz": 6.629526689275759,
+          "failures": 0,
+          "scrape_errors": 0,
+          "stage_mean_s": {
+            "sample": 0.07903860070151124,
+            "motion_batch": 0.0489794304118388,
+            "entity_jobs": 1.174221662468515e-06,
+            "publish": 0.02277274365113351
+          },
+          "stamped_cold_rows_reused_lifetime_at_exit": null
+        }
+      },
+      "exit_code": 1,
+      "sha256": {
+        "report.json": "8c6f70363e7f52ed98db66cfea773305252dfaabe7e49a1ef1a4e4b264a24f83",
+        "worker-cadence.json": "dadf011bf49881763a14aa45ae6545cc0a78a1565961b12222ab1e8169dc6e66",
+        "worker-0-after.prom": "ab9f4e7c10de98fa5b367442b2a047465777c1b4b8a4c9f1105416d8bb8fbe08",
+        "worker-1-after.prom": "512732c7a15ebe7a41e58b4dda15b5589eb01932c074680d8d5f2b678aafcbcc",
+        "bot-schedule.json": "02c269add111ba357bc5c981e32329dd4b9ad0c158757a573a9695f8988b9d08"
+      }
+    },
+    "tuned": {
+      "source_revision": "948c7ec8b4db6fb2c4acd73d358f2f824b63ebf7",
+      "go_version": "go1.27.1",
+      "setup": {
+        "attempts": 12816,
+        "errors": 0,
+        "successful_per_second": 69.36946226698421,
+        "error_rate": 0,
+        "elapsed_ns": 184749882458,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.005412723335438843,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4011375,
+              "p95": 4011375,
+              "p99": 4011375,
+              "p99_9": 4011375,
+              "max": 4011375
+            }
+          },
+          "join_player": {
+            "attempts": 2500,
+            "errors": 0,
+            "successful_per_second": 13.531808338597108,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 12266792,
+              "p95": 24772625,
+              "p99": 30747208,
+              "p99_9": 36942542,
+              "max": 60385125
+            }
+          },
+          "setup_projection_barrier": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.005412723335438843,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 209180917,
+              "p95": 209180917,
+              "p99": 209180917,
+              "p99_9": 209180917,
+              "max": 209180917
+            }
+          },
+          "setup_reservation": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.005412723335438843,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 12049958,
+              "p95": 12049958,
+              "p99": 12049958,
+              "p99_9": 12049958,
+              "max": 12049958
+            }
+          },
+          "spawn_npc_batch": {
+            "attempts": 10313,
+            "errors": 0,
+            "successful_per_second": 55.82141575838079,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 11669958,
+              "p95": 32650958,
+              "p99": 59008625,
+              "p99_9": 115587750,
+              "max": 146713667
+            }
+          }
+        }
+      },
+      "rounds_completed": 24,
+      "round_schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 14
+      },
+      "round_lag_ns": {
+        "p50": 641174959,
+        "p95": 1838331500,
+        "p99": 2975746375,
+        "p99_9": 2975746375,
+        "max": 2975746375
+      },
+      "supplier_snapshots": 24,
+      "supplier_delta": {
+        "frames": 46,
+        "changes": 57356,
+        "resets": 2,
+        "fallback_snapshots": 0
+      },
+      "operations": {
+        "input": {
+          "attempts": 60000,
+          "errors": 0,
+          "successful_per_second": 500,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 180557458,
+            "p95": 462317792,
+            "p99": 648250209,
+            "p99_9": 908914625,
+            "max": 1147315833
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 239500750,
+            "p95": 396309375,
+            "p99": 970178042,
+            "p99_9": 970178042,
+            "max": 970178042
+          }
+        },
+        "observe": {
+          "attempts": 60000,
+          "errors": 0,
+          "successful_per_second": 500,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 19084,
+            "p95": 39209,
+            "p99": 94875,
+            "p99_9": 14010167,
+            "max": 16215541
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1708,
+            "p95": 2083,
+            "p99": 2834,
+            "p99_9": 2834,
+            "max": 2834
+          }
+        }
+      },
+      "workers": {
+        "node-0": {
+          "successes": 1359,
+          "covered_ns": 119673138083,
+          "success_hz": 11.355931847107223,
+          "failures": 0,
+          "scrape_errors": 0,
+          "stage_mean_s": {
+            "sample": 0.021992347572901333,
+            "motion_batch": 0.057227837155261224,
+            "entity_jobs": 8.771648270787342e-07,
+            "publish": 0.008504906103016923
+          },
+          "stamped_cold_rows_reused_lifetime_at_exit": 63608159
+        },
+        "node-1": {
+          "successes": 1491,
+          "covered_ns": 119673032395,
+          "success_hz": 12.45894726790841,
+          "failures": 0,
+          "scrape_errors": 0,
+          "stage_mean_s": {
+            "sample": 0.018015881932260225,
+            "motion_batch": 0.05426346509194631,
+            "entity_jobs": 9.663590604026847e-07,
+            "publish": 0.007666897045606974
+          },
+          "stamped_cold_rows_reused_lifetime_at_exit": 105359365
+        }
+      },
+      "exit_code": 1,
+      "sha256": {
+        "report.json": "4b4619e4e396e0d08f244821d4c1ab129e4effaa5d3bf33d48c483e8d426100d",
+        "worker-cadence.json": "391370162ad416afab392d6ad1632cfa16048870d6a3e6104a0375aba3a56458",
+        "worker-0-after.prom": "c9cbebda6cffca2f87044c070897cd57150998fd00f649270ad3d3ecfc3a6d09",
+        "worker-1-after.prom": "58d2bfed938d5b9f3ce685b7a89a5441c60e810c8015bfa93454a4dd7f4207fc",
+        "bot-schedule.json": "e0b7ab8515f57861797f5ffdfad69d2fe1d2e0eada5c10b377fe74c5404ebe5f"
+      }
+    }
+  }
+}

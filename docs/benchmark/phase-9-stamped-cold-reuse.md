@@ -16,3 +16,5 @@
 GOMAXPROCS=2 go test ./internal/authority -run '^$' \
   -bench '^BenchmarkStampedColdLayout125k$' -benchtime=200ms -count=3
 ```
+
+在相同库存证明上可额外启用 `--sticky-motion-stamped-scope-reuse`。Worker 在发布锁内记录有界的较新到达与离开例外。只有相同布局及较新的完整水位允许检查例外而省去扫描。证明替换、例外溢出及发布失败会回退到完整检查。125,000 已知实体及 1,250 个移动实体的清理微基准中位数从 1.814146 ms 降至 0.176075 ms。已用两种方式验证。该项测量覆盖清理阶段。

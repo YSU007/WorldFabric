@@ -1,0 +1,2275 @@
+{
+  "bot": {
+    "aggregate_error_scope": "entire workload window",
+    "completed_rounds": 24,
+    "config": {
+      "distribution": "cross-all",
+      "duration_requested_ns": 120000000000,
+      "entities_spawned": 5000,
+      "movers": 256,
+      "observers": 256,
+      "parallelism": 16,
+      "round_interval_ns": 5000000000,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "world_nodes": 8
+    },
+    "errors": 37,
+    "input_target": 6144,
+    "issues": [
+      "workload_errors",
+      "bot_exit_code"
+    ],
+    "max_round_start_lag_ns": 4505550,
+    "operations": {
+      "input": {
+        "attempts": 6144,
+        "errors": 36
+      },
+      "observation_frame": {
+        "attempts": 24,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 5888,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 24,
+        "errors": 0
+      }
+    },
+    "reported_schedule_failures": [],
+    "requested_rounds": 24,
+    "schedule": {
+      "interrupted": 0,
+      "missed": 0,
+      "overran_slot": 0,
+      "started": 24
+    },
+    "window_unix_ns": [
+      1796175534687574138,
+      1796175654687574138
+    ]
+  },
+  "build": {
+    "build": {
+      "commands": [
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-loaded-quorum-loss.83PDK9/warm-rerun/.fixture-9cb9vuwh/fixture/bin/worldd",
+          "./cmd/worldd"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-loaded-quorum-loss.83PDK9/warm-rerun/.fixture-9cb9vuwh/fixture/bin/bot",
+          "./cmd/bot"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-loaded-quorum-loss.83PDK9/warm-rerun/.fixture-9cb9vuwh/fixture/bin/gatewayd",
+          "./cmd/gatewayd"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-loaded-quorum-loss.83PDK9/warm-rerun/.fixture-9cb9vuwh/fixture/bin/worldctl",
+          "./cmd/worldctl"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-loaded-quorum-loss.83PDK9/warm-rerun/.fixture-9cb9vuwh/fixture/bin/loadedrecovery",
+          "./tools/loadedrecovery"
+        ]
+      ],
+      "cwd": "/private/tmp/dwe-loaded-quorum-loss.83PDK9/source",
+      "env_overrides": {
+        "CGO_ENABLED": "0",
+        "GOARCH": "arm64",
+        "GOMAXPROCS": "4",
+        "GOOS": "linux",
+        "GOTOOLCHAIN": "local"
+      }
+    },
+    "commit": "29333ddb2c3f9c8afd016ec4c31397f98bf18800",
+    "fixture_goarch": "arm64",
+    "fixture_sha256": {
+      "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+      "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+      "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+      "loaded_recovery_experiment.py": "bd9126c1a85cce18984e1a4a3f287e8821b100ce84ed849945d26933a4d6d0e8",
+      "loaded_recovery_fixture.py": "a0484c8dd82bd9991ec269d8440dd9b2626e4927105790201ae3ac22a55fdd6a",
+      "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6",
+      "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+      "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+      "verify_loaded_recovery.py": "821ca346fe6f637b5100a73d8312344c2819ac93526a4071ec82d98b21e5e645",
+      "wal_media_experiment.py": "71d4c32904ed2efe487f860541268933948e0c122d40ae07352dab85574dbd05"
+    },
+    "gomaxprocs": 4,
+    "images": {
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+      },
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+    },
+    "sha256": {
+      "bot": "476511e2ae479b5758f31402f232be7a3793b018f06b701ee31c32f0d8f47a83",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+      "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+      "gatewayd": "a4e6726878f8b4bade89332371b5dd9e29d080c0c42ad70dd8fcd1abda492e02",
+      "loadedrecovery": "98d790356e59c92ad4e08e62022bb4078e255d75fc2b95cb974d74d967db5aa8",
+      "worldctl": "c03cabf2c1f4f0dae591d7bbd3c7da69601a5b50365b640abf8bd88fb1d0010e",
+      "worldd": "aa52a48419430229b9b60e4f802366a86641b78677fcfa9b8a75c900b0639904"
+    },
+    "versions": {
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+      "go": "go version go1.27.1 darwin/arm64"
+    }
+  },
+  "client": {
+    "client_probe_evidence": {
+      "counts_by_phase": {
+        "fresh_input": {
+          "http_503": 39,
+          "ok": 1
+        },
+        "source_health": {
+          "transport_unavailable": 1
+        },
+        "view": {
+          "ok": 2
+        }
+      },
+      "observation_scope": "each client phase through its first recovered probe",
+      "raw_samples": [
+        {
+          "end_ns": 2386461206242181,
+          "frame": {
+            "actor_update": {
+              "entity": 5001,
+              "position": {
+                "X": 2816,
+                "Y": 2048
+              },
+              "version": 2
+            },
+            "position_sequence": 1,
+            "reliable": {
+              "reset": true,
+              "sequence": 1
+            }
+          },
+          "outcome": "ok",
+          "phase": "initial_view",
+          "start_ns": 2386461196126066
+        },
+        {
+          "end_ns": 2386492935427805,
+          "frame": {
+            "actor_update": {
+              "entity": 5001,
+              "position": {
+                "X": 2816,
+                "Y": 2048
+              },
+              "version": 2
+            },
+            "position_sequence": 2,
+            "reliable": null
+          },
+          "outcome": "ok",
+          "phase": "view_before_permit",
+          "start_ns": 2386492913798052
+        },
+        {
+          "end_ns": 2386492941488019,
+          "frame": {
+            "actor_update": {
+              "entity": 5001,
+              "position": {
+                "X": 2816,
+                "Y": 2048
+              },
+              "version": 2
+            },
+            "position_sequence": 3,
+            "reliable": null
+          },
+          "outcome": "ok",
+          "phase": "view",
+          "start_ns": 2386492936287686
+        },
+        {
+          "end_ns": 2386493042432516,
+          "outcome": "transport_unavailable",
+          "phase": "source_health",
+          "start_ns": 2386493042277181
+        },
+        {
+          "end_ns": 2386493044225155,
+          "frame": {
+            "actor_update": {
+              "entity": 5001,
+              "position": {
+                "X": 2816,
+                "Y": 2048
+              },
+              "version": 2
+            },
+            "position_sequence": 4,
+            "reliable": null
+          },
+          "outcome": "ok",
+          "phase": "view",
+          "start_ns": 2386493042470558
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493044884243,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493044260530
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493146703998,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493145252570
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493250999229,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493249729428
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493352715608,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493351497556
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493461376040,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493454756238
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493566442445,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493565098267
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493671120513,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493668718452
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493773452729,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493772111635
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493879135013,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493873768555
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386493984677005,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386493979521298
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494089383698,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494087651435
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494191008034,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494189624857
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494295642477,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494292151366
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494397487731,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494396066220
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494499998532,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494498682022
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494604644933,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494603261381
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494708696788,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494706969400
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494811099255,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494809617119
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386494914376646,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386494912593382
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495016127899,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495014793597
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495118406365,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495116894770
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495223860898,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495221180335
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495326894828,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495325586110
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495429309128,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495427473156
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495534394908,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495529637163
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495637871467,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495635371656
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495741278400,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495739827930
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495843538824,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495842163772
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386495950719953,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386495946625671
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496052517916,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496051255448
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496156806731,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496155470845
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496259041655,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496257607227
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496360635074,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496359208229
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496462645746,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496461231943
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496614829269,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496563798370
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496717910366,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496716043393
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496821489050,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496818345068
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386496935131730,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386496924518689
+        },
+        {
+          "code": "unavailable",
+          "end_ns": 2386497210651967,
+          "outcome": "http_503",
+          "phase": "fresh_input",
+          "start_ns": 2386497035326972
+        },
+        {
+          "end_ns": 2386497321459791,
+          "outcome": "ok",
+          "phase": "fresh_input",
+          "start_ns": 2386497311276628
+        }
+      ],
+      "reduced_probes": 0,
+      "unavailable_probes": 40
+    },
+    "clock": {
+      "boot_id": "df935d6e-cdd5-4cd5-b560-83e62e696fd7",
+      "bot_exited_ns": 2386572779216600,
+      "bot_pid_alive_at_fault": 127,
+      "fault_completed_ns": 2386492952047226,
+      "fault_started_ns": 2386492946188222,
+      "offset_samples_ns": [
+        1793789081922361338,
+        1793789081922361191,
+        1793789081922361067
+      ],
+      "offset_tolerance_ns": 25000000,
+      "recovered_ns": 2386497321459791,
+      "recovery_process_exited_ns": 2386497484490607,
+      "recovery_wall_bounds_unix_ns": [
+        1796175574833161083,
+        1796175579268821129
+      ],
+      "source_pid": 59,
+      "source_unavailable_ns": 2386493042432516
+    },
+    "recovery_durations_ns": {
+      "client_recovery_upper_bound_ns": 4385659775,
+      "fresh_input_from_permit_ns": 4385659775,
+      "fresh_view_from_permit_ns": 108425139,
+      "observed_view_gap_ns": 102737136
+    }
+  },
+  "fence": {
+    "armed": {
+      "epoch": 1,
+      "node": "node-4",
+      "placement": {
+        "assignments": [
+          {
+            "bounds": {
+              "Max": {
+                "X": 512,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 0,
+                "Y": 0
+              }
+            },
+            "cell": "cell-0",
+            "node": "node-0"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1024,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 512,
+                "Y": 0
+              }
+            },
+            "cell": "cell-1",
+            "node": "node-1"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1536,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1024,
+                "Y": 0
+              }
+            },
+            "cell": "cell-2",
+            "node": "node-2"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2048,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1536,
+                "Y": 0
+              }
+            },
+            "cell": "cell-3",
+            "node": "node-3"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2560,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2048,
+                "Y": 0
+              }
+            },
+            "cell": "cell-4",
+            "node": "node-4"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3072,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2560,
+                "Y": 0
+              }
+            },
+            "cell": "cell-5",
+            "node": "node-5"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3584,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3072,
+                "Y": 0
+              }
+            },
+            "cell": "cell-6",
+            "node": "node-6"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 4096,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3584,
+                "Y": 0
+              }
+            },
+            "cell": "cell-7",
+            "node": "node-7"
+          }
+        ],
+        "bounds": {
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          },
+          "Min": {
+            "X": 0,
+            "Y": 0
+          }
+        },
+        "epoch": 1,
+        "geometry_version": 1,
+        "motion_barriers": null,
+        "operations": {
+          "cell": "cell-4",
+          "deleted": false,
+          "entity": 5001,
+          "epoch": 1,
+          "node": "node-4",
+          "position": {
+            "X": 2816,
+            "Y": 2048
+          },
+          "receipts": [
+            {
+              "epoch": 1,
+              "found": true,
+              "id": "schedule:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+              "outcome": "applied",
+              "owner": "node-4",
+              "revision": 6431,
+              "version": 4,
+              "view_version": 2
+            },
+            {
+              "found": false,
+              "id": "fire:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+            }
+          ],
+          "record_revision": 6431,
+          "velocity": {
+            "X": 0,
+            "Y": 0
+          },
+          "version": 4,
+          "view_version": 2
+        },
+        "owner_cell": "cell-4",
+        "owner_node": "node-4",
+        "pending_timers": [
+          {
+            "at": "2026-12-02T01:40:24.687574138Z",
+            "command": {
+              "Component": {
+                "Data": "MWFhM2NiOTQwMDA4NDllYjk5NmZmMWJmODY0YmIzYjYtcGxhY2VtZW50LXRpbWVy",
+                "Public": true
+              },
+              "Key": "fixture-recovered-timer",
+              "Kind": 3,
+              "Target": 5001,
+              "Vector": {
+                "X": 0,
+                "Y": 0
+              }
+            },
+            "id": "1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+          }
+        ],
+        "record_revision": 6431,
+        "route_version": 1,
+        "spatial_cell": "cell-5",
+        "sticky_ownership": true,
+        "topology_revision": 2
+      },
+      "record_revision": 6431,
+      "status": "armed"
+    },
+    "verified": {
+      "cell": "cell-4",
+      "fence_changed": true,
+      "held_state_preserved": true,
+      "incarnation_changed": true,
+      "placement": {
+        "assignments": [
+          {
+            "bounds": {
+              "Max": {
+                "X": 512,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 0,
+                "Y": 0
+              }
+            },
+            "cell": "cell-0",
+            "node": "node-0"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1024,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 512,
+                "Y": 0
+              }
+            },
+            "cell": "cell-1",
+            "node": "node-1"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1536,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1024,
+                "Y": 0
+              }
+            },
+            "cell": "cell-2",
+            "node": "node-2"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2048,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1536,
+                "Y": 0
+              }
+            },
+            "cell": "cell-3",
+            "node": "node-3"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2560,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2048,
+                "Y": 0
+              }
+            },
+            "cell": "cell-4",
+            "node": "standby"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3072,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2560,
+                "Y": 0
+              }
+            },
+            "cell": "cell-5",
+            "node": "node-5"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3584,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3072,
+                "Y": 0
+              }
+            },
+            "cell": "cell-6",
+            "node": "node-6"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 4096,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3584,
+                "Y": 0
+              }
+            },
+            "cell": "cell-7",
+            "node": "node-7"
+          }
+        ],
+        "bounds": {
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          },
+          "Min": {
+            "X": 0,
+            "Y": 0
+          }
+        },
+        "epoch": 2,
+        "geometry_version": 1,
+        "motion_barriers": null,
+        "operations": {
+          "cell": "cell-4",
+          "deleted": false,
+          "entity": 5001,
+          "epoch": 2,
+          "node": "standby",
+          "position": {
+            "X": 2816,
+            "Y": 2048
+          },
+          "receipts": [
+            {
+              "epoch": 1,
+              "found": true,
+              "id": "schedule:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+              "outcome": "applied",
+              "owner": "node-4",
+              "revision": 6431,
+              "version": 4,
+              "view_version": 2
+            },
+            {
+              "found": false,
+              "id": "fire:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+            }
+          ],
+          "record_revision": 11231,
+          "velocity": {
+            "X": 0,
+            "Y": 0
+          },
+          "version": 4,
+          "view_version": 2
+        },
+        "owner_cell": "cell-4",
+        "owner_node": "standby",
+        "pending_timers": [
+          {
+            "at": "2026-12-02T01:40:24.687574138Z",
+            "command": {
+              "Component": {
+                "Data": "MWFhM2NiOTQwMDA4NDllYjk5NmZmMWJmODY0YmIzYjYtcGxhY2VtZW50LXRpbWVy",
+                "Public": true
+              },
+              "Key": "fixture-recovered-timer",
+              "Kind": 3,
+              "Target": 5001,
+              "Vector": {
+                "X": 0,
+                "Y": 0
+              }
+            },
+            "id": "1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+          }
+        ],
+        "record_revision": 11231,
+        "route_version": 2,
+        "spatial_cell": "cell-5",
+        "sticky_ownership": true,
+        "topology_revision": 11230
+      },
+      "record_unchanged": true,
+      "source": "node-4",
+      "source_epoch": 1,
+      "source_member_expired": true,
+      "source_record_revision": 6431,
+      "stale_peer_error_code": "stale_authority",
+      "stale_peer_http_status": 409,
+      "stale_receipt_absent": true,
+      "stale_store_write_fenced": true,
+      "status": "passed",
+      "successor": "standby",
+      "successor_bound_to_prearmed_member": true,
+      "successor_epoch": 2,
+      "successor_record_revision": 11231
+    }
+  },
+  "guarded_full_samples_before_arming": 144,
+  "guarded_motion": {
+    "configuration": {
+      "durable_handoff_batch": false,
+      "durable_motion_ack_velocity": true,
+      "durable_sticky_ownership": true,
+      "durable_target_commit": false,
+      "etcd_leader_read_preference": true,
+      "fused_work_tick_read": false,
+      "revision_hinted_work_tick_read": false,
+      "revisioned_work_index": true,
+      "scoped_work_index": true,
+      "sticky_motion_base_hints": true,
+      "sticky_motion_guard_reuse": true,
+      "sticky_motion_guard_reuse_rebase": true,
+      "sticky_motion_guarded_route_hint": true,
+      "sticky_motion_marker_delta": true,
+      "sticky_motion_marker_prefetch": false,
+      "sticky_motion_page_guards": true,
+      "sticky_motion_page_wire_v2": true,
+      "sticky_motion_pages": true,
+      "sticky_motion_tick_velocity": true
+    },
+    "source_guarded_motion_at_permit": {
+      "guard_reuse_full_samples": 150,
+      "guarded_batches_applied": 765,
+      "rebased_rows": 23922,
+      "tick_velocity_committed": 252,
+      "wire_version": 2
+    },
+    "source_marker_delta_at_permit": {
+      "attempted_reads": 1324,
+      "fallback_reads": 0,
+      "proved_reads": 1324
+    },
+    "successor_guarded_motion_after_recovery": {
+      "guard_reuse_full_samples": 1,
+      "guarded_batches_applied": 912,
+      "rebased_rows": 32310,
+      "sample_monotonic_ns": [
+        2386542900844133,
+        2386542901245678
+      ],
+      "tick_velocity_committed": 317,
+      "wire_version": 2
+    }
+  },
+  "initial_unwarmed_run": {
+    "client_recovery_status": "passed",
+    "client_recovery_upper_bound_ns": 4274827240,
+    "commit": "4aa3511a857a312f7c9d3f43286a5fbb94db4f65",
+    "leader_recovery_ns": 1382041202,
+    "loaded_recovery_verifier_status": "rejected_by_existing_guarded_v2_full_sample_gate",
+    "source_full_samples": 0,
+    "successor_full_samples": 0
+  },
+  "leader_fault": {
+    "after_write": {
+      "acknowledging_voter_id": "8520522650494347006",
+      "key": "/dwe-loaded-quorum/0ee714fe6b5dd4f80800ced30d036e7f/after",
+      "reads": {
+        "http://127.0.0.1:46757": {
+          "revision": 8106,
+          "serving_member_id": "8520522650494347006"
+        },
+        "http://127.0.0.1:60311": {
+          "revision": 8106,
+          "serving_member_id": "702922862182523994"
+        }
+      },
+      "revision": 8106
+    },
+    "before_write": {
+      "acknowledging_voter_id": "9827096126417376233",
+      "key": "/dwe-loaded-quorum/0ee714fe6b5dd4f80800ced30d036e7f/before",
+      "reads": {
+        "http://127.0.0.1:46757": {
+          "revision": 8077,
+          "serving_member_id": "8520522650494347006"
+        },
+        "http://127.0.0.1:51985": {
+          "revision": 8077,
+          "serving_member_id": "9827096126417376233"
+        },
+        "http://127.0.0.1:60311": {
+          "revision": 8077,
+          "serving_member_id": "702922862182523994"
+        }
+      },
+      "revision": 8077
+    },
+    "failed_endpoint": "http://127.0.0.1:51985",
+    "failed_member": "capacity-1",
+    "failed_pid": 14,
+    "fault_monotonic_ns": [
+      2386472904266703,
+      2386472909362823
+    ],
+    "original_cluster_id": "8792710585423414051",
+    "original_voters": {
+      "http://127.0.0.1:46757": "8520522650494347006",
+      "http://127.0.0.1:51985": "9827096126417376233",
+      "http://127.0.0.1:60311": "702922862182523994"
+    },
+    "progress_before_worker_fault": {
+      "sample_window_monotonic_ns": [
+        2386474582244809,
+        2386492946188222
+      ],
+      "workers": {
+        "node-0": {
+          "motion_rows_acknowledged": 13283,
+          "successful_ticks": 359
+        },
+        "node-1": {
+          "motion_rows_acknowledged": 13283,
+          "successful_ticks": 359
+        },
+        "node-2": {
+          "motion_rows_acknowledged": 13320,
+          "successful_ticks": 360
+        },
+        "node-3": {
+          "motion_rows_acknowledged": 13320,
+          "successful_ticks": 360
+        },
+        "node-5": {
+          "motion_rows_acknowledged": 12960,
+          "successful_ticks": 360
+        },
+        "node-6": {
+          "motion_rows_acknowledged": 12960,
+          "successful_ticks": 360
+        }
+      }
+    },
+    "recovered_monotonic_ns": 2386474582244809,
+    "recovery_upper_bound_ns": 1677978106,
+    "retained_reads": {
+      "http://127.0.0.1:46757": {
+        "revision": 8077,
+        "serving_member_id": "8520522650494347006"
+      },
+      "http://127.0.0.1:60311": {
+        "revision": 8077,
+        "serving_member_id": "702922862182523994"
+      }
+    },
+    "successor_leader_id": "8520522650494347006",
+    "surviving_voters": {
+      "http://127.0.0.1:46757": "8520522650494347006",
+      "http://127.0.0.1:60311": "702922862182523994"
+    },
+    "wall_bounds_unix_ns": [
+      1796175554801627770,
+      1796175556529606147
+    ]
+  },
+  "physical_host_verification": "not_observed",
+  "placement_and_timer": {
+    "after_takeover": {
+      "assignments": [
+        {
+          "bounds": {
+            "Max": {
+              "X": 512,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-0",
+          "node": "node-0"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 1024,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 512,
+              "Y": 0
+            }
+          },
+          "cell": "cell-1",
+          "node": "node-1"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 1536,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 1024,
+              "Y": 0
+            }
+          },
+          "cell": "cell-2",
+          "node": "node-2"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 2048,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 1536,
+              "Y": 0
+            }
+          },
+          "cell": "cell-3",
+          "node": "node-3"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 2560,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 2048,
+              "Y": 0
+            }
+          },
+          "cell": "cell-4",
+          "node": "standby"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 3072,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 2560,
+              "Y": 0
+            }
+          },
+          "cell": "cell-5",
+          "node": "node-5"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 3584,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 3072,
+              "Y": 0
+            }
+          },
+          "cell": "cell-6",
+          "node": "node-6"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 3584,
+              "Y": 0
+            }
+          },
+          "cell": "cell-7",
+          "node": "node-7"
+        }
+      ],
+      "bounds": {
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        },
+        "Min": {
+          "X": 0,
+          "Y": 0
+        }
+      },
+      "epoch": 2,
+      "geometry_version": 1,
+      "motion_barriers": null,
+      "operations": {
+        "cell": "cell-4",
+        "deleted": false,
+        "entity": 5001,
+        "epoch": 2,
+        "node": "standby",
+        "position": {
+          "X": 2816,
+          "Y": 2048
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "schedule:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6431,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "found": false,
+            "id": "fire:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+          }
+        ],
+        "record_revision": 11231,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 4,
+        "view_version": 2
+      },
+      "owner_cell": "cell-4",
+      "owner_node": "standby",
+      "pending_timers": [
+        {
+          "at": "2026-12-02T01:40:24.687574138Z",
+          "command": {
+            "Component": {
+              "Data": "MWFhM2NiOTQwMDA4NDllYjk5NmZmMWJmODY0YmIzYjYtcGxhY2VtZW50LXRpbWVy",
+              "Public": true
+            },
+            "Key": "fixture-recovered-timer",
+            "Kind": 3,
+            "Target": 5001,
+            "Vector": {
+              "X": 0,
+              "Y": 0
+            }
+          },
+          "id": "1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+        }
+      ],
+      "record_revision": 11231,
+      "route_version": 2,
+      "spatial_cell": "cell-5",
+      "sticky_ownership": true,
+      "topology_revision": 11230
+    },
+    "armed": {
+      "assignments": [
+        {
+          "bounds": {
+            "Max": {
+              "X": 512,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-0",
+          "node": "node-0"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 1024,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 512,
+              "Y": 0
+            }
+          },
+          "cell": "cell-1",
+          "node": "node-1"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 1536,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 1024,
+              "Y": 0
+            }
+          },
+          "cell": "cell-2",
+          "node": "node-2"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 2048,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 1536,
+              "Y": 0
+            }
+          },
+          "cell": "cell-3",
+          "node": "node-3"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 2560,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 2048,
+              "Y": 0
+            }
+          },
+          "cell": "cell-4",
+          "node": "node-4"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 3072,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 2560,
+              "Y": 0
+            }
+          },
+          "cell": "cell-5",
+          "node": "node-5"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 3584,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 3072,
+              "Y": 0
+            }
+          },
+          "cell": "cell-6",
+          "node": "node-6"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 3584,
+              "Y": 0
+            }
+          },
+          "cell": "cell-7",
+          "node": "node-7"
+        }
+      ],
+      "bounds": {
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        },
+        "Min": {
+          "X": 0,
+          "Y": 0
+        }
+      },
+      "epoch": 1,
+      "geometry_version": 1,
+      "motion_barriers": null,
+      "operations": {
+        "cell": "cell-4",
+        "deleted": false,
+        "entity": 5001,
+        "epoch": 1,
+        "node": "node-4",
+        "position": {
+          "X": 2816,
+          "Y": 2048
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "schedule:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6431,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "found": false,
+            "id": "fire:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+          }
+        ],
+        "record_revision": 6431,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 4,
+        "view_version": 2
+      },
+      "owner_cell": "cell-4",
+      "owner_node": "node-4",
+      "pending_timers": [
+        {
+          "at": "2026-12-02T01:40:24.687574138Z",
+          "command": {
+            "Component": {
+              "Data": "MWFhM2NiOTQwMDA4NDllYjk5NmZmMWJmODY0YmIzYjYtcGxhY2VtZW50LXRpbWVy",
+              "Public": true
+            },
+            "Key": "fixture-recovered-timer",
+            "Kind": 3,
+            "Target": 5001,
+            "Vector": {
+              "X": 0,
+              "Y": 0
+            }
+          },
+          "id": "1aa3cb94000849eb996ff1bf864bb3b6-placement-timer"
+        }
+      ],
+      "record_revision": 6431,
+      "route_version": 1,
+      "spatial_cell": "cell-5",
+      "sticky_ownership": true,
+      "topology_revision": 2
+    },
+    "fixture": {
+      "assignments": [
+        {
+          "bounds": {
+            "Max": {
+              "X": 512.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 0.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-0",
+          "node": "node-0"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 1024.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 512.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-1",
+          "node": "node-1"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 1536.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 1024.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-2",
+          "node": "node-2"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 2048.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 1536.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-3",
+          "node": "node-3"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 2560.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 2048.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-4",
+          "node": "node-4"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 3072.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 2560.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-5",
+          "node": "node-5"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 3584.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 3072.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-6",
+          "node": "node-6"
+        },
+        {
+          "bounds": {
+            "Max": {
+              "X": 4096.0,
+              "Y": 4096
+            },
+            "Min": {
+              "X": 3584.0,
+              "Y": 0
+            }
+          },
+          "cell": "cell-7",
+          "node": "node-7"
+        }
+      ],
+      "bounds": {
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        },
+        "Min": {
+          "X": 0,
+          "Y": 0
+        }
+      },
+      "lease_seconds": 3,
+      "mode": "sticky",
+      "sticky_geometry": false
+    },
+    "mode": "sticky",
+    "settlement": {
+      "component": {
+        "Data": "MWFhM2NiOTQwMDA4NDllYjk5NmZmMWJmODY0YmIzYjYtcGxhY2VtZW50LXRpbWVy",
+        "Public": true
+      },
+      "observed_unix_ns": 1796175624820663430,
+      "replay_unchanged": true,
+      "schedule_replay": {
+        "cell": "cell-4",
+        "deleted": false,
+        "entity": 5001,
+        "epoch": 2,
+        "node": "standby",
+        "position": {
+          "X": 2816,
+          "Y": 2048
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "schedule:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6431,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "epoch": 2,
+            "found": true,
+            "id": "fire:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+            "outcome": "applied",
+            "owner": "standby",
+            "revision": 17602,
+            "version": 5,
+            "view_version": 3
+          }
+        ],
+        "record_revision": 17602,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 5,
+        "view_version": 3
+      },
+      "settled": {
+        "assignments": [
+          {
+            "bounds": {
+              "Max": {
+                "X": 512,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 0,
+                "Y": 0
+              }
+            },
+            "cell": "cell-0",
+            "node": "node-0"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1024,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 512,
+                "Y": 0
+              }
+            },
+            "cell": "cell-1",
+            "node": "node-1"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1536,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1024,
+                "Y": 0
+              }
+            },
+            "cell": "cell-2",
+            "node": "node-2"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2048,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1536,
+                "Y": 0
+              }
+            },
+            "cell": "cell-3",
+            "node": "node-3"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2560,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2048,
+                "Y": 0
+              }
+            },
+            "cell": "cell-4",
+            "node": "standby"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3072,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2560,
+                "Y": 0
+              }
+            },
+            "cell": "cell-5",
+            "node": "node-5"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3584,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3072,
+                "Y": 0
+              }
+            },
+            "cell": "cell-6",
+            "node": "node-6"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 4096,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3584,
+                "Y": 0
+              }
+            },
+            "cell": "cell-7",
+            "node": "node-7"
+          }
+        ],
+        "bounds": {
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          },
+          "Min": {
+            "X": 0,
+            "Y": 0
+          }
+        },
+        "epoch": 2,
+        "geometry_version": 1,
+        "motion_barriers": null,
+        "operations": {
+          "cell": "cell-4",
+          "deleted": false,
+          "entity": 5001,
+          "epoch": 2,
+          "node": "standby",
+          "position": {
+            "X": 2816,
+            "Y": 2048
+          },
+          "receipts": [
+            {
+              "epoch": 1,
+              "found": true,
+              "id": "schedule:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+              "outcome": "applied",
+              "owner": "node-4",
+              "revision": 6431,
+              "version": 4,
+              "view_version": 2
+            },
+            {
+              "epoch": 2,
+              "found": true,
+              "id": "fire:1aa3cb94000849eb996ff1bf864bb3b6-placement-timer",
+              "outcome": "applied",
+              "owner": "standby",
+              "revision": 17602,
+              "version": 5,
+              "view_version": 3
+            }
+          ],
+          "record_revision": 17602,
+          "velocity": {
+            "X": 0,
+            "Y": 0
+          },
+          "version": 5,
+          "view_version": 3
+        },
+        "owner_cell": "cell-4",
+        "owner_node": "standby",
+        "pending_timers": [],
+        "record_revision": 17602,
+        "route_version": 2,
+        "spatial_cell": "cell-5",
+        "sticky_ownership": true,
+        "topology_revision": 11230
+      },
+      "status": "settled"
+    },
+    "timer_deadline_unix_ns": 1796175624687574138,
+    "timer_observation_lateness_ns": 133089292
+  },
+  "raw_quorum_fault": {
+    "after": {
+      "health": [
+        {
+          "endpoint": "http://127.0.0.1:46757",
+          "health": true,
+          "took": "1.571580794s"
+        },
+        {
+          "endpoint": "http://127.0.0.1:60311",
+          "health": true,
+          "took": "1.572881512s"
+        }
+      ],
+      "statuses": [
+        {
+          "Endpoint": "http://127.0.0.1:60311",
+          "Status": {
+            "dbSize": 14585856,
+            "dbSizeInUse": 14585856,
+            "dbSizeQuota": 6442450944,
+            "downgradeInfo": {},
+            "header": {
+              "cluster_id": 8792710585423414051,
+              "member_id": 702922862182523994,
+              "raft_term": 3,
+              "revision": 8089
+            },
+            "leader": 8520522650494347006,
+            "raftAppliedIndex": 8128,
+            "raftIndex": 8128,
+            "raftTerm": 3,
+            "storageVersion": "3.7.0",
+            "version": "3.7.1"
+          }
+        },
+        {
+          "Endpoint": "http://127.0.0.1:46757",
+          "Status": {
+            "dbSize": 14581760,
+            "dbSizeInUse": 14581760,
+            "dbSizeQuota": 6442450944,
+            "downgradeInfo": {},
+            "header": {
+              "cluster_id": 8792710585423414051,
+              "member_id": 8520522650494347006,
+              "raft_term": 3,
+              "revision": 8090
+            },
+            "leader": 8520522650494347006,
+            "raftAppliedIndex": 8129,
+            "raftIndex": 8130,
+            "raftTerm": 3,
+            "storageVersion": "3.7.0",
+            "version": "3.7.1"
+          }
+        }
+      ]
+    },
+    "after_write": {
+      "key": "/dwe-loaded-quorum/0ee714fe6b5dd4f80800ced30d036e7f/after",
+      "put": {
+        "header": {
+          "cluster_id": 8792710585423414051,
+          "member_id": 8520522650494347006,
+          "raft_term": 3,
+          "revision": 8106
+        }
+      },
+      "reads": {
+        "http://127.0.0.1:46757": {
+          "count": 1,
+          "header": {
+            "cluster_id": 8792710585423414051,
+            "member_id": 8520522650494347006,
+            "raft_term": 3,
+            "revision": 8108
+          },
+          "kvs": [
+            {
+              "create_revision": 8106,
+              "key": "L2R3ZS1sb2FkZWQtcXVvcnVtLzBlZTcxNGZlNmI1ZGQ0ZjgwODAwY2VkMzBkMDM2ZTdmL2FmdGVy",
+              "mod_revision": 8106,
+              "value": "ZjVkYTRiYTRjM2QzZTgxNjMxOTk4NGFmN2RkOGNiMGI=",
+              "version": 1
+            }
+          ]
+        },
+        "http://127.0.0.1:60311": {
+          "count": 1,
+          "header": {
+            "cluster_id": 8792710585423414051,
+            "member_id": 702922862182523994,
+            "raft_term": 3,
+            "revision": 8106
+          },
+          "kvs": [
+            {
+              "create_revision": 8106,
+              "key": "L2R3ZS1sb2FkZWQtcXVvcnVtLzBlZTcxNGZlNmI1ZGQ0ZjgwODAwY2VkMzBkMDM2ZTdmL2FmdGVy",
+              "mod_revision": 8106,
+              "value": "ZjVkYTRiYTRjM2QzZTgxNjMxOTk4NGFmN2RkOGNiMGI=",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "value": "f5da4ba4c3d3e816319984af7dd8cb0b"
+    },
+    "before": {
+      "health": [
+        {
+          "endpoint": "http://127.0.0.1:46757",
+          "health": true,
+          "took": "3.481692ms"
+        },
+        {
+          "endpoint": "http://127.0.0.1:51985",
+          "health": true,
+          "took": "3.392566ms"
+        },
+        {
+          "endpoint": "http://127.0.0.1:60311",
+          "health": true,
+          "took": "7.87289ms"
+        }
+      ],
+      "statuses": [
+        {
+          "Endpoint": "http://127.0.0.1:60311",
+          "Status": {
+            "dbSize": 14548992,
+            "dbSizeInUse": 14548992,
+            "dbSizeQuota": 6442450944,
+            "downgradeInfo": {},
+            "header": {
+              "cluster_id": 8792710585423414051,
+              "member_id": 702922862182523994,
+              "raft_term": 2,
+              "revision": 8084
+            },
+            "leader": 9827096126417376233,
+            "raftAppliedIndex": 8120,
+            "raftIndex": 8120,
+            "raftTerm": 2,
+            "storageVersion": "3.7.0",
+            "version": "3.7.1"
+          }
+        },
+        {
+          "Endpoint": "http://127.0.0.1:51985",
+          "Status": {
+            "dbSize": 14528512,
+            "dbSizeInUse": 14528512,
+            "dbSizeQuota": 6442450944,
+            "downgradeInfo": {},
+            "header": {
+              "cluster_id": 8792710585423414051,
+              "member_id": 9827096126417376233,
+              "raft_term": 2,
+              "revision": 8084
+            },
+            "leader": 9827096126417376233,
+            "raftAppliedIndex": 8120,
+            "raftIndex": 8120,
+            "raftTerm": 2,
+            "storageVersion": "3.7.0",
+            "version": "3.7.1"
+          }
+        },
+        {
+          "Endpoint": "http://127.0.0.1:46757",
+          "Status": {
+            "dbSize": 14503936,
+            "dbSizeInUse": 14503936,
+            "dbSizeQuota": 6442450944,
+            "downgradeInfo": {},
+            "header": {
+              "cluster_id": 8792710585423414051,
+              "member_id": 8520522650494347006,
+              "raft_term": 2,
+              "revision": 8084
+            },
+            "leader": 9827096126417376233,
+            "raftAppliedIndex": 8120,
+            "raftIndex": 8120,
+            "raftTerm": 2,
+            "storageVersion": "3.7.0",
+            "version": "3.7.1"
+          }
+        }
+      ]
+    },
+    "before_write": {
+      "key": "/dwe-loaded-quorum/0ee714fe6b5dd4f80800ced30d036e7f/before",
+      "put": {
+        "header": {
+          "cluster_id": 8792710585423414051,
+          "member_id": 9827096126417376233,
+          "raft_term": 2,
+          "revision": 8077
+        }
+      },
+      "reads": {
+        "http://127.0.0.1:46757": {
+          "count": 1,
+          "header": {
+            "cluster_id": 8792710585423414051,
+            "member_id": 8520522650494347006,
+            "raft_term": 2,
+            "revision": 8079
+          },
+          "kvs": [
+            {
+              "create_revision": 8077,
+              "key": "L2R3ZS1sb2FkZWQtcXVvcnVtLzBlZTcxNGZlNmI1ZGQ0ZjgwODAwY2VkMzBkMDM2ZTdmL2JlZm9yZQ==",
+              "mod_revision": 8077,
+              "value": "YzNiMGZlODg1ZDg0ZGI0YWRhYjU5NTExNTJjMDkwMjg=",
+              "version": 1
+            }
+          ]
+        },
+        "http://127.0.0.1:51985": {
+          "count": 1,
+          "header": {
+            "cluster_id": 8792710585423414051,
+            "member_id": 9827096126417376233,
+            "raft_term": 2,
+            "revision": 8077
+          },
+          "kvs": [
+            {
+              "create_revision": 8077,
+              "key": "L2R3ZS1sb2FkZWQtcXVvcnVtLzBlZTcxNGZlNmI1ZGQ0ZjgwODAwY2VkMzBkMDM2ZTdmL2JlZm9yZQ==",
+              "mod_revision": 8077,
+              "value": "YzNiMGZlODg1ZDg0ZGI0YWRhYjU5NTExNTJjMDkwMjg=",
+              "version": 1
+            }
+          ]
+        },
+        "http://127.0.0.1:60311": {
+          "count": 1,
+          "header": {
+            "cluster_id": 8792710585423414051,
+            "member_id": 702922862182523994,
+            "raft_term": 2,
+            "revision": 8077
+          },
+          "kvs": [
+            {
+              "create_revision": 8077,
+              "key": "L2R3ZS1sb2FkZWQtcXVvcnVtLzBlZTcxNGZlNmI1ZGQ0ZjgwODAwY2VkMzBkMDM2ZTdmL2JlZm9yZQ==",
+              "mod_revision": 8077,
+              "value": "YzNiMGZlODg1ZDg0ZGI0YWRhYjU5NTExNTJjMDkwMjg=",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "value": "c3b0fe885d84db4adab5951152c09028"
+    },
+    "endpoint": "http://127.0.0.1:51985",
+    "exit_code": -9,
+    "fault_completed_monotonic_ns": 2386472909362823,
+    "fault_started_monotonic_ns": 2386472904266703,
+    "fault_wall_unix_ns": 1796175554831723973,
+    "member": "capacity-1",
+    "pid": 14,
+    "recovered_monotonic_ns": 2386474582244809,
+    "retained_reads": {
+      "http://127.0.0.1:46757": {
+        "count": 1,
+        "header": {
+          "cluster_id": 8792710585423414051,
+          "member_id": 8520522650494347006,
+          "raft_term": 3,
+          "revision": 8100
+        },
+        "kvs": [
+          {
+            "create_revision": 8077,
+            "key": "L2R3ZS1sb2FkZWQtcXVvcnVtLzBlZTcxNGZlNmI1ZGQ0ZjgwODAwY2VkMzBkMDM2ZTdmL2JlZm9yZQ==",
+            "mod_revision": 8077,
+            "value": "YzNiMGZlODg1ZDg0ZGI0YWRhYjU5NTExNTJjMDkwMjg=",
+            "version": 1
+          }
+        ]
+      },
+      "http://127.0.0.1:60311": {
+        "count": 1,
+        "header": {
+          "cluster_id": 8792710585423414051,
+          "member_id": 702922862182523994,
+          "raft_term": 3,
+          "revision": 8096
+        },
+        "kvs": [
+          {
+            "create_revision": 8077,
+            "key": "L2R3ZS1sb2FkZWQtcXVvcnVtLzBlZTcxNGZlNmI1ZGQ0ZjgwODAwY2VkMzBkMDM2ZTdmL2JlZm9yZQ==",
+            "mod_revision": 8077,
+            "value": "YzNiMGZlODg1ZDg0ZGI0YWRhYjU5NTExNTJjMDkwMjg=",
+            "version": 1
+          }
+        ]
+      }
+    }
+  },
+  "raw_sha256": {
+    "binary-sha256.json": "4ccaedea95d5e30b13d25e343efc5cbac36d3b833936fb95cc52a571d37a9cce",
+    "bot-report.json": "645e0f74f3f0aedb431aad6a92eabcff7db651658695c4c6fa33ee25869350da",
+    "bot-schedule.json": "42fe75fe602ea88c3f439aef6aebbe9c4b529f62ad5d3670ddab9696884ba345",
+    "build.json": "9ccaa6b842de704d26178aed91d8934e26902ac5bdb099a3f796f690cfcc4949",
+    "command.json": "90adbb65f765810d02b0c6b17d4a47dd47378b6a378799c7ed2921889a8dd5a9",
+    "etcd-capacity-0.log": "e6b4c72745aa003b251ff98d03d77de3f748cb30158e383af7d35ca9e335ab45",
+    "etcd-capacity-1.log": "7718415faaf1f3ce382d5d1979cafe53639cfca8fcf4e3c89db3d98ad03fba65",
+    "etcd-capacity-2.log": "38c9a3a1451b6cff37ae81ea34fa60fb3e425d7da9080fb7694098acbd3d188e",
+    "etcd-layout.json": "f88bd681ef36d7fabbbe11c73fa565899523f1f6ad00e28a5eb2d3afa1182a31",
+    "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "leader-fault.json": "a273b8f192b4b9bc7563baabb83febabe91f9683df677903573da989a2b147b2",
+    "operator.json": "198a2ab1f018ff6d13f7b39e54cf31024f5bc12fa94e3244cd18a4d8a03f9fbd",
+    "recovery/armed.json": "bd20c6ce0ce13bd8d50d0733c7310fddc1b477a00fb8a5760fcdb7bb0bbafa0b",
+    "recovery/client-probes.jsonl": "c90b3c4890d337fb60f0f2c6158c5f3ba862be551927519a3a741ceac940895f",
+    "recovery/fault-applied": "53d78805975947844ed14ef6e93ba455b1a9cac2037aa6df829735f944e0ff91",
+    "recovery/fault-permit.json": "d8a7025e9aab5220b4594c43b1cad562c6b999957a7eca570c14a11bfbc7ab53",
+    "recovery/fault-request": "53d78805975947844ed14ef6e93ba455b1a9cac2037aa6df829735f944e0ff91",
+    "recovery/recovery.json": "91b6c34214d9e8eaaa46dcb0c68c61866f8c9133af7ab366ea9eb8c36ae87c5f",
+    "resource-observation.json": "e627a144cc906a32c255a13298e875dce2e9aa4e962d0f5b8a643842bed91ae8",
+    "resource-samples.jsonl": "211ad18fd2d2d02f210967514fa7ced43f40378209ba6e77f23b0a345e9fa908",
+    "source-at-permit.prom": "db1522f78d805b5176080095b09e558017e0e130f362f9bb38f32d1510bde912",
+    "source-before-armed.prom": "50cdceacf745dc250c0f517abe8ba2e7422af7d8c37b967afcef474cb4d40c30",
+    "storage-layout.json": "53a452270d200cc74d215590e860fb7e4daf61389cec57e6ef818cd453413be5",
+    "successor-after-recovery.prom": "bf582ac397c561d8cd3d6f0a8b7622b63f11c7efac98fab9c111008ced87f889",
+    "worker-ticks.jsonl": "556bd333f6cb5c3cb097ba9ab36fd2cb6873bbfc7b5f248a1c5af2e321afe6ab"
+  },
+  "scope": "one_mac_linux_arm64_loopback_processes",
+  "status": "loaded_recovery_verified",
+  "storage": {
+    "backend_bytes": 94623498240,
+    "backend_fs": "btrfs",
+    "backend_mount": "/bench-data",
+    "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+    "gomaxprocs": "4",
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "machine": "aarch64",
+    "python_version": "3.13.18",
+    "system": "Linux",
+    "wal_bytes": 94623498240,
+    "wal_fs": "btrfs",
+    "wal_mount": "/bench-wal"
+  },
+  "worker_progress_during_takeover": {
+    "motion_workers": [
+      "node-0",
+      "node-1",
+      "node-2",
+      "node-3",
+      "node-5",
+      "node-6"
+    ],
+    "progress_by_worker": {
+      "node-0": {
+        "motion_rows_acknowledged": 2960,
+        "successful_ticks": 80
+      },
+      "node-1": {
+        "motion_rows_acknowledged": 2960,
+        "successful_ticks": 80
+      },
+      "node-2": {
+        "motion_rows_acknowledged": 2960,
+        "successful_ticks": 80
+      },
+      "node-3": {
+        "motion_rows_acknowledged": 2997,
+        "successful_ticks": 81
+      },
+      "node-5": {
+        "motion_rows_acknowledged": 2880,
+        "successful_ticks": 80
+      },
+      "node-6": {
+        "motion_rows_acknowledged": 2880,
+        "successful_ticks": 80
+      },
+      "node-7": {
+        "motion_rows_acknowledged": 0,
+        "successful_ticks": 81
+      }
+    },
+    "proof": "ticks_and_motion_during_outage",
+    "sample_window_ns": [
+      2386493042432516,
+      2386497321459791
+    ],
+    "scrape_errors_during_outage": {
+      "node-4": {
+        "<urlopen error [Errno 111] Connection refused>": 17
+      }
+    },
+    "tick_workers": [
+      "node-0",
+      "node-1",
+      "node-2",
+      "node-3",
+      "node-5",
+      "node-6",
+      "node-7"
+    ],
+    "workers_with_samples_on_both_sides": [
+      "node-0",
+      "node-1",
+      "node-2",
+      "node-3",
+      "node-5",
+      "node-6",
+      "node-7"
+    ]
+  }
+}

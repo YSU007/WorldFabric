@@ -2892,3 +2892,16 @@
 | Known Limitations | 恢复时间为本机演练观测，现场物理隔离由独立设施记录。 |
 | Risks | 现场恢复依赖原多数派，以及跨故障域可达的入口和备用 Worker。 |
 | Next Phase | 在三个获准独立物理域运行同一验收，归档设施记录和实际客户端恢复时间。 |
+
+### Phase 9 · V2 带载连续故障
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在固定 MMO 发压窗先硬停存储 Leader，再硬停主 Worker。验证了原投票多数派、原 Gateway 会话、旧围栏和定时器。 |
+| Code Changes | 带载恢复工具支持 `--leader-first`，离线工具核对进程、原成员、业务时间和故障间运动提交。 |
+| Architecture Decisions | 故障只作用于回环夹具自身进程。存储恢复需由原多数派读取旧值及确认新写入，才能继续主 Worker 故障。 |
+| Test Results | 本机组合恢复验收及 Python 工具回归通过。首次整批复用检查未通过，复跑保留该检查。 |
+| Benchmark Results | 24/24 轮，37 次应用错误。原会话恢复观测上界 4.385659775 秒。数据已用两种方式验证。 [实测报告](../benchmark/phase-9-v2-loaded-quorum-loss.md) |
+| Known Limitations | 本机两次进程故障。满负载整机退出仍待现场测量。 |
+| Risks | 全发压窗口记录了输入和观察失败。 |
+| Next Phase | 使用目标负载与真实物理故障域完成逐台故障验收。 |

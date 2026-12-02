@@ -36,6 +36,8 @@ Mac 16K Bot 通过因果窗口的正式取证，输入和观察各 1,200,000 次
 
 现场工具已在单宿主 Docker 逐组通过人工许可、原投票身份和 Gateway 精确回执联合验收。目标在线的对照轮仅提供故障完成标记时被拒绝。实际整机退出需独立设施证据。 [人工验收命令](../../deployments/ha/multi-host/README.md#执行端到端故障验收) · [演练数据](../benchmark/phase-9-operator-host-loss.md)
 
+V2 带载组合已在本机硬停 etcd Leader，再硬停主 Worker。原投票多数派确认新写入后，未受影响 Worker 继续 Tick 和提交运动。原 Gateway 会话恢复、旧围栏拒写及定时器单次结算均通过。固定供给完成 24/24 轮，记录 37 次全窗应用错误。数据已用两种方式验证。 [连续故障证据](../benchmark/phase-9-v2-loaded-quorum-loss.md)
+
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)
 
 页级围栏的 V2 组合支持新命名空间内的同 Cell 备用。Linux 容器带载试验强制终止主 Worker，原 Gateway 会话恢复的观测上界为 4.630111866 秒，故障前两条确认回执保留。120 秒窗口完成 24 轮并记录 37 次应用错误。原生三成员 etcd 的 V1、V2 快照恢复均验证原切点回执和定时器单次结算。 [接管与恢复报告](../benchmark/phase-9-guarded-motion-standby.md)
@@ -129,7 +131,7 @@ Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机
 ## 发布边界
 
 - 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。已验双机配置把两票放在 Mac，Windows 侧容器组退出后仍可提交。要覆盖任一物理宿主退出，需要第三个独立投票故障域及真实故障实测。 [双机部署与故障域](../../deployments/ha/two-host/README.md)
-- V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。目标部署的业务 RPO/RTO、实际整机故障和 V2 带载故障组合仍需实测。本机矩阵已覆盖 10、20 和 30 Hz 的 1、2、4、8 Worker 固定供给，各阶段记录对应构建。扩大实体规模和跨物理宿主对照仍需补齐。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [性能验证方法](../benchmark/methodology.md)
+- V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。V2 带载连续进程故障在本机有独立证据。目标部署的业务 RPO/RTO 和实际整机故障仍需实测。本机矩阵已覆盖 10、20 和 30 Hz 的 1、2、4、8 Worker 固定供给，各阶段记录对应构建。扩大实体规模和跨物理宿主对照仍需补齐。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [连续故障](../benchmark/phase-9-v2-loaded-quorum-loss.md) · [性能验证方法](../benchmark/methodology.md)
 - 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口及 Chunk 并集收窄静态候选，较多视口默认完整采集，可显式启用有界 Chunk 位图，并采集全 Space 的部队候选供轨迹插值。超出位图预算或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。

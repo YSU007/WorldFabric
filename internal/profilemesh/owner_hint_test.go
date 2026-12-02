@@ -528,9 +528,15 @@ func TestGuardedBackupEndpointIsOnlyUsedForExplicitlyAllowedFencedWrites(t *test
 		unknown    bool
 		missing    bool
 		suppressed bool
+		ackURL     string
+		omitEpoch  bool
 	}{
 		{name: "direct configured backup", owner: backup, guardHost: "backup", guardPath: mesh.GuardedVelocityPath,
 			status: http.StatusOK, wantAcks: 1},
+		{name: "different authority address does not count as backup acknowledgement", owner: backup, guardHost: "backup",
+			guardPath: mesh.GuardedVelocityPath, status: http.StatusOK, ackURL: elsewhere},
+		{name: "incomplete authority does not count as backup acknowledgement", owner: backup, guardHost: "backup",
+			guardPath: mesh.GuardedVelocityPath, status: http.StatusOK, omitEpoch: true},
 		{name: "unlisted owner stays on ingress relay", owner: elsewhere, guardHost: "ingress", guardPath: mesh.RoutedGuardedVelocityPath,
 			status: http.StatusOK},
 		{name: "direct write never follows redirect", owner: backup, guardHost: "backup", guardPath: mesh.GuardedVelocityPath,
@@ -579,7 +585,14 @@ func TestGuardedBackupEndpointIsOnlyUsedForExplicitlyAllowedFencedWrites(t *test
 						return admissionResponse(t, tc.status, "", mesh.HTTPError{Code: mesh.GuardedVelocityUnsupported,
 							Message: "owner has no guarded route"}), nil
 					}
-					resp := admissionResponse(t, tc.status, "", mesh.Authority{Entity: id, Endpoint: tc.owner})
+					ack := mesh.Authority{Entity: id, Endpoint: tc.owner, Epoch: 2, Node: "spare", Incarnation: "spare-epoch"}
+					if tc.ackURL != "" {
+						ack.Endpoint = tc.ackURL
+					}
+					if tc.omitEpoch {
+						ack.Epoch = 0
+					}
+					resp := admissionResponse(t, tc.status, "", ack)
 					if tc.status == http.StatusTemporaryRedirect {
 						resp.Header.Set("Location", elsewhere+mesh.GuardedVelocityPath)
 					}

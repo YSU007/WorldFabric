@@ -81,8 +81,8 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	}, nil
 }
 
-// GuardedBackupAcknowledgements counts successful direct guarded calls to an
-// explicitly configured endpoint outside the ordinary ingress list.
+// GuardedBackupAcknowledgements counts direct guarded calls acknowledged by
+// the same endpoint with a complete authority identity outside ordinary ingress.
 func (r *Runtime) GuardedBackupAcknowledgements() uint64 { return r.guardedBackupAcks.Load() }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
@@ -192,13 +192,14 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 			break
 		}
 		var current mesh.Authority
-		err := mesh.Call(ctx, r.guardClient, r.guardedEndpoints[route.endpoint], path, r.internal, request, &current)
+		endpoint := r.guardedEndpoints[route.endpoint]
+		err := mesh.Call(ctx, r.guardClient, endpoint, path, r.internal, request, &current)
 		if err == nil {
 			if current.Entity != command.Target {
 				return true, ErrUnavailable
 			}
 			r.rememberOwner(current.Entity, current.Endpoint)
-			if directBackup {
+			if directBackup && current.Endpoint == endpoint && current.Epoch != 0 && current.Node != "" && current.Incarnation != "" {
 				r.guardedBackupAcks.Add(1)
 			}
 			return true, nil

@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 import uuid
 
 import wal_media_experiment
-from loaded_recovery_modes import MODES, STICKY_10K_MODE, STICKY_MODES
+from loaded_recovery_modes import MODES, STICKY_MODES, STRICT_OFFER_MODES
 from wal_media_experiment import BACKEND, PYTHON, WAL, check, stage_fixture
 
 
@@ -108,8 +108,10 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
             if created != name or actual_owner != token:
                 raise RuntimeError("unexpected recovery volume identity")
         with (evidence / "fixture.log").open("w") as log:
+            workload = MODES[mode]
             try:
-                done = subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, timeout=330)
+                done = subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT,
+                                      timeout=max(330, workload.setup_timeout_seconds + workload.duration_seconds + 45))
             except subprocess.TimeoutExpired:
                 (evidence / "fixture.exit").write_text("timeout\n")
                 raise
@@ -165,7 +167,7 @@ def main():
         metadata = json.loads((stage_root / "build.json").read_text())
         measured_scripts = (*(tool.name for tool in host_tools), INNER, "gateway_recovery_acceptance.py",
                             "remote_acceptance.py", "verify_loaded_recovery.py", "verify_gateway_recovery.py")
-        if args.mode == STICKY_10K_MODE:
+        if args.mode in STRICT_OFFER_MODES:
             measured_scripts += ("loaded_recovery_cadence.py",)
         if etcdctl is not None:
             copied = fixture / "bin/etcdctl"

@@ -24,6 +24,8 @@ gRPC 的 5 ms 压缩间隔组完成 119/120 轮，27 轮超时隙，最后一轮
 
 使用 Windows 本地 16K Bot 的同钟组完成 82/120 轮，83 轮超时隙，8,590 次输入错误。八个 Worker 的节拍门槛通过，供给门槛失败。已用两种方式验证。 [本地发压对照](../benchmark/phase-9-native-split-windows-bot-hints16k.json)
 
+Mac 16K Bot 通过因果窗口的正式取证，输入和观察各 1,200,000 次，120/120 轮，零应用、Tick 和采样错误，最慢全窗保守节拍为 19.263333 Hz。一轮超过五秒时隙 9.849250 ms，严格容量仍未通过。数据已用两种方式验证。 [因果完整取证](../benchmark/phase-9-native-split-causal-clock-10k.json)
+
 容器故障域的三组轮换严格通过。每次均从两个存活投票成员独立核对已确认回执和新写入。任意物理宿主退出后的持续写入验收需要第三个独立存储投票故障域。 [容器三组证据](../benchmark/phase-9-container-host-loss.md)
 
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)

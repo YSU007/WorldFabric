@@ -2825,3 +2825,17 @@
 | Known Limitations | 完整 Windows 本地 16K 窗口只有一轮。 |
 | Risks | Windows 发压到六个 Mac Worker 的转发请求尾延迟。 |
 | Next Phase | 对原性能达标的 Mac Bot 设计具有原始证据的跨机因果窗口。 |
+
+
+### Phase 9 · 双机因果采样窗口
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同时保留原始 Bot 墙钟和 Windows 原始单调采样的双机实机取证。 |
+| Code Changes | 研究分支 `research/mmo-native-t-edges-causal-clock` 增加窗口探测、原始证据及保守节拍。 |
+| Architecture Decisions | 不改系统时钟，实际供给和槽位判断使用原 Bot；节拍按完整 600 秒分母核验。 |
+| Test Results | 355 项工具测试和实机冒烟通过。正式资源、八 Worker 同实例及原生传输证据通过。 |
+| Benchmark Results | 120/120 轮，输入和观察各 1,200,000 次，应用、Tick 和采样错误为零，最低 19.263333 Hz。存在一轮 9.849250 ms 超时，严格未通过。已用两种方式验证。 [正式结果](../benchmark/phase-9-native-split-causal-clock-10k.json) |
+| Known Limitations | 首个完整因果窗口仍保留一轮尾延迟失败。 |
+| Risks | 五秒时隙内输入和观察尾延迟仍可能叠加超限。 |
+| Next Phase | 固定同一构建、场景与门槛复测。 |

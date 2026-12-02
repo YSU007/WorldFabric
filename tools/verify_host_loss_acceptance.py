@@ -145,6 +145,16 @@ def verify_sessions(report, plan, recovery, before, after, opened_ns, closed_ns)
     return len(retained), len(sessions)
 
 
+def continuity_matches(recorded, replayed):
+    if recorded == replayed:
+        return True
+    # Captures created before the session-busy probe field use the older
+    # summary shape. Only the redundant zero counter can be absent.
+    return (isinstance(recorded, dict) and "session_busy_probes" not in recorded
+            and replayed.get("session_busy_probes") == 0
+            and recorded | {"session_busy_probes": 0} == replayed)
+
+
 def verify_run(root, topology, mesh):
     artifacts = {}
 
@@ -169,7 +179,7 @@ def verify_run(root, topology, mesh):
     raw_probes = read_evidence(root, "gateway-fault/client-probes.jsonl", limit=EVIDENCE_LIMITS["client-probes.jsonl"])
     require(sha256(raw_probes).hexdigest() == gateway["sha256"]["client-probes.jsonl"] and
             sha256(artifacts["gateway-fault/recovery.json"]).hexdigest() == gateway["sha256"]["recovery.json"] and
-            report["continuity"] == gateway and gateway["mode"] == "operator_observed_endpoint_fault" and
+            continuity_matches(report["continuity"], gateway) and gateway["mode"] == "operator_observed_endpoint_fault" and
             gateway["cell"] == plan.cell and gateway["source"]["node"] == plan.source and
             gateway["successor"]["node"] == plan.successor and recovery["endpoints"] ==
             {"gateway": plan.live_gateways[0], "source": plan.source_endpoint, "successor": plan.successor_endpoint},

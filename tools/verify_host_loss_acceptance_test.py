@@ -33,6 +33,12 @@ class OperatorHostLossOfflineTests(unittest.TestCase):
         self.mesh, self.topology, self.resolved = layout()
         self.plan, _ = live.exported_fault_plan("lab", self.mesh, self.topology, "a")
 
+    def test_legacy_continuity_omits_only_unobserved_session_busy_counter(self):
+        previous = {"status": "verified", "timings": {"wait": 7}}
+        self.assertTrue(offline.continuity_matches(previous, previous | {"session_busy_probes": 0}))
+        self.assertFalse(offline.continuity_matches(previous, previous | {"session_busy_probes": 1}))
+        self.assertFalse(offline.continuity_matches(previous, {"status": "verified", "session_busy_probes": 0}))
+
     def test_offline_plan_preserves_original_listener_bindings_without_dns(self):
         with patch.object(live, "resolve_stores", side_effect=AssertionError("offline DNS request")):
             plan, declared = live.exported_fault_plan("lab", self.mesh, self.topology, "a")

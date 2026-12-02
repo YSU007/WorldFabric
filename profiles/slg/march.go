@@ -285,6 +285,10 @@ func (g *Game) readTroop(ctx context.Context, id foundation.EntityID) (entity.Vi
 	if err != nil {
 		return entity.View{}, marchState{}, err
 	}
+	return g.troopViewRoute(view, id)
+}
+
+func (g *Game) troopViewRoute(view entity.View, id foundation.EntityID) (entity.View, marchState, error) {
 	if view.ID != id || view.Kind != KindTroop || view.Version == 0 || !g.config.Bounds.Owns(view.Position) {
 		return entity.View{}, marchState{}, profile.ErrDenied
 	}

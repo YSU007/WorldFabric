@@ -50,4 +50,8 @@ go run ./examples/slg_world
 
 锚点变化、实体当前由其他 Worker 持有或不具备批读取能力时走原入口。守卫拒绝和明确未写入的比较失败，根据现有入口规则处理。未知提交结果保留原错误，客户端可按同一计划 ID 重放，以持久回执决定结果。 [中档证据与复现](../benchmark/phase-9-event-anchored-plans.md)
 
-SLG 示例在行军完成后从目标 Cell 向另一 Cell 的对手提交战斗，并以同一请求 ID 重放。原生竞态用例通过西侧入口路由到东侧权威，核对目标状态和唯一持久回执。示例只修改目标部队。 [示例与原生验证](../benchmark/phase-9-cross-cell-profile-demos.txt)
+## 跨 Cell 战斗结算
+
+`Game.Battle` 通过 `profile.ConditionedRuntime` 读取源部队及权威锚点，读取目标公开状态，再以同一模拟时刻计算两条轨迹的位置并检查距离、所有者、兵力及可见性。目标权威在同一事务中复查源记录、成员与拓扑及目标公开版本，然后写入目标兵力和回执。源迁移、撤离、路线或其他权威状态变更会使此前锚点失效。距离判定以操作准备时的模拟时间为准。
+
+内置本地与持久 Mesh Runtime 均实现此能力。自定义 Runtime 缺少条件结算接口时，`Battle` 返回 `profile.ErrConditionedUnsupported`。同一 Profile 实例保存已准备的条件命令，写入结果不明时按原请求 ID 和原锚点重放。已提交的回执先于当前源状态检查返回。示例只更新目标部队。 [条件结算协议](../protocols/conditioned-settlement.md) · [真实进程回归](../../tests/distributed/slg_cross_cell_battle_test.go)

@@ -3061,3 +3061,16 @@
 | Known Limitations | 变速和暂停适用于尚有余程的活动路线。历史已终止的路线无余程可续行。 |
 | Risks | 并发路线改动仍需处理原版本冲突和原 ID 回放。 |
 | Next Phase | 继续保留实际物理投票故障域的现场验收。 |
+
+### Phase 9 · SLG 跨区战斗条件结算
+
+| 项目 | 结果 |
+|---|---|
+| Completed | SLG 本地和 Mesh 战斗统一使用权威源锚点与目标条件提交。 |
+| Code Changes | 从权威读取源部队并绑定已准备命令，提交复用核心条件结算协议。缺少条件接口的 Runtime 返回能力错误。 |
+| Architecture Decisions | 同一模拟时刻插值双方。目标事务复核源修订、Epoch、成员、拓扑和目标公开版本。原操作 ID 重放先核对持久回执。 |
+| Test Results | 本地测试覆盖源移动、暂停、所有者变化、目标版本冲突、旧能力和旧回执。真实双 Worker 验证源跨区后旧锚点被拒绝、提交确认丢失后重放及唯一目标回执。全库短竞态、`go vet` 和原生条件结算竞态回归通过。 |
+| Benchmark Results | 目标状态及持久日志两种方式验证仅结算一次，过期操作无回执。 [真实进程用例](../../tests/distributed/slg_cross_cell_battle_test.go) |
+| Known Limitations | 距离以采样模拟时刻为准。本原语结算单一目标。 |
+| Risks | 自定义 Runtime 接入战斗需提供权威条件结算。 |
+| Next Phase | 继续保留实际物理投票故障域的现场验收。 |

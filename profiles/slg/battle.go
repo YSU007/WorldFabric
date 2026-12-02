@@ -16,21 +16,34 @@ type BattleRequest struct {
 	Target foundation.EntityID `json:"target"`
 }
 
-// Battle demonstrates one target-authority settlement. It samples both
-// positions for reach and then compares the target projection version when
-// applying damage. It does not alter the attacker's state.
+// Battle samples both routes at one simulation time. The target authority
+// applies damage only while the source anchor and target view still match.
 func (g *Game) Battle(ctx context.Context, actor string, request BattleRequest) error {
-	if request.Target == 0 || request.Troop == request.Target {
+	if request.Troop == 0 || request.Target == 0 || request.Troop == request.Target {
 		return profile.ErrInput
+	}
+	runtime, ok := g.runtime.(profile.ConditionedRuntime)
+	if !ok {
+		return profile.ErrConditionedUnsupported
 	}
 	intent := struct {
 		Kind  string
 		Troop foundation.EntityID
 	}{"battle", request.Troop}
 	return g.runOperation(ctx, actor, request.Target, request.ID, intent, func(id, _ string) (func(context.Context) error, error) {
-		source, sourceRoute, err := g.ownedTroop(ctx, actor, request.Troop)
+		source, anchor, err := runtime.ObserveCommandSource(ctx, request.Troop)
 		if err != nil {
 			return nil, err
+		}
+		if anchor.Source != request.Troop {
+			return nil, profile.ErrUnavailable
+		}
+		_, sourceRoute, err := g.troopViewRoute(source, request.Troop)
+		if err != nil {
+			return nil, err
+		}
+		if string(source.Components[OwnerKey]) != actor {
+			return nil, profile.ErrDenied
 		}
 		if sourceUnits, err := parseUnits(source); err != nil || sourceUnits == 0 {
 			return nil, errors.Join(profile.ErrDenied, err)
@@ -50,8 +63,13 @@ func (g *Game) Battle(ctx context.Context, actor string, request BattleRequest) 
 		if err != nil || targetUnits == 0 {
 			return nil, errors.Join(profile.ErrDenied, err)
 		}
-		command := entity.Command{Target: target.ID, Kind: entity.SetComponent, Key: UnitsKey,
-			ExpectedViewVersion: target.Version, Component: number(targetUnits - min(targetUnits, g.config.BattleDamage))}
-		return func(ctx context.Context) error { return g.runtime.Apply(ctx, id, command) }, nil
+		settlement := entity.ConditionedCommand{Source: anchor, Command: entity.Command{
+			Target: target.ID, Kind: entity.SetComponent, Key: UnitsKey,
+			ExpectedViewVersion: target.Version, Component: number(targetUnits - min(targetUnits, g.config.BattleDamage)),
+		}}
+		if err := settlement.Validate(); err != nil {
+			return nil, profile.ErrUnavailable
+		}
+		return func(ctx context.Context) error { return runtime.ApplyConditioned(ctx, id, settlement) }, nil
 	})
 }

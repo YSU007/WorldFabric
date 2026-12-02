@@ -31,4 +31,4 @@ Phase 3 的 v1 请求包含目标、路由到的原进程 incarnation、Cell 和
 
 仅当前成员、无计时器和原守卫检查通过的行参与。缓存证明无法决定拒绝、回执重放或未知写入的结果。已知没有写入时，原守卫可重新线性读取并判断。未知提交可通过原 ID 与持久回执确认。 [原生与容量证据](../benchmark/phase-9-mmo-motion-ack-velocity.md)
 
-可用一个事务复查另一实体的权威读取后更新单一目标。MMO 严格模式以该原语结算攻击。 [跨实体结算协议](conditioned-settlement.md)
+可用一个事务复查另一实体的权威读取后更新单一目标。MMO 严格模式与 SLG 战斗以该原语完成单目标结算。 [跨实体结算协议](conditioned-settlement.md)

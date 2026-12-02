@@ -87,3 +87,49 @@ func (c *ChunkCoverage) Contains(position foundation.Vec2) bool {
 	index := y*int64(c.Width) + x
 	return c.Bits[index/8]&(1<<(index%8)) != 0
 }
+
+// Intersects reports whether a closed box may contain a position in a
+// selected chunk. The caller must first validate a mask received on the wire.
+// When a bound cannot be mapped to a supported coordinate, keep the candidate.
+func (c *ChunkCoverage) Intersects(bounds foundation.Bounds) bool {
+	if !bounds.Valid() {
+		return false
+	}
+	lo, loErr := foundation.LocateGrid(bounds.Min, c.Size)
+	hi, hiErr := foundation.LocateGrid(bounds.Max, c.Size)
+	if loErr != nil || hiErr != nil {
+		return true
+	}
+	width := int64(c.Width)
+	x0, x1 := max(0, lo.X-c.Origin.X), min(width-1, hi.X-c.Origin.X)
+	y0, y1 := max(0, lo.Y-c.Origin.Y), min(int64(c.Height)-1, hi.Y-c.Origin.Y)
+	if x0 > x1 || y0 > y1 {
+		return false
+	}
+	if x0 == 0 && x1 == width-1 {
+		return c.anySet(y0*width, (y1+1)*width-1)
+	}
+	for y := y0; y <= y1; y++ {
+		if c.anySet(y*width+x0, y*width+x1) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *ChunkCoverage) anySet(start, end int64) bool {
+	first, last := start/8, end/8
+	leading, trailing := byte(0xff<<(start%8)), byte(0xff>>(7-end%8))
+	if first == last {
+		return c.Bits[first]&leading&trailing != 0
+	}
+	if c.Bits[first]&leading != 0 || c.Bits[last]&trailing != 0 {
+		return true
+	}
+	for _, b := range c.Bits[first+1 : last] {
+		if b != 0 {
+			return true
+		}
+	}
+	return false
+}

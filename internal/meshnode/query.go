@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -52,16 +53,9 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		for _, assignment := range top.value.Assignments {
 			candidates = append(candidates, assignment.Cell)
 		}
-	} else if selection.GlobalKind == "" && len(selection.Regions) != 0 {
+	} else if selection.GlobalKind == "" && (len(selection.Regions) != 0 || selection.ChunkCoverage != nil) {
 		candidates = slices.DeleteFunc(candidates, func(id foundation.CellID) bool {
-			cell := top.byCell[id].Bounds
-			for _, region := range selection.Regions {
-				if region.Max.X >= cell.Min.X && region.Min.X < cell.Max.X &&
-					region.Max.Y >= cell.Min.Y && region.Min.Y < cell.Max.Y {
-					return false
-				}
-			}
-			return true
+			return !selectionIntersectsCell(selection, top.byCell[id].Bounds)
 		})
 	}
 	region, err := interest.Rectangle(bounds)
@@ -195,6 +189,28 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	n.load.aoiPairs.Store(int64(len(results)))
 	return results, nil
+}
+
+// selectionIntersectsCell is called for valid selectors and tiles that
+// intersect the selector's envelope. Cell ownership is half-open.
+func selectionIntersectsCell(selection mesh.ReplicaRequest, cell foundation.Bounds) bool {
+	if selection.ChunkCoverage != nil {
+		bounds := foundation.Bounds{
+			Min: foundation.Vec2{X: max(selection.Bounds.Min.X, cell.Min.X), Y: max(selection.Bounds.Min.Y, cell.Min.Y)},
+			Max: foundation.Vec2{
+				X: min(selection.Bounds.Max.X, math.Nextafter(cell.Max.X, cell.Min.X)),
+				Y: min(selection.Bounds.Max.Y, math.Nextafter(cell.Max.Y, cell.Min.Y)),
+			},
+		}
+		return selection.ChunkCoverage.Intersects(bounds)
+	}
+	for _, region := range selection.Regions {
+		if region.Max.X >= cell.Min.X && region.Min.X < cell.Max.X &&
+			region.Max.Y >= cell.Min.Y && region.Min.Y < cell.Max.Y {
+			return true
+		}
+	}
+	return false
 }
 
 func replicaRegionSource(top *meshTopology, peer mesh.Member, leased bool) meshreplica.RegionSource {

@@ -25,6 +25,6 @@ MMO Gateway 可启用请求端显式订阅。相同入口 Worker 按远端权威
 
 `interest.ChunkSet(size, coords...)` 使用 Space 的 Chunk 尺寸和零基准网格坐标。相同选择按网格坐标去重并稳定排序。构造一次即可用于 `Space.Query`、`Space.QueryCell` 和 Mesh 的普通、分页或保留观察。拓扑改界及权威移动后，选择仍引用原地图坐标。空选择、非法尺寸、越界坐标或没有可表示位置的 Chunk 返回 `ErrRegion`。
 
-`foundation.GridBounds` 输出等价于半开网格归属的可表示闭区间。局部索引逐盒获取候选，客户端可见性继续由观察策略判断。Mesh 复用已存在的子区域协议。超出候选预算或连接旧 Worker 时，可走外包络加精确过滤。该路径可能访问外包络间隙内的 Worker。固定独立权威仍需覆盖可能持有匹配实体的供应者。 [跨进程 Chunk 集合回归](../../tests/distributed/chunk_set_aoi_test.go)
+`foundation.GridBounds` 输出等价于半开网格归属的可表示闭区间。局部索引逐盒获取候选，客户端可见性继续由观察策略判断。Mesh 优先发送独立子区域。矩形数超出协议预算且网格跨度能装进 Chunk 位图时，普通、分页和保留观察复用位图。Worker 将 Cell 半开空间与请求外包络取交集，再确认位图对应范围内是否有被选中的 Chunk。空选区供应者无需参与读取或保留订阅。固定独立权威以及可能投影到视野的全局实体类型仍需访问对应的全部权威供应者。过宽 Chunk 位图或旧协议使用外包络加精确过滤，此时可能访问间隙中的 Worker。 [跨进程 Chunk 集合回归](../../tests/distributed/chunk_set_aoi_test.go)
 
 `Space.QueryIntersectingCells` 使用当前已提交的布局，对闭查询区域应用半开 Cell 归属。`Space.QueryNeighbors` 查询边界上有正长度公共线段的 Cell，支持 T 型交会并排除仅角点接触。两者按 CellID 顺序返回，各调用独立读取一次已提交布局。 [分区切换回归](../../engine/world/chunk_set_test.go)

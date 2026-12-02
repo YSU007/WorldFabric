@@ -26,14 +26,14 @@ func (r *Runtime) QueryObserved(ctx context.Context, observer *profile.Observer,
 	if !region.Valid() {
 		return nil, interest.ErrRegion
 	}
-	if bounds := region.CandidateBounds(profile.MaxCandidateRegions); len(bounds) != 0 {
-		candidates, err := r.QueryObservedCandidates(ctx, observer, bounds, "")
+	if candidates, ok := regionCandidateRequest(region); ok {
+		candidates, err := r.queryObservedCandidates(ctx, observer, candidates)
 		if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
 			return filterRegion(candidates, region), err
 		}
 	}
 	request := mesh.ObservedQuery{ObserverOperation: r.observerOperation(observer), Bounds: region.Bounds()}
-	results, err := r.queryObserved(ctx, observer, mesh.ObservedQueryPath, request, func(ctx context.Context) ([]entity.View, error) {
+	results, err := r.queryObserved(ctx, observer, mesh.ObservedQueryPath, request, false, func(ctx context.Context) ([]entity.View, error) {
 		return r.Query(ctx, region)
 	})
 	if err != nil {
@@ -68,11 +68,11 @@ func (r *Runtime) queryObservedCandidates(ctx context.Context, observer *profile
 		Regions: candidates.Regions, ChunkCoverage: candidates.ChunkCoverage, GlobalKind: candidates.GlobalKind}
 	// An entity of GlobalKind may project into the selection while its stored
 	// position is elsewhere. Return the conservative candidate set untouched.
-	return r.queryObserved(ctx, observer, mesh.ObservedCandidateQueryPath, request,
+	return r.queryObserved(ctx, observer, mesh.ObservedCandidateQueryPath, request, candidates.ChunkCoverage != nil,
 		func(ctx context.Context) ([]entity.View, error) { return r.queryCandidates(ctx, candidates) })
 }
 
-func (r *Runtime) queryObserved(ctx context.Context, observer *profile.Observer, path string, request any,
+func (r *Runtime) queryObserved(ctx context.Context, observer *profile.Observer, path string, request any, usesChunkCoverage bool,
 	fallback func(context.Context) ([]entity.View, error),
 ) ([]entity.View, error) {
 	var results []entity.View
@@ -86,6 +86,7 @@ func (r *Runtime) queryObserved(ctx context.Context, observer *profile.Observer,
 			var status *mesh.HTTPError
 			if mesh.ResponseLimited(err) || errors.As(err, &status) &&
 				(status.MissingRoute() || status.Code == mesh.CandidateUnsupported ||
+					usesChunkCoverage && status.Status == http.StatusBadRequest && status.Code == "invalid_request" ||
 					status.Status == http.StatusTooManyRequests && status.Code == mesh.ObserverLimitCode) {
 				return nil
 			}

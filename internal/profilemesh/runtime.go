@@ -274,8 +274,8 @@ func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst 
 	if !region.Valid() {
 		return nil, interest.ErrRegion
 	}
-	if bounds := region.CandidateBounds(profile.MaxCandidateRegions); len(bounds) != 0 {
-		candidates, err := r.QueryCandidates(ctx, bounds, "")
+	if request, ok := regionCandidateRequest(region); ok {
+		candidates, err := r.queryCandidates(ctx, request)
 		if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
 			return filterRegion(candidates, region), err
 		}
@@ -307,6 +307,15 @@ func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst 
 		return nil, err
 	}
 	return filterRegion(views, region), nil
+}
+
+func regionCandidateRequest(region interest.Region) (mesh.CandidatePageRequest, bool) {
+	request := mesh.CandidatePageRequest{Bounds: region.Bounds(),
+		Regions: region.CandidateBounds(profile.MaxCandidateRegions)}
+	if len(request.Regions) == 0 {
+		request.ChunkCoverage = region.ChunkCoverage()
+	}
+	return request, len(request.Regions) != 0 || request.ChunkCoverage != nil
 }
 
 func filterRegion(views []entity.View, region interest.Region) []entity.View {

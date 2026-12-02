@@ -35,11 +35,10 @@ type Region struct {
 // Composite shapes share this optional storage. Rectangles and circles have
 // no detail, and the Region value carries a single pointer.
 type regionDetail struct {
-	vertices  []foundation.Vec2
-	section   func(foundation.Vec2) bool
-	boxes     []foundation.Bounds
-	chunks    map[foundation.GridCoord]struct{}
-	chunkSize float64
+	vertices []foundation.Vec2
+	section  func(foundation.Vec2) bool
+	boxes    []foundation.Bounds
+	chunks   *chunkSelection
 }
 
 func Rectangle(bounds foundation.Bounds) (Region, error) {
@@ -82,8 +81,8 @@ func (r Region) Contains(p foundation.Vec2) bool {
 		}
 		return false
 	case chunkSet:
-		coord, err := foundation.LocateGrid(p, r.detail.chunkSize)
-		_, selected := r.detail.chunks[coord]
+		coord, err := foundation.LocateGrid(p, r.detail.chunks.size)
+		_, selected := r.detail.chunks.coords[coord]
 		return err == nil && selected
 	default:
 		return true

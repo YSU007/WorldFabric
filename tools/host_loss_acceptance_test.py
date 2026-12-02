@@ -1,7 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import host_loss_acceptance as acceptance
 
@@ -36,6 +36,12 @@ class HostLossAcceptanceTests(unittest.TestCase):
                     self.assertEqual((plan.source, plan.successor), (expected_source, f"spare-{expected_source}"))
                     self.assertEqual(plan.failed_voter, topology["domains"][target]["store"])
                     self.assertEqual(plan.failed_gateway, topology["domains"][target]["gateway"]["api"])
+                    self.assertEqual(plan.failed_workers, {
+                        node: entry["api"] for node, entry in topology["domains"][target]["workers"].items()
+                    })
+                    self.assertEqual(plan.failed_address, topology["domains"][target]["ipv4"])
+                    self.assertEqual(plan.unaffected_cells, {row["cell"]: row["node"] for row in mesh["assignments"]
+                                                            if row["cell"] != expected_source})
                     self.assertEqual(set(plan.live_gateways), set(plan.gateway_addresses) - {plan.failed_gateway})
                     self.assertNotEqual(addresses[plan.source_endpoint], addresses[plan.successor_endpoint])
         self.assertTrue(all(call.args == (addresses,) for call in resolve.call_args_list))
@@ -61,6 +67,53 @@ class HostLossAcceptanceTests(unittest.TestCase):
             ValueError, "does not resolve to its declared domain",
         ):
             acceptance.fault_plan("lab", mesh, topology, "a")
+
+    def test_rejects_two_worker_hosts_pointing_to_the_same_listening_socket(self):
+        mesh, topology, _ = layout()
+        topology["domains"]["a"]["workers"]["spare-east"]["api"] = "https://spare-east.dwe.example:8443"
+        with patch.object(acceptance, "resolve_stores") as resolve, self.assertRaisesRegex(
+            ValueError, "distinct API ports",
+        ):
+            acceptance.fault_plan("lab", mesh, topology, "a")
+        resolve.assert_not_called()
+
+    def test_checks_every_target_worker_at_the_original_address_before_permit(self):
+        mesh, topology, addresses = layout()
+        with patch.object(acceptance, "resolve_stores", return_value=addresses):
+            plan = acceptance.fault_plan("lab", mesh, topology, "a")
+        with patch.object(acceptance.socket, "create_connection") as connect:
+            observed = acceptance.observe_target_workers(plan, reachable=True)
+        self.assertEqual(connect.call_args_list, [call(("192.0.2.11", port), timeout=1) for port in (8443, 8444)])
+        self.assertEqual({node: row["endpoint"] for node, row in observed.items()}, plan.failed_workers)
+        self.assertTrue(all(row["addresses"] == {"192.0.2.11": "reachable"} for row in observed.values()))
+
+        with patch.object(acceptance.socket, "create_connection", side_effect=TimeoutError), self.assertRaisesRegex(
+            ValueError, "west: expected the target endpoint to be reachable before the fault",
+        ):
+            acceptance.observe_target_workers(plan, reachable=True)
+
+    def test_rejects_an_outage_leaving_the_target_domain_standby_online(self):
+        mesh, topology, addresses = layout()
+        with patch.object(acceptance, "resolve_stores", return_value=addresses):
+            plan = acceptance.fault_plan("lab", mesh, topology, "a")
+        unreachable = {"observed_at": "sample", "addresses": {"192.0.2.11": "ECONNREFUSED"}}
+        with (patch.object(acceptance, "observe_unreachable", side_effect=[unreachable, ValueError("still accepts TCP")]) as probe,
+              self.assertRaisesRegex(ValueError, "spare-east: expected .* unreachable during the outage .*still accepts TCP")):
+            acceptance.observe_target_workers(plan, reachable=False)
+        self.assertEqual(probe.call_args_list, [call(origin, ["192.0.2.11"]) for origin in plan.failed_workers.values()])
+
+    def test_fault_boundary_records_all_four_original_roles(self):
+        mesh, topology, addresses = layout()
+        with patch.object(acceptance, "resolve_stores", return_value=addresses):
+            plan = acceptance.fault_plan("lab", mesh, topology, "a")
+        unavailable = {"observed_at": "sample", "addresses": {"192.0.2.11": "ECONNREFUSED"}}
+        with patch.object(acceptance, "observe_unreachable", return_value=unavailable) as probe:
+            boundary = acceptance.observe_fault_boundary(plan)
+        expected = {"gateway": plan.failed_gateway, "voter": plan.failed_voter,
+                    **{f"worker:{node}": url for node, url in plan.failed_workers.items()}}
+        self.assertEqual({role: row["endpoint"] for role, row in boundary["samples"].items()}, expected)
+        self.assertLessEqual(boundary["started_monotonic_ns"], boundary["ended_monotonic_ns"])
+        self.assertCountEqual(probe.call_args_list, [call(url, ["192.0.2.11"]) for url in expected.values()])
 
     def test_invalid_gateway_preconditions_fail_before_live_audit_or_test_input(self):
         mesh, topology, addresses = layout()

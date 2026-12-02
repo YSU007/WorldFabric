@@ -2,15 +2,19 @@
 """Audit an operator-controlled outage of one domain in a three-domain test world."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from ipaddress import IPv4Address
 import json
 import math
 import os
 from pathlib import Path
+import socket
 import ssl
 import subprocess
+import time
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
 from etcd_quorum_audit import audit as audit_quorum, https_origin, observe_unreachable, resolve_stores
@@ -30,6 +34,9 @@ class FaultPlan:
     successor_endpoint: str
     failed_voter: str
     failed_gateway: str
+    failed_workers: dict[str, str]
+    failed_address: str
+    unaffected_cells: dict[str, str]
     live_gateways: tuple[str, ...]
     gateway_addresses: dict[str, list[str]]
     voters: tuple[str, ...]
@@ -58,6 +65,8 @@ def fault_plan(test_world, mesh, topology, target):
             origins.append(api)
         if len(set(origins)) != len(origins) or set(origins) & declared.keys():
             raise ValueError("roles must have distinct API origins")
+        if len({urlsplit(api).port or 443 for api in origins}) != len(origins):
+            raise ValueError("roles on the same domain address must use distinct API ports")
         declared.update(dict.fromkeys(origins, [ip]))
     if len({declared[url][0] for url in voters.values()}) != 3:
         raise ValueError("each domain must declare a distinct IPv4 address")
@@ -72,8 +81,11 @@ def fault_plan(test_world, mesh, topology, target):
         raise ValueError("a role DNS origin does not resolve to its declared domain address")
     cell, = [cell for cell, node in assigned.items() if workers[node][0] == target]
     source, successor = assigned[cell], fallback[cell]
+    failed_workers = {node: api for node, (domain, api) in workers.items() if domain == target}
+    unaffected_cells = {key: assigned[key] for key in sorted(assigned) if key != cell}
     return FaultPlan(cell, source, workers[source][1], successor, workers[successor][1], voters[target],
-                     gateways[target], tuple(url for domain, url in gateways.items() if domain != target),
+                     gateways[target], failed_workers, declared[voters[target]][0], unaffected_cells,
+                     tuple(url for domain, url in gateways.items() if domain != target),
                      {url: declared[url] for url in gateways.values()}, tuple(voters.values()))
 
 
@@ -89,6 +101,36 @@ def read_receipts(args, mesh, tls_args, endpoint, selections):
     if completed.returncode or len(completed.stdout) > 64 << 10:
         raise ValueError(f"exact receipt query failed on {endpoint}")
     return json.loads(completed.stdout)
+
+
+def observe_target_role(label, endpoint, address, *, reachable):
+    try:
+        if reachable:
+            port = urlsplit(endpoint).port or 443
+            with socket.create_connection((address, port), timeout=1):
+                sample = {"observed_at": utcnow(), "addresses": {address: "reachable"}}
+        else:
+            sample = observe_unreachable(endpoint, [address])
+    except (OSError, ValueError) as error:
+        state = "reachable before the fault" if reachable else "unreachable during the outage"
+        raise ValueError(f"{label}: expected the target endpoint to be {state} at its original address: {error}") from error
+    return {"endpoint": endpoint, **sample}
+
+
+def observe_target_workers(plan, *, reachable):
+    return {node: observe_target_role(node, endpoint, plan.failed_address, reachable=reachable)
+            for node, endpoint in plan.failed_workers.items()}
+
+
+def observe_fault_boundary(plan):
+    roles = {"gateway": plan.failed_gateway, "voter": plan.failed_voter,
+             **{f"worker:{node}": endpoint for node, endpoint in plan.failed_workers.items()}}
+    started = time.monotonic_ns()
+    with ThreadPoolExecutor(max_workers=len(roles)) as executor:
+        futures = {role: executor.submit(observe_target_role, role, endpoint, plan.failed_address, reachable=False)
+                   for role, endpoint in roles.items()}
+        samples = {role: future.result() for role, future in futures.items()}
+    return {"started_monotonic_ns": started, "ended_monotonic_ns": time.monotonic_ns(), "samples": samples}
 
 
 def exercise(args, mesh, token, plan, report):
@@ -122,11 +164,20 @@ def exercise(args, mesh, token, plan, report):
         save_json(output / "quorum-armed.json", armed)
         if armed["quorum"] != baseline["quorum"] or armed["resolved"] != baseline["resolved"]:
             raise ValueError("the original membership, addresses or Leader changed before the fault permit")
+        report["target_workers_tcp_armed"] = observe_target_workers(plan, reachable=True)
 
-    gateway_run(gateway_args, mesh, token, assignment, before_fault=before_fault)
+    def after_fault():
+        report["target_roles_tcp_at_fault"] = observe_fault_boundary(plan)
+
+    gateway_run(gateway_args, mesh, token, assignment, before_fault=before_fault, after_fault=after_fault)
     verified = verify_run(gateway_args.output, world=mesh["world"], space=mesh["space"])
     permit = json.loads((gateway_args.output / "fault-permit.json").read_text())
     recovery = json.loads((gateway_args.output / "recovery.json").read_text())
+    timeline = recovery["timeline"]
+    boundary = report["target_roles_tcp_at_fault"]
+    if not (timeline["operator_applied_observed_ns"] <= boundary["started_monotonic_ns"] <= boundary["ended_monotonic_ns"]
+            <= timeline["source_unavailable_ns"]):
+        raise ValueError("target role outage evidence did not precede original session recovery probes")
     if (lost["input_ack_monotonic_ns"] > permit["permit_monotonic_ns"]
             or lost["entity"] == recovery["player"]):
         raise ValueError("the lost Gateway session must be distinct and acknowledged before the fault permit")
@@ -145,19 +196,27 @@ def exercise(args, mesh, token, plan, report):
     report.update(failed_gateway_before_new_sessions=offline, lost_receipts_after=retained)
     failed_ips = plan.gateway_addresses[plan.failed_gateway]
     report["failed_gateway_original_tcp_before"] = observe_unreachable(plan.failed_gateway, failed_ips)
+    report["target_workers_tcp_before_new_sessions"] = observe_target_workers(plan, reachable=False)
 
     seen = {lost["entity"], recovery["player"]}
-    new_sessions = report["new_sessions"] = {}
     cut = recovery["after"]["record_revision"]
-    for endpoint in plan.live_gateways:
-        session = gateway_input_at(endpoint, plan.cell, mesh, token, args.request_timeout)
-        if session["entity"] in seen or session["joined_monotonic_ns"] < offline["end_ns"]:
+
+    def audit_new_session(endpoint, cell, owner):
+        session = gateway_input_at(endpoint, cell, mesh, token, args.request_timeout)
+        if (session["entity"] in seen or session["endpoint"] != endpoint or session["cell"] != cell
+                or not offline["end_ns"] <= session["joined_monotonic_ns"] <= session["input_ack_monotonic_ns"]):
             raise ValueError("a surviving Gateway did not establish a new independent post-fault session")
         seen.add(session["entity"])
-        session["receipts"] = audit_session_receipts(mesh, surviving, session, plan.successor, read, after_revision=cut)
-        new_sessions[endpoint] = session
+        session["receipts"] = audit_session_receipts(mesh, surviving, session, owner, read, after_revision=cut)
+        return session
+
+    report["new_sessions"] = {endpoint: audit_new_session(endpoint, plan.cell, plan.successor)
+                              for endpoint in plan.live_gateways}
+    report["unaffected_cell_sessions"] = {cell: audit_new_session(endpoint, cell, owner)
+                                          for endpoint, (cell, owner) in zip(plan.live_gateways, plan.unaffected_cells.items(), strict=True)}
     report["failed_gateway_after_new_sessions"] = gateway_offline_at(plan.failed_gateway)
     report["failed_gateway_original_tcp_after"] = observe_unreachable(plan.failed_gateway, failed_ips)
+    report["target_workers_tcp_after_new_sessions"] = observe_target_workers(plan, reachable=False)
     save_json(output / "quorum-final.json", audit_quorum(audit_args))
 
 

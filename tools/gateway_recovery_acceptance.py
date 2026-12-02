@@ -262,7 +262,7 @@ class Client:
         return ViewProbe(bool(matching) and self.ack > 0, safe_frame)
 
 
-def collect_cutover(args, output, nonce, client, before, fresh_input, samples, timeline, verify_armed):
+def collect_cutover(args, output, nonce, client, before, fresh_input, samples, timeline, verify_armed, *, after_fault=None):
     arm_deadline = time.monotonic() + args.arm_timeout
     while not fault_marker(output / "fault-request", nonce):
         if time.monotonic() >= arm_deadline:
@@ -292,6 +292,8 @@ def collect_cutover(args, output, nonce, client, before, fresh_input, samples, t
         timeout()
         if "operator_applied_observed_ns" not in timeline and fault_marker(output / "fault-applied", nonce):
             timeline["operator_applied_observed_ns"] = time.monotonic_ns()
+            if after_fault is not None:
+                after_fault()
         if "operator_applied_observed_ns" in timeline and "source_unavailable_ns" not in timeline:
             status, end = timed_probe(
                 lambda: request(args.source_endpoint, "/healthz", limit=4096, timeout=timeout()),
@@ -358,7 +360,7 @@ def fixture_held_actor(args, mesh, assignment, player, nonce):
             "timer_id": timer_id, "timer_at_unix_ns": args.fixture_timer_at_ns}
 
 
-def run(args, mesh, token, assignment, *, before_fault=None):
+def run(args, mesh, token, assignment, *, before_fault=None, after_fault=None):
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     cell = assignment["cell"]
@@ -430,6 +432,7 @@ def run(args, mesh, token, assignment, *, before_fault=None):
             print(output / "armed.json", flush=True)
             summary["timings"] = collect_cutover(
                 args, output, nonce, client, before, fresh, samples, summary["timeline"], verify_armed,
+                after_fault=after_fault,
             )
             summary["client_stream"] = {"ack": client.ack, "position_sequence": client.sequence}
         after = inspect(args, mesh, player, ids)

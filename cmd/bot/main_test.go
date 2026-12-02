@@ -27,7 +27,13 @@ func TestRunProducesJSONAndExitCodes(t *testing.T) {
 	if report.Paced || report.RoundIntervalNS != 0 || report.RoundSchedule != nil || report.CadenceLagNS != nil {
 		t.Fatalf("default local schedule was changed: %+v", report)
 	}
+	if strings.Contains(stdout.String(), `"guarded_input_http"`) {
+		t.Fatal("default JSON included guarded input tracing")
+	}
 	stdout.Reset()
+	if code := run(context.Background(), append(args, "--guarded-input-http-trace"), &stdout, &stderr); code != 2 || stdout.Len() != 0 {
+		t.Fatalf("local trace flag exit %d", code)
+	}
 	if code := run(context.Background(), []string{"-scenario", "bad"}, &stdout, &stderr); code != 2 || stdout.Len() != 0 {
 		t.Fatalf("invalid flag config exit %d", code)
 	}

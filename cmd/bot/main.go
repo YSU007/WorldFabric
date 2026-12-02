@@ -39,6 +39,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags.BoolVar(&config.MMOEstablishedAOI, "mmo-established-aoi", false, "establish one complete supplier AOI frame after setup and before the fixed MMO workload window")
 	flags.BoolVar(&config.BatchAOI, "batch-aoi", false, "reuse one world observation snapshot per round")
 	flags.BoolVar(&config.MMORoundRecovery, "mmo-round-recovery", false, "replay unavailable MMO inputs and frames inside a fixed mesh round")
+	flags.BoolVar(&config.GuardedInputHTTPTrace, "guarded-input-http-trace", false, "report HTTP connection and first-byte timing for direct guarded inputs during mesh MMO rounds")
 	flags.BoolVar(&config.SLGChunkCoverage, "slg-chunk-coverage", false, "enable Chunk coverage for large SLG camera selections")
 	flags.BoolVar(&config.SLGFocusedCameras, "slg-focused-cameras", false, "focus SLG camera centers around the central Cell crossing")
 	flags.BoolVar(&config.SLGRetainedObservation, "slg-retained-observation", false, "retain remote candidates across SLG mesh camera batches")

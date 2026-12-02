@@ -3386,3 +3386,5 @@
 | Next Phase | 复测百万固定供给并继续检查同步存储等待。 |
 
 同一双机十六 Worker 布局的 `97596c6` 将百万档提高到 22/24 轮，完成轮观察阶段中位耗时降至 1.019743 秒。最慢 Worker 为 11.626461 Hz，严格验收仍未通过。已用两种方式验证。 [观察索引与冷采样复测](../benchmark/phase-9-native-split-million.md#十六-worker-观察索引与冷采样复测)
+
+同一源码的十六 Worker 原生 gRPC 对照在 120 秒内完成 24/24 轮。仍有 8 轮超出时隙、134 次输入报错，最慢 Worker 为 14.389944 Hz，严格容量未通过。轮次、节拍和原生请求数已用两种方式验证。 [原生 gRPC 对照](../benchmark/phase-9-native-split-million.md#十六-worker-原生-grpc-对照)

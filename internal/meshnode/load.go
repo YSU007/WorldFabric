@@ -150,27 +150,60 @@ func (c *loadCounters) noteCross(peer foundation.CellID) {
 }
 
 func (n *Node) collectCosts(records []authority.Record, topologyRevision int64) {
+	n.collectWorkCosts(authority.WorkSnapshot{Records: records}, topologyRevision, false)
+}
+
+func (n *Node) collectWorkCosts(work authority.WorkSnapshot, topologyRevision int64, coldSlotsUnchanged bool) {
 	costs := &entityCosts{topologyRevision: topologyRevision}
 	const maxSamples = 128
+	records := work.Records
 	stride := max(1, (len(records)+maxSamples-1)/maxSamples)
-	for _, record := range records {
-		if !n.owns(record) || record.Deleted {
-			continue
+	nextSample := 0
+	appendSample := func(position foundation.Vec2, cost float64) {
+		costs.Histogram = append(costs.Histogram, spatialCost{Position: position, Cost: cost})
+		nextSample += stride
+	}
+	collect := func(start, end int) {
+		for i := start; i < end; i++ {
+			record := &records[i]
+			if !n.owns(*record) || record.Deleted {
+				continue
+			}
+			pending := len(record.Timers)
+			costs.Pending += pending
+			cost := 1 + float64(pending)
+			if record.State.Velocity != (foundation.Vec2{}) {
+				cost++
+				costs.Active++
+			}
+			if record.Migration != nil && unfinished(record.Migration.Stage) {
+				costs.MailboxDepth++
+			}
+			if costs.Real == nextSample {
+				appendSample(record.State.Position, cost)
+			}
+			costs.Real++
 		}
-		costs.Real++
-		pending := len(record.Timers)
-		costs.Pending += pending
-		cost := 1 + float64(pending)
-		if record.State.Velocity != (foundation.Vec2{}) {
-			cost++
-			costs.Active++
+	}
+	if coldSlotsUnchanged {
+		for from := 0; ; {
+			start, end := work.NextPreMotionSpan(from)
+			// Each skipped row is a local, live stationary entity without
+			// timers or a handoff. The sample ordinal counts only Real rows.
+			last := costs.Real + start - from
+			for nextSample < last {
+				row := &records[from+nextSample-costs.Real]
+				appendSample(row.State.Position, 1)
+			}
+			costs.Real = last
+			if start == end {
+				break
+			}
+			collect(start, end)
+			from = end
 		}
-		if record.Migration != nil && unfinished(record.Migration.Stage) {
-			costs.MailboxDepth++
-		}
-		if (costs.Real-1)%stride == 0 {
-			costs.Histogram = append(costs.Histogram, spatialCost{Position: record.State.Position, Cost: cost})
-		}
+	} else {
+		collect(0, len(records))
 	}
 	// Retain the monotonic clock for measuring age in this process. The
 	// receiver of the V4 response checks the serialized wall time separately.

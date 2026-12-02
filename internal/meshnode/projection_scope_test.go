@@ -58,10 +58,11 @@ func TestStampedProjectionScopeMatchesFullRetirement(t *testing.T) {
 	}
 	install := func(snapshot authority.WorkSnapshot) {
 		t.Helper()
-		for _, worker := range both {
-			if err := worker.installWork(snapshot); err != nil {
-				t.Fatal(err)
-			}
+		if err := control.installWork(snapshot); err != nil {
+			t.Fatal(err)
+		}
+		if err := candidate.installAt(snapshot, snapshot.StampedColdLayout() != nil); err != nil {
+			t.Fatal(err)
 		}
 		requireEqual()
 	}

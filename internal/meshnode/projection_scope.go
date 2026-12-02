@@ -38,7 +38,12 @@ func (n *Node) removeKnownProjection(id foundation.EntityID) {
 func (n *Node) stageScopeRetirements(pending map[foundation.EntityID]knownProjection, indexed []foundation.EntityID,
 	horizon int64, previous projectionScopeExceptions, track bool,
 ) (projectionScopeExceptions, bool) {
-	inventory := n.projectionInventory(indexed)
+	// A proved scope only visits pending rows and its bounded exceptions.
+	// Search those IDs directly instead of rebuilding a bitmap for all rows.
+	inventory := projectionInventory{indexed: indexed}
+	if previous == nil {
+		inventory = n.projectionInventory(indexed)
+	}
 	var next projectionScopeExceptions
 	if track {
 		next = n.scopeExceptionScratch

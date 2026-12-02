@@ -76,14 +76,15 @@ func (n *Node) owns(record authority.Record) bool {
 }
 
 func (n *Node) install(records ...authority.Record) error {
-	return n.installAt(authority.WorkSnapshot{Records: records})
+	return n.installAt(authority.WorkSnapshot{Records: records}, false)
 }
 
 func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
-	return n.installAt(snapshot)
+	return n.installAt(snapshot, false)
 }
 
-func (n *Node) installAt(snapshot authority.WorkSnapshot) (err error) {
+// Only the durable Tick can prove that it did not overwrite any scalar cold slot.
+func (n *Node) installAt(snapshot authority.WorkSnapshot, coldSlotsUnchanged bool) (err error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
@@ -109,7 +110,7 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot) (err error) {
 		return n.installProjectionPatch(records)
 	}
 	if n.config.DurableSparseProjection {
-		if handled, err := n.installSparseProjection(snapshot); handled {
+		if handled, err := n.installSparseProjection(snapshot, coldSlotsUnchanged); handled {
 			return err
 		}
 	}

@@ -279,13 +279,14 @@ func (n *Node) observePassStage(pass tickPass, stage tickStage, started time.Tim
 }
 
 type motionTick struct {
-	records          []authority.Record
-	work             authority.WorkSnapshot
-	jobs             []int
-	now              time.Time
-	topologyRevision int64
-	motionReadback   bool
-	velocityCommits  []tickVelocityCommit
+	records            []authority.Record
+	work               authority.WorkSnapshot
+	jobs               []int
+	now                time.Time
+	topologyRevision   int64
+	motionReadback     bool
+	coldSlotsUnchanged bool
+	velocityCommits    []tickVelocityCommit
 }
 
 func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authority.WorkTickScratch) error {
@@ -316,12 +317,12 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authorit
 	}
 	var publishErr error
 	if n.workIndex != nil {
-		publishErr = n.installWork(sample.work)
+		publishErr = n.installAt(sample.work, sample.coldSlotsUnchanged)
 	} else {
 		publishErr = n.install(sample.records...)
 	}
 	if publishErr == nil {
-		n.collectCosts(sample.records, sample.topologyRevision)
+		n.collectWorkCosts(sample.work, sample.topologyRevision, sample.coldSlotsUnchanged)
 		n.markProjectedTopology(sample.topologyRevision)
 		if n.config.DurableSetupSpawnBatch && sample.work.Revision > n.setupProjectedRevision.Load() {
 			n.setupProjectedRevision.Store(sample.work.Revision)
@@ -660,6 +661,9 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		}
 		flush(size)
 	}
+	// Motion batches and slow jobs touch only the classified complement.
+	// A later cold-start acknowledgement may replace a skipped row.
+	coldSlotsUnchanged := work.StampedColdLayout() != nil
 	if len(coldVelocities) != 0 {
 		if err := ctx.Err(); err != nil {
 			return abortMotion(err)
@@ -669,6 +673,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 			coldWriter = nil
 		}
 		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities, inventory.topology, coldWriter)
+		coldSlotsUnchanged = coldSlotsUnchanged && len(commits) == 0 && err == nil
 		velocityCommits = append(velocityCommits, commits...)
 		fallbackVelocities = append(fallbackVelocities, fallback...)
 		coldVelocities = nil
@@ -688,7 +693,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 	}
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
-		velocityCommits: velocityCommits,
+		coldSlotsUnchanged: coldSlotsUnchanged, velocityCommits: velocityCommits,
 	}, failures
 }
 

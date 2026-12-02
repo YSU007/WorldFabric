@@ -56,7 +56,7 @@ func (inventory projectionInventory) contains(id foundation.EntityID) bool {
 
 // installSparseProjection requires projectionMu. It returns control to the
 // full publication when the change set does not fit the staging bound.
-func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, error) {
+func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, coldSlotsUnchanged bool) (bool, error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	previous := n.projection.Load()
 	if previous == nil || (len(previous.replicas) == 0 && len(previous.pages) == 0) {
@@ -65,45 +65,54 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 	pending := make(map[foundation.EntityID]knownProjection)
 	layout := snapshot.StampedColdLayout()
 	knownCold := layout != nil && layout == n.projectedCold && horizon > n.scopeRevision
-	for i := range records {
-		record := &records[i]
-		if knownCold && layout.SameStampedColdRow(i, record) {
-			continue
+	skipCold := knownCold && coldSlotsUnchanged
+	nextSpan := func(from int) (int, int) {
+		if skipCold {
+			return snapshot.NextPreMotionSpan(from)
 		}
-		id := record.Authority.Entity
-		prior, staged := pending[id]
-		found := staged
-		if !staged {
-			prior, found = n.known[id]
-		}
-		if record.Revision <= prior.revision || (!found && record.Revision <= n.scopeRevision) {
-			continue
-		}
-		local := n.owns(*record) && !record.Deleted
-		if !local && !found && horizon == 0 {
-			continue
-		}
-		if !staged && len(pending) == maxSparseProjectionRows {
-			return false, nil
-		}
-		next := knownProjection{revision: record.Revision}
-		if local {
-			if prior.replica != nil && prior.replica.Epoch == record.Authority.Epoch &&
-				prior.replica.View.Version == record.State.ViewVersion {
-				next.replica = prior.replica
-				if len(records) == 1 && horizon == 0 {
-					n.setKnownProjection(id, next)
-					return true, nil
-				}
-			} else {
-				view, err := snapshot.PublicViewAt(i)
-				if err != nil {
-					return true, err
-				}
-				next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: view}
+		return from, len(records)
+	}
+	for start, end := nextSpan(0); start < end; start, end = nextSpan(end) {
+		for i := start; i < end; i++ {
+			record := &records[i]
+			if knownCold && !skipCold && layout.SameStampedColdRow(i, record) {
+				continue
 			}
+			id := record.Authority.Entity
+			prior, staged := pending[id]
+			found := staged
+			if !staged {
+				prior, found = n.known[id]
+			}
+			if record.Revision <= prior.revision || (!found && record.Revision <= n.scopeRevision) {
+				continue
+			}
+			local := n.owns(*record) && !record.Deleted
+			if !local && !found && horizon == 0 {
+				continue
+			}
+			if !staged && len(pending) == maxSparseProjectionRows {
+				return false, nil
+			}
+			next := knownProjection{revision: record.Revision}
+			if local {
+				if prior.replica != nil && prior.replica.Epoch == record.Authority.Epoch &&
+					prior.replica.View.Version == record.State.ViewVersion {
+					next.replica = prior.replica
+					if len(records) == 1 && horizon == 0 {
+						n.setKnownProjection(id, next)
+						return true, nil
+					}
+				} else {
+					view, err := snapshot.PublicViewAt(i)
+					if err != nil {
+						return true, err
+					}
+					next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: view}
+				}
+			}
+			pending[id] = next
 		}
-		pending[id] = next
 	}
 	advance := horizon > n.scopeRevision
 	var nextExceptions, candidates projectionScopeExceptions

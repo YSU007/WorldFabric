@@ -1844,6 +1844,340 @@
         "hyperv-after.json": "d492c440dc3ab494bea9e2319b900acd77d4c988a747ef02b486eb01288f6923",
         "guest-cleanup.json": "8e130250d84011b5baaee18e07ac277a56ddc89b27b627d933afd7cf41f0a554"
       }
+    },
+    "windows-ext4-setup420": {
+      "source_commit": "8387b98c2674343958d1db754632e21696f86657",
+      "status": "failed_fixed_offer",
+      "fixture_exit": 0,
+      "setup_budget_seconds": 420,
+      "strict_verifier_source": "5f7524e6d44b1af3a5219b05f3e3f9705165fbfc",
+      "strict_offer_issues": [
+        "interrupted_rounds",
+        "overran_slots",
+        "workload_errors",
+        "bot_exit_code",
+        "incomplete_observation_offer"
+      ],
+      "window": {
+        "status": "failed",
+        "mode": "sticky-cross-25k-soak",
+        "build": "8387b98c2674343958d1db754632e21696f86657",
+        "workload_ns": 600000000000,
+        "storage_and_platform": {
+          "fixture_platform": "linux/amd64",
+          "daemon_cpu": "x86_64",
+          "kernel": "6.8.0-151-generic",
+          "wal_filesystem": "ext4",
+          "backend_filesystem": "ext4",
+          "bot_architecture": "amd64"
+        },
+        "setup_wait": {
+          "budget_seconds": 420,
+          "outer_process_timeout_seconds": 1065,
+          "observed_wait_ns": 317702605687,
+          "bot_workload_marker_unix_ns": 1796204478642096725,
+          "setup_wall_elapsed_ns": 318444083099,
+          "wall_offset_change_before_workload_ns": 741477412,
+          "calibrated_wall_mono_pair": {
+            "monotonic_ns": 332813669337,
+            "unix_ns": 1796204478651525199
+          },
+          "wait_started": {
+            "monotonic_ns": 15111063650,
+            "unix_ns": 1796204160207442100
+          },
+          "marker_observed": {
+            "monotonic_ns": 332813669337,
+            "unix_ns": 1796204478651525199
+          }
+        },
+        "expected_operations": {
+          "input": 120000,
+          "observe": 120000,
+          "observation_frame": 120,
+          "profile_tick": 120
+        },
+        "operations": {
+          "input": {
+            "attempts": 120000,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 120,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 119000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 120,
+            "errors": 0
+          }
+        },
+        "logical_errors": 1,
+        "round_schedule": {
+          "started": 120,
+          "missed": 0,
+          "interrupted": 1,
+          "overran_slot": 1
+        },
+        "rounds_completed": 119,
+        "start_lag_max_ns": 4842204,
+        "round_overruns": [
+          {
+            "round_index": 72,
+            "start_lag_ns": 2833350,
+            "cost_ns": 4997632715,
+            "overrun_ns": 466065,
+            "input_ns": 4508313198,
+            "observe_ns": 489278713
+          }
+        ],
+        "schedule_failures": [
+          "0 unstarted and 1 interrupted of 120 rounds",
+          "1 of 120 rounds overran their assigned slots"
+        ],
+        "round_recovery": {
+          "input_replays": 1016,
+          "inputs_recovered": 158,
+          "frame_replays": 0,
+          "frames_recovered": 0
+        },
+        "unaffected_workers": {
+          "node-0": {
+            "samples": 2397,
+            "covered_ns": 599556210214,
+            "successful_ticks": 11951,
+            "tick_failures": 0,
+            "scrape_errors": 0,
+            "rate_exact": "11951/600",
+            "rate_hz": 19.918333333333333
+          },
+          "node-1": {
+            "samples": 2397,
+            "covered_ns": 599555212099,
+            "successful_ticks": 11941,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "11941/600",
+            "rate_hz": 19.901666666666667
+          },
+          "node-2": {
+            "samples": 2397,
+            "covered_ns": 599553955887,
+            "successful_ticks": 11909,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "11909/600",
+            "rate_hz": 19.848333333333333
+          },
+          "node-3": {
+            "samples": 2397,
+            "covered_ns": 599555635330,
+            "successful_ticks": 11953,
+            "tick_failures": 0,
+            "scrape_errors": 0,
+            "rate_exact": "11953/600",
+            "rate_hz": 19.921666666666667
+          },
+          "node-5": {
+            "samples": 2397,
+            "covered_ns": 599556044341,
+            "successful_ticks": 11955,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "797/40",
+            "rate_hz": 19.925
+          },
+          "node-6": {
+            "samples": 2397,
+            "covered_ns": 599556734714,
+            "successful_ticks": 11945,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "2389/120",
+            "rate_hz": 19.908333333333335
+          },
+          "node-7": {
+            "samples": 2397,
+            "covered_ns": 599557042676,
+            "successful_ticks": 11974,
+            "tick_failures": 0,
+            "scrape_errors": 0,
+            "rate_exact": "5987/300",
+            "rate_hz": 19.956666666666667
+          }
+        },
+        "slowest_survivor": {
+          "worker": "node-2",
+          "samples": 2397,
+          "covered_ns": 599553955887,
+          "successful_ticks": 11909,
+          "tick_failures": 2,
+          "scrape_errors": 0,
+          "rate_exact": "11909/600",
+          "rate_hz": 19.848333333333333
+        },
+        "compaction_by_original_voter": {
+          "capacity-0": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30,
+            "wal_dir": "/bench-wal/dwe-recovery-wal-7a5wit5t/capacity-0",
+            "backend_path": "/bench-data/dwe-recovery-2gm96zpy/capacity-0/member/snap/db",
+            "sync_disabled_argv_absent": true
+          },
+          "capacity-1": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30,
+            "wal_dir": "/bench-wal/dwe-recovery-wal-7a5wit5t/capacity-1",
+            "backend_path": "/bench-data/dwe-recovery-2gm96zpy/capacity-1/member/snap/db",
+            "sync_disabled_argv_absent": true
+          },
+          "capacity-2": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30,
+            "wal_dir": "/bench-wal/dwe-recovery-wal-7a5wit5t/capacity-2",
+            "backend_path": "/bench-data/dwe-recovery-2gm96zpy/capacity-2/member/snap/db",
+            "sync_disabled_argv_absent": true
+          }
+        },
+        "ext4_retained_voter_sync": {
+          "capacity-0": {
+            "samples": 298,
+            "deltas": {
+              "wal_fsync": 66585,
+              "backend_commit": 8124
+            }
+          },
+          "capacity-1": {
+            "samples": 298,
+            "deltas": {
+              "wal_fsync": 67229,
+              "backend_commit": 8099
+            }
+          }
+        },
+        "precise_worker_fault": {
+          "scheduled_from_bot_start_ns": 360000000000,
+          "scheduled_unix_ns": 1796204838642096725,
+          "preparation_lead_ns": 749833831,
+          "permit_received_lead_ns": 585506253,
+          "permit_age_ns_at_prekill": 586785552,
+          "signal_unix_ns": [
+            1796204838642268201,
+            1796204838642412511
+          ],
+          "signal_lag_ns": [
+            171476,
+            315786
+          ],
+          "signal_monotonic_ns": [
+            692804412739,
+            692804556899
+          ]
+        },
+        "faults": {
+          "leader_fault_offset_ns": 240224394259,
+          "quorum_recovery_upper_bound_ns": 1019361990,
+          "worker_fault_offset_ns": 360007737270,
+          "client_recovery_upper_bound_ns": 4760138429,
+          "fresh_input_from_permit_ns": 4760138429,
+          "fresh_view_from_permit_ns": 621078941,
+          "observed_view_gap_ns": 107178696
+        },
+        "timer_lateness_ns": 125752402,
+        "client_recovery": {
+          "status": "passed",
+          "session_busy_probes": 0,
+          "probe_outcomes": {
+            "initial_view": {
+              "ok": 1
+            },
+            "view_before_permit": {
+              "ok": 1
+            },
+            "view": {
+              "ok": 5
+            },
+            "source_health": {
+              "transport_unavailable": 1
+            },
+            "fresh_input": {
+              "http_503": 29,
+              "ok": 1
+            }
+          }
+        },
+        "original_majority": {
+          "cluster_id": "17507479252882974219",
+          "original_members": [
+            "12960717669918184399",
+            "6651286270186253479",
+            "9814170002337178421"
+          ],
+          "original_survivors": [
+            "12960717669918184399",
+            "6651286270186253479"
+          ],
+          "previous_write_revision": 59488,
+          "fresh_write_revision": 59517,
+          "gateway_snapshot_revisions": {
+            "12960717669918184399": 92970,
+            "6651286270186253479": 92965
+          },
+          "gateway_receipt_digests": {
+            "walk": "c1f9e5cd8c01fb3aaf498ebc85f947a2e60d4933097a93f36404e0cffd605188",
+            "hold": "8937990ab93d0592862d760328080a549ea8c08cda91f3da0b8fa921c950e0ee",
+            "resumed": "8937990ab93d0592862d760328080a549ea8c08cda91f3da0b8fa921c950e0ee"
+          },
+          "gateway_receipt_revisions": [
+            27183,
+            27194,
+            76749
+          ],
+          "raw_receipts_sha256": "6cd7885da5cf51f843bb9e4b853ccbbcbf4e762b1bd72a174929b759046a9d7d"
+        },
+        "issues": [
+          "observe: incomplete offer or errors",
+          "observation_frame: incomplete offer or errors",
+          "1 logical operation errors",
+          "rounds missed, interrupted or overran",
+          "Bot exited unsuccessfully"
+        ]
+      },
+      "hyperv_restored": true,
+      "raw_artifact_sha256": {
+        "build.json": "93766b85798e48564b3405f306e47c5611f0afde27f7d9e90fcc4970a32a2770",
+        "command.json": "ea67ebea4ee8fbc7a79d94f5a0d246b689ce94149debf67b61d9156ca7107087",
+        "cleanup.json": "5f8de3cab6b431d209a3c6803416b3d1e01c9fdad5509080526d1e68a75822fd",
+        "bot-report.json": "45b4bbbf6bf8382a729623114c381b2f334e04cd9a5c0721d2016f11a0546f93",
+        "worker-ticks.jsonl": "bd9fb7694ee3bfa3d5cadce3c74debcb39f0b902e804b93541391f8d648d9430",
+        "storage-layout.json": "225aa614c15f7057d718d259336039d41df4947466a91a77f140620a7e21fd18",
+        "operator.json": "ee4fef6eaac172fa1accef10f3f8cfabfabff80b5175ae76226f676f8d7f3fea",
+        "leader-fault.json": "4011750ab6e835c3c59c0b8e9375957c673d4eb464aaed5e75de60f31f31d662",
+        "recovery/recovery.json": "3a8f8524ed11af34385fac073ffb439e0ea7dfe59a93deba12e3d51612c3cba8",
+        "recovery/client-probes.jsonl": "05d2b9ddc9d18b5a4e0448ec25370919a05b981c31b3e200fdb3f159981a6fb8",
+        "gateway-majority-receipts.json": "6cd7885da5cf51f843bb9e4b853ccbbcbf4e762b1bd72a174929b759046a9d7d",
+        "etcd-capacity-0.log": "bf43c942676282fc278cb92d6271ce5209ad8a63bce1010c23ecdeee0017b4a9",
+        "etcd-capacity-1.log": "1f3fa6f4b1263fe5d86bd3b8237761664448451641174b0b3e22176d16ada1b9",
+        "etcd-capacity-2.log": "7bea9cf1f2139ea21cac06283f5f61f5d409c13dd103e177c942cff433b293d6"
+      },
+      "host_artifact_sha256": {
+        "guest-evidence.tgz": "ec31662ca23e270d574890b51a47990607a0fe4648509861f14b8115676e7eb6",
+        "hyperv-before.json": "95d649b5fbf3bb415874b4db4e9e17e1bbce04cd16b5db66395c475abfc4597e",
+        "hyperv-trial.json": "9b68dde822d5bf44ace81543425419988750c6b70efae1ed4320dea4755dff1e",
+        "hyperv-after.json": "8ffd41b0922e3aedfa619d27491f04bcbbd4458a586eec00513feb34d94086f1",
+        "guest-cleanup.json": "707b60d235ebf34c0b82b2bbd178aa50b347b7da6883fe60893efd6b591c644f"
+      },
+      "independent_verifier_sha256": {
+        "replay.json": "9bbbaecf42ab030dacaede9ed63a9e046f4c8ab5def9f7c68446cfac3a202c9e",
+        "official-segmented-verification.json": "0ffa6d620ba49299ab98bc1ffa891ac28deb01ae4391dc4f20f14cd3e24284fc",
+        "segmented-python-crosscheck.json": "a6e71af456ee4d1e70e044ef30c8040e4d22ee30a6a312c7fa165e32fc1de75a"
+      }
     }
   }
 }

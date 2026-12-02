@@ -24,6 +24,10 @@ const standbyPageSize = 16
 // topology budget. Pages with migrations or timers can still split.
 const standbyScopedPageSize = 20
 
+// Compact pages budget the translated compare and write lists separately.
+// Thirty row keys, even with a page and guard for every key, fit an exact read.
+const standbyCompactPageSize = 30
+
 type standbyScan uint8
 
 const (
@@ -148,8 +152,23 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 		case recovery.Scanned:
 			return s.publishStandbyRecovery(ctx, live, recovery, checks)
 		default:
-			if err := s.scanStandbyPage(ctx, live, member, recovery, checks); err != nil {
-				return mesh.Topology{}, err
+			for {
+				committedRevision, err := s.scanStandbyPage(ctx, live, member, &recovery, checks)
+				if err != nil {
+					return mesh.Topology{}, err
+				}
+				if committedRevision == 0 {
+					break // Re-read durable progress on stores without a supported acknowledgement.
+				}
+				// standbyStepState puts the progress comparison first. Every other
+				// fence stays in the next transaction, including at publication.
+				if committedRevision <= checks[0].Revision {
+					return mesh.Topology{}, authoritykv.ErrResultUnknown
+				}
+				checks[0].Revision = committedRevision
+				if recovery.Scanned {
+					return s.publishStandbyRecovery(ctx, live, recovery, checks)
+				}
 			}
 		}
 	}
@@ -344,21 +363,23 @@ func (s *Store) standbyStepState(ctx context.Context, get readKey, recovery stan
 	return live, member, checks, nil
 }
 
-func (s *Store) scanStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery, base []authoritykv.Check) error {
+func (s *Store) scanStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member,
+	recovery *standbyRecovery, base []authoritykv.Check,
+) (int64, error) {
 	var proofs map[string]motionRecordValue
 	if s.motionPages != nil && recovery.Scan != standbyScanLegacy {
-		proofs = make(map[string]motionRecordValue, standbyScopedPageSize)
+		proofs = make(map[string]motionRecordValue, standbyCompactPageSize)
 	}
-	rows, more, err := s.standbyPage(ctx, recovery, proofs)
+	rows, more, err := s.standbyPage(ctx, *recovery, proofs)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for {
-		err = s.stageStandbyPage(ctx, live, member, recovery, base, rows, more, proofs)
+		revision, err := s.stageStandbyPage(ctx, live, member, recovery, base, rows, more, proofs)
 		// Storage can reject a compact page after translating logical
 		// writes into physical base, work and cohort guard mutations.
 		if len(rows) < 2 || (!errors.Is(err, ErrTopologyLimit) && !errors.Is(err, authoritykv.ErrTransactionLimit)) {
-			return err
+			return revision, err
 		}
 		rows, more = rows[:len(rows)/2], true
 	}
@@ -395,6 +416,9 @@ func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery, proof
 	pageSize := standbyPageSize
 	if node != "" {
 		pageSize = standbyScopedPageSize
+		if proofs != nil {
+			pageSize = standbyCompactPageSize
+		}
 	}
 	return s.readRecordPage(ctx, node, recovery.After, pageSize, proofs)
 }
@@ -462,9 +486,10 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 	return rows, more, nil
 }
 
-func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery,
+func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, progress *standbyRecovery,
 	base []authoritykv.Check, rows []recordPageRow, more bool, proofs map[string]motionRecordValue,
-) error {
+) (int64, error) {
+	recovery := *progress
 	checks := append([]authoritykv.Check(nil), base...)
 	var writes []authoritykv.Write
 	members := make(map[foundation.NodeID]standbyPeer)
@@ -476,18 +501,18 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 			var err error
 			r, err = decodeRecord(value)
 			if err != nil {
-				return err
+				return 0, err
 			}
 		}
 		if value.Key != s.recordKey(r.Authority.Entity) {
-			return ErrConflict
+			return 0, ErrConflict
 		}
 		if r.Deleted || r.Authority.Cell != recovery.Cell {
 			continue
 		}
 		check, pending, err := s.stageStandbyRecord(ctx, live, member, recovery, &r, members)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if !pending {
 			continue
@@ -500,12 +525,12 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 		r.Authority = assign(r.Authority.Entity, r.Authority.Epoch+1, member)
 		r.Fencing, err = newFence()
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if inProgress(r.Migration) {
 			if s.hasStickyGeometryStandby() {
 				if err := s.releaseStickyOffload(ctx, s.kv.Get, r.Authority.Entity, r.Migration.ID, &checks, &writes); err != nil {
-					return err
+					return 0, err
 				}
 			}
 			// A smaller retry can reuse the original physical sample.
@@ -514,16 +539,16 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 			r.Migration = &aborted
 			writes, err = s.addMigrationOutcome(writes, r)
 			if err != nil {
-				return err
+				return 0, err
 			}
 		}
 		raw, err := json.Marshal(r)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		writes, err = s.appendCanonicalWork(ctx, &checks, writes, before, r)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		writes = append(writes, authoritykv.Write{Key: value.Key, Data: raw})
 	}
@@ -533,36 +558,55 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 	if !more {
 		recovery.finishScanScope()
 	}
-	progress, err := s.standbyRecoveryWrite(recovery)
+	write, err := s.standbyRecoveryWrite(recovery)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	singleRecord := len(rows) == 1 && len(writes) != 0
-	writes = append(writes, progress)
-	ok, err := s.commitStandbyPage(ctx, checks, writes, singleRecord, proofs)
-	if err == nil && !ok {
-		return ErrConflict
+	writes = append(writes, write)
+	applied, revision, err := s.commitStandbyPage(ctx, checks, writes, singleRecord, proofs)
+	if err != nil {
+		return 0, err
 	}
-	return err
+	if !applied {
+		return 0, ErrConflict
+	}
+	*progress = recovery
+	return revision, nil
 }
 
 func (s *Store) commitStandbyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
 	singleRecord bool, proofs map[string]motionRecordValue,
-) (bool, error) {
+) (bool, int64, error) {
 	if len(proofs) == 0 {
-		return s.commitTopologyPage(ctx, checks, writes, singleRecord)
-	}
-	if err := s.checkTopologyPageBudget(checks, writes, singleRecord); err != nil {
-		return false, err
+		applied, err := s.commitTopologyPage(ctx, checks, writes, singleRecord)
+		return applied, 0, err
 	}
 	// A page sample only plans the write. The translated CAS still requires
 	// the exact physical base and motion-page revisions that produced it.
 	checks, writes, valid, err := s.motionPages.translatePhysicalTransaction(checks, writes, proofs)
 	if !valid || err != nil {
-		return false, err
+		return false, 0, err
 	}
-	ok, _, err := s.transactAuthorityUsing(ctx, s.motionPages.raw, checks, nil, writes, false)
-	return ok, err
+	stamps, err := s.workRosterStampWrites(writes)
+	if err != nil {
+		return false, 0, err
+	}
+	// Leave room for placement admission, the affected cohorts and roster
+	// writes. Etcd bounds the compare and success lists individually.
+	if len(checks)+1 > maxMotionOperationsPerList || len(writes)+len(stamps) > maxMotionOperationsPerList {
+		return false, 0, ErrTopologyLimit
+	}
+	if !singleRecord {
+		physicalChecks := append(checks, s.placementWriteFence)
+		if err := topologyByteBudget(physicalChecks, writes, stamps...); err != nil {
+			return false, 0, err
+		}
+	}
+	// Use native acknowledgements on the compact etcd path. A custom storage
+	// adapter keeps its existing Transact and durable re-read contract.
+	_, wantRevision := s.motionPages.raw.(*authoritykv.Etcd)
+	return s.transactAuthorityUsing(ctx, s.motionPages.raw, checks, nil, writes, wantRevision)
 }
 
 func (r *standbyRecovery) finishScanScope() {

@@ -749,6 +749,10 @@ func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write, stam
 	if len(checks)+len(writes)+len(stamps) > maxTopologyOperations {
 		return ErrTopologyLimit
 	}
+	return topologyByteBudget(checks, writes, stamps...)
+}
+
+func topologyByteBudget(checks []authoritykv.Check, writes []authoritykv.Write, stamps ...authoritykv.Write) error {
 	remaining := maxTopologyBytes
 	for _, check := range checks {
 		remaining -= len(check.Key)

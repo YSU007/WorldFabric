@@ -115,7 +115,7 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.scanStandbyPage(ctx, live, target, progress, checks); err != nil {
+	if _, err := store.scanStandbyPage(ctx, live, target, &progress, checks); err != nil {
 		t.Fatal(err)
 	}
 	progress, revision, err = store.readStandbyRecovery(ctx, store.kv.Get)
@@ -139,7 +139,7 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 	if ok, err := raw.Memory.Transact(ctx, nil, []authoritykv.Write{{Key: motionKey, Data: motion.Data}}); !ok || err != nil {
 		t.Fatalf("advance page revision after the sample: %v %v", ok, err)
 	}
-	if err := store.stageStandbyPage(ctx, live, target, progress, checks, sampled, more, proofs); !errors.Is(err, ErrConflict) {
+	if _, err := store.stageStandbyPage(ctx, live, target, &progress, checks, sampled, more, proofs); !errors.Is(err, ErrConflict) {
 		t.Fatalf("a stale physical sample must reject the whole page: %v", err)
 	}
 	if _, currentRevision, err := store.readStandbyRecovery(ctx, store.kv.Get); err != nil || currentRevision != revision {

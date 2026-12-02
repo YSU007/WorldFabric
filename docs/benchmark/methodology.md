@@ -39,7 +39,7 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 持久 SLG 计划在事务中保留每个定时器的绝对截止时刻。权威 Worker 在恢复或正常轮询时处理已到期任务。默认批量到达场景包含 0.25 单位的短路线，在 32 单位/秒下轨迹时间为 7.8125 ms。该数据用于验证高密度抵达。摄像机分页性能可用平移场景单独测量。
 
-MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输入和观察阶段分别限制在途操作。默认值为 1。每回合保留输入、Step 和观察的顺序，按实体生成相同种子的意图。报告的 `mmo_phase_latency_ns` 衡量整个输入和观察阶段的墙钟时间，观察阶段含可选快照采集。`workload.operations.*.latency_ns` 仍记录单次已发出操作的调用延迟。对比服务容量时记录并行度和 Worker 指标，以区分发压端排队和服务端成本。
+MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输入和观察阶段分别限制在途操作。默认值为 1。每回合保留输入、Step 和观察的顺序，按实体生成相同种子的意图。报告的 `mmo_phase_latency_ns` 衡量整个输入和观察阶段的墙钟时间，观察阶段含可选快照采集。`workload.operations.*.latency_ns` 仍记录单次已发出操作的调用延迟。对比服务容量时记录并行度和 Worker 指标，以区分发压端排队和服务端成本。正式 MMO 操作失败时，`error_classes` 按发起方取消、发起方截止、传输超时、Mesh HTTP 状态或未知错误计数。重试按最终结果计入原操作。报告继续保留首条错误和原耗时统计。
 
 Mesh SLG 的 `--slg-troop-parallelism` 可对 `pan` 和 `zoom` 提交有界行军请求和抵达轮询。显式设为 1 的串行对照与较高并发使用同一预生成规则。每轮按固定顺序记录提交、轮询和相机阶段的计划、实际、确认及错误，保留中断阶段。迟到观察是在计划截止时间之后仍返回在途的线性一致读取。一次查询发现已抵达时，观察时间包含查询频率的影响。最多保留 256 轮明细并报告省略数量。普通卷预设和独立验收命令见 [Linux SLG 容量](phase-9-linux-slg-capacity.md#复现)。
 

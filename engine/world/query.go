@@ -24,7 +24,7 @@ func (s *Space) QueryCandidates(region interest.Region, globalKind string) ([]en
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	ids := queryRegionIDs(nil, region, s.queryRealIDs)
+	ids := queryRegionIDs(nil, region, s.queryRealIDs, false)
 	for id := range s.byKind[globalKind] {
 		ids = append(ids, id)
 	}
@@ -55,10 +55,10 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 	if worker == nil {
 		return nil, ErrCell
 	}
-	ids := queryRegionIDs(nil, region, worker.real.Query)
+	ids := queryRegionIDs(nil, region, worker.real.Query, true)
 	views := s.appendReals(make([]entity.View, 0, len(ids)), ids, region, "")
 	if worker.ghosts != nil {
-		for _, id := range queryRegionIDs(ids[:0], region, worker.ghosts.Query) {
+		for _, id := range queryRegionIDs(ids[:0], region, worker.ghosts.Query, true) {
 			if s.config.OwnershipPolicy != nil {
 				if placement := s.entities[id]; placement != nil && placement.spatialCell == worker {
 					continue
@@ -70,17 +70,22 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 		}
 	}
 	slices.SortFunc(views, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
-	return slices.CompactFunc(views, func(a, b entity.View) bool { return a.ID == b.ID }), nil
+	return views, nil
 }
 
-// queryRegionIDs uses each candidate box before exact view filtering.
+// queryRegionIDs uses each candidate box before exact view filtering. When
+// unique is set, overlapping boxes can produce at most one copy of each ID.
 func queryRegionIDs(dst []foundation.EntityID, region interest.Region,
-	query func([]foundation.EntityID, foundation.Bounds) []foundation.EntityID,
+	query func([]foundation.EntityID, foundation.Bounds) []foundation.EntityID, unique bool,
 ) []foundation.EntityID {
 	if !region.VisitCandidateBounds(func(bounds foundation.Bounds) {
 		dst = query(dst, bounds)
 	}) {
 		return query(dst, region.Bounds())
+	}
+	if unique {
+		slices.Sort(dst)
+		dst = slices.Compact(dst)
 	}
 	return dst
 }

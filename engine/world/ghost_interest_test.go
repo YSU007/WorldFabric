@@ -50,11 +50,13 @@ func TestGhostLeasesShareOneProjectionAcrossOwnershipChanges(t *testing.T) {
 	if r := requireGhost(t, s, "middle", id, true); r.View.Position.X != -4 || r.Epoch != initial.Epoch {
 		t.Fatalf("remaining region did not retain the original mirror: %+v", r)
 	}
-	wholeWorld, err := interest.Rectangle(bounds)
+	overlapping, err := interest.Rectangles(bounds, foundation.Bounds{
+		Min: foundation.Vec2{X: -8, Y: -1}, Max: foundation.Vec2{X: 12, Y: 1},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	views, err := s.QueryCell("middle", wholeWorld)
+	views, err := s.QueryCell("middle", overlapping)
 	if err != nil || len(views) != 1 || views[0].ID != id {
 		t.Fatalf("overlapping reasons returned duplicate or missing projections: %+v, %v", views, err)
 	}
@@ -65,7 +67,7 @@ func TestGhostLeasesShareOneProjectionAcrossOwnershipChanges(t *testing.T) {
 	}
 	moveGhostSubject(t, s, id, 8)
 	requireGhost(t, s, "middle", id, false)
-	views, err = s.QueryCell("middle", wholeWorld)
+	views, err = s.QueryCell("middle", overlapping)
 	if err != nil || len(views) != 1 || views[0].ID != id || views[0].Position.X != 8 {
 		t.Fatalf("promoted Real has stale or duplicate local mirror: %+v, %v", views, err)
 	}

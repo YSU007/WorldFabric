@@ -3,6 +3,7 @@ package slg_test
 import (
 	"context"
 	"math/rand"
+	"reflect"
 	"testing"
 	"time"
 
@@ -111,4 +112,81 @@ func benchmarkCameraGame(ctx context.Context, b *testing.B) (*slg.Game, []slg.Ca
 		requests[i] = slg.CameraRequest{Actor: []string{"blue", "red"}[i%2], Camera: camera}
 	}
 	return game, requests
+}
+
+func BenchmarkLocalCameraCandidates(b *testing.B) {
+	ctx := context.Background()
+	const worldEdge, chunkSize = 2048, 16
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: worldEdge, Y: worldEdge}}
+	kernel, err := world.New(world.Config{ID: "bench-local-slg", Spaces: []world.SpaceConfig{{
+		ID: "world", Cell: "world", Bounds: bounds, ChunkSize: chunkSize, IndexSize: chunkSize,
+		Mode: simulation.EventDriven, TickInterval: time.Second, EventLimit: 16,
+	}}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	space, _ := kernel.Space("world")
+	now := time.Unix(100, 0).UTC()
+	local, err := profile.NewLocal(space, now)
+	if err != nil {
+		b.Fatal(err)
+	}
+	config := slg.DefaultConfig()
+	config.Bounds, config.ChunkSize, config.Now = bounds, chunkSize, func() time.Time { return now }
+	indexed, err := slg.New(local, config)
+	if err != nil {
+		b.Fatal(err)
+	}
+	fallback, err := slg.New(struct{ profile.PlanRuntime }{local}, config)
+	if err != nil {
+		b.Fatal(err)
+	}
+	// A deterministic 128 by 64 grid places 8,192 static entities in the world.
+	for x := 8; x < worldEdge; x += 16 {
+		for y := 8; y < worldEdge; y += 32 {
+			position := foundation.Vec2{X: float64(x), Y: float64(y)}
+			if _, err := indexed.AddResource(ctx, "ore", position, 10); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+	moving, err := indexed.AddTroop(ctx, "blue", "scouts", foundation.Vec2{X: 900, Y: 1024}, 20)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err := indexed.March(ctx, "blue", slg.MarchRequest{
+		ID: "camera-crossing", Troop: moving, Speed: 4, Waypoints: []foundation.Vec2{{X: 1148, Y: 1024}},
+	}); err != nil {
+		b.Fatal(err)
+	}
+	now = now.Add(31 * time.Second)
+	camera := slg.Camera{Bounds: foundation.Bounds{
+		Min: foundation.Vec2{X: 1000, Y: 1000}, Max: foundation.Vec2{X: 1048, Y: 1048},
+	}}
+	want, err := fallback.Camera(ctx, "blue", camera)
+	if err != nil {
+		b.Fatal(err)
+	}
+	got, err := indexed.Camera(ctx, "blue", camera)
+	projected, found := viewByID(got.Entities, moving)
+	if err != nil || !reflect.DeepEqual(got, want) || len(got.Entities) <= 1 || !found || projected.Position.X != 1024 {
+		b.Fatalf("candidate and full-scan camera scenes must contain the same static entities and projected troop: indexed=%+v fallback=%+v err=%v", got, want, err)
+	}
+
+	for _, variant := range []struct {
+		name string
+		game *slg.Game
+	}{
+		{"indexed", indexed},
+		{"full-scan", fallback},
+	} {
+		b.Run(variant.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for range b.N {
+				if _, err := variant.game.Camera(ctx, "blue", camera); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
 }

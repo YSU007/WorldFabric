@@ -207,6 +207,8 @@ type Config struct {
 	StandbyColdReadParallelism int `json:"standby_cold_read_parallelism,omitempty"`
 	// StickyMotionScalarColdInventory defers copying stationary fields until projection needs them.
 	StickyMotionScalarColdInventory bool `json:"sticky_motion_scalar_cold_inventory,omitempty"`
+	// StickyMotionStampedColdReuse reuses bounded immutable cold Tick layouts after a fresh roster proof.
+	StickyMotionStampedColdReuse bool `json:"sticky_motion_stamped_cold_reuse,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
 	// StickyMotionTickVelocityLimit optionally raises shared Tick admission to 24 or 28 on wide V2 or V3 pages.
@@ -485,6 +487,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionScalarColdInventory && (!c.StickyMotionPageWireV2 || !c.StickyMotionGuardReuse) {
 		return nil, errors.New("sticky_motion_scalar_cold_inventory requires sticky_motion_page_wire_v2 and sticky_motion_guard_reuse")
+	}
+	if c.StickyMotionStampedColdReuse && (!c.StickyMotionScalarColdInventory || !c.StickyMotionRosterStamp || !c.StickyMotionShardedColdRoster || !c.DurableSparseProjection) {
+		return nil, errors.New("sticky_motion_stamped_cold_reuse requires the scalar, stamped, sharded cold inventory and durable sparse projection")
 	}
 	if c.StickyMotionGuardedRouteHint && !c.DurableStickyOwnership {
 		return nil, errors.New("sticky_motion_guarded_route_hint requires durable_sticky_ownership")

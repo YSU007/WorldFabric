@@ -29,6 +29,7 @@ type workTickSampleMetrics struct {
 	watchFloorAhead, watchFloorFallbacks                     atomic.Uint64
 	rosterColdShardsShared, rosterColdShardRowsCopied        atomic.Uint64
 	rosterColdCachedRows, rosterColdCachedBytes              atomic.Uint64
+	stampedColdRowsReused                                    atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
 	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
@@ -109,6 +110,9 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 		m.rosterColdShardRowsCopied.Add(uint64(stats.MarkerRosterColdShardRowsCopied))
 		m.rosterColdCachedRows.Store(uint64(stats.MarkerRosterColdCachedRows))
 		m.rosterColdCachedBytes.Store(uint64(stats.MarkerRosterColdCachedBytes))
+	}
+	if stats.StampedColdRowsReused != 0 {
+		m.stampedColdRowsReused.Add(uint64(stats.StampedColdRowsReused))
 	}
 	if stats.MarkerWatchFloorAttempts != 0 {
 		m.watchFloorAttempts.Add(uint64(stats.MarkerWatchFloorAttempts))
@@ -198,6 +202,12 @@ func (m *workTickSampleMetrics) writeRosterColdShardsMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"rows_copied\"} %d\n", items, m.rosterColdShardRowsCopied.Load())
 	fmt.Fprintf(out, "# HELP %s Cached rows in the latest sharded work sample.\n# TYPE %s gauge\n%s %d\n", entries, entries, entries, m.rosterColdCachedRows.Load())
 	fmt.Fprintf(out, "# HELP %s Encoded length of cached rows in the latest sharded work sample.\n# TYPE %s gauge\n%s %d\n", bytes, bytes, bytes, m.rosterColdCachedBytes.Load())
+}
+
+func (m *workTickSampleMetrics) writeStampedColdReuse(out io.Writer) {
+	const name = "dwe_world_work_tick_stamped_cold_rows_reused_total"
+	fmt.Fprintf(out, "# HELP %s Stationary row slots reused by an identical freshly stamped Tick layout.\n# TYPE %s counter\n%s %d\n",
+		name, name, name, m.stampedColdRowsReused.Load())
 }
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {

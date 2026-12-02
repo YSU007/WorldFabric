@@ -188,6 +188,7 @@ _OPTIONAL_COUNTS = {
         for kind in ("shards_shared", "rows_copied")
     },
     "dwe_world_work_roster_cold_cache_rows": ("work_tick_roster_cold_cache", "rows"),
+    "dwe_world_work_tick_stamped_cold_rows_reused_total": ("work_tick_stamped_cold", "rows_reused"),
     "dwe_world_work_roster_cold_cache_encoded_bytes": ("work_tick_roster_cold_cache", "encoded_bytes"),
     **{
         f'dwe_world_work_tick_compact_base_hint_total{{kind="{kind}"}}': ("work_tick_compact_base_hints", kind)

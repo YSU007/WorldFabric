@@ -9,11 +9,12 @@ import (
 const coldWorkShardCount = 128
 
 type coldWorkShards struct {
-	rows         [coldWorkShardCount]map[foundation.EntityID]cachedWorkRow
+	rows         [coldWorkShardCount]map[foundation.EntityID]*cachedWorkRow
 	encodedBytes [coldWorkShardCount]int
 	shared       [coldWorkShardCount / 64]uint64
 	count        int
 	copied       int // Rows copied to detach shared buckets during admission.
+	admitted     int
 }
 
 func coldWorkShard(id foundation.EntityID) int {
@@ -21,15 +22,21 @@ func coldWorkShard(id foundation.EntityID) int {
 }
 
 func (s *coldWorkShards) row(id foundation.EntityID) (cachedWorkRow, bool) {
-	entry, found := s.rows[coldWorkShard(id)][id]
-	return entry, found
+	if entry := s.ref(id); entry != nil {
+		return *entry, true
+	}
+	return cachedWorkRow{}, false
+}
+
+func (s *coldWorkShards) ref(id foundation.EntityID) *cachedWorkRow {
+	return s.rows[coldWorkShard(id)][id]
 }
 
 func (s *coldWorkShards) add(id foundation.EntityID, entry cachedWorkRow) {
 	shard := coldWorkShard(id)
 	rows := s.rows[shard]
 	if rows == nil {
-		rows = make(map[foundation.EntityID]cachedWorkRow)
+		rows = make(map[foundation.EntityID]*cachedWorkRow)
 	} else if bit := uint64(1) << (shard % 64); s.shared[shard/64]&bit != 0 {
 		s.copied += len(rows)
 		rows = maps.Clone(rows)
@@ -38,8 +45,23 @@ func (s *coldWorkShards) add(id foundation.EntityID, entry cachedWorkRow) {
 	if _, exists := rows[id]; !exists {
 		s.count++
 	}
-	rows[id], s.rows[shard] = entry, rows
+	rows[id], s.rows[shard] = &entry, rows
 	s.encodedBytes[shard] += entry.size
+	s.admitted++
+}
+
+// The layout only supplies columns from the exact same immutable cache.
+// Future canonical admissions still use copy-on-write buckets.
+func (s *coldWorkShards) share(previous *coldWorkShards) int {
+	s.rows, s.encodedBytes, s.count = previous.rows, previous.encodedBytes, previous.count
+	var shared int
+	for i, rows := range s.rows {
+		if rows != nil {
+			s.shared[i/64] |= uint64(1) << (i % 64)
+			shared++
+		}
+	}
+	return shared
 }
 
 // retain shares only buckets whose every row independently passed the same
@@ -61,7 +83,7 @@ func (s *coldWorkShards) retain(previous *coldWorkShards, accepted *[coldWorkSha
 			s.shared[shard/64] |= uint64(1) << (shard % 64)
 			shared++
 		} else {
-			s.rows[shard] = make(map[foundation.EntityID]cachedWorkRow, int(count))
+			s.rows[shard] = make(map[foundation.EntityID]*cachedWorkRow, int(count))
 			partial[shard] = true
 			copied += int(count)
 		}

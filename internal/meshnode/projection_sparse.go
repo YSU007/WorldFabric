@@ -63,7 +63,13 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 		return false, nil
 	}
 	pending := make(map[foundation.EntityID]knownProjection)
-	for i, record := range records {
+	layout := snapshot.StampedColdLayout()
+	knownCold := layout != nil && layout == n.projectedCold && horizon > n.scopeRevision
+	for i := range records {
+		record := &records[i]
+		if knownCold && layout.SameStampedColdRow(i, record) {
+			continue
+		}
 		id := record.Authority.Entity
 		prior, staged := pending[id]
 		found := staged
@@ -73,7 +79,7 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 		if record.Revision <= prior.revision || (!found && record.Revision <= n.scopeRevision) {
 			continue
 		}
-		local := n.owns(record) && !record.Deleted
+		local := n.owns(*record) && !record.Deleted
 		if !local && !found && horizon == 0 {
 			continue
 		}

@@ -83,10 +83,21 @@ func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
 	return n.installAt(snapshot)
 }
 
-func (n *Node) installAt(snapshot authority.WorkSnapshot) error {
+func (n *Node) installAt(snapshot authority.WorkSnapshot) (err error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
+	if n.config.StickyMotionStampedColdReuse && horizon > 0 {
+		previousHorizon := n.scopeRevision
+		defer func() {
+			// Failed or superseded complete publications cannot certify
+			// that every unchanged cold row reached the projected view.
+			n.projectedCold = nil
+			if err == nil && horizon > previousHorizon && n.scopeRevision == horizon {
+				n.projectedCold = snapshot.StampedColdLayout()
+			}
+		}()
+	}
 	if len(records) == 1 && indexed == nil && horizon == 0 {
 		if handled, err := n.appendFreshProjection(records[0]); handled {
 			return err

@@ -150,6 +150,11 @@ def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_scalar_cold_inventory", False) and not (
             getattr(args, "sticky_motion_page_wire_v2", False) and guard_reuse):
         raise ValueError("--sticky-motion-scalar-cold-inventory requires guarded V2 reuse")
+    if getattr(args, "sticky_motion_stamped_cold_reuse", False) and not (
+            getattr(args, "sticky_motion_scalar_cold_inventory", False) and
+            getattr(args, "sticky_motion_sharded_cold_roster", False) and
+            getattr(args, "durable_sparse_projection", False)):
+        raise ValueError("--sticky-motion-stamped-cold-reuse requires scalar and sharded cold inventory and sparse projection")
     if guard_reuse and not (
             page_guards and getattr(args, "sticky_motion_base_hints", False)):
         raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
@@ -218,7 +223,8 @@ def motion_page_report(args, settings):
                    "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
-                   "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
+                   "sticky_motion_scalar_cold_inventory", "sticky_motion_stamped_cold_reuse",
+                   "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                    "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                    "sticky_motion_guarded_velocity_plan_reuse",
@@ -275,7 +281,8 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
-                       "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
+                       "sticky_motion_scalar_cold_inventory", "sticky_motion_stamped_cold_reuse",
+                       "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                        "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                        "sticky_motion_guarded_velocity_plan_reuse",
@@ -711,6 +718,8 @@ def main():
                         help="publish bounded patches of changed durable replicas")
     parser.add_argument("--sticky-motion-scalar-cold-inventory", action="store_true",
                         help="keep proved stationaries scalar inside the guarded V2 Tick")
+    parser.add_argument("--sticky-motion-stamped-cold-reuse", action="store_true",
+                        help="reuse the bounded stationary Tick layout after a fresh identical roster proof")
     parser.add_argument("--sticky-motion-guarded-stop-batch", action="store_true",
                         help="keep fenced automatic stops in the guarded V2 motion transaction")
     parser.add_argument("--sticky-motion-guarded-overlay-prune", action="store_true",

@@ -832,6 +832,17 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := sharded.Layout(); err != nil {
 		t.Fatalf("sharded cache rejected wide guarded motion with roster stamps: %v", err)
 	}
+	coldReuse := sharded
+	coldReuse.StickyMotionGuardReuse = true
+	coldReuse.StickyMotionScalarColdInventory = true
+	coldReuse.StickyMotionStampedColdReuse = true
+	if _, err := coldReuse.Layout(); err == nil {
+		t.Fatal("stamped cold reuse accepted without sparse projection")
+	}
+	coldReuse.DurableSparseProjection = true
+	if _, err := coldReuse.Layout(); err != nil {
+		t.Fatalf("stamped cold reuse rejected the scoped sparse projection: %v", err)
+	}
 	wide.StickyMotionRosterStamp = true
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)

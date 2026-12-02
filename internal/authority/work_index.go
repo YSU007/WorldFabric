@@ -123,9 +123,10 @@ type WorkSnapshot struct {
 
 	// The dedicated V2 worker sample supplies scalar rows. Its slots are
 	// private, and the underlying cache remains immutable after publication.
-	coldRows   map[foundation.EntityID]cachedWorkRow
-	coldShards *coldWorkShards
-	coldSlots  []uint64
+	coldRows    map[foundation.EntityID]cachedWorkRow
+	coldShards  *coldWorkShards
+	coldSlots   []uint64
+	stampedCold *StampedColdLayout
 }
 
 // PublicViewAt returns a detached public view of a sampled record even when
@@ -156,10 +157,14 @@ func (w *WorkSnapshot) setColdRow(i int, row Record, cache *workCache) {
 		w.coldSlots = make([]uint64, (len(w.Records)+63)/64)
 	}
 	w.coldSlots[i/64] |= uint64(1) << (i % 64)
+	w.Records[i] = coldScalarRecord(row)
+}
+
+func coldScalarRecord(row Record) Record {
 	row.State.Components = nil
 	row.Timers = nil
 	row.tickBase = nil
-	w.Records[i] = row
+	return row
 }
 
 func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion bool) (WorkSnapshot, error) {
@@ -397,7 +402,18 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			next.incarnation = tickTopology.actor.Incarnation
 		}
 	}
-	exact, retained := w.reuseCachedWorkRows(&result, old, next, markers, markerDelta.rosterStamped, tickTopology, stats)
+	var layout *StampedColdLayout
+	var exact, retained []int
+	planCold := scratch.canPlanStampedCold(markerDelta, old, next, tickTopology)
+	if planCold {
+		layout, exact = scratch.reuseStampedCold(&result, markerDelta, old, next, tickTopology.scalarColdCell, stats)
+	}
+	if layout == nil {
+		exact, retained = w.reuseCachedWorkRows(&result, old, next, markers, markerDelta.rosterStamped, tickTopology, stats)
+		if planCold {
+			layout = buildStampedColdLayout(&result, old.shards, exact)
+		}
+	}
 	if len(retained) != 0 {
 		read := func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 			rows, readRevision, err := changed.GetManyAfter(ctx, keys, old.revision)
@@ -574,6 +590,14 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			stats.MarkerRosterColdSharded = true
 			stats.MarkerRosterColdShardRowsCopied += next.shards.copied
 			stats.MarkerRosterColdCachedRows, stats.MarkerRosterColdCachedBytes = next.shards.count, next.bytes
+		}
+		if layout != nil && next.shards.admitted == 0 {
+			result.stampedCold = layout
+			scratch.stampedCold = &stampedColdPlan{
+				layout: layout, markers: markerDelta.rows, shards: next.shards, cell: tickTopology.scalarColdCell,
+			}
+		} else if scratch != nil && scratch.stampedColdEnabled {
+			scratch.stampedCold = nil
 		}
 		w.publishCache(next)
 		if compactSticky && tickTopology.compactGuardRebase && clusterID != 0 {

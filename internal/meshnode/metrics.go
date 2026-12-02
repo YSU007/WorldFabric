@@ -48,7 +48,12 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprintf(out, "# HELP dwe_world_hybrid_coalesced_passes_total Number of admitted Hybrid passes serving both deadlines.\n# TYPE dwe_world_hybrid_coalesced_passes_total counter\ndwe_world_hybrid_coalesced_passes_total %d\n",
 			coalesced)
 	}
-	if n.config.HybridEventInterval != 0 {
+	timing := n.cadence()
+	const configuredCadence = "dwe_world_configured_cadence_seconds"
+	fmt.Fprintf(out, "# HELP %[1]s Configured dispatch interval of this Cell.\n# TYPE %[1]s gauge\n%[1]s{lane=\"tick\"} %[2]g\n",
+		configuredCadence, timing.TickInterval.Seconds())
+	if timing.HybridEventInterval != 0 {
+		fmt.Fprintf(out, "%s{lane=\"event_poll\"} %g\n", configuredCadence, timing.HybridEventInterval.Seconds())
 		fmt.Fprintf(out, "# HELP dwe_world_event_polls_total Number of admitted event lane attempts with independent Hybrid cadence.\n# TYPE dwe_world_event_polls_total counter\ndwe_world_event_polls_total %d\n",
 			events.attempts)
 		fmt.Fprintf(out, "# HELP dwe_world_event_poll_failures_total Number of failed event lane attempts with independent Hybrid cadence.\n# TYPE dwe_world_event_poll_failures_total counter\ndwe_world_event_poll_failures_total %d\n",

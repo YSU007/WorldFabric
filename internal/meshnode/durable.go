@@ -315,6 +315,7 @@ func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witness
 // Keep writes that only mutate the current cell off the read-to-CAS window.
 // A slow job, including an oversized batch fallback, never executes here.
 func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *authority.WorkTickScratch) (*motionTick, error) {
+	step := n.cadence().TickInterval
 	sampleStart := time.Now()
 	sampleCtx, endSample := telemetry.StartWorkerSpan(ctx, "world.tick.sample")
 	integrate := pass&tickMotion != 0 && n.config.SimulationMode != simulation.EventDriven
@@ -469,7 +470,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 			acceptsCold = n.canStartColdVelocity
 		}
 		claimedVelocities, coldVelocities, fallbackVelocities = q.claimForTick(records, func(record authority.Record) bool {
-			return writer != nil && writer.Accepts(record, now, n.config.TickInterval)
+			return writer != nil && writer.Accepts(record, now, step)
 		}, acceptsCold)
 		if n.config.StickyMotionGuardedVelocityPrecheck {
 			compatible := claimedVelocities[:0]
@@ -478,12 +479,12 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 				accepted := false
 				if found {
 					if n.config.StickyMotionGuardedVelocityPlanReuse {
-						request.plan, accepted = writer.PrepareGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval)
+						request.plan, accepted = writer.PrepareGuardedVelocityInput(records[index], request.input, now, step)
 						if request.plan != nil {
 							n.load.motionBatches.guardInputsPlanned.Add(1)
 						}
 					} else {
-						accepted = writer.AcceptsGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval)
+						accepted = writer.AcceptsGuardedVelocityInput(records[index], request.input, now, step)
 					}
 				}
 				if accepted {
@@ -507,7 +508,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 			for i, request := range claimedVelocities {
 				inputs[i] = request.motionInput()
 			}
-			count = writer.FittingV2PageGuardedBatch(pending[:count], inputs, now, n.config.TickInterval)
+			count = writer.FittingV2PageGuardedBatch(pending[:count], inputs, now, step)
 		}
 		var batchInputs [maxTickVelocityLimit]*tickVelocityRequest
 		selected := batchInputs[:0]
@@ -571,7 +572,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 			}
 			continue
 		}
-		if writer != nil && writer.Accepts(record, now, n.config.TickInterval) {
+		if writer != nil && writer.Accepts(record, now, step) {
 			if size == batchSize {
 				count := size
 				if !n.config.StickyMotionPageGuards {
@@ -766,7 +767,7 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 	}
 	if n.config.StickyMotionPageGuards {
 		n.load.motionBatches.guardAttempted.Add(1)
-		updated, applied, err := writer.TryCommitPageGuarded(ctx, pending, now, n.config.TickInterval, remember)
+		updated, applied, err := writer.TryCommitPageGuarded(ctx, pending, now, n.cadence().TickInterval, remember)
 		if err != nil {
 			if errors.Is(err, authoritykv.ErrResultUnknown) {
 				n.load.motionBatches.unknown.Add(1)
@@ -821,7 +822,7 @@ func (n *Node) flushLegacyMotion(ctx context.Context, writer *authority.MotionWr
 		rightReadback, right := n.flushLegacyMotion(ctx, writer, records, pending[fits:], indices[fits:], now, jobs, remember)
 		return leftReadback || rightReadback, errors.Join(left, right)
 	}
-	updated, readback, err := writer.CommitWithVelocityProofs(ctx, pending, now, n.config.TickInterval, remember)
+	updated, readback, err := writer.CommitWithVelocityProofs(ctx, pending, now, n.cadence().TickInterval, remember)
 	if err == nil {
 		n.acknowledgeMotion(records, updated, indices)
 		return readback, nil
@@ -865,7 +866,7 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 		!n.owns(current) || !current.BeforeMotion(now) {
 		return current, nil
 	}
-	command := current.ConstrainedMotionCommand(n.config.Bounds, n.config.TickInterval, n.motionConstraint)
+	command := current.ConstrainedMotionCommand(n.config.Bounds, n.cadence().TickInterval, n.motionConstraint)
 	return n.applyDurable(ctx, current, command, current.Timers, nil)
 }
 

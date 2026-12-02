@@ -3100,3 +3100,16 @@
 | Known Limitations | 超过位图跨度预算或遇到旧协议时仍用外包络加精确过滤。后续网络请求可能依赖间隙中的 Worker。 |
 | Risks | 固定独立权威和全局投影的供应者范围不由存储位置推断。 |
 | Next Phase | 具备第三个独立物理投票故障域后，验证任意物理宿主下线后的写入。 |
+
+### Phase 9 · 同一 Hybrid 世界的分 Cell 节拍
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一世界的 Cell 可使用不同的 Tick 和事件周期。跨区后采用目标步长，原绝对期限与回执不变。 |
+| Code Changes | 新增按 Cell 的 Mesh 配置和周期指标。Worker 在事件调度、标量和批量运动、移交中使用所属 Cell 的配置。均衡器按每个报告的 Cell 周期校验其新鲜度。 |
+| Architecture Decisions | 无单独配置的 Cell 继承全局值。Cell 可预配置为独立事件周期或组合轮次。节拍在 Worker 启动时固定，同一 Cell 的备用进程读取同一配置。 |
+| Test Results | 隔离基线忽略 Cell 步长，迁移位置和公开版本错位。修复后的真实 etcd 双 Worker 验证源和目标各自推进、定时器移交并在目标单次结算、旧权威拒写。全库短竞态、Go 静态检查和既有 Hybrid 原生竞态回归通过。 |
+| Benchmark Results | 原生回归采集双方实际 Tick 和事件轮询，并从已持久迁移位置及公开版本分别核对运动步长。该测试验证节拍和移交语义。 [原生用例](../../tests/distributed/cell_cadence_test.go) |
+| Known Limitations | 节拍为部署配置。变更后需要以新配置启动相关 Worker。独立事件周期沿用持久 Worker 的调度模型。 |
+| Risks | 运维时须同步同一 Cell 的主备配置。时钟偏差和存储延迟仍影响实际到期执行时间。 |
+| Next Phase | 具备第三个独立物理投票故障域后，验证任意物理宿主下线后的写入。 |

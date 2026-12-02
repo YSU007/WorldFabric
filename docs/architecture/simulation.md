@@ -32,6 +32,26 @@ mesh 的 `simulation_mode` 接受 `fixed`、`event`、`hybrid`。省略时，本
 
 两个轮次共用 Worker 资源。处理耗时可能令下一轮滞后，周期由配置给出，实际发现延迟还受采样、存储与交接影响。错过触发时刻的固定步沿用既有行为。持久到期任务等待后续轮次。事件尝试、失败、耗时与滞后独立导出。 [验收记录](../benchmark/phase-7-independent-hybrid-cadence.md) · [运行观测](observability.md)
 
+### 按 Cell 配置节拍
+
+`cell_cadences` 以逻辑 CellID 覆盖默认的 Tick 和独立事件周期。两项均使用纳秒。配置项的 `tick_interval` 必须为正数，省略独立事件周期或写零时该 Cell 使用组合轮次。独立事件周期适用于持久 Hybrid Worker。所有组内 Worker 和备用 Worker 使用同一份配置。未列出的 Cell 使用全局默认值。
+
+~~~json
+{
+  "simulation_mode": "hybrid",
+  "tick_interval": 50000000,
+  "hybrid_event_interval": 20000000,
+  "cell_cadences": {
+    "city": {"tick_interval": 33333333, "hybrid_event_interval": 20000000},
+    "fields": {"tick_interval": 200000000, "hybrid_event_interval": 100000000}
+  }
+}
+~~~
+
+Tick 的固定积分步长与该 Cell 的 Tick 周期一致。源 Cell 依自己的步长提交越界移动及批量移交。权威切换后的新步仅由目标按其周期推进，既有持久计时器沿用原绝对期限。拓扑拆分可为新 Cell 预先指定节拍，未配置的新 Cell 继承默认值。备用换主沿用同一 Cell 的配置。规则在 Worker 启动时载入。部署新增字段前应让读取配置的进程都支持该字段。
+
+`dwe_world_configured_cadence_seconds` 按 `tick` 及适用的 `event_poll` 导出配置周期。实际成功尝试、失败和滞后继续由各节拍的计数器和指标衡量。均衡器根据每个样本所属的 Cell 计算采样有效期。
+
 ### 共用已到期的采样
 
 持久 Worker 设置 `hybrid_coalesce_due: true` 可用同一起点安排两个周期。必须同时配置独立事件周期。Worker 从等待中恢复时检查两个最早待处理的期限。只有届时两个期限都已到达，才共用一次权威采样和投影发布。尚未到期的任务继续等待。落后时跳过错过的触发点，每种节拍本轮最多执行一次。共享配置文件应在所有读取方支持该字段后启用。

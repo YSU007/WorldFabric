@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"distributed_world_engine/engine/balance"
 	"distributed_world_engine/engine/foundation"
@@ -62,6 +63,13 @@ type Authority struct {
 	Endpoint    string              `json:"endpoint"`
 }
 
+// CellCadence specifies a Cell's Tick period and optional independent event period.
+// Durations are encoded in nanoseconds. A zero event interval uses a combined Tick.
+type CellCadence struct {
+	TickInterval        time.Duration `json:"tick_interval"`
+	HybridEventInterval time.Duration `json:"hybrid_event_interval,omitempty"`
+}
+
 type Config struct {
 	World                  foundation.WorldID `json:"world"`
 	Space                  foundation.SpaceID `json:"space"`
@@ -99,6 +107,9 @@ type Config struct {
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
+
+	// CellCadences can override both periods for active, standby or future Cells.
+	CellCadences map[foundation.CellID]CellCadence `json:"cell_cadences,omitempty"`
 
 	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
 	EventSettledWorkCache     bool `json:"event_settled_work_cache,omitempty"`
@@ -227,6 +238,14 @@ func LoadConfig(path string) (Config, error) {
 	return config, nil
 }
 
+// CadenceFor returns the explicit Cell cadence or the world's default periods.
+func (c Config) CadenceFor(cell foundation.CellID) CellCadence {
+	if cadence, ok := c.CellCadences[cell]; ok {
+		return cadence
+	}
+	return CellCadence{TickInterval: c.TickInterval, HybridEventInterval: c.HybridEventInterval}
+}
+
 // MotionBatchSize returns the effective same-cell durable motion limit in a valid configuration.
 func (c Config) MotionBatchSize() int {
 	if c.DurableMotionBatchSize == 0 {
@@ -265,6 +284,23 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.WorkerTickCatchup && (c.HybridEventInterval != 0 || c.HybridCoalesceDue ||
 		(c.SimulationMode == simulation.EventDriven && !c.EventDeadlineWorkIndex)) {
 		return nil, errors.New("worker_tick_catchup requires a single Tick cadence and the deadline index for EventDriven simulation")
+	}
+	for cell, cadence := range c.CellCadences {
+		if cell == "" || len(cell) > 256 || !utf8.ValidString(string(cell)) {
+			return nil, fmt.Errorf("invalid Cell ID %q in cell_cadences", cell)
+		}
+		if cadence.TickInterval <= 0 {
+			return nil, fmt.Errorf("cell_cadences[%q].tick_interval must be positive", cell)
+		}
+		if cadence.HybridEventInterval < 0 || (cadence.HybridEventInterval > 0 && c.SimulationMode != simulation.Hybrid) {
+			return nil, fmt.Errorf("cell_cadences[%q].hybrid_event_interval must be nonnegative and requires simulation_mode hybrid when positive", cell)
+		}
+		if c.HybridCoalesceDue && cadence.HybridEventInterval == 0 {
+			return nil, fmt.Errorf("hybrid_coalesce_due requires a positive hybrid_event_interval for Cell %q", cell)
+		}
+		if c.WorkerTickCatchup && cadence.HybridEventInterval > 0 {
+			return nil, fmt.Errorf("worker_tick_catchup requires a single Tick cadence for Cell %q", cell)
+		}
 	}
 	if c.StickyMotionPages {
 		switch {

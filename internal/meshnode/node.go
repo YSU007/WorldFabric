@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -79,6 +80,10 @@ type Node struct {
 	routes    map[foundation.EntityID]route
 }
 
+func (n *Node) cadence() mesh.CellCadence {
+	return n.config.CadenceFor(n.member.Cell)
+}
+
 func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string, client *http.Client) (*Node, error) {
 	return NewWithAuthorityClient(ctx, config, id, endpoint, directoryURL, client, nil)
 }
@@ -126,7 +131,7 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 		if config.EtcdLeaderReadPreference {
 			return nil, fmt.Errorf("%w: etcd_leader_read_preference requires an authority store", ErrPersistentMode)
 		}
-		if config.HybridEventInterval != 0 {
+		if config.CadenceFor(local.Cell).HybridEventInterval != 0 {
 			return nil, fmt.Errorf("%w: hybrid_event_interval requires an authority store", ErrPersistentMode)
 		}
 		if config.DurableEventTimerTransfer {
@@ -217,9 +222,10 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 		}
 		constraint, config.MotionBarriers = barriers, barriers.Bounds()
 	}
+	config.CellCadences = maps.Clone(config.CellCadences)
 	w, err := world.New(world.Config{ID: config.World, Spaces: []world.SpaceConfig{{
 		ID: config.Space, Cell: local.Cell, Bounds: local.Bounds, ChunkSize: config.ChunkSize, IndexSize: config.IndexSize,
-		Mode: config.SimulationMode, TickInterval: config.TickInterval, EventLimit: config.EventLimit,
+		Mode: config.SimulationMode, TickInterval: config.CadenceFor(local.Cell).TickInterval, EventLimit: config.EventLimit,
 	}}})
 	if err != nil {
 		return nil, err
@@ -422,8 +428,9 @@ func (n *Node) Run(ctx context.Context) error {
 			}
 		})
 	}
+	timing := n.cadence()
 	if n.workIndex != nil && (n.config.EventWorkMarkerWatch || n.config.StickyMotionMarkerWatch) {
-		budget := max(time.Millisecond, min(25*time.Millisecond, n.config.TickInterval/2))
+		budget := max(time.Millisecond, min(25*time.Millisecond, timing.TickInterval/2))
 		startWatch := n.workIndex.StartEventMarkerWatch
 		if n.config.StickyMotionMarkerWatch {
 			startWatch = n.workIndex.StartStickyMarkerWatch
@@ -463,21 +470,21 @@ func (n *Node) Run(ctx context.Context) error {
 	var fixedTimer *time.Timer
 	var fixedSchedule fixedTickSchedule
 	if n.config.WorkerTickCatchup {
-		fixedSchedule = newFixedTickSchedule(time.Now(), n.config.TickInterval)
+		fixedSchedule = newFixedTickSchedule(time.Now(), timing.TickInterval)
 		fixedTimer = time.NewTimer(time.Until(fixedSchedule.next))
 		defer fixedTimer.Stop()
 		pulse = fixedTimer.C
 	} else if n.config.HybridCoalesceDue {
-		cadence = newHybridCadence(time.Now(), n.config.TickInterval, n.config.HybridEventInterval)
+		cadence = newHybridCadence(time.Now(), timing.TickInterval, timing.HybridEventInterval)
 		hybridTimer = time.NewTimer(time.Until(cadence.next()))
 		defer hybridTimer.Stop()
 		pulse = hybridTimer.C
 	} else {
-		ticker := time.NewTicker(n.config.TickInterval)
+		ticker := time.NewTicker(timing.TickInterval)
 		defer ticker.Stop()
 		pulse = ticker.C
-		if n.config.HybridEventInterval > 0 {
-			eventTicker := time.NewTicker(n.config.HybridEventInterval)
+		if timing.HybridEventInterval > 0 {
+			eventTicker := time.NewTicker(timing.HybridEventInterval)
 			defer eventTicker.Stop()
 			eventPulse = eventTicker.C
 		}
@@ -519,7 +526,7 @@ func (n *Node) Run(ctx context.Context) error {
 		switch {
 		case !motion:
 			pass = tickEvents
-		case !events && n.config.HybridEventInterval > 0:
+		case !events && timing.HybridEventInterval > 0:
 			pass = tickMotion
 		}
 		supplier := n.supplierLeases.Load()

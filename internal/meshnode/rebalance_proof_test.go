@@ -58,7 +58,7 @@ func TestBalanceSampleFreshnessBoundaries(t *testing.T) {
 		{name: "no overflow", config: mesh.Config{TickInterval: time.Duration(math.MaxInt64)}, want: time.Minute},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := balanceSampleAgeLimit(test.config); got != test.want {
+			if got := balanceSampleAgeLimit(test.config.SimulationMode, test.config.CadenceFor("west")); got != test.want {
 				t.Fatalf("sample age limit = %s, want %s", got, test.want)
 			}
 		})
@@ -116,6 +116,108 @@ func TestProvedLoadKeepsOriginalSampleUntilTickProgress(t *testing.T) {
 	resumed, err := node.provedLoad(ctx)
 	if err != nil || resumed.SampledAt.IsZero() || resumed.TopologyRevision != first.TopologyRevision || resumed.Actor != first.Actor {
 		t.Fatalf("Tick progress did not restore the load proof: %+v, %v", resumed, err)
+	}
+}
+
+func TestProvedLoadUsesTheLocalCellCadence(t *testing.T) {
+	ctx := context.Background()
+	node := newTickFixture(t, authoritykv.NewMemory())
+	node.cache = meshreplica.NewCache(8, time.Second)
+	node.config.SimulationMode = simulation.Hybrid
+	node.config.CellCadences = map[foundation.CellID]mesh.CellCadence{
+		node.member.Cell: {TickInterval: time.Millisecond, HybridEventInterval: 7 * time.Second},
+	}
+	if err := node.runTick(ctx, tickEvents); err != nil {
+		t.Fatal(err)
+	}
+	node.load.finishCadence(true, false, 2*time.Millisecond, nil)
+	node.load.finishCadence(false, true, 80*time.Millisecond, nil)
+	node.load.eventPoll.lag.Store(int64(3 * time.Millisecond))
+	aged := *node.load.entities.Load()
+	aged.sampledAt = time.Now().Add(-20 * time.Second)
+	node.load.entities.Store(&aged)
+	proof, err := node.provedLoad(ctx)
+	if err != nil || !proof.SampledAt.Equal(aged.sampledAt) || proof.Load.Cell != node.member.Cell ||
+		proof.Load.TickDuration != 80*time.Millisecond || proof.Load.TickLag != 3*time.Millisecond {
+		t.Fatalf("local event cadence did not retain age and pressure proof: %+v, %v", proof, err)
+	}
+	// The report includes only lanes scheduled in this Cell.
+	node.config.HybridEventInterval = 7 * time.Second
+	node.config.CellCadences[node.member.Cell] = mesh.CellCadence{TickInterval: time.Millisecond}
+	stale, err := node.provedLoad(ctx)
+	if err != nil || !stale.SampledAt.IsZero() {
+		t.Fatalf("local short cadence did not expire the sample: %+v, %v", stale, err)
+	}
+	recent := aged
+	recent.sampledAt = time.Now()
+	node.load.entities.Store(&recent)
+	proof, err = node.provedLoad(ctx)
+	if err != nil || proof.SampledAt.IsZero() || proof.Load.TickDuration != 2*time.Millisecond || proof.Load.TickLag != 0 {
+		t.Fatalf("inactive local event lane affected the proof: %+v, %v", proof, err)
+	}
+}
+
+func TestRebalanceUsesEachRemoteReporterCellCadence(t *testing.T) {
+	for _, test := range []struct {
+		name             string
+		westAge, eastAge time.Duration
+		wantMerge        bool
+	}{
+		{name: "long cadence retains an older report", westAge: 30 * time.Second, eastAge: 5 * time.Second, wantMerge: true},
+		{name: "short cadence expires the newer report", westAge: 30 * time.Second, eastAge: 12 * time.Second},
+		{name: "long cadence still expires", westAge: 55 * time.Second, eastAge: 5 * time.Second},
+		{name: "newest timestamp exceeds clock skew", westAge: 30 * time.Second, eastAge: -10 * time.Second},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := context.Background()
+			kv := &rebalanceProofKV{Memory: authoritykv.NewMemory()}
+			fixture := newControlledHandoffCohort(t, ctx, kv, 1, false, 0)
+			west, east := fixture.nodes[0], fixture.nodes[1]
+			before, err := west.store.TopologyState(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			config := west.config
+			config.SimulationMode, config.TickInterval = simulation.Hybrid, 4*time.Second
+			config.Assignments = before.Topology.Assignments
+			config.CellCadences = map[foundation.CellID]mesh.CellCadence{
+				west.member.Cell: {TickInterval: 50 * time.Millisecond, HybridEventInterval: 12 * time.Second},
+				east.member.Cell: {TickInterval: 50 * time.Millisecond, HybridEventInterval: 100 * time.Millisecond},
+			}
+			config.BalancePolicy = &balance.Policy{MinSize: 1, MaxCells: 2, High: 2, Low: 1,
+				Weights: balance.Weights{Events: 1, Migration: 1}}
+			sampledAt := time.Now()
+			reports := map[string]provedLoadReport{
+				west.member.Endpoint: {Actor: west.identity(), TopologyRevision: before.Revision,
+					SampledAt: sampledAt.Add(-test.westAge), Load: loadReport{Cell: west.member.Cell}},
+				east.member.Endpoint: {Actor: east.identity(), TopologyRevision: before.Revision,
+					SampledAt: sampledAt.Add(-test.eastAge), Load: loadReport{Cell: east.member.Cell}},
+			}
+			client := &http.Client{Transport: readyTransport(func(r *http.Request) (*http.Response, error) {
+				w := httptest.NewRecorder()
+				report, found := reports[r.URL.Scheme+"://"+r.URL.Host]
+				if !found || r.Method != http.MethodPost || r.URL.Path != provedLoadPath || !mesh.Authorized(r, config.Secret) {
+					t.Errorf("unexpected peer load request: %s %s", r.Method, r.URL)
+					http.NotFound(w, r)
+					return w.Result(), nil
+				}
+				mesh.WriteJSON(w, http.StatusOK, report)
+				return w.Result(), nil
+			})}
+			planner := &Node{config: config, store: west.store, http: client}
+			writesBefore := kv.topologyWrites
+			got, err := planner.Rebalance(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.wantMerge {
+				if got.Version != before.Topology.Version+1 || len(got.Assignments) != 1 {
+					t.Fatalf("two individually fresh reports did not admit the merge: %+v", got)
+				}
+			} else if got.Version != before.Topology.Version || kv.topologyWrites != writesBefore {
+				t.Fatalf("an invalid report admitted a topology write: %+v", got)
+			}
+		})
 	}
 }
 

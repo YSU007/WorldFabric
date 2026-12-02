@@ -39,7 +39,7 @@ func (n *Node) batchDestination(r authority.Record, top *meshTopology, now time.
 	if top == nil || top.value.StickyOwnership || n.config.SimulationMode == simulation.EventDriven || !n.owns(r) || !r.BeforeMotion(now) {
 		return "", entity.Command{}
 	}
-	command := r.ConstrainedMotionCommand(top.value.Bounds, n.config.TickInterval, n.motionConstraint)
+	command := r.ConstrainedMotionCommand(top.value.Bounds, n.cadence().TickInterval, n.motionConstraint)
 	if command.Kind != entity.Move {
 		return "", entity.Command{}
 	}
@@ -114,7 +114,7 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	storeStart := time.Now()
 	prepared, err := n.store.BeginTickHandoffBatch(ctx, n.identity(), authority.TickHandoffBatch{
 		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.EffectiveGeometryVersion(),
-		Cutoff: now, Step: n.config.TickInterval, Moves: moves, TargetCommit: n.config.DurableTargetCommit,
+		Cutoff: now, Step: n.cadence().TickInterval, Moves: moves, TargetCommit: n.config.DurableTargetCommit,
 	})
 	storeTime := time.Since(storeStart)
 	unlock()

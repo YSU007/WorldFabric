@@ -29,10 +29,10 @@ type provedLoadReport struct {
 	Load             loadReport // Only the Cell is available without a current sample of this layout.
 }
 
-func balanceSampleAgeLimit(config mesh.Config) time.Duration {
-	cadence := config.TickInterval
-	if config.SimulationMode == simulation.Hybrid {
-		cadence = max(cadence, config.HybridEventInterval)
+func balanceSampleAgeLimit(mode simulation.Mode, intervals mesh.CellCadence) time.Duration {
+	cadence := intervals.TickInterval
+	if mode == simulation.Hybrid {
+		cadence = max(cadence, intervals.HybridEventInterval)
 	}
 	// Clamp before multiplying, even for very long configured cadences.
 	cadence = max(0, min(cadence, balanceMaxSampleAge/balanceSampleCadences))
@@ -65,10 +65,12 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 	load := n.loadReport()
 	proof := provedLoadReport{Actor: actor, TopologyRevision: top.revision, Load: loadReport{Cell: load.Cell}}
 	sampledAt := load.Entities.sampledAt
-	if load.Entities.topologyRevision != top.revision || !freshBalanceSample(sampledAt, time.Now(), balanceSampleAgeLimit(n.config), 0) {
+	cadence := n.cadence()
+	if load.Entities.topologyRevision != top.revision ||
+		!freshBalanceSample(sampledAt, time.Now(), balanceSampleAgeLimit(n.config.SimulationMode, cadence), 0) {
 		return proof, nil
 	}
-	if n.config.SimulationMode == simulation.Hybrid && n.config.HybridEventInterval > 0 {
+	if n.config.SimulationMode == simulation.Hybrid && cadence.HybridEventInterval > 0 {
 		// Use the larger last value from either lane. A shared dispatch
 		// contributes the same elapsed time to both counters.
 		load.TickDuration = max(load.TickDuration, time.Duration(n.load.eventPoll.length.Load()))
@@ -116,7 +118,7 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	}
 	loads := make([]balance.Load, 0, len(top.value.Assignments))
 	measured := make(map[foundation.CellID]mesh.Member, len(top.value.Assignments))
-	var oldest, newest time.Time
+	var earliestExpiry, newest time.Time
 	for _, assignment := range top.value.Assignments {
 		member, found := live[assignment.Node]
 		if !found || member.Cell != assignment.Cell {
@@ -139,8 +141,10 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 			// The current Worker has no fresh sample for this layout.
 			return top.value, nil
 		}
-		if oldest.IsZero() || observed.SampledAt.Before(oldest) {
-			oldest = observed.SampledAt
+		limit := balanceSampleAgeLimit(n.config.SimulationMode, n.config.CadenceFor(assignment.Cell))
+		expires := observed.SampledAt.Add(limit + balanceClockSkew)
+		if earliestExpiry.IsZero() || expires.Before(earliestExpiry) {
+			earliestExpiry = expires
 		}
 		if newest.IsZero() || observed.SampledAt.After(newest) {
 			newest = observed.SampledAt
@@ -148,9 +152,13 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 		measured[assignment.Cell] = member
 		loads = append(loads, observed.Load.balanceLoad(assignment, top.value.ChangedAt))
 	}
-	limit := balanceSampleAgeLimit(n.config)
+	// The oldest sample may have a longer freshness window than a newer
+	// sample. All reports must still be live and within the shared clock skew.
+	fresh := func(now time.Time) bool {
+		return !earliestExpiry.IsZero() && !now.After(earliestExpiry) && !newest.After(now.Add(balanceClockSkew))
+	}
 	now := time.Now()
-	if !freshBalanceSample(oldest, now, limit, balanceClockSkew) || !freshBalanceSample(newest, now, limit, balanceClockSkew) {
+	if !fresh(now) {
 		return top.value, nil
 	}
 	policy := balance.DefaultPolicy()
@@ -225,7 +233,7 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	// Freshness gates new proposals. Once admitted, a staged plan continues
 	// using the existing durable topology and member fences.
 	now = time.Now()
-	if !freshBalanceSample(oldest, now, limit, balanceClockSkew) || !freshBalanceSample(newest, now, limit, balanceClockSkew) {
+	if !fresh(now) {
 		return top.value, nil
 	}
 	if sticky {

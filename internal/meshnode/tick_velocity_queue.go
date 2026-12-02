@@ -377,7 +377,7 @@ func (n *Node) commitTickVelocities(ctx context.Context, writer *authority.Motio
 	}
 
 	n.load.motionBatches.guardAttempted.Add(1)
-	updated, applied, err := writer.TryCommitPageGuardedInputs(ctx, candidates, inputs, now, n.config.TickInterval, remember)
+	updated, applied, err := writer.TryCommitPageGuardedInputs(ctx, candidates, inputs, now, n.cadence().TickInterval, remember)
 	var commits []tickVelocityCommit
 	if err == nil && applied {
 		commits = make([]tickVelocityCommit, 0, len(claimed))

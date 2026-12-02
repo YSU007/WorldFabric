@@ -130,6 +130,102 @@ func TestConfigHybridEventInterval(t *testing.T) {
 	}
 }
 
+func TestConfigCellCadences(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+	}
+	t.Run("optional full overrides in nanoseconds", func(t *testing.T) {
+		empty := config
+		empty.CellCadences = map[foundation.CellID]CellCadence{}
+		for _, absent := range []Config{config, empty} {
+			data, err := json.Marshal(absent)
+			if err != nil || strings.Contains(string(data), `"cell_cadences"`) {
+				t.Fatalf("absent Cell cadences changed the legacy wire config: %s, %v", data, err)
+			}
+		}
+		checked := config
+		checked.SimulationMode = simulation.Hybrid
+		checked.HybridEventInterval = 250 * time.Millisecond
+		const future foundation.CellID = "future/东区"
+		checked.CellCadences = map[foundation.CellID]CellCadence{
+			"cell": {TickInterval: 20 * time.Millisecond},
+			future: {TickInterval: 40 * time.Millisecond, HybridEventInterval: 3 * time.Millisecond},
+		}
+		data, err := json.Marshal(checked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wire struct {
+			Cadences map[foundation.CellID]map[string]int64 `json:"cell_cadences"`
+		}
+		if err := json.Unmarshal(data, &wire); err != nil {
+			t.Fatal(err)
+		}
+		combined, independent := wire.Cadences["cell"], wire.Cadences[future]
+		if len(combined) != 1 || combined["tick_interval"] != 20_000_000 || len(independent) != 2 ||
+			independent["tick_interval"] != 40_000_000 || independent["hybrid_event_interval"] != 3_000_000 {
+			t.Fatalf("wrong Cell cadence wire fields or duration units: %+v", wire.Cadences)
+		}
+		path := filepath.Join(t.TempDir(), "mesh.json")
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := LoadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fallback := CellCadence{TickInterval: time.Second, HybridEventInterval: 250 * time.Millisecond}
+		if loaded.CadenceFor("cell") != checked.CellCadences["cell"] || loaded.CadenceFor(future) != checked.CellCadences[future] ||
+			loaded.CadenceFor("unconfigured") != fallback || config.CadenceFor("cell") != (CellCadence{TickInterval: time.Second}) {
+			t.Fatalf("incorrect effective Cell cadences: %+v fallback=%+v", loaded.CellCadences, loaded.CadenceFor("unconfigured"))
+		}
+	})
+
+	t.Run("validation", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			mode      simulation.Mode
+			defaultAt time.Duration
+			cell      foundation.CellID
+			cadence   CellCadence
+			coalesce  bool
+			catchup   bool
+			valid     bool
+		}{
+			{name: "future Cell in fixed mode", mode: simulation.FixedTick, cell: "future", cadence: CellCadence{TickInterval: time.Millisecond}, valid: true},
+			{name: "event-only override", mode: simulation.EventDriven, cell: "cell", cadence: CellCadence{TickInterval: time.Millisecond}, valid: true},
+			{name: "missing Tick", cell: "cell"},
+			{name: "negative Tick", cell: "cell", cadence: CellCadence{TickInterval: -time.Millisecond}},
+			{name: "negative event", mode: simulation.Hybrid, cell: "cell", cadence: CellCadence{time.Second, -time.Millisecond}},
+			{name: "event requires explicit Hybrid", cell: "cell", cadence: CellCadence{time.Second, time.Millisecond}},
+			{name: "event is invalid in FixedTick", mode: simulation.FixedTick, cell: "cell", cadence: CellCadence{time.Second, time.Millisecond}},
+			{name: "event is invalid in EventDriven", mode: simulation.EventDriven, cell: "cell", cadence: CellCadence{time.Second, time.Millisecond}},
+			{name: "coalescing rejects combined Cell", mode: simulation.Hybrid, defaultAt: time.Second, cell: "future", cadence: CellCadence{TickInterval: time.Second}, coalesce: true},
+			{name: "coalescing rejects combined defaults", mode: simulation.Hybrid, cell: "cell", cadence: CellCadence{time.Second, time.Millisecond}, coalesce: true},
+			{name: "coalescing accepts separate periods", mode: simulation.Hybrid, defaultAt: time.Second, cell: "cell", cadence: CellCadence{time.Second, time.Millisecond}, coalesce: true, valid: true},
+			{name: "catch up rejects separate event for future Cell", mode: simulation.Hybrid, cell: "future", cadence: CellCadence{time.Second, time.Millisecond}, catchup: true},
+			{name: "catch up accepts combined Cell", mode: simulation.Hybrid, cell: "cell", cadence: CellCadence{TickInterval: time.Millisecond}, catchup: true, valid: true},
+			{name: "empty Cell ID", cadence: CellCadence{TickInterval: time.Second}},
+			{name: "invalid UTF-8 Cell ID", cell: foundation.CellID("bad\xff"), cadence: CellCadence{TickInterval: time.Second}},
+			{name: "overlength Cell ID", cell: foundation.CellID(strings.Repeat("a", 257)), cadence: CellCadence{TickInterval: time.Second}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				checked := config
+				checked.SimulationMode, checked.HybridEventInterval = tc.mode, tc.defaultAt
+				checked.HybridCoalesceDue, checked.WorkerTickCatchup = tc.coalesce, tc.catchup
+				checked.CellCadences = map[foundation.CellID]CellCadence{tc.cell: tc.cadence}
+				if _, err := checked.Layout(); (err == nil) != tc.valid {
+					t.Fatalf("layout valid=%t, error=%v", tc.valid, err)
+				}
+			})
+		}
+	})
+}
+
 func TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{

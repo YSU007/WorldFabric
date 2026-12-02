@@ -69,6 +69,8 @@ Mesh 配置示例
 
 `work_cache_rows` 控制每 Worker 的冷缓存上限，需要启用 `revisioned_work_index`。省略后使用 8,192 行，允许显式配置到 131,072 行。规范行的编码字节上限取 16 MiB 和配置行数乘 512 字节中的较大值。65,536 行对应 32 MiB，131,072 行对应 64 MiB。Go 进程内存还包括解码后的对象、标记、临时缓冲，以及仍被读取的写时复制版本，需要单独测量。超出预算的行继续接受完整的权威查询与事件处理。标记返回量按范围键计数。后端树遍历成本需要单独测量。 [Linux 采样和容量证据](../benchmark/phase-9-linux-slg-standard-results.md)
 
+`sticky_motion_stamped_cold_reuse` 可选复用静止记录的有序布局。当前 Tick 的名册戳、标记序列、冷缓存和成员实例均须匹配已检查的版本。缺项按原路径读取，证明失效时重新检查静止行。在一次完整投影已应用该布局后，后续投影可跳过同修订且同实体的冷记录，继续按完整候选集执行退订和水位推进。每个 Tick 仍从实际记录计算负载。 [125,000 行微基准](../benchmark/phase-9-stamped-cold-reuse.md)
+
 启用 `event_work_marker_delta` 后可以同时设置 `event_work_marker_departures`。每次最多探测 92 个刚确认迁出的标记。探测结果与范围、完整计数、成员和拓扑来自同一存储修订。候选只有在该快照中的工作键确实缺席时才从旧集合扣除，复入保留当前键。未知删除仍需完整分页采样。 [原生验证与容量对照](../benchmark/phase-9-linux-event-marker-departures.md)
 
 ### 版本 3 定时器工作缓存

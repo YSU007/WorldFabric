@@ -7,7 +7,10 @@ import time
 import unittest
 
 from loaded_recovery_modes import STICKY_25K_SOAK_MODE
-from verify_loaded_recovery import timer_unix_ns, verify_bot, verify_clock, verify_fence, verify_placement, worker_progress
+from verify_loaded_recovery import (
+    check_scrape_clock, timer_unix_ns, verify_bot, verify_clock, verify_fence, verify_placement,
+    verify_setup_wait, worker_progress,
+)
 
 
 SECOND = 1_000_000_000
@@ -100,6 +103,87 @@ class LoadedRecoveryEvidenceTests(unittest.TestCase):
         operator['fault_started_monotonic_ns'] = 3 * SECOND
         with self.assertRaisesRegex(ValueError, 'out of kernel-clock order'):
             verify_clock(operator, timeline, probes, load)
+
+    def test_explicit_setup_budget_accepts_pre_workload_wall_clock_step(self):
+        shift = 741_477_412
+        formal_offset = OFFSET + shift
+
+        def pair(monotonic, offset):
+            return {'monotonic_ns': monotonic, 'unix_ns': monotonic + offset}
+
+        begin = 100 * SECOND
+        window = [begin + formal_offset, begin + formal_offset + 600 * SECOND]
+        operator = {'mode': STICKY_25K_SOAK_MODE,
+                    'clock_before': pair(10 * SECOND, OFFSET), 'clock_after': pair(702 * SECOND, formal_offset),
+                    'setup_wait': {'started': pair(11 * SECOND, OFFSET),
+                                   'marker_observed': pair(begin + 10_000_000, formal_offset)},
+                    'fault_started_monotonic_ns': 460 * SECOND, 'fault_completed_monotonic_ns': 461 * SECOND,
+                    'fault_wall_unix_ns': formal_offset + 461 * SECOND,
+                    'bot_exited_monotonic_ns': 701 * SECOND, 'recovery_exited_monotonic_ns': 470 * SECOND,
+                    'fault_kind': 'SIGKILL', 'source_exit_code': -9, 'bot_alive_at_fault': True,
+                    'bot_alive_at_recovery': True, 'bot_pid': 60, 'source_pid': 42,
+                    'boot_id': '12345678-1234-1234-1234-123456789abc'}
+        timeline = {'fault_permit_ns': 459 * SECOND, 'operator_applied_observed_ns': 462 * SECOND}
+        probes = {'source_unavailable_ns': 463 * SECOND, 'first_recovered_input_ns': 466 * SECOND,
+                  'first_recovered_view_ns': 464 * SECOND}
+
+        verified = verify_setup_wait(operator, window, 420)
+        self.assertEqual(verified['observed_wait_ns'], 89_010_000_000)
+        self.assertEqual(verified['wall_offset_change_during_setup_ns'], shift)
+        self.assertEqual(verified['workload_monotonic_ns'], [begin, 700 * SECOND])
+        self.assertEqual(verify_clock(operator, timeline, probes, window, setup_wait=verified)['recovered_ns'],
+                         466 * SECOND)
+        with self.assertRaisesRegex(ValueError, 'wall/monotonic clock offset changed'):
+            verify_clock(operator, timeline, probes, window)
+
+        for malformed in (pair(begin - 1, formal_offset), pair(701 * SECOND, formal_offset),
+                          {'monotonic_ns': True, 'unix_ns': window[0]}):
+            with self.subTest(malformed=malformed):
+                broken = deepcopy(operator)
+                broken['setup_wait']['marker_observed'] = malformed
+                with self.assertRaisesRegex(ValueError, 'Bot workload marker|paired kernel clock|within its setup budget'):
+                    verify_setup_wait(broken, window, 420)
+        early_exit = {**operator, 'bot_exited_monotonic_ns': 699 * SECOND}
+        with self.assertRaisesRegex(ValueError, 'kernel clock'):
+            verify_setup_wait(early_exit, window, 420)
+        drift = 26_000_000
+        late_clock_step = {**operator, 'clock_after': pair(702 * SECOND, formal_offset + drift)}
+        with self.assertRaisesRegex(ValueError, 'offset changed during the formal workload'):
+            verify_setup_wait(late_clock_step, window, 420)
+        fault_clock_step = {**operator, 'fault_wall_unix_ns': operator['fault_wall_unix_ns'] + drift}
+        with self.assertRaisesRegex(ValueError, 'wall/monotonic clock offset changed'):
+            verify_clock(fault_clock_step, timeline, probes, window, setup_wait=verified)
+
+    def test_only_dual_clock_outside_scrapes_can_use_the_setup_clock(self):
+        shift = 741_477_412
+        formal_offset = OFFSET + shift
+        begin, end = 100 * SECOND, 700 * SECOND
+        timing = {'offset_samples_ns': [formal_offset], 'workload_monotonic_ns': [begin, end],
+                  'workload_unix_ns': [begin + formal_offset, end + formal_offset]}
+
+        def scrape(left, right, offset):
+            return {'started_monotonic_ns': left, 'ended_monotonic_ns': right,
+                    'started_unix_ns': left + offset, 'ended_unix_ns': right + offset}
+
+        def verify(row):
+            return check_scrape_clock(row, timing, allow_outside_workload=True)
+
+        self.assertFalse(verify(scrape(begin - SECOND, begin - SECOND // 2, OFFSET)))
+        self.assertFalse(verify(scrape(end + 2 * SECOND, end + 3 * SECOND, OFFSET)))
+        self.assertTrue(verify(scrape(begin - 1, begin + 1, formal_offset)))
+        self.assertTrue(verify(scrape(begin, begin + 1, formal_offset)))
+        with self.assertRaisesRegex(ValueError, 'formal workload'):
+            # Wall time falls before the window but the kernel clock overlaps it.
+            verify(scrape(begin, begin + 1, OFFSET))
+        with self.assertRaisesRegex(ValueError, 'formal workload'):
+            # Kernel time falls before the window but wall time overlaps it.
+            verify(scrape(begin - SECOND, begin - SECOND // 2, formal_offset + SECOND))
+        with self.assertRaisesRegex(ValueError, 'formal workload'):
+            verify(scrape(begin + SECOND, begin + SECOND + 1, formal_offset + 26_000_000))
+        with self.assertRaisesRegex(ValueError, 'timestamps are reversed'):
+            verify(scrape(begin - 1, begin - 2, OFFSET))
+        with self.assertRaisesRegex(ValueError, 'paired kernel clock'):
+            verify({**scrape(begin - SECOND, begin - 2, OFFSET), 'ended_unix_ns': False})
 
     def test_fence_requires_real_peer_rejection_on_the_same_record(self):
         snapshots = {'before': {'node': 'old', 'cell': 'west', 'epoch': 1, 'record_revision': 20},

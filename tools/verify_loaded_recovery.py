@@ -201,18 +201,29 @@ def verify_setup_offer(build, operator, override):
 def verify_setup_wait(operator, bot_window, override):
     evidence = operator['setup_wait']
     started, observed = evidence['started'], evidence['marker_observed']
-    elapsed = setup_wait_elapsed(evidence, bot_window[0], override)
-    offsets = [clock_offset(pair) for pair in (operator['clock_before'], started, observed, operator['clock_after'])]
-    require(max(offsets) - min(offsets) <= CLOCK_TOLERANCE_NS and
-            operator['clock_before']['monotonic_ns'] <= started['monotonic_ns'] <= observed['monotonic_ns'] <=
-            operator['bot_exited_monotonic_ns'] <= operator['clock_after']['monotonic_ns'] and
-            observed['unix_ns'] < bot_window[1], 'setup wait did not share the Bot workload clock')
-    return {'budget_seconds': override, 'observed_wait_ns': elapsed,
-            'process_timeout_seconds': recovery_process_timeout(operator['mode'], override), **evidence}
-
-
-def verify_clock(operator, timeline, client, bot_window):
     before, after = operator['clock_before'], operator['clock_after']
+    clock_offset(before)
+    setup_offset, marker_offset, after_offset = (clock_offset(pair) for pair in (started, observed, after))
+    elapsed = setup_wait_elapsed(evidence, bot_window[0], override)
+    # The setup deadline is on the kernel monotonic clock. Use the actual
+    # start-marker observation as the wall-clock anchor for the formal window.
+    monotonic_window = [wall - marker_offset for wall in bot_window]
+    require(before['monotonic_ns'] <= started['monotonic_ns'] <= monotonic_window[0] <= observed['monotonic_ns'] <
+            monotonic_window[1] and
+            max(observed['monotonic_ns'], monotonic_window[1] - CLOCK_TOLERANCE_NS) <=
+            operator['bot_exited_monotonic_ns'] <= after['monotonic_ns'],
+            'setup wait did not contain the Bot workload marker on the kernel clock')
+    require(abs(marker_offset - after_offset) <= CLOCK_TOLERANCE_NS,
+            'wall/monotonic clock offset changed during the formal workload')
+    return {'budget_seconds': override, 'observed_wait_ns': elapsed,
+            'process_timeout_seconds': recovery_process_timeout(operator['mode'], override),
+            'started': started, 'marker_observed': observed, 'workload_monotonic_ns': monotonic_window,
+            'wall_offset_change_during_setup_ns': marker_offset - setup_offset}
+
+
+def verify_clock(operator, timeline, client, bot_window, *, setup_wait=None):
+    after = operator['clock_after']
+    before = operator['clock_before'] if setup_wait is None else setup_wait['marker_observed']
     kill_start, kill_end, bot_exit = (operator[k] for k in (
         'fault_started_monotonic_ns', 'fault_completed_monotonic_ns', 'bot_exited_monotonic_ns'))
     permit, observed = (timeline[key] for key in ('fault_permit_ns', 'operator_applied_observed_ns'))
@@ -233,12 +244,15 @@ def verify_clock(operator, timeline, client, bot_window):
     lo, hi = bot_window
     contained = [permit + low - CLOCK_TOLERANCE_NS, recovered + high + CLOCK_TOLERANCE_NS]
     require(lo <= contained[0] <= operator['fault_wall_unix_ns'] <= contained[1] <= hi and
-            before['unix_ns'] <= lo and hi <= after['unix_ns'], 'recovery interval is not contained in the loaded Bot window')
+            (setup_wait is not None or before['unix_ns'] <= lo) and hi <= after['unix_ns'],
+            'recovery interval is not contained in the loaded Bot window')
+    window = {} if setup_wait is None else {'workload_monotonic_ns': setup_wait['workload_monotonic_ns'],
+                                           'workload_unix_ns': bot_window}
     return {'boot_id': operator['boot_id'], 'offset_samples_ns': offsets, 'offset_tolerance_ns': CLOCK_TOLERANCE_NS,
             'recovery_wall_bounds_unix_ns': contained, 'fault_started_ns': kill_start, 'fault_completed_ns': kill_end,
             'source_unavailable_ns': source_down, 'recovered_ns': recovered, 'bot_exited_ns': bot_exit,
             'recovery_process_exited_ns': recovery_exit,
-            'bot_pid_alive_at_fault': operator['bot_pid'], 'source_pid': operator['source_pid']}
+            'bot_pid_alive_at_fault': operator['bot_pid'], 'source_pid': operator['source_pid'], **window}
 
 
 def verify_precise_worker_fault(operator, permission, timing, bot_window, leader):
@@ -265,13 +279,28 @@ def verify_precise_worker_fault(operator, permission, timing, bot_window, leader
             'kill_lag_upper_bound_ns': returned['unix_ns'] - scheduled}
 
 
-def check_scrape_clock(row, timing):
+def check_scrape_clock(row, timing, *, allow_outside_workload=False):
     lo, hi = min(timing['offset_samples_ns']), max(timing['offset_samples_ns'])
-    for side in ('started', 'ended'):
-        observed = clock_offset({'unix_ns': row[f'{side}_unix_ns'], 'monotonic_ns': row[f'{side}_monotonic_ns']})
-        require(lo - CLOCK_TOLERANCE_NS <= observed <= hi + CLOCK_TOLERANCE_NS,
+    started, ended = ({'unix_ns': row[f'{side}_unix_ns'], 'monotonic_ns': row[f'{side}_monotonic_ns']}
+                      for side in ('started', 'ended'))
+    offsets = [clock_offset(pair) for pair in (started, ended)]
+    require(started['monotonic_ns'] <= ended['monotonic_ns'], 'scrape timestamps are reversed')
+    if 'workload_monotonic_ns' in timing:
+        require(started['unix_ns'] <= ended['unix_ns'], 'scrape timestamps are reversed')
+        if allow_outside_workload:
+            wall_begin, wall_end = timing['workload_unix_ns']
+            mono_begin, mono_end = timing['workload_monotonic_ns']
+            # Both clocks must place the entire scrape outside the formal window.
+            # Check boundary scrapes against the formal clock when either axis overlaps.
+            if (ended['unix_ns'] < wall_begin and ended['monotonic_ns'] < mono_begin - CLOCK_TOLERANCE_NS or
+                    started['unix_ns'] > wall_end and started['monotonic_ns'] > mono_end + CLOCK_TOLERANCE_NS):
+                return False
+        require(max(hi, *offsets) - min(lo, *offsets) <= CLOCK_TOLERANCE_NS,
+                'scrape does not share the formal workload wall/monotonic clock')
+    else:
+        require(all(lo - CLOCK_TOLERANCE_NS <= observed <= hi + CLOCK_TOLERANCE_NS for observed in offsets),
                 'scrape does not share the operator wall/monotonic clock')
-    require(row['started_monotonic_ns'] <= row['ended_monotonic_ns'], 'scrape timestamps are reversed')
+    return True
 
 
 def worker_progress(directory, operator, timing):
@@ -280,9 +309,10 @@ def worker_progress(directory, operator, timing):
             'invalid unaffected active Worker identities')
     by_worker, errors = defaultdict(list), defaultdict(Counter)
     for row in rows(directory / 'worker-ticks.jsonl'):
-        check_scrape_clock(row, timing)
         worker = row['worker']
-        during = timing['source_unavailable_ns'] <= row['started_monotonic_ns'] <= row['ended_monotonic_ns'] <= timing['recovered_ns']
+        usable = check_scrape_clock(row, timing, allow_outside_workload=True)
+        during = (usable and timing['source_unavailable_ns'] <= row['started_monotonic_ns'] <=
+                  row['ended_monotonic_ns'] <= timing['recovered_ns'])
         if 'error' in row and during:
             errors[worker][row['error']] += 1
         if worker in others and 'error' not in row:
@@ -290,7 +320,9 @@ def worker_progress(directory, operator, timing):
                     'invalid Worker Tick counters')
             motion = row.get('motion_batches', {}).get('rows_acknowledged')
             require(motion is None or nonnegative(motion), 'invalid acknowledged motion-row counter')
-            by_worker[worker].append([row['started_monotonic_ns'], row['ended_monotonic_ns'], row['attempts'], row['failures'], motion])
+            if usable:
+                by_worker[worker].append([row['started_monotonic_ns'], row['ended_monotonic_ns'],
+                                          row['attempts'], row['failures'], motion])
     progress, overlap = {}, []
     for worker in sorted(others):
         samples = by_worker[worker]
@@ -983,7 +1015,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     probes = list(rows(evidence / 'client-probes.jsonl'))
     client, durations, observation = verify_probes(probes, timeline)
     require(durations == recovery['timings'] and all(positive(v) for v in durations.values()), 'raw client timing disagrees with report')
-    timing = verify_clock(operator, timeline, client, bot['window_unix_ns'])
+    timing = verify_clock(operator, timeline, client, bot['window_unix_ns'], setup_wait=setup.get('setup_wait'))
     snapshots = verify_snapshots(recovery, nonce)
     fence = verify_fence(operator, snapshots)
     metrics = (directory / 'source-at-permit.prom').read_text().splitlines()

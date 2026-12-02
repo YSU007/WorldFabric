@@ -115,7 +115,7 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.scanStandbyPage(ctx, live, target, &progress, checks); err != nil {
+	if _, err := store.scanStandbyPage(ctx, live, target, &progress, checks, nil); err != nil {
 		t.Fatal(err)
 	}
 	progress, revision, err = store.readStandbyRecovery(ctx, store.kv.Get)
@@ -127,7 +127,7 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 		t.Fatal(err)
 	}
 	proofs := make(map[string]motionRecordValue)
-	sampled, more, err := store.standbyPage(ctx, progress, proofs)
+	sampled, more, err := store.standbyPage(ctx, progress, proofs, nil)
 	if err != nil || more || len(proofs) != expectedRows || len(sampled) != expectedRows {
 		t.Fatalf("sample standby source: %d proofs, %d rows, more=%t: %v", len(proofs), len(sampled), more, err)
 	}
@@ -139,7 +139,7 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 	if ok, err := raw.Memory.Transact(ctx, nil, []authoritykv.Write{{Key: motionKey, Data: motion.Data}}); !ok || err != nil {
 		t.Fatalf("advance page revision after the sample: %v %v", ok, err)
 	}
-	if _, err := store.stageStandbyPage(ctx, live, target, &progress, checks, sampled, more, proofs); !errors.Is(err, ErrConflict) {
+	if _, err := store.stageStandbyPage(ctx, live, target, &progress, checks, sampled, more, proofs, nil); !errors.Is(err, ErrConflict) {
 		t.Fatalf("a stale physical sample must reject the whole page: %v", err)
 	}
 	if _, currentRevision, err := store.readStandbyRecovery(ctx, store.kv.Get); err != nil || currentRevision != revision {

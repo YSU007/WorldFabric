@@ -113,7 +113,7 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 					t.Fatal(err)
 				}
 				step := progress.Scan
-				if _, err := s.scanStandbyPage(ctx, live, member, &progress, checks); err != nil {
+				if _, err := s.scanStandbyPage(ctx, live, member, &progress, checks, nil); err != nil {
 					t.Fatal(err)
 				}
 				if step != standbyScanTarget {

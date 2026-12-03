@@ -225,4 +225,4 @@ Bot 记录 240,000 次直连守卫输入，连接获取及首字节超时均为�
 
 部署构建为 `60c7db5f121ab6ffba1d6a2293a977c40bbe025f`，Go 1.27.1，原生 etcd 3.7.1。Windows NTFS 分盘保存后端与 WAL，三票启动日志分别核对 `60s` 历史保留、`1m0s` 有效间隔和默认 1,000 项压缩批次。60 个 Mac 样本、每条通道的进程身份及两侧的 Cell 归属通过核验。轮次、节拍、操作数、存储配置和 Cell 矩形已用 Python 和 Ruby 两种方式验证。十六个 Windows 反向监听、两端 Worker、五条转发和临时卷均已清理。
 
-复测从独立空世界建档，先建立十六路完整 Supplier 基线，再按同一门槛启动正式窗口。本地 Git 的 `research/native-million-acceptance` 固定正式构建源码。临时实验室封包的 SHA-256 为 `0b08c3243212807086ef31a611d57c27b18be536e41551084b88dec569fcd0bf`，原始 Windows 证据及两侧采样的摘要在归档中。配套封包提供 `stage_sftp.py`、`launch_split.py`、`fetch_evidence.py` 和 `package/native_split.py verify`。设备绑定和换位实参由封包清单固定。 [机器可读结果](phase-9-native-split-million-pass.json)
+复测从独立空世界建档，先建立十六路完整 Supplier 基线，再按同一门槛启动正式窗口。公开分支 `research/native-million-acceptance` 固定正式构建源码，原始构建提交与发布后的提交见[历史提交对照](../research/published-commit-ids.tsv)。临时实验室封包的 SHA-256 为 `0b08c3243212807086ef31a611d57c27b18be536e41551084b88dec569fcd0bf`，原始 Windows 证据及两侧采样的摘要在归档中。配套封包提供 `stage_sftp.py`、`launch_split.py`、`fetch_evidence.py` 和 `package/native_split.py verify`。设备绑定和换位实参由封包清单固定。 [机器可读结果](phase-9-native-split-million-pass.json)

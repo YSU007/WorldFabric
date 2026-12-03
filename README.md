@@ -47,3 +47,5 @@ go build -trimpath -mod=readonly -modfile=etcdgrpc.mod -tags=etcdgrpc -o worldd 
 ## 许可证
 
 本项目采用 [Apache License 2.0](LICENSE)。
+
+研究报告保留测试时记录的 Git 提交号。[历史提交对照](docs/research/published-commit-ids.tsv)列出署名调整后文件内容相同的公开提交。

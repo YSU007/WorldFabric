@@ -30,6 +30,10 @@ Follow one entity as its authoritative Cell changes and both sides receive AOI u
 | `go run ./examples/slg_world -sticky-authority` | A troop moves to a different spatial Cell while keeping its original authority Cell. |
 | `go run ./examples/slg_world -plan-route` | The server plans a detour around a static obstacle. |
 
+## WorldFabric Studio
+
+With Go 1.23+ and Node 22.12+ on a supported Node release, run `make studio` and open `http://127.0.0.1:8090`. The workbench connects to the live engine to inspect Cells, entities, authority, and replicas. A local Sandbox includes MMO movement and SLG marching. For attach mode, development hot reload, and current limits, see the [Studio guide](docs/studio/README.md).
+
 ## Architecture and deployment
 
 The session Gateway owns client sessions and observation cursors. Workers run simulation and own authoritative writes. In durable mode, etcd validates authority, stores state and receipts, and supports recovery. The in-process option embeds simulation and spatial APIs in a Go process. [Architecture overview](docs/architecture/overview.md)

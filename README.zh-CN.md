@@ -30,6 +30,10 @@ go run ./examples/multi_cell
 | `go run ./examples/slg_world -sticky-authority` | 部队跨越空间 Cell，权威 Cell 保持在起点。 |
 | `go run ./examples/slg_world -plan-route` | 服务端为行军规划绕过静态障碍的路线。 |
 
+## WorldFabric Studio
+
+安装 Go 1.23+ 和受支持的 Node.js 版本（最低 22.12），运行 `make studio` 后打开 `http://127.0.0.1:8090`。工作台连接真实引擎，可观察 Cell、实体、权威和副本。本地 Sandbox 提供 MMO 移动和 SLG 行军场景。独立连接、热更新和当前限制见 [Studio 指南](docs/studio/README.md)。
+
 ## 架构与部署
 
 会话网关持有客户端会话和观察游标。Worker 运行模拟并负责权威写入。在持久模式下，etcd 校验权威、保存状态和回执，并支撑故障恢复。进程内模式将模拟与空间 API 嵌入 Go 进程。[架构概览](docs/architecture/overview.md)

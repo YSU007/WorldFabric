@@ -40,6 +40,27 @@ jobs:
         run: python3 -B -m unittest discover -s deployments/ha/multi-host -p '*_test.py'
       - run: make fuzz
 
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/studio/package-lock.json
+      - run: make studio-build
+      - run: make studio-test
+      - run: web/studio/.build/studiod -verify-scenario mmo-seamless
+      - run: web/studio/.build/studiod -verify-scenario slg-sticky
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+        working-directory: web/studio
+      - run: make studio-e2e
+
   compose-partition:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -3,6 +3,7 @@ module distributed_world_engine
 go 1.26
 
 require (
+	github.com/coder/websocket v1.8.15
 	go.etcd.io/etcd/api/v3 v3.7.1
 	google.golang.org/grpc v1.82.1
 )

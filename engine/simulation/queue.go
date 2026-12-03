@@ -130,3 +130,5 @@ func (h *eventHeap[T]) Pop() any {
 	*h = (*h)[:last]
 	return item
 }
+
+func (q *Queue[T]) Len() int { return len(q.items) }

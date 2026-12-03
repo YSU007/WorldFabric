@@ -296,3 +296,32 @@ func cloneComponents(source map[string]Component) map[string]Component {
 	}
 	return out
 }
+
+// InspectPublicComponents returns a detached public projection bounded by the
+// number of inspected keys and payload bytes. If any limit is exceeded, no
+// partial component data is returned.
+func (r *Record) InspectPublicComponents(maxKeys, maxBytes int) (map[string][]byte, bool) {
+	return r.state.InspectPublicComponents(maxKeys, maxBytes)
+}
+
+// InspectPublicComponents is the bounded public projection of a stored snapshot.
+func (s Snapshot) InspectPublicComponents(maxKeys, maxBytes int) (map[string][]byte, bool) {
+	if len(s.Components) > maxKeys {
+		return nil, true
+	}
+	var data map[string][]byte
+	for key, c := range s.Components {
+		if !c.Public {
+			continue
+		}
+		maxBytes -= len(key) + len(c.Data)
+		if maxBytes < 0 {
+			return nil, true
+		}
+		if data == nil {
+			data = make(map[string][]byte)
+		}
+		data[key] = bytes.Clone(c.Data)
+	}
+	return data, false
+}

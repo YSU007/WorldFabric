@@ -113,3 +113,12 @@ func (r Replica) Clone() Replica {
 	r.View = r.View.Clone()
 	return r
 }
+
+// Metadata returns the replica identity and kinematics without component data.
+func (t *Table) Metadata(id foundation.EntityID) (Replica, bool) {
+	replica, ok := t.entries[id]
+	replica.View.Components = nil
+	return replica, ok
+}
+
+func (t *Table) Len() int { return len(t.entries) }

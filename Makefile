@@ -28,3 +28,31 @@ fuzz:
 
 bench:
 	$(GO) test -p=1 ./engine/... ./internal/meshnode ./internal/authority -cpu=1 -run='^$$' -bench=. -benchmem -benchtime=300ms -count=3
+
+NPM ?= npm
+STUDIO_WEB := web/studio
+STUDIO_LISTEN ?= 127.0.0.1:8090
+
+.PHONY: studio studio-dev studio-build studio-test studio-e2e
+studio: studio-build
+	$(STUDIO_WEB)/.build/studiod -listen "$(STUDIO_LISTEN)" -sandbox -scenario mmo-seamless
+
+studio-dev:
+	GO="$(GO)" NPM="$(NPM)" sh tools/studio-dev.sh
+
+studio-build:
+	$(NPM) --prefix $(STUDIO_WEB) ci
+	$(NPM) --prefix $(STUDIO_WEB) run build
+	mkdir -p $(STUDIO_WEB)/.build
+	$(GO) build -o $(STUDIO_WEB)/.build/studiod ./cmd/studiod
+
+studio-test:
+	$(GO) test ./engine/spatial ./management/... ./internal/studio/...
+	$(NPM) --prefix $(STUDIO_WEB) run test
+
+studio-e2e:
+	$(NPM) --prefix $(STUDIO_WEB) run e2e
+
+.PHONY: studio-mesh
+studio-mesh: studio-build
+	GO="$(GO)" sh deployments/studio/local-mesh.sh

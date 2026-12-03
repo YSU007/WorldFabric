@@ -27,8 +27,14 @@ var (
 	ErrTimerCapacity  = authority.ErrTimerCapacity
 )
 
+const durableCommandPrefix = "command:"
+
+func validOperationID(id string) bool {
+	return len(id) > 0 && len(id) <= 96 && utf8.ValidString(id) && strings.TrimSpace(id) == id
+}
+
 func operationKey(prefix, id string, value any) (*authority.CommandKey, error) {
-	if len(id) == 0 || len(id) > 96 || !utf8.ValidString(id) || strings.TrimSpace(id) != id {
+	if !validOperationID(id) {
 		return nil, entity.ErrInvalid
 	}
 	encoded, err := json.Marshal(value)
@@ -46,7 +52,7 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 	if err := request.Command.Validate(); err != nil {
 		return mesh.Authority{}, err
 	}
-	key, err := operationKey("command:", request.ID, request.Command)
+	key, err := operationKey(durableCommandPrefix, request.ID, request.Command)
 	if err != nil {
 		return mesh.Authority{}, err
 	}
@@ -79,7 +85,7 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 }
 
 func (n *Node) commandLocal(ctx context.Context, expected authority.Record, request mesh.CommandRequest) (mesh.Authority, error) {
-	key, err := operationKey("command:", request.ID, request.Command)
+	key, err := operationKey(durableCommandPrefix, request.ID, request.Command)
 	if err != nil {
 		return mesh.Authority{}, err
 	}

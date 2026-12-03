@@ -31,28 +31,36 @@ func main() {
 	}
 }
 
-func demo(ctx context.Context, out io.Writer) error {
+func exampleWorld(ctx context.Context) (*world.World, *world.Space, error) {
 	w, err := world.New(world.Config{ID: "example", Spaces: []world.SpaceConfig{{
 		ID: "overworld", Cell: "origin",
 		Bounds:    foundation.Bounds{Min: foundation.Vec2{X: -32, Y: -32}, Max: foundation.Vec2{X: 32, Y: 32}},
 		ChunkSize: 8, IndexSize: 4, TickInterval: time.Second, EventLimit: 32,
 	}}})
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	space, _ := w.Space("overworld")
 	rover, err := space.Spawn(ctx, entity.Spec{
 		Kind: "rover", Position: foundation.Vec2{X: -3}, Velocity: foundation.Vec2{X: 2},
 	})
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if _, err = space.Spawn(ctx, entity.Spec{Kind: "landmark", Position: foundation.Vec2{Y: 1}}); err != nil {
-		return err
+		return nil, nil, err
 	}
 	if _, err = space.Schedule(ctx, foundation.SimTime(3500*time.Millisecond), entity.Command{
 		Target: rover, Kind: entity.Move,
 	}); err != nil {
+		return nil, nil, err
+	}
+	return w, space, nil
+}
+
+func demo(ctx context.Context, out io.Writer) error {
+	_, space, err := exampleWorld(ctx)
+	if err != nil {
 		return err
 	}
 	region, err := interest.Circle(foundation.Vec2{}, 2)

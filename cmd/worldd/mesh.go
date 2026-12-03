@@ -19,6 +19,7 @@ import (
 	"distributed_world_engine/internal/ops"
 	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/internal/transporttls"
+	"distributed_world_engine/management/worker"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -38,6 +39,7 @@ func run(args []string) error {
 	var storeTLS transporttls.Client
 	storeTLS.BindStore(flags)
 	peerCA := flags.String("peer-ca-file", "", "PEM trust roots for HTTPS mesh peers")
+	managementListen := flags.String("management-listen", "", "serve the WorldFabric management API on a loopback address")
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
@@ -60,6 +62,9 @@ func run(args []string) error {
 		}
 		if inbound.CertFile != "" || inbound.KeyFile != "" || storeTLS.Configured() || *peerCA != "" {
 			return errors.New("TLS options require -mesh")
+		}
+		if *managementListen != "" {
+			return serveManagedWorld(ctx, *managementListen)
 		}
 		return demo(ctx, os.Stdout)
 	}
@@ -129,6 +134,14 @@ func run(args []string) error {
 		capture.Client(peerClient), authorityClient, authorityTLS)
 	if err != nil {
 		return err
+	}
+	if *managementListen != "" {
+		management, err := openManagement(*managementListen, worker.New(node))
+		if err != nil {
+			ops.CloseOnExit(node.Close)
+			return err
+		}
+		defer ops.CloseOnExit(management)
 	}
 	diagnostics.TLS = serverTLS
 	processOps, err := ops.Open(diagnostics, capture.Metrics, node.WriteMetrics)

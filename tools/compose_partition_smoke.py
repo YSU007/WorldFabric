@@ -254,7 +254,8 @@ def local_fixture(output):
     config = json.loads((ROOT / "deployments/mesh/config.json").read_text())
     config.update(world=project, secret=uuid4().hex, client_token=uuid4().hex)
     save_json(mesh, config)
-    mesh.chmod(0o600)
+    # Non-root Workers bind-mount this file from the private output directory.
+    mesh.chmod(0o644)
     override.write_text("services:\n  west:\n    cap_add: [NET_ADMIN]\n")
     env = {**os.environ, "MESH_IMAGE": image, "MESH_CONFIG": str(mesh), "MESH_WEST_PORT": "0",
            "MESH_EAST_PORT": "0", "DWE_HA_CLUSTER_TOKEN": project, "COMPOSE_PROFILES": "",

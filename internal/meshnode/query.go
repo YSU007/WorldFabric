@@ -33,7 +33,7 @@ func (n *Node) querySelected(ctx context.Context, selection mesh.ReplicaRequest)
 func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, observed *meshreplica.Observation) ([]entity.View, error) {
 	n.load.inflight.Add(1)
 	defer n.load.inflight.Add(-1)
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	ctx, cancel := n.observationContext(ctx)
 	defer cancel()
 	if !selection.ValidSelection() {
 		return nil, interest.ErrRegion

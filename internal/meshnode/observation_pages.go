@@ -363,7 +363,7 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope observationScope, req mesh.PageCursor,
 	capture func(context.Context, uint64) (observation, error),
 ) {
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	ctx, cancel := n.observationContext(r.Context())
 	defer cancel()
 	if (req.Cursor == "" && (req.Index != 0 || req.Release)) ||
 		(req.Cursor != "" && len(req.Cursor) != 32) || (req.Release && req.Index != 0) {
@@ -413,6 +413,10 @@ func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope ob
 	if req.Cursor == "" && (written == 0 || ctx.Err() != nil) {
 		n.pages.release(scope, page.cursor)
 	}
+}
+
+func (n *Node) observationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, max(3*time.Second, n.observationBudget))
 }
 
 func (n *Node) observationTopology(ctx context.Context) (*meshTopology, error) {

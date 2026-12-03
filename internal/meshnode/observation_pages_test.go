@@ -19,9 +19,14 @@ import (
 )
 
 func TestRemoteObservationPagesLargeCoincidentCell(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	entry, remote, config := testMesh(t)
+	// Multi-megabyte JSON responses can take longer under the race detector.
+	const budget = 10 * time.Second
+	entry.observationBudget = budget
+	remote.observationBudget = budget
+	entry.http.Timeout = budget
 	t.Cleanup(entry.pages.clear)
 	t.Cleanup(remote.pages.clear)
 	payload := bytes.Repeat([]byte("r"), entity.MaxComponentBytes)
@@ -60,7 +65,7 @@ func TestRemoteObservationPagesLargeCoincidentCell(t *testing.T) {
 		t.Fatalf("legacy replica frame unexpectedly fit: %v", err)
 	}
 
-	runtime, err := profilemesh.New(config, []string{entry.member.Endpoint}, nil)
+	runtime, err := profilemesh.New(config, []string{entry.member.Endpoint}, entry.http)
 	if err != nil {
 		t.Fatal(err)
 	}

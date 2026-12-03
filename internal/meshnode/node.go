@@ -54,6 +54,7 @@ type Node struct {
 	supplierLeases    atomic.Pointer[supplierLeaseTable]
 	supplierReleases  chan supplierRelease
 	pages             observationPages
+	observationBudget time.Duration
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
 	tickScratch       authority.WorkTickScratch // exclusive to runTick under tickMu

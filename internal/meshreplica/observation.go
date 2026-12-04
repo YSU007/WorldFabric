@@ -37,6 +37,18 @@ type RegionSource struct {
 	SupplierEndpoint string
 }
 
+type ObservationTransition struct {
+	ID     string
+	Kind   string
+	Reason string
+}
+
+const (
+	ObservationEstablished = "established"
+	ObservationReleased    = "released"
+	ObservationResynced    = "resynced"
+)
+
 // ObservationCache holds a small separate budget for retained regions so
 // explicit references and their fetches cannot pin the anonymous LRU.
 type ObservationCache struct {
@@ -47,16 +59,23 @@ type ObservationCache struct {
 	closed      bool
 	nextExpiry  time.Time
 	onRelease   func(RegionSource, string)
+	onLifecycle func(context.Context, ObservationTransition)
 	observers   map[string]*observerState
 	regions     map[regionKey]*retainedRegion
+
+	replicaEntities []foundation.EntityID
+	onReplica       func(context.Context, ReplicaTransition)
 }
 
 type observerState struct {
-	serial  uint64
-	expires time.Time
-	closed  bool
-	current map[regionKey]*retainedRegion
-	pending *Observation
+	serial      uint64
+	expires     time.Time
+	closed      bool
+	current     map[regionKey]*retainedRegion
+	pending     *Observation
+	eventID     string
+	established bool
+	needsResync bool
 }
 
 type retainedRegion struct {
@@ -65,6 +84,7 @@ type retainedRegion struct {
 	refs      int
 	leaseID   string
 	contacted bool
+	reported  map[foundation.EntityID]ReplicaRevision
 }
 
 // Observation holds tentative references while assembling one routed query.
@@ -83,6 +103,12 @@ func NewObservationCache(maxObservers, maxRegions int, maxAge time.Duration, onR
 		cache: NewCache(maxRegions, min(maxAge, ObservationTTL/3)), maxObserver: maxObservers, now: time.Now, onRelease: onRelease,
 		observers: make(map[string]*observerState), regions: make(map[regionKey]*retainedRegion),
 	}
+}
+
+// CaptureLifecycle sets a diagnostic sink before the cache is shared. The sink
+// runs under the cache lock and must return without waiting.
+func (c *ObservationCache) CaptureLifecycle(sink func(context.Context, ObservationTransition)) {
+	c.onLifecycle = sink
 }
 
 func (c *ObservationCache) liveOperation(op mesh.ObserverOperation, now time.Time) bool {
@@ -111,7 +137,7 @@ func (c *ObservationCache) Begin(op mesh.ObserverOperation) (*Observation, error
 	return attempt, nil
 }
 
-func (c *ObservationCache) Release(op mesh.ObserverOperation) error {
+func (c *ObservationCache) Release(ctx context.Context, op mesh.ObserverOperation) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
@@ -128,6 +154,7 @@ func (c *ObservationCache) Release(op mesh.ObserverOperation) error {
 	if state.closed && op.Serial == state.serial {
 		return nil
 	}
+	c.releaseDiagnostic(ctx, state, "explicit_release")
 	c.dropObserver(state)
 	// Keep the serial barrier through the lifetime of any earlier issued
 	// request, including one delayed in transit and not seen by this Worker.
@@ -146,6 +173,9 @@ func (c *ObservationCache) observer(op mesh.ObserverOperation, now time.Time) (*
 		return nil, ErrObservationLimit
 	}
 	state := &observerState{expires: now.Add(ObservationTTL)}
+	if c.onLifecycle != nil {
+		state.eventID = op.ID
+	}
 	c.observers[op.ID] = state
 	c.recordExpiry(state.expires)
 	return state, nil
@@ -241,6 +271,7 @@ func (o *Observation) Commit(ctx context.Context, valid func(RegionSource) bool)
 		return ErrObservationStale
 	}
 	if !c.now().Before(state.expires) {
+		c.releaseDiagnostic(context.Background(), state, "expired")
 		c.dropObserver(state)
 		return ErrObservationStale
 	}
@@ -254,9 +285,32 @@ func (o *Observation) Commit(ctx context.Context, valid func(RegionSource) bool)
 		c.abort(state)
 		return err
 	}
+	if state.established && !state.needsResync {
+		for _, region := range state.current {
+			if !valid(region.source) {
+				state.needsResync = true
+				break
+			}
+		}
+	}
+	if c.onReplica != nil {
+		for _, region := range o.desired {
+			c.publishReplicas(ctx, region)
+		}
+	}
 	c.drop(state.current)
 	state.current, state.pending = o.desired, nil
 	state.expires = c.now().Add(ObservationTTL)
+	if c.onLifecycle != nil {
+		switch {
+		case !state.established:
+			c.onLifecycle(ctx, ObservationTransition{ID: state.eventID, Kind: ObservationEstablished})
+			state.established = true
+		case state.needsResync:
+			c.onLifecycle(ctx, ObservationTransition{ID: state.eventID, Kind: ObservationResynced, Reason: "supplier_scope_changed"})
+		}
+		state.needsResync = false
+	}
 	return nil
 }
 
@@ -267,6 +321,13 @@ func (o *Observation) Abort() {
 	defer c.mu.Unlock()
 	if o.observer.pending == o {
 		c.abort(o.observer)
+	}
+}
+
+func (c *ObservationCache) releaseDiagnostic(ctx context.Context, state *observerState, reason string) {
+	if c.onLifecycle != nil && state.established {
+		c.onLifecycle(ctx, ObservationTransition{ID: state.eventID, Kind: ObservationReleased, Reason: reason})
+		state.established, state.needsResync = false, false
 	}
 }
 
@@ -295,6 +356,11 @@ func (c *ObservationCache) release(key regionKey, region *retainedRegion) {
 		return
 	}
 	delete(c.regions, key)
+	for _, id := range c.replicaEntities {
+		if replica, reported := region.reported[id]; reported {
+			c.publishReplica(context.Background(), region, ReplicaRemoved, id, replica)
+		}
+	}
 	c.cache.mu.Lock()
 	if element := c.cache.entries[key]; element != nil {
 		delete(c.cache.entries, key)
@@ -312,29 +378,8 @@ func (c *ObservationCache) FreshRectangle(observer string, source RegionSource, 
 	if !want.Valid() || !retained.Contains(want.Min) || !retained.Contains(want.Max) {
 		return nil, false
 	}
-	key := selectedRegionKey(source.Key, mesh.ReplicaRequest{Bounds: retained})
-	c.mu.Lock()
-	state := c.observers[observer]
-	now := c.now()
-	if state == nil || state.closed || !now.Before(state.expires) {
-		c.mu.Unlock()
-		return nil, false
-	}
-	region := state.current[key]
-	if region == nil || region.source != source {
-		c.mu.Unlock()
-		return nil, false
-	}
-	c.cache.mu.Lock()
-	entry := region.entry
-	element := c.cache.entries[key]
-	age := now.Sub(entry.refreshed)
-	fresh := element != nil && element.Value == entry && entry.view != nil &&
-		entry.view.generation == source.Peer.Incarnation && !entry.forceReset && c.cache.maxAge > 0 && age >= 0 && age < c.cache.maxAge
-	view := entry.view
-	c.cache.mu.Unlock()
-	c.mu.Unlock()
-	if !fresh {
+	view := c.freshRectangleView(observer, source, retained)
+	if view == nil {
 		return nil, false
 	}
 	var replicas []ghost.Replica
@@ -344,6 +389,44 @@ func (c *ObservationCache) FreshRectangle(observer string, source RegionSource, 
 		}
 	}
 	return replicas, true
+}
+
+// FreshEntity reads a single replica from a fresh committed rectangular hold.
+// ready reports whether the hold can answer the query, independently of presence.
+func (c *ObservationCache) FreshEntity(observer string, source RegionSource, retained foundation.Bounds,
+	id foundation.EntityID,
+) (replica ghost.Replica, found, ready bool) {
+	view := c.freshRectangleView(observer, source, retained)
+	if view == nil {
+		return ghost.Replica{}, false, false
+	}
+	row, found := view.views[id]
+	return row.Clone(), found, true
+}
+
+func (c *ObservationCache) freshRectangleView(observer string, source RegionSource, retained foundation.Bounds) *regionView {
+	key := selectedRegionKey(source.Key, mesh.ReplicaRequest{Bounds: retained})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	state := c.observers[observer]
+	now := c.now()
+	if state == nil || state.closed || !now.Before(state.expires) {
+		return nil
+	}
+	region := state.current[key]
+	if region == nil || region.source != source {
+		return nil
+	}
+	c.cache.mu.Lock()
+	defer c.cache.mu.Unlock()
+	entry := region.entry
+	element := c.cache.entries[key]
+	age := now.Sub(entry.refreshed)
+	if element == nil || element.Value != entry || entry.view == nil ||
+		entry.view.generation != source.Peer.Incarnation || entry.forceReset || c.cache.maxAge <= 0 || age < 0 || age >= c.cache.maxAge {
+		return nil
+	}
+	return entry.view
 }
 
 // Sweep reclaims local state by TTL and by confirmed source generation.
@@ -357,6 +440,7 @@ func (c *ObservationCache) sweep(now time.Time, valid func(RegionSource) bool) {
 	c.nextExpiry = time.Time{}
 	for id, state := range c.observers {
 		if !now.Before(state.expires) {
+			c.releaseDiagnostic(context.Background(), state, "expired")
 			c.dropObserver(state)
 			delete(c.observers, id)
 			continue
@@ -369,6 +453,7 @@ func (c *ObservationCache) sweep(now time.Time, valid func(RegionSource) bool) {
 			if !valid(region.source) {
 				c.release(key, region)
 				delete(state.current, key)
+				state.needsResync = state.established
 			}
 		}
 		if state.pending != nil {
@@ -393,6 +478,7 @@ func (c *ObservationCache) Close() {
 	defer c.mu.Unlock()
 	c.closed = true
 	for _, state := range c.observers {
+		c.releaseDiagnostic(context.Background(), state, "worker_shutdown")
 		c.dropObserver(state)
 	}
 	clear(c.observers)
@@ -400,13 +486,22 @@ func (c *ObservationCache) Close() {
 
 // Counts reports shared region entries and established observer references.
 func (c *ObservationCache) Counts() (int, int) {
+	regions, refs, _ := c.HeldRegions()
+	return regions, refs
+}
+
+// HeldRegions samples retained entries, committed references and the number
+// of observers holding at least one committed reference under the same lock.
+func (c *ObservationCache) HeldRegions() (regions, refs, observers int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	refs := 0
 	for _, state := range c.observers {
-		refs += len(state.current)
+		if count := len(state.current); count != 0 {
+			observers++
+			refs += count
+		}
 	}
-	return len(c.regions), refs
+	return len(c.regions), refs, observers
 }
 
 func (r *regionView) retainedSizeOK() bool {

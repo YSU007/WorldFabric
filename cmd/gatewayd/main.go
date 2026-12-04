@@ -23,10 +23,12 @@ import (
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/gateway"
+	"distributed_world_engine/internal/managementhttp"
 	"distributed_world_engine/internal/ops"
 	"distributed_world_engine/internal/profilemesh"
 	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/internal/transporttls"
+	gatemanagement "distributed_world_engine/management/gateway"
 	"distributed_world_engine/profiles/mmo"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -47,6 +49,11 @@ func run(ctx context.Context, args []string) error {
 	joinTokenFile := flags.String("join-token-file", "", "read the session join credential from a file")
 	peerCA := flags.String("peer-ca-file", "", "PEM trust roots for HTTPS worldd peers")
 	configPath := flags.String("mesh", "", "durable mesh configuration, optional")
+	managementListen := flags.String("management-listen", "", "serve Gateway diagnostics on a Management address (loopback by default)")
+	var managementSettings managementhttp.Settings
+	managementSettings.Bind(flags)
+	managementID := flags.String("management-id", "gateway", "stable Gateway diagnostics source ID")
+	managementTraces := flags.Bool("management-traces", false, "retain bounded local traces for the Management API")
 	worlds := flags.String("worlds", "", "comma-separated worldd entry URLs")
 	interval := flags.Duration("tick", 0, "MMO gameplay tick interval override")
 	maxSessions := flags.Int("max-sessions", 0, "bounded concurrent sessions")
@@ -63,12 +70,19 @@ func run(ctx context.Context, args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+
+	if err := managementSettings.ValidateListener(*managementListen); err != nil {
+		return err
+	}
 	joinToken, err := resolveJoinToken(flags, *joinTokenFlag, *joinTokenFile)
 	if err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || joinToken == "" || (*configPath == "") != (*worlds == "") || *interval < 0 {
 		return errors.New("provide a join token and use -mesh with -worlds for durable mesh mode")
+	}
+	if *managementTraces && *managementListen == "" {
+		return errors.New("-management-traces requires -management-listen")
 	}
 	if *retainRegions && *configPath == "" {
 		return errors.New("retained remote regions require mesh mode")
@@ -94,6 +108,9 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer ops.CloseOnExit(capture.Close)
+	if *managementTraces {
+		capture.EnableManagementTraces()
+	}
 	gameConfig := mmo.DefaultConfig()
 	gameConfig.AOIMaxEntities = *maxVisible
 	gameConfig.RequireConditionedStrikes = *requireConditioned
@@ -137,7 +154,7 @@ func run(ctx context.Context, args []string) error {
 	session, err := gateway.New(game, gateway.Config{
 		JoinToken: joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible, IdleTTL: *idleTTL,
 		JoinReserveTTL: *reserveTTL, JoinRecoverySecret: recoverySecret,
-		RetainRemoteRegions: *retainRegions, MeshScope: scope,
+		RetainRemoteRegions: *retainRegions, MeshScope: scope, CaptureObservations: *managementListen != "",
 	})
 	if err != nil {
 		return err
@@ -154,6 +171,9 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer listener.Close()
+	if *managementListen != "" || diagnostics.Address != "" {
+		listener = capture.MonitorServiceListener(listener)
+	}
 	processOps, err := ops.Open(diagnostics, capture.Metrics, func(w io.Writer) {
 		fmt.Fprintf(w, "# HELP dwe_gateway_sessions Number of admitted gateway sessions.\n# TYPE dwe_gateway_sessions gauge\ndwe_gateway_sessions %d\n", session.SessionCount())
 	})
@@ -161,6 +181,24 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer ops.CloseOnExit(processOps.Close)
+	if *managementListen != "" {
+		managementScope := scope
+		if managementScope.World == "" {
+			managementScope = gateway.MeshScope{World: "mmo", Space: "overworld"}
+		}
+		backend, err := gatemanagement.New(session, foundation.NodeID(*managementID), managementScope, gameConfig.Bounds, "mmo", capture)
+		if err != nil {
+			return err
+		}
+		if ingress, ok := runtime.(*profilemesh.Runtime); ok {
+			backend.SetMeshIngress(ingress)
+		}
+		shutdown, err := managementSettings.Open(*managementListen, backend)
+		if err != nil {
+			return err
+		}
+		defer ops.CloseOnExit(shutdown)
+	}
 	slog.Info("gateway ready", "address", listener.Addr().String())
 	return serve(ctx, game, session, capture.Wrap(session), listener, listenerConfig)
 }

@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"strconv"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,14 +23,46 @@ const (
 
 type spanKey struct{}
 
+const entityAttribute = "worldfabric.entity.id"
+
 type activeTrace struct {
 	span      spanContext
 	telemetry *Telemetry
+	entity    atomic.Uint64
+	bindHTTP  bool
 }
 
-func traceFromContext(ctx context.Context) activeTrace {
-	trace, _ := ctx.Value(spanKey{}).(activeTrace)
-	return trace
+var emptyTrace activeTrace
+
+// BindHTTPEntity annotates a sampled HTTP operation after caller authorization
+// and target validation. Each recorded route is scoped to one entity.
+func BindHTTPEntity(ctx context.Context, id uint64) {
+	trace := traceFromContext(ctx)
+	if trace.bindHTTP && id != 0 {
+		trace.entity.CompareAndSwap(0, id)
+	}
+}
+
+func (s *traceSpan) addEntity(id uint64) {
+	if id != 0 {
+		s.Attributes = append(s.Attributes, stringAttribute(entityAttribute, strconv.FormatUint(id, 10)))
+	}
+}
+
+func traceFromContext(ctx context.Context) *activeTrace {
+	if trace, ok := ctx.Value(spanKey{}).(*activeTrace); ok {
+		return trace
+	}
+	return &emptyTrace
+}
+
+// TraceIdentifiers reports valid W3C identifiers from the current operation.
+func TraceIdentifiers(ctx context.Context) (traceID, spanID string) {
+	span := traceFromContext(ctx).span
+	if !span.valid() {
+		return "", ""
+	}
+	return hex.EncodeToString(span.trace[:]), hex.EncodeToString(span.span[:])
 }
 
 type spanContext struct {
@@ -105,6 +139,24 @@ func newSpanContext(parent spanContext) spanContext {
 	return current
 }
 
+// SpanReference retains only a sampled span identity across operations.
+type SpanReference struct {
+	link SpanLink
+}
+
+func ReferenceSpan(ctx context.Context) SpanReference {
+	span := traceFromContext(ctx).span
+	if !span.sampled() {
+		return SpanReference{}
+	}
+	return SpanReference{link: SpanLink{TraceID: hex.EncodeToString(span.trace[:]), SpanID: hex.EncodeToString(span.span[:])}}
+}
+
+type SpanLink struct {
+	TraceID string `json:"traceId"`
+	SpanID  string `json:"spanId"`
+}
+
 type traceSpan struct {
 	TraceID      string      `json:"traceId"`
 	SpanID       string      `json:"spanId"`
@@ -116,6 +168,7 @@ type traceSpan struct {
 	EndTime      int64       `json:"endTimeUnixNano,string"`
 	Attributes   []attribute `json:"attributes"`
 	Status       *spanStatus `json:"status,omitempty"`
+	Links        []SpanLink  `json:"links,omitempty"`
 }
 
 type spanStatus struct {

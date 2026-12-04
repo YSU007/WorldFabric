@@ -11,6 +11,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -29,7 +30,7 @@ func unfinished(stage authority.Stage) bool {
 func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current authority.Record, cell foundation.CellID,
 	update authority.Update, dueCutoff time.Time, hinted bool,
 ) (_ authority.Record, handoffErr error) {
-	ctx, endHandoff := telemetry.StartWorkerSpan(ctx, "world.handoff")
+	ctx, endHandoff := telemetry.StartEntityWorkerSpan(ctx, "world.handoff", uint64(current.Authority.Entity))
 	defer func() { endHandoff(handoffErr) }()
 	if existing := current.Migration; existing != nil && unfinished(existing.Stage) {
 		return authority.Record{}, authority.ErrFrozen
@@ -89,6 +90,9 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 			step = authority.Transferring
 		case authority.Transferring:
 			err := n.askReady(ctx, entityID, m)
+			if err != nil {
+				n.recordHandoffNoticeFailure(ctx, record, runtimeevents.HandoffReadyFailed, "ready", err)
+			}
 			var advanceErr error
 			if err == nil {
 				// A Ready ACK permits an attempt, but the canonical stage and
@@ -189,9 +193,49 @@ func (n *Node) askReady(ctx context.Context, id foundation.EntityID, migration *
 	if migration.IsAuthorityOffload() {
 		client := *n.http
 		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-		return mesh.Call(attempt, &client, member.Endpoint, mesh.AuthorityOffloadReadyPath, n.config.Secret, notice, nil)
+		err = mesh.Call(attempt, &client, member.Endpoint, mesh.AuthorityOffloadReadyPath, n.config.Secret, notice, nil)
+	} else {
+		err = mesh.Call(attempt, n.http, member.Endpoint, "/internal/v2/ready", n.config.Secret, notice, nil)
 	}
-	return mesh.Call(attempt, n.http, member.Endpoint, "/internal/v2/ready", n.config.Secret, notice, nil)
+	if err == nil {
+		n.observePeerAck(migration.Target, "handoff.ready")
+	}
+	return err
+}
+
+func (n *Node) recordHandoffNoticeFailure(ctx context.Context, record authority.Record, kind, phase string, err error) {
+	journal := n.lifecycleJournal()
+	if journal == nil {
+		return
+	}
+	m := record.Migration
+	event := runtimeevents.Event{
+		Type: kind, At: time.Now().UTC(), Entity: record.Authority.Entity,
+		MigrationID: m.ID, AuthorityOnly: m.IsAuthorityOffload(),
+		Actor: n.member.Node, Cell: record.Authority.Cell, Epoch: record.Authority.Epoch,
+		Source: m.Source.Node, Target: m.Target.Node, SourceCell: m.SourceCell, TargetCell: m.TargetCell,
+	}
+	if kind == runtimeevents.ActivationFailed {
+		event.Stage, event.Revision = string(m.Stage), record.Revision
+	}
+	var upstream *mesh.HTTPError
+	switch {
+	case errors.As(err, &upstream):
+		event.Reason, event.PeerStatus = phase+"_http_error", upstream.Status
+	case errors.Is(err, context.DeadlineExceeded):
+		event.Reason = phase + "_timeout"
+	case errors.Is(err, context.Canceled):
+		event.Reason = phase + "_canceled"
+	case errors.Is(err, authority.ErrNoMember):
+		event.Reason = phase + "_member_unavailable"
+	default:
+		event.Reason = phase + "_attempt_failed"
+	}
+	if m.Key != nil {
+		event.OperationID = m.Key.ID
+	}
+	event.TraceID, event.SpanID = telemetry.TraceIdentifiers(ctx)
+	journal.Publish(event)
 }
 
 func (n *Node) acceptReady(ctx context.Context, req mesh.MigrationNotice) error {
@@ -233,17 +277,24 @@ func (n *Node) acceptMigrationReady(ctx context.Context, req mesh.MigrationNotic
 
 func (n *Node) activateAfterCommit(ctx context.Context, record authority.Record) {
 	if n.owns(record) {
-		_ = n.install(record)
+		_ = n.installHandoffProjection(ctx, "local_commit", record)
 		return
 	}
 	notice := mesh.MigrationNotice{Entity: record.Authority.Entity, MigrationID: record.Migration.ID}
 	attempt, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	if n.config.DurableEventTimerActivation && record.Migration.IsTimerTransfer() &&
-		n.callTimerActivation(attempt, record.Authority.Endpoint, notice) {
-		return
+	if n.config.DurableEventTimerActivation && record.Migration.IsTimerTransfer() {
+		handled, err := n.callTimerActivation(attempt, record.Authority.Endpoint, notice)
+		if handled {
+			if err != nil {
+				n.recordHandoffNoticeFailure(ctx, record, runtimeevents.ActivationFailed, "timer_activation", err)
+			}
+			return
+		}
 	}
-	_ = mesh.Call(attempt, n.http, record.Authority.Endpoint, "/internal/v2/activate", n.config.Secret, notice, nil)
+	if err := mesh.Call(attempt, n.http, record.Authority.Endpoint, "/internal/v2/activate", n.config.Secret, notice, nil); err != nil {
+		n.recordHandoffNoticeFailure(ctx, record, runtimeevents.ActivationFailed, "activation", err)
+	}
 }
 
 func (n *Node) acceptActivation(ctx context.Context, req mesh.MigrationNotice) error {
@@ -267,7 +318,39 @@ func (n *Node) acceptActivation(ctx context.Context, req mesh.MigrationNotice) e
 	if err != nil {
 		return err
 	}
-	return n.install(next)
+	return n.installHandoffProjection(ctx, "activation_notice", next)
+}
+
+func (n *Node) installHandoffProjection(ctx context.Context, method string, records ...authority.Record) error {
+	journal := n.lifecycleJournal()
+	if journal == nil {
+		return n.install(records...)
+	}
+	trace, span := telemetry.TraceIdentifiers(ctx)
+	events := make([]runtimeevents.Event, 0, len(records))
+	err := n.installObserved(authority.WorkSnapshot{Records: records}, tickPublicationRows{}, func() {
+		// The publication lock already protects this local proof. The
+		// callback copies only metadata and defers journal writes.
+		at := time.Now().UTC()
+		for _, record := range records {
+			m := record.Migration
+			if m == nil || (m.Stage != authority.Committed && m.Stage != authority.Forwarding) ||
+				!n.owns(record) || record.Deleted || record.Revision <= 0 {
+				continue
+			}
+			published := n.known[record.Authority.Entity]
+			if published.replica == nil || published.replica.Epoch != record.Authority.Epoch || published.revision < record.Revision {
+				continue
+			}
+			event := handoffActivationEvent(record, published, at, method)
+			event.TraceID, event.SpanID = trace, span
+			events = append(events, event)
+		}
+	}, nil)
+	for _, event := range events {
+		journal.Publish(event)
+	}
+	return err
 }
 
 func (n *Node) targetMember(ctx context.Context, node foundation.NodeID, incarnation string) (mesh.Member, error) {

@@ -11,6 +11,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/spatial"
+	"distributed_world_engine/internal/ctxlock"
 )
 
 var (
@@ -19,9 +20,12 @@ var (
 )
 
 const (
-	maxInspectionCells = 512
-	maxInspectionWork  = 8192
-	MaxInspectionPage  = 512
+	maxInspectionCells    = 512
+	maxInspectionWork     = 8192
+	MaxInspectionPage     = 512
+	MaxInspectionViewport = 1024
+	MaxWideViewport       = 10_000
+	maxWideInspectionWork = 32_768
 )
 
 // SpaceIDs returns the immutable roster of spaces in this World.
@@ -44,7 +48,13 @@ type SpaceInspection struct {
 }
 
 func (s *Space) InspectSpace() (SpaceInspection, error) {
-	s.mu.RLock()
+	return s.InspectSpaceContext(context.Background())
+}
+
+func (s *Space) InspectSpaceContext(ctx context.Context) (SpaceInspection, error) {
+	if err := ctxlock.RLock(ctx, &s.mu); err != nil {
+		return SpaceInspection{}, err
+	}
 	defer s.mu.RUnlock()
 	if len(s.cells) > maxInspectionCells {
 		return SpaceInspection{}, spatial.ErrQueryBudget
@@ -106,7 +116,9 @@ type GhostInspection struct {
 
 // InspectEntity captures placement and public detail under one read lock.
 func (s *Space) InspectEntity(ctx context.Context, id foundation.EntityID) (EntityDetail, error) {
-	s.mu.RLock()
+	if err := ctxlock.RLock(ctx, &s.mu); err != nil {
+		return EntityDetail{}, err
+	}
 	defer s.mu.RUnlock()
 	if err := ctx.Err(); err != nil {
 		return EntityDetail{}, err
@@ -174,10 +186,35 @@ type EntityPage struct {
 // one capture and is consistent with its tick and topology version. Across
 // pages, entities can move into and out of the selection.
 func (s *Space) InspectEntities(ctx context.Context, q EntitySelection) (EntityPage, error) {
-	if !q.Bounds.Valid() || q.Limit < 1 || q.Limit > MaxInspectionPage || len(q.Kind) > 128 {
+	return s.inspectEntities(ctx, q, MaxInspectionPage, maxInspectionWork)
+}
+
+// InspectViewport captures a larger bounded projection at one Tick. Next
+// indicates truncation. The viewport has no pagination cursor.
+func (s *Space) InspectViewport(ctx context.Context, q EntitySelection) (EntityPage, error) {
+	if q.After != 0 {
 		return EntityPage{}, ErrInspectionQuery
 	}
-	s.mu.RLock()
+	return s.inspectEntities(ctx, q, MaxInspectionViewport, maxInspectionWork)
+}
+
+// InspectWideViewport captures one bounded snapshot of a large region. It
+// uses a separate work allowance from default queries and shares their
+// consistency contract. It does not hold the lock during serialization.
+func (s *Space) InspectWideViewport(ctx context.Context, q EntitySelection) (EntityPage, error) {
+	if q.After != 0 {
+		return EntityPage{}, ErrInspectionQuery
+	}
+	return s.inspectEntities(ctx, q, MaxWideViewport, maxWideInspectionWork)
+}
+
+func (s *Space) inspectEntities(ctx context.Context, q EntitySelection, limit, budget int) (EntityPage, error) {
+	if !q.Bounds.Valid() || q.Limit < 1 || q.Limit > limit || len(q.Kind) > 128 {
+		return EntityPage{}, ErrInspectionQuery
+	}
+	if err := ctxlock.RLock(ctx, &s.mu); err != nil {
+		return EntityPage{}, err
+	}
 	defer s.mu.RUnlock()
 	if err := ctx.Err(); err != nil {
 		return EntityPage{}, err
@@ -186,7 +223,6 @@ func (s *Space) InspectEntities(ctx context.Context, q EntitySelection) (EntityP
 		return EntityPage{}, spatial.ErrQueryBudget
 	}
 
-	budget := maxInspectionWork
 	ids := make([]foundation.EntityID, 0, q.Limit)
 	visit := func(id foundation.EntityID) {
 		if id <= q.After {
@@ -227,23 +263,30 @@ func (s *Space) InspectEntities(ctx context.Context, q EntitySelection) (EntityP
 }
 
 type SpaceDiagnostics struct {
-	Tick        foundation.TickID
-	SimTime     foundation.SimTime
-	EntityCount int
-	TimerCount  int
-	GhostCount  int
-	SampledAt   time.Time
+	Tick          foundation.TickID
+	SimTime       foundation.SimTime
+	EntityCount   int
+	TimerCount    int
+	GhostCount    int
+	OpenObservers int64
+	SampledAt     time.Time
 }
 
 func (s *Space) InspectDiagnostics() (SpaceDiagnostics, error) {
-	s.mu.RLock()
+	return s.InspectDiagnosticsContext(context.Background())
+}
+
+func (s *Space) InspectDiagnosticsContext(ctx context.Context) (SpaceDiagnostics, error) {
+	if err := ctxlock.RLock(ctx, &s.mu); err != nil {
+		return SpaceDiagnostics{}, err
+	}
 	defer s.mu.RUnlock()
 	if len(s.cells) > maxInspectionCells {
 		return SpaceDiagnostics{}, spatial.ErrQueryBudget
 	}
 	out := SpaceDiagnostics{
 		Tick: s.tick, SimTime: s.now, EntityCount: len(s.entities),
-		TimerCount: s.events.Len(), SampledAt: time.Now().UTC(),
+		TimerCount: s.events.Len(), OpenObservers: s.openObservers.Load(), SampledAt: time.Now().UTC(),
 	}
 	for _, c := range s.cells {
 		if c.ghosts != nil {

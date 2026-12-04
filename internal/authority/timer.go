@@ -43,12 +43,15 @@ func (timer Timer) FiringKey() (CommandKey, error) {
 	if err != nil {
 		return CommandKey{}, err
 	}
-	id := "fire:" + timer.ID
-	if timer.Group != "" {
-		id = "fire-plan:" + timer.Group + ":" + timer.ID
-	}
 	hash := sha256.Sum256(encoded)
-	return CommandKey{ID: id, Digest: hex.EncodeToString(hash[:])}, nil
+	return CommandKey{ID: timer.firingID(), Digest: hex.EncodeToString(hash[:])}, nil
+}
+
+func (timer Timer) firingID() string {
+	if timer.Group != "" {
+		return "fire-plan:" + timer.Group + ":" + timer.ID
+	}
+	return "fire:" + timer.ID
 }
 
 func matchesDueTimerTransfer(current Record, request Migration, cutoff time.Time) bool {

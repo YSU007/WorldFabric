@@ -119,7 +119,7 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 	if len(changed) != 0 && len(changed) != len(entries) {
 		return nil, ErrConflict
 	}
-	return s.writeHandoffBatch(ctx, plan.checks, plan.writes, records, changed)
+	return s.writeHandoffBatch(ctx, actor, Preparing, plan.checks, plan.writes, records, nil, changed, nil)
 }
 
 type beginBatchPlan struct {

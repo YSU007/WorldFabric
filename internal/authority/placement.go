@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/protocol/mesh"
 )
 
 var ErrPlacementSnapshot = errors.New("durable placement requires a coherent record and topology snapshot")
@@ -77,14 +78,21 @@ func (live topologySnapshot) checkActivePlacement(node foundation.NodeID, cell f
 	if !live.allows(node, cell, position) {
 		return SpatialPlacement{}, ErrFenced
 	}
-	for _, assignment := range live.Assignments {
-		if assignment.Bounds.Owns(position) {
-			return SpatialPlacement{
-				Cell: assignment.Cell, GeometryVersion: live.EffectiveGeometryVersion(), TopologyRevision: live.revision,
-			}, nil
-		}
+	if assignment, ok := live.spatialAssignmentAt(position); ok {
+		return SpatialPlacement{
+			Cell: assignment.Cell, GeometryVersion: live.EffectiveGeometryVersion(), TopologyRevision: live.revision,
+		}, nil
 	}
 	return SpatialPlacement{}, ErrFenced
+}
+
+func (live topologySnapshot) spatialAssignmentAt(position foundation.Vec2) (mesh.Assignment, bool) {
+	for _, assignment := range live.Assignments {
+		if assignment.Bounds.Owns(position) {
+			return assignment, true
+		}
+	}
+	return mesh.Assignment{}, false
 }
 
 func (live topologySnapshot) checkCoupledPlacement(node foundation.NodeID, cell foundation.CellID,

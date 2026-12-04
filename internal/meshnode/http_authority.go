@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -31,12 +32,19 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, ErrPersistentMode)
 			return
 		}
+		if request.Request.Command.Target == request.Authority.Entity {
+			telemetry.BindHTTPEntity(r.Context(), uint64(request.Authority.Entity))
+		}
 		if !n.routedAuthority(request.Authority, request.Fencing) {
+			n.recordRoutedAuthorityRejection(r.Context(), request, "route_fence_mismatch")
 			writeResult(w, mesh.Empty{}, ErrStaleAuthority)
 			return
 		}
 		expected := authority.Record{Authority: request.Authority, Fencing: request.Fencing}
 		current, err := n.commandLocal(r.Context(), expected, request.Request)
+		if reason := authorityRejectionReason(err); reason != "" {
+			n.recordRoutedAuthorityRejection(r.Context(), request, reason)
+		}
 		writeResult(w, current, err)
 	})
 	mux.HandleFunc("POST /internal/v2/timer", func(w http.ResponseWriter, r *http.Request) {
@@ -48,22 +56,32 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, ErrPersistentMode)
 			return
 		}
+		if request.Request.Command.Target == request.Authority.Entity {
+			telemetry.BindHTTPEntity(r.Context(), uint64(request.Authority.Entity))
+		}
 		if !n.routedAuthority(request.Authority, request.Fencing) {
+			n.recordTimerAuthorityRejection(r.Context(), request.Authority, request.Request, "route_fence_mismatch")
 			writeResult(w, mesh.Empty{}, ErrStaleAuthority)
 			return
 		}
 		expected := authority.Record{Authority: request.Authority, Fencing: request.Fencing}
-		writeResult(w, mesh.Empty{}, n.timerLocal(r.Context(), expected, request.Request))
+		err := n.timerLocal(r.Context(), expected, request.Request)
+		if reason := authorityRejectionReason(err); reason != "" {
+			n.recordTimerAuthorityRejection(r.Context(), request.Authority, request.Request, reason)
+		}
+		writeResult(w, mesh.Empty{}, err)
 	})
 	mux.HandleFunc("POST /internal/v2/ready", func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.MigrationNotice
 		if readRequest(w, r, n.config.Secret, &request) {
+			telemetry.BindHTTPEntity(r.Context(), uint64(request.Entity))
 			writeResult(w, mesh.Empty{}, n.acceptReady(r.Context(), request))
 		}
 	})
 	mux.HandleFunc("POST /internal/v2/activate", func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.MigrationNotice
 		if readRequest(w, r, n.config.Secret, &request) {
+			telemetry.BindHTTPEntity(r.Context(), uint64(request.Entity))
 			writeResult(w, mesh.Empty{}, n.acceptActivation(r.Context(), request))
 		}
 	})

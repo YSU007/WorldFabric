@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -68,6 +69,8 @@ func (s *Store) commitSealedHandoff(ctx context.Context, proof *tickHandoffCommi
 	rows := make([]Record, 0, count)
 	changed := make([]int, 0, count)
 	readyBytes := 0
+	var mutations []runtimeevents.Event
+	captureChanges := s.lifecycle.Load() != nil
 	for i, sealed := range proof.sealed {
 		id := sealed.Authority.Entity
 		migration := *sealed.Migration
@@ -110,6 +113,9 @@ func (s *Store) commitSealedHandoff(ctx context.Context, proof *tickHandoffCommi
 		writes = append(writes, authoritykv.Write{Key: key, Data: data})
 		rows = append(rows, plan.record)
 		changed = append(changed, i)
+		if captureChanges {
+			mutations = collectHandoffChanges(mutations, count, proof.source, sealed, plan.record, proof.topology)
+		}
 	}
-	return s.writeHandoffBatchWithValues(ctx, checks, values, writes, rows, changed)
+	return s.writeHandoffBatchWithValues(ctx, proof.source, Committed, checks, values, writes, rows, nil, changed, mutations)
 }

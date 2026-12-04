@@ -296,6 +296,33 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 		leader.clusterID != afterElection.clusterID {
 		t.Fatal("leader election did not choose a new member of the same cluster")
 	}
+	oneEndpoint, err := authoritykv.NewEtcd([]string{afterElection.endpoint}, storeClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, ctx, "new etcd leader reports the complete registered quorum through one authenticated endpoint", func(probe context.Context) error {
+		inspection, err := oneEndpoint.InspectEndpoints(probe)
+		if err != nil {
+			return err
+		}
+		membership := inspection.Membership
+		if inspection.Configured != 1 || membership == nil || membership.ClusterID != afterElection.clusterID ||
+			membership.SourceSlot != 1 || len(membership.Members) != len(voters) {
+			return fmt.Errorf("unexpected storage membership: %+v", inspection)
+		}
+		var formerFound, currentFound bool
+		for _, member := range membership.Members {
+			if !member.Started || member.Learner {
+				return fmt.Errorf("unexpected roster entry: %+v", member)
+			}
+			formerFound = formerFound || member.ID == leader.memberID
+			currentFound = currentFound || member.ID == afterElection.memberID
+		}
+		if !formerFound || !currentFound || inspection.Endpoints[0].MemberID != afterElection.memberID {
+			return fmt.Errorf("storage membership conflated members with available endpoints: %+v", inspection)
+		}
+		return nil
+	})
 	const inputID = "native-https-after-leader"
 	request := profile.InputRequest{ID: inputID, Velocity: foundation.Vec2{X: 3}}
 	waitFor(t, ctx, "original Gateway session writes after leader loss", func(probeCtx context.Context) error {

@@ -1,6 +1,7 @@
 package meshnode
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -14,15 +15,7 @@ func (n *Node) nodeAdmissionHandlers(mux *http.ServeMux) {
 		if !readRequest(w, r, n.config.AdminToken, &request) {
 			return
 		}
-		if n.store == nil {
-			writeResult(w, nil, ErrPersistentMode)
-			return
-		}
-		if _, found := configuredAssignment(n.config, request.Node); found {
-			writeNodeAdmission(w, mesh.NodeAdmission{}, authority.ErrConflict)
-			return
-		}
-		admission, err := n.store.AddNode(r.Context(), request)
+		admission, err := n.AdmitNode(r.Context(), request)
 		writeNodeAdmission(w, admission, err)
 	})
 	mux.HandleFunc("POST "+mesh.NodeRetirePath, func(w http.ResponseWriter, r *http.Request) {
@@ -30,22 +23,36 @@ func (n *Node) nodeAdmissionHandlers(mux *http.ServeMux) {
 		if !readRequest(w, r, n.config.AdminToken, &request) {
 			return
 		}
-		if n.store == nil {
-			writeResult(w, nil, ErrPersistentMode)
-			return
-		}
-		placement, configured := configuredAssignment(n.config, request.Node)
-		var admission mesh.NodeAdmission
-		var err error
-		if configured {
-			admission, err = n.store.RetireConfiguredNode(r.Context(), mesh.NodeAddRequest{
-				Node: placement.Node, Cell: placement.Cell, Zone: placement.Zone,
-			})
-		} else {
-			admission, err = n.store.RetireNode(r.Context(), request.Node)
-		}
+		admission, err := n.RetireNode(r.Context(), request)
 		writeNodeAdmission(w, admission, err)
 	})
+}
+
+// SupportsNodeAdmission reports whether this durable layout allows new Worker reservations.
+func (n *Node) SupportsNodeAdmission() bool {
+	return n.store != nil && (!n.config.DurableStickyOwnership || n.config.DurableStickyResize)
+}
+
+// AdmitNode reserves one Worker placement through the durable authority protocol.
+func (n *Node) AdmitNode(ctx context.Context, request mesh.NodeAddRequest) (mesh.NodeAdmission, error) {
+	if n.store == nil {
+		return mesh.NodeAdmission{}, ErrPersistentMode
+	}
+	if _, found := configuredAssignment(n.config, request.Node); found {
+		return mesh.NodeAdmission{}, authority.ErrConflict
+	}
+	return n.store.AddNode(ctx, request)
+}
+
+// RetireNode permanently fences an unassigned, detached Worker through the durable authority protocol.
+func (n *Node) RetireNode(ctx context.Context, request mesh.NodeRetireRequest) (mesh.NodeAdmission, error) {
+	if n.store == nil {
+		return mesh.NodeAdmission{}, ErrPersistentMode
+	}
+	if placement, configured := configuredAssignment(n.config, request.Node); configured {
+		return n.store.RetireConfiguredNode(ctx, mesh.NodeAddRequest{Node: placement.Node, Cell: placement.Cell, Zone: placement.Zone})
+	}
+	return n.store.RetireNode(ctx, request.Node)
 }
 
 func writeNodeAdmission(w http.ResponseWriter, admission mesh.NodeAdmission, err error) {

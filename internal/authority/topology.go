@@ -399,7 +399,13 @@ func (s *Store) EnsureTopologyWithMotion(ctx context.Context, bounds foundation.
 			}
 			checks = append(checks, s.recordCheck(r))
 		}
-		ok, err := s.commitTopology(ctx, checks, []authoritykv.Write{write})
+		writes := []authoritykv.Write{write}
+		var ok bool
+		if len(records) == 0 && highWater.Revision == 0 {
+			ok, err = s.commitInitialTopology(ctx, checks, writes, base.Version)
+		} else {
+			ok, err = s.commitTopology(ctx, checks, writes)
+		}
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
 			if current, readErr := s.Topology(ctx); readErr == nil {
 				if err := checkExisting(current); err != nil {
@@ -415,6 +421,32 @@ func (s *Store) EnsureTopologyWithMotion(ctx context.Context, bounds foundation.
 			return base, nil
 		}
 	}
+}
+
+// InitialTopologyCommit is local evidence that this store acknowledged
+// installing the first durable topology for an empty namespace.
+type InitialTopologyCommit struct {
+	At       time.Time
+	Revision int64
+	Version  uint64
+}
+
+// TakeInitialTopologyCommit transfers the one-shot startup evidence.
+func (s *Store) TakeInitialTopologyCommit() *InitialTopologyCommit {
+	return s.initialTopologyCommit.Swap(nil)
+}
+
+func (s *Store) commitInitialTopology(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
+	version uint64,
+) (bool, error) {
+	if err := s.checkTopologyPageBudget(checks, writes, false); err != nil {
+		return false, err
+	}
+	applied, revision, err := s.transactRevision(ctx, checks, nil, writes)
+	if err == nil && applied {
+		s.initialTopologyCommit.Store(&InitialTopologyCommit{At: time.Now().UTC(), Revision: revision, Version: version})
+	}
+	return applied, err
 }
 
 func initialTopology(requested mesh.Topology) (mesh.Topology, error) {
@@ -678,6 +710,22 @@ func (s *Store) replayTopology(ctx context.Context, plan mesh.TopologyPlan, fail
 		}
 	} else if !slices.Equal(receipt.Result.Assignments, plan.Assignments) {
 		return mesh.Topology{}, true, ErrConflict
+	}
+	if receipt.Canceled {
+		return mesh.Topology{}, true, ErrTopologyCanceled
+	}
+	return receipt.Result, true, nil
+}
+
+// InspectTopologyReceipt reads the durable publication for one known
+// operation. In-progress plans have no published receipt.
+func (s *Store) InspectTopologyReceipt(ctx context.Context, id string) (mesh.Topology, bool, error) {
+	if !validName(id) {
+		return mesh.Topology{}, false, ErrConflict
+	}
+	receipt, found, err := s.readTopologyReceipt(ctx, id)
+	if err != nil || !found {
+		return mesh.Topology{}, found, err
 	}
 	if receipt.Canceled {
 		return mesh.Topology{}, true, ErrTopologyCanceled

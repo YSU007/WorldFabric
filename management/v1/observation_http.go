@@ -24,7 +24,6 @@ func serveObservation(w http.ResponseWriter, r *http.Request, backend Backend) {
 	}
 	ctx := r.Context()
 	streamID := hex.EncodeToString(seed[:])
-	control := http.NewResponseController(w)
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 	var previous Snapshot
@@ -62,10 +61,7 @@ func serveObservation(w http.ResponseWriter, r *http.Request, backend Backend) {
 		if sequence == 1 {
 			w.Header().Set("Content-Type", "application/x-ndjson")
 		}
-		if err := control.SetWriteDeadline(time.Now().Add(2 * time.Second)); err != nil {
-			return
-		}
-		if _, err := w.Write(append(payload, '\n')); err != nil || control.Flush() != nil {
+		if err := flushNDJSON(w, payload); err != nil {
 			return
 		}
 		previous = current

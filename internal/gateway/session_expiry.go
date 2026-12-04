@@ -96,7 +96,7 @@ func (g *Gateway) expireSession(ctx context.Context, candidate sessionCandidate)
 	if !player.expiring.Load() && (g.config.IdleTTL == 0 || !g.markExpired(player)) {
 		return
 	}
-	g.releaseObservation(ctx, player)
+	g.releaseObservation(ctx, candidate.digest, player, "idle_timeout")
 	// Leave uses the profile's stable per-entity operation ID. Keep the token
 	// closed and its slot reserved until the backend confirms removal.
 	attempt, cancel := context.WithTimeout(ctx, sessionCleanupTimeout)

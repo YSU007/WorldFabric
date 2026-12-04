@@ -15,7 +15,9 @@ import subprocess
 from threading import Event, Thread
 import time
 from urllib.request import urlopen
+from collections.abc import Callable
 
+import darwin_etcd_mapping
 import linux_io
 from worker_profile import wait_for_workload_start
 
@@ -23,7 +25,7 @@ from worker_profile import wait_for_workload_start
 _MIN_INTERVAL_MS = 1000
 _MAX_INTERVAL_MS = 60000
 _METRICS_BYTES = 512 << 10
-# Raw compaction buckets add several KiB per etcd scrape to the 600s fixture.
+# Raw compaction buckets add several KiB per etcd scrape.
 _EVIDENCE_BYTES = 24 << 20
 _PROBE_TIMEOUT = 0.3
 _PROC_ROOT = Path("/proc")
@@ -45,6 +47,11 @@ _ETCD_SERIES = {
     "etcd_network_client_grpc_received_bytes_total",
     "etcd_network_client_grpc_sent_bytes_total",
     "go_goroutines",
+    "go_memstats_heap_alloc_bytes",
+    "go_memstats_heap_inuse_bytes",
+    "go_memstats_heap_released_bytes",
+    "go_memstats_last_gc_time_seconds",
+    "go_gc_duration_seconds_count",
     "process_cpu_seconds_total",
     "process_resident_memory_bytes",
     "process_start_time_seconds",
@@ -62,15 +69,26 @@ _ETCD_HISTOGRAMS = {
     "etcd_server_read_index_duration_seconds",
 }
 _ETCD_SERIES.update(f"{metric}_{stat}" for metric in _ETCD_HISTOGRAMS for stat in ("bucket", "count", "sum"))
+_WORKER_RUNTIME_SERIES = {
+    "runtime.go.memory.heap_live",
+    "runtime.go.memory.heap_released",
+    "runtime.go.memory.mapped",
+    "runtime.go.gc.cycles",
+    "runtime.go.goroutines",
+}
+
 
 
 def add_resource_arguments(parser):
     for role in ("worker", "etcd", "bot"):
         parser.add_argument(f"--{role}-gomaxprocs", type=int,
                             help=f"override GOMAXPROCS only for {role} processes")
-    for kind, label in (("etcd", "per-voter storage metrics"), ("process", "process CPU time and RSS")):
+    for kind, label in (("etcd", "per-voter storage metrics"), ("process", "process CPU time and RSS"),
+                        ("worker-runtime", "selected Management Worker heap and scheduling metrics")):
         parser.add_argument(f"--{kind}-sample-ms", type=int, default=0,
                             help=f"{label} interval ({_MIN_INTERVAL_MS}–{_MAX_INTERVAL_MS} ms, 0 disables)")
+    parser.add_argument("--etcd-mapping-sample-ms", type=int, default=0,
+                        help="macOS owned etcd file mapping interval (10000–60000 ms, 0 disables)")
     linux_io.add_argument(parser)
 
 
@@ -79,10 +97,13 @@ def validate_resource_arguments(args):
         value = getattr(args, f"{role}_gomaxprocs")
         if value is not None and value < 1:
             raise ValueError(f"{role}-gomaxprocs must be positive")
-    for kind in ("etcd", "process"):
-        value = getattr(args, f"{kind}_sample_ms")
+    for kind in ("etcd", "process", "worker_runtime"):
+        value = getattr(args, f"{kind}_sample_ms", 0)
         if value != 0 and not _MIN_INTERVAL_MS <= value <= _MAX_INTERVAL_MS:
             raise ValueError(f"{kind}-sample-ms must be 0 or between {_MIN_INTERVAL_MS} and {_MAX_INTERVAL_MS}")
+    mappings = getattr(args, "etcd_mapping_sample_ms", 0)
+    if mappings and (platform.system() != "Darwin" or not 10000 <= mappings <= _MAX_INTERVAL_MS):
+        raise ValueError("etcd-mapping-sample-ms requires macOS and a 10000–60000 ms interval")
     linux_io.validate_interval(getattr(args, "linux_io_sample_ms", 0))
 
 
@@ -109,6 +130,8 @@ class ResourceTarget:
     role: str
     process: subprocess.Popen
     endpoint: str | None = None
+    backend_path: Path | None = None
+    open_endpoint: Callable = urlopen
 
 
 @dataclass
@@ -156,6 +179,32 @@ def fetch_etcd_metrics(endpoint):
     if len(body) > _METRICS_BYTES:
         raise ValueError("etcd metrics exceeded the response size limit")
     return {"series": selected_etcd_metrics(body), "response_bytes": len(body)}
+
+
+def fetch_worker_runtime_metrics(endpoint, worker, open_endpoint=urlopen):
+    with open_endpoint(endpoint, timeout=_PROBE_TIMEOUT) as response:
+        if response.status != 200:
+            raise ValueError(f"Worker runtime metrics returned HTTP {response.status}")
+        body = response.read(_METRICS_BYTES + 1)
+    if len(body) > _METRICS_BYTES:
+        raise ValueError("Worker runtime metrics exceeded the response size limit")
+    rows = json.loads(body)
+    if not isinstance(rows, list):
+        raise ValueError("invalid Worker runtime metrics response")
+    names = set()
+    samples = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("name") not in _WORKER_RUNTIME_SERIES:
+            continue
+        name, value = row["name"], row.get("value")
+        if (name in names or row.get("scope") != worker or row.get("source") != "go.runtime.metrics" or
+                not isinstance(value, str) or not value.isascii() or not value.isdecimal() or not row.get("sampledAt")):
+            raise ValueError("invalid selected Worker runtime metric")
+        samples.append(row)
+        names.add(name)
+    if names != _WORKER_RUNTIME_SERIES:
+        raise ValueError("missing selected Worker runtime metrics")
+    return {"metrics": samples, "response_bytes": len(body)}
 
 
 def _cpu_time_ns(value):
@@ -283,15 +332,21 @@ def _collect(capture, marker, stop):
             for target in capture.targets:
                 if stop.is_set() or capture.exhausted:
                     break
-                if target.role == "etcd":
+                if kind == "etcd" and target.role == "etcd":
                     _sample(capture, kind, lambda: fetch_etcd_metrics(target.endpoint), target.name)
+                elif kind == "etcd_mapping" and target.role == "etcd":
+                    _sample(capture, kind, lambda: darwin_etcd_mapping.sample(target), target.name)
+                elif kind == "worker_runtime" and target.role == "worker":
+                    _sample(capture, kind, lambda: fetch_worker_runtime_metrics(target.endpoint, target.name, target.open_endpoint), target.name)
         # After a slow probe, do not catch up with a burst of new requests.
         due[kind] = time.monotonic() + capture.periods_ms[kind] / 1000
 
 
 @contextmanager
-def collect_resources(marker, targets, etcd_ms, process_ms, *, linux_io_ms=0):
-    periods = {kind: value for kind, value in (("etcd", etcd_ms), ("process", process_ms)) if value}
+def collect_resources(marker, targets, etcd_ms, process_ms, *, linux_io_ms=0, worker_runtime_ms=0, etcd_mapping_ms=0):
+    periods = {kind: value for kind, value in (("etcd", etcd_ms), ("process", process_ms),
+                                               ("worker_runtime", worker_runtime_ms),
+                                               ("etcd_mapping", etcd_mapping_ms)) if value}
     capture = ResourceCapture(periods, tuple(targets))
     if linux_io_ms:
         linux_io.validate_interval(linux_io_ms)
@@ -367,15 +422,18 @@ def write_resource_observation(dest, capture, report, scenario, args):
         return
     start, end, accepted, issue = _workload_samples(capture, report)
     coverage = {kind: {} for kind in capture.periods_ms}
-    if "etcd" in coverage:
-        coverage["etcd"] = {target.name: 0 for target in capture.targets if target.role == "etcd"}
+    for kind in ("etcd", "etcd_mapping"):
+        if kind in coverage:
+            coverage[kind] = {target.name: 0 for target in capture.targets if target.role == "etcd"}
     if "process" in coverage:
         coverage["process"] = {target.name: 0 for target in capture.targets}
+    if "worker_runtime" in coverage:
+        coverage["worker_runtime"] = {target.name: 0 for target in capture.targets if target.role == "worker"}
     for row, _ in accepted:
         if "error" in row:
             continue
         series = coverage[row["kind"]]
-        if row["kind"] == "etcd":
+        if row["kind"] in ("etcd", "worker_runtime", "etcd_mapping"):
             series[row["name"]] += 1
         else:
             for process_sample in row["processes"]:

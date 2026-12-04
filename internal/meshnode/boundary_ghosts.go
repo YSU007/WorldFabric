@@ -33,7 +33,10 @@ type boundaryGhosts struct {
 }
 
 type boundaryGhostSnapshot struct {
-	strips map[foundation.CellID]boundaryGhostHold
+	strips    map[foundation.CellID]boundaryGhostHold
+	sampledAt time.Time
+	revision  int64
+	expected  int
 }
 
 type boundaryBand struct {
@@ -43,10 +46,11 @@ type boundaryBand struct {
 }
 
 type boundaryGhostHold struct {
-	band     boundaryBand
-	source   meshreplica.RegionSource
-	observer string
-	rows     int
+	band       boundaryBand
+	source     meshreplica.RegionSource
+	observer   string
+	rows       int
+	eventViews []boundaryGhostEventView
 }
 
 // A slot preserves a bounded observer identity across topology changes.
@@ -91,7 +95,7 @@ func (n *Node) refreshBoundaryGhosts(ctx context.Context, slots *[maxBoundaryNei
 	defer cancel()
 	top, err := n.currentTopology(ctx)
 	if err != nil {
-		b.current.Store(nil)
+		n.publishBoundaryGhosts(nil)
 		b.failed.Add(1)
 		return
 	}
@@ -126,7 +130,9 @@ func (n *Node) refreshBoundaryGhosts(ctx context.Context, slots *[maxBoundaryNei
 		}()
 	}
 	workers.Wait()
-	next := &boundaryGhostSnapshot{strips: make(map[foundation.CellID]boundaryGhostHold, len(bands))}
+	next := &boundaryGhostSnapshot{
+		strips: make(map[foundation.CellID]boundaryGhostHold, len(bands)), revision: top.revision, expected: len(bands),
+	}
 	if n.topology.Load() == top && !b.closed.Load() {
 		for _, hold := range available {
 			if hold.observer != "" {
@@ -134,7 +140,8 @@ func (n *Node) refreshBoundaryGhosts(ctx context.Context, slots *[maxBoundaryNei
 			}
 		}
 	}
-	b.current.Store(next)
+	next.sampledAt = time.Now().UTC()
+	n.publishBoundaryGhosts(next)
 	if b.closed.Load() {
 		b.current.Store(nil)
 	}
@@ -196,7 +203,11 @@ func (n *Node) pullBoundaryGhost(ctx context.Context, top *meshTopology, band bo
 	if err != nil {
 		return boundaryGhostHold{}, err
 	}
-	return boundaryGhostHold{band: band, source: source, observer: slot.observer, rows: len(replicas)}, nil
+	hold := boundaryGhostHold{band: band, source: source, observer: slot.observer, rows: len(replicas)}
+	if n.lifecycleJournal() != nil {
+		hold.eventViews = boundaryGhostEventViews(replicas)
+	}
+	return hold, nil
 }
 
 func (s *boundaryGhostSlot) operation(n *Node) mesh.ObserverOperation {
@@ -209,7 +220,7 @@ func (s *boundaryGhostSlot) operation(n *Node) mesh.ObserverOperation {
 
 func (s *boundaryGhostSlot) release(n *Node) {
 	if s.observer != "" && s.source.Key != "" {
-		_ = n.boundaryGhosts.cache.Release(s.operation(n))
+		_ = n.boundaryGhosts.cache.Release(context.Background(), s.operation(n))
 	}
 	s.band, s.source = boundaryBand{}, meshreplica.RegionSource{}
 }
@@ -264,14 +275,18 @@ func (b *boundaryGhosts) read(peer mesh.Member, cellBounds foundation.Bounds, so
 		clipBoundaryBounds(want.Bounds, cellBounds))
 }
 
-func (b *boundaryGhosts) writeMetrics(out io.Writer) {
-	var strips, replicas int
-	if current := b.current.Load(); current != nil {
-		strips = len(current.strips)
-		for _, hold := range current.strips {
+func (s *boundaryGhostSnapshot) counts() (strips, replicas int) {
+	if s != nil {
+		strips = len(s.strips)
+		for _, hold := range s.strips {
 			replicas += hold.rows
 		}
 	}
+	return strips, replicas
+}
+
+func (b *boundaryGhosts) writeMetrics(out io.Writer) {
+	strips, replicas := b.current.Load().counts()
 	gauge := func(name, help string, value int) {
 		fmt.Fprintf(out, "# HELP %[1]s %[2]s\n# TYPE %[1]s gauge\n%[1]s %[3]d\n", name, help, value)
 	}

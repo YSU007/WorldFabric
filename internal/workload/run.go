@@ -337,6 +337,9 @@ func runRounds(ctx context.Context, config runConfig, start time.Time, step func
 			continue
 		}
 		report.RoundsCompleted++
+		if config.WorkloadRoundComplete != nil {
+			config.WorkloadRoundComplete(report.RoundsCompleted)
+		}
 	}
 	if schedule != nil {
 		schedule.Missed = config.rounds - schedule.Started

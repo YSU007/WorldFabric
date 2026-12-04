@@ -10,11 +10,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/managementhttp"
 	"distributed_world_engine/internal/meshnode"
 	"distributed_world_engine/internal/ops"
 	"distributed_world_engine/internal/telemetry"
@@ -39,14 +42,59 @@ func run(args []string) error {
 	var storeTLS transporttls.Client
 	storeTLS.BindStore(flags)
 	peerCA := flags.String("peer-ca-file", "", "PEM trust roots for HTTPS mesh peers")
-	managementListen := flags.String("management-listen", "", "serve the WorldFabric management API on a loopback address")
+	exampleWorldID := flags.String("example-world", "", "World ID for the standalone managed example (default example)")
+	managementListen := flags.String("management-listen", "", "serve the WorldFabric management API on a Management address (loopback by default)")
+	var managementSettings managementhttp.Settings
+	managementSettings.Bind(flags)
+	managementEvents := flags.Bool("management-events", true, "capture bounded native events when the Management API is enabled")
+	managementTraces := flags.Bool("management-traces", false, "retain bounded local traces for the Management API")
+	managedTraceWindow := flags.Bool("management-trace-window", false, "permit authorized bounded local trace capture windows")
+	managementMotion := flags.Bool("management-motion-events", false, "publish acknowledged fixed-tick motion summaries in the Management event journal")
+	motionEntities := flags.String("management-motion-entities", "", "comma-separated entity IDs for exact durable Tick state changes (maximum 16)")
+	replicaEntities := flags.String("management-replica-entities", "", "comma-separated entity IDs for regional replica events (maximum 16)")
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+
+	if err := managementSettings.ValidateListener(*managementListen); err != nil {
+		return err
+	}
 	if flags.NArg() != 0 {
 		return errors.New("unexpected positional argument")
+	}
+	if *exampleWorldID != "" && (*configPath != "" || *managementListen == "") {
+		return errors.New("-example-world requires -management-listen without -mesh")
+	}
+	if *managementTraces && (*configPath == "" || *managementListen == "") {
+		return errors.New("-management-traces requires -mesh and -management-listen")
+	}
+	if *managedTraceWindow && (*configPath == "" || *managementListen == "" || !managementSettings.AllowControl || *managementTraces) {
+		return errors.New("-management-trace-window requires an authenticated Management control listener and separate local trace retention")
+	}
+	if *managementMotion && (*configPath == "" || *managementListen == "" || !*managementEvents) {
+		return errors.New("-management-motion-events requires -mesh, -management-listen and -management-events")
+	}
+	var selectedMotion, selectedReplicas []foundation.EntityID
+	for _, option := range []struct {
+		name, value string
+		result      *[]foundation.EntityID
+	}{
+		{"-management-motion-entities", *motionEntities, &selectedMotion},
+		{"-management-replica-entities", *replicaEntities, &selectedReplicas},
+	} {
+		if option.value == "" {
+			continue
+		}
+		if *configPath == "" || *managementListen == "" || !*managementEvents {
+			return errors.New(option.name + " requires -mesh, -management-listen and -management-events")
+		}
+		selection, err := parseEventEntityIDs(option.name, option.value)
+		if err != nil {
+			return err
+		}
+		*option.result = selection
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -64,7 +112,11 @@ func run(args []string) error {
 			return errors.New("TLS options require -mesh")
 		}
 		if *managementListen != "" {
-			return serveManagedWorld(ctx, *managementListen)
+			id := defaultExampleWorld
+			if *exampleWorldID != "" {
+				id = foundation.WorldID(*exampleWorldID)
+			}
+			return serveManagedWorld(ctx, *managementListen, id, managementSettings, *managementEvents)
 		}
 		return demo(ctx, os.Stdout)
 	}
@@ -75,6 +127,9 @@ func run(args []string) error {
 	}
 	if *storeURL != "" {
 		config.StoreEndpoints = strings.Split(*storeURL, ",")
+	}
+	if len(selectedMotion) != 0 && len(config.StoreEndpoints) == 0 {
+		return errors.New("-management-motion-entities requires durable storage")
 	}
 	flags.Visit(func(setting *flag.Flag) {
 		switch setting.Name {
@@ -123,6 +178,15 @@ func run(args []string) error {
 		return err
 	}
 	defer ops.CloseOnExit(capture.Close)
+	if *managementListen != "" || diagnostics.Address != "" {
+		listener = capture.MonitorServiceListener(listener)
+	}
+	if *managementTraces {
+		capture.EnableManagementTraces()
+	}
+	if *managedTraceWindow {
+		capture.EnableWindowedManagementTraces()
+	}
 	var authorityTLS *tls.Config
 	if authorityClient != nil {
 		if transport, ok := authorityClient.Transport.(*http.Transport); ok {
@@ -131,12 +195,25 @@ func run(args []string) error {
 		authorityClient = capture.Client(authorityClient)
 	}
 	node, err := meshnode.NewWithAuthorityClientTLS(ctx, config, foundation.NodeID(*nodeID), endpoint, *directory,
-		capture.Client(peerClient), authorityClient, authorityTLS)
+		capture.Client(peerClient), authorityClient, authorityTLS, *managementListen != "" && *managementEvents)
 	if err != nil {
 		return err
 	}
 	if *managementListen != "" {
-		management, err := openManagement(*managementListen, worker.New(node))
+		if *managementMotion && !node.EnableMotionLifecycle() {
+			ops.CloseOnExit(node.Close)
+			return errors.New("-management-motion-events requires durable timed motion")
+		}
+		if len(selectedReplicas) != 0 && !node.EnableRegionalReplicaEvents(selectedReplicas) {
+			ops.CloseOnExit(node.Close)
+			return errors.New("Worker does not support regional replica event capture")
+		}
+		if len(selectedMotion) != 0 && !node.EnableMotionEntityEvents(selectedMotion) {
+			ops.CloseOnExit(node.Close)
+			return errors.New("-management-motion-entities requires durable fixed or hybrid motion")
+		}
+		node.EnableStorageTiming()
+		management, err := managementSettings.Open(*managementListen, worker.NewWithTraceSupport(node, capture))
 		if err != nil {
 			ops.CloseOnExit(node.Close)
 			return err
@@ -198,4 +275,24 @@ func run(args []string) error {
 		slog.Warn("failed to unregister worker", "node", *nodeID, "error", err)
 	}
 	return terminal
+}
+
+func parseEventEntityIDs(flag, raw string) ([]foundation.EntityID, error) {
+	invalid := errors.New(flag + " requires up to 16 distinct positive decimal entity IDs")
+	if strings.Count(raw, ",") >= authority.MaxMotionEventEntities {
+		return nil, invalid
+	}
+	items := strings.Split(raw, ",")
+	ids := make([]foundation.EntityID, 0, len(items))
+	seen := make(map[foundation.EntityID]bool, len(items))
+	for _, item := range items {
+		value, err := strconv.ParseUint(item, 10, 64)
+		id := foundation.EntityID(value)
+		if err != nil || id == 0 || seen[id] || strconv.FormatUint(value, 10) != item {
+			return nil, invalid
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	return ids, nil
 }

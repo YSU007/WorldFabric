@@ -7,20 +7,29 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 type scheduledCommand struct {
-	command entity.Command
-	group   string
+	command     entity.Command
+	group       string
+	operationID string
 }
 
 type groupsByName map[string]map[simulation.EventID]struct{}
 
 func (s *Space) Schedule(ctx context.Context, at foundation.SimTime, command entity.Command) (simulation.EventID, error) {
+	return s.ScheduleWithOperationID(ctx, at, command, "")
+}
+
+// ScheduleWithOperationID associates timer observations with the operation
+// that placed the command in the queue. It uses the same scheduling rules.
+func (s *Space) ScheduleWithOperationID(ctx context.Context, at foundation.SimTime, command entity.Command, operationID string) (simulation.EventID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -38,7 +47,12 @@ func (s *Space) Schedule(ctx context.Context, at foundation.SimTime, command ent
 	if command.Moves() && !s.config.Bounds.Owns(command.Vector) {
 		return 0, ErrOutOfWorld
 	}
-	return s.events.Add(at, scheduledCommand{command: cloneScheduled(command)})
+	scheduled := scheduledCommand{command: cloneScheduled(command), operationID: s.timerOperationID(operationID)}
+	id, err := s.events.Add(at, scheduled)
+	if err == nil && s.lifecycle != nil {
+		s.publishTimerLifecycleLocked(runtimeevents.TimerScheduled, simulation.Event[scheduledCommand]{ID: id, At: at, Value: scheduled}, "", "")
+	}
+	return id, err
 }
 
 // ApplyPlan applies the initial patch and replaces the entity's named timer
@@ -69,6 +83,7 @@ func (s *Space) ApplyPlan(ctx context.Context, start time.Time, plan simulation.
 	start = start.UTC()
 	pending := make([]simulation.Event[scheduledCommand], 0, len(plan.Timers))
 	group := strings.Clone(plan.Group)
+	operationID := s.timerOperationID(plan.ID)
 	for i, timer := range plan.Timers {
 		delta := timer.At.Sub(start)
 		at := foundation.SimTime(delta)
@@ -82,14 +97,14 @@ func (s *Space) ApplyPlan(ctx context.Context, start time.Time, plan simulation.
 			return fmt.Errorf("timer %d: %w", i, ErrOutOfWorld)
 		}
 		pending = append(pending, simulation.Event[scheduledCommand]{
-			At: at, Value: scheduledCommand{command: cloneScheduled(timer.Command), group: group},
+			At: at, Value: scheduledCommand{command: cloneScheduled(timer.Command), group: group, operationID: operationID},
 		})
 	}
 	if err := s.applyLocked(plan.Command); err != nil {
 		return err
 	}
 
-	s.cancelGroupLocked(target, group)
+	s.cancelGroupLocked(target, group, operationID)
 	if len(pending) == 0 {
 		return nil
 	}
@@ -103,9 +118,20 @@ func (s *Space) ApplyPlan(ctx context.Context, start time.Time, plan simulation.
 			panic("timer capacity or deadline changed after preflight under the Space lock")
 		}
 		ids[id] = struct{}{}
+		if s.lifecycle != nil {
+			event.ID = id
+			s.publishTimerLifecycleLocked(runtimeevents.TimerScheduled, event, "", "")
+		}
 	}
 	s.timerGroups[target][group] = ids
 	return nil
+}
+
+func (s *Space) timerOperationID(id string) string {
+	if s.lifecycle == nil || len(id) > 128 || !utf8.ValidString(id) {
+		return ""
+	}
+	return strings.Clone(id)
 }
 
 func cloneScheduled(command entity.Command) entity.Command {
@@ -137,6 +163,9 @@ func (s *Space) CancelEvent(id simulation.EventID) bool {
 	}
 	s.events.Cancel(id)
 	s.forgetGroupEventLocked(event)
+	if s.lifecycle != nil {
+		s.publishTimerLifecycleLocked(runtimeevents.TimerCancelled, event, "", "")
+	}
 	return true
 }
 
@@ -155,14 +184,21 @@ func (s *Space) forgetGroupEventLocked(event simulation.Event[scheduledCommand])
 
 func (s *Space) cancelEntityPlansLocked(target foundation.EntityID) {
 	for name := range s.timerGroups[target] {
-		s.cancelGroupLocked(target, name)
+		s.cancelGroupLocked(target, name, "")
 	}
 }
 
-func (s *Space) cancelGroupLocked(target foundation.EntityID, name string) {
+func (s *Space) cancelGroupLocked(target foundation.EntityID, name, replacingOperationID string) {
 	for id := range s.timerGroups[target][name] {
+		var event simulation.Event[scheduledCommand]
+		if s.lifecycle != nil {
+			event, _ = s.events.Get(id)
+		}
 		if !s.events.Cancel(id) {
 			panic("grouped timer absent from queue")
+		}
+		if s.lifecycle != nil {
+			s.publishTimerLifecycleLocked(runtimeevents.TimerCancelled, event, "", replacingOperationID)
 		}
 	}
 	s.removeGroupLocked(target, name)

@@ -3,6 +3,9 @@ package distributed_test
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -10,6 +13,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -35,6 +39,21 @@ func TestBatchMotionHandoffPeerFaults(t *testing.T) {
 			cluster.eastProxy.dropNextBatchReady.Store(scenario.dropReady)
 			cluster.eastProxy.rejectBatchReady.Store(scenario.legacyPeer)
 			cluster.eastProxy.rejectBatchActivation.Store(scenario.dropActivation)
+			addresses := authorityAddresses(t, 2)
+			cluster.westProcess.stop()
+			cluster.eastProcess.stop()
+			cluster.westProcess = cluster.startWorkerAtStore("west-batch-observation", "west", cluster.store,
+				"-management-listen", addresses[0])
+			cluster.eastProcess = cluster.startWorkerAtStore("east-batch-observation", "east", cluster.store,
+				"-management-listen", addresses[1])
+			diagnostics, err := v1.NewClient("http://"+addresses[0], cluster.client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			target, err := v1.NewClient("http://"+addresses[1], cluster.client)
+			if err != nil {
+				t.Fatal(err)
+			}
 			backend, err := authoritykv.NewEtcd([]string{cluster.store}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -99,6 +118,94 @@ func TestBatchMotionHandoffPeerFaults(t *testing.T) {
 				}
 				return nil
 			})
+			for _, member := range entities {
+				row, err := store.GetActive(cluster.ctx, member.Entity)
+				if err != nil || row.Migration == nil {
+					t.Fatalf("cannot confirm the committed batch member: %+v %v", row, err)
+				}
+				verifyNativeBatchCommit(cluster, store, row, diagnostics, target)
+			}
+			if scenario.dropActivation {
+				failures, err := diagnostics.Events(cluster.ctx, v1.EventQuery{World: cluster.config.World, Space: cluster.config.Space,
+					Worker: "west", Type: "authority.activation.notice.failed"})
+				if err != nil || len(failures.Events) != len(entities) {
+					t.Fatalf("failed notification did not report each committed member: %+v %v", failures, err)
+				}
+				for _, event := range failures.Events {
+					proof, err := store.InspectMigration(cluster.ctx, event.EntityID, event.MigrationID)
+					payload := event.Payload.(map[string]any)
+					if err != nil || proof.Evidence != authority.MigrationEvidenceTerminal ||
+						event.EventClass != v1.EventClassDiagnostic || payload["reason"] != "batch_activation_http_error" ||
+						payload["stage"] != "COMMITTED" || payload["peerStatus"] != float64(http.StatusServiceUnavailable) ||
+						payload["revision"] != strconv.FormatInt(proof.Revision, 10) {
+						t.Fatalf("failed batch notice contradicted committed member: %+v %+v %v", proof, event, err)
+					}
+				}
+				for _, member := range entities {
+					row, err := store.GetActive(cluster.ctx, member.Entity)
+					if err != nil || row.Migration == nil {
+						t.Fatalf("cannot confirm target row: %+v %v", row, err)
+					}
+					// A target tick can hold a Ready row across the source commit.
+					// Its local continuation may publish first. A tick whose first
+					// read already sees the commit reconciles directly.
+					recovered := requireHandoffActivation(cluster, target, row, "work_reconciliation", "local_commit")
+					if recovered.TraceID != "" || recovered.SpanID != "" {
+						t.Fatalf("independent target publication invented an RPC span: %+v", recovered)
+					}
+					if member.Entity == entities[0].Entity && os.Getenv("WF_STUDIO_HANDOFF_BROWSER") == "1" {
+						method := recovered.Payload.(map[string]any)["method"].(string)
+						runStudioMotionBrowser(cluster, addresses, "shows target publication after a batch activation was refused",
+							"WF_STUDIO_HANDOFF_MIGRATION="+row.Migration.ID, "WF_STUDIO_HANDOFF_ENTITY="+strconv.FormatUint(uint64(member.Entity), 10),
+							"WF_STUDIO_HANDOFF_ACTIVATION_METHOD="+method)
+					}
+				}
+				t.Logf("one rejected batch notification retained all %d canonical member outcomes with recovered target projection", len(failures.Events))
+			}
 		})
 	}
+}
+
+func verifyNativeBatchCommit(c *authorityCluster, store *authority.Store, row authority.Record, west, east *v1.Client) {
+	t := c.t
+	t.Helper()
+	proof, err := store.InspectMigration(c.ctx, row.Authority.Entity, row.Migration.ID)
+	if err != nil || proof.Evidence != authority.MigrationEvidenceTerminal || proof.Metadata == nil || proof.Metadata.Stage != authority.Committed {
+		t.Fatalf("batch migration did not preserve canonical committed proof: %+v %v", proof, err)
+	}
+	query := v1.EventQuery{World: c.config.World, Space: c.config.Space, Entity: row.Authority.Entity,
+		MigrationID: row.Migration.ID, Type: "authority.handoff.stage"}
+	waitFor(t, c.ctx, "native batch commit matches canonical transaction", func(ctx context.Context) error {
+		var commits []v1.Event
+		for _, reader := range []struct {
+			name foundation.NodeID
+			api  *v1.Client
+		}{{"west", west}, {"east", east}} {
+			query.Worker = reader.name
+			events, err := reader.api.Events(ctx, query)
+			if err != nil {
+				return err
+			}
+			for _, event := range events.Events {
+				if payload, _ := event.Payload.(map[string]any); payload["stage"] == "COMMITTED" {
+					commits = append(commits, event)
+				}
+			}
+		}
+		if len(commits) == 0 {
+			return fmt.Errorf("batch commit for %s has not been published", row.Migration.ID)
+		}
+		if len(commits) != 1 {
+			t.Fatalf("the same real batch commit was published by more than one source: %+v", commits)
+		}
+		event := commits[0]
+		payload := event.Payload.(map[string]any)
+		if event.EventOrigin != v1.NativeRuntimeEvent || event.EventClass != v1.EventClassLifecycle ||
+			event.MigrationID != row.Migration.ID || event.CorrelationID != row.Migration.ID ||
+			event.Epoch != row.Authority.Epoch || event.CellID != row.Authority.Cell ||
+			payload["revision"] != strconv.FormatInt(proof.Revision, 10) {
+			t.Fatalf("batch native event diverged from canonical authority: event=%+v proof=%+v", event, proof)
+		}
+		return nil
+	})
 }

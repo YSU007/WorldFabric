@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -183,6 +184,7 @@ func (g *Gateway) confirmPending(ctx context.Context, player *session) error {
 		return profile.ErrJoinUnavailable
 	}
 	player.pending.claimed = true
+	player.admissionSpan = telemetry.ReferenceSpan(ctx)
 	player.lastActivity = g.now()
 	return nil
 }

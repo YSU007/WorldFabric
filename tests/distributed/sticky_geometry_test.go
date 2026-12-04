@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -15,6 +16,8 @@ import (
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/profilemesh"
+	"distributed_world_engine/internal/runtimeevents"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -25,6 +28,19 @@ func TestNativeStickyBoundaryKeepsAuthorityAndRefreshesSpatialRouting(t *testing
 		config.MemberLeaseTTL = testedMemberLease
 		config.AdminToken = "sticky-boundary-fixture-admin"
 	})
+	const revertID = "native-sticky-boundary-revert"
+	lostAck := startEtcdPutGate(t, c.store, geometryReceiptSuffix(revertID), 0, true)
+	c.eastProcess.stop()
+	managementAddress := authorityAddresses(t, 1)[0]
+	c.eastProcess = c.startWorkerAtStore("sticky-geometry-observed-east", "east", lostAck.endpoint, "-management-listen", managementAddress)
+	api, err := v1.NewClient("http://"+managementAddress, c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caps, err := api.Capabilities(c.ctx)
+	if err != nil || !slices.Contains(caps.EventTypes, runtimeevents.GeometryPublished) {
+		t.Fatalf("native geometry not advertised for Sticky: %v %v", caps.EventTypes, err)
+	}
 	kv, store := failoverStore(t, c.config, []string{c.store})
 	const anchoredKind, x = "sticky-boundary-anchored", -8.
 	original := c.spawn(c.west, anchoredKind, x)
@@ -104,6 +120,36 @@ func TestNativeStickyBoundaryKeepsAuthorityAndRefreshesSpatialRouting(t *testing
 	if replayed := c.applyPlan(c.west, plan); !reflect.DeepEqual(replayed, published) {
 		t.Fatalf("boundary receipt changed across Workers: %+v", replayed)
 	}
+	eventScope := v1.EventQuery{World: c.config.World, Space: c.config.Space,
+		Type: runtimeevents.GeometryPublished, CorrelationID: plan.ID}
+	readRevision := func(id string) int64 {
+		t.Helper()
+		prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace))
+		receipt, found, err := kv.Get(c.ctx, prefix+geometryReceiptSuffix(id))
+		if err != nil || !found || receipt.Revision <= 0 {
+			t.Fatalf("missing persisted Sticky geometry receipt %s: %t %v", id, found, err)
+		}
+		topology, found, err := kv.Get(c.ctx, prefix+"/topology")
+		if err != nil || !found || topology.Revision != receipt.Revision {
+			t.Fatalf("Sticky receipt and topology did not commit together: %+v %t %v", topology, found, err)
+		}
+		return receipt.Revision
+	}
+	revision := readRevision(plan.ID)
+	eventPage, err := api.Events(c.ctx, eventScope)
+	if err != nil || len(eventPage.Events) != 1 {
+		t.Fatalf("expected one actual native event: %+v %v", eventPage, err)
+	}
+	event := eventPage.Events[0]
+	eventValues, _ := event.Payload.(map[string]any)
+	if event.EventOrigin != v1.NativeRuntimeEvent || event.SourceID == "" || event.WorkerID != "" ||
+		event.CorrelationID != plan.ID || event.TopologyVersion != published.Version ||
+		eventValues["previousTopologyVersion"] != strconv.FormatUint(initial.Version, 10) ||
+		eventValues["revision"] != strconv.FormatInt(revision, 10) || eventValues["rewrittenRecords"] != "0" ||
+		eventValues["authorityReassignments"] != "0" || eventValues["spatialReassignments"] != nil {
+		t.Fatalf("native Sticky geometry misrepresented the exact committed changes: %+v", event)
+	}
+	t.Logf("Sticky layout acknowledged at revision %d without authority row writes; in-scope spatial count is unspecified", revision)
 	latestMode, found, err := kv.Get(c.ctx, modeKey)
 	if err != nil || !found || latestMode.Revision != mode.Revision || !bytes.Equal(latestMode.Data, mode.Data) {
 		t.Fatalf("edit changed the mode marker: %+v %v", latestMode, err)
@@ -159,4 +205,29 @@ func TestNativeStickyBoundaryKeepsAuthorityAndRefreshesSpatialRouting(t *testing
 	}
 	requireAuthority(t, c.awaitCommand(c.east, haCommand(original.Entity, "post-boundary", "continued", "west")),
 		original.Entity, original.Node, original.Epoch)
+
+	lostAck.armed.Store(true)
+	revert := mesh.TopologyPlan{ID: revertID, ExpectedVersion: published.Version, Assignments: initial.Assignments}
+	reverted := c.applyPlan(c.east, revert)
+	select {
+	case <-lostAck.dropped:
+	default:
+		t.Fatal("revert returned without actually losing the successful storage acknowledgement")
+	}
+	if reverted.Version != published.Version+1 || !reflect.DeepEqual(reverted.Assignments, initial.Assignments) ||
+		!reflect.DeepEqual(c.applyPlan(c.west, revert), reverted) {
+		t.Fatalf("Sticky unknown acknowledgement failed to recover its real durable result: %+v", reverted)
+	}
+	revision = readRevision(revert.ID)
+	eventScope.CorrelationID, eventScope.After = revert.ID, eventPage.Next
+	resumed, err := api.Events(c.ctx, eventScope)
+	if err != nil || len(resumed.Events) != 0 || !slices.Contains(resumed.Gap, "capture_incomplete") ||
+		resumed.Next.Dropped <= eventScope.After.Dropped {
+		t.Fatalf("lost acknowledgement was not represented as a capture gap: %+v %v", resumed, err)
+	}
+	record, physicalOwner, err := store.GetActivePlacement(c.ctx, original.Entity)
+	if err != nil || physicalOwner.Cell != "west" || record.Authority.Node != original.Node || record.Authority.Epoch != original.Epoch {
+		t.Fatalf("Sticky revert rewrote authority: %+v %+v %v", record, physicalOwner, err)
+	}
+	t.Logf("Sticky layout committed at revision %d despite acknowledgement loss; native stream reported a capture gap", revision)
 }

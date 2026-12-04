@@ -5,11 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,31 +19,50 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
 func TestNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T) {
-	testNativeStickyMotionPagesCrossRecoverAndOffload(t, false)
+	testNativeStickyMotionPagesCrossRecoverAndOffload(t, false, false)
 }
 
 func TestNativeStickyMotionPagesMarkerDeltaCrossRecoverAndOffload(t *testing.T) {
-	testNativeStickyMotionPagesCrossRecoverAndOffload(t, true)
+	testNativeStickyMotionPagesCrossRecoverAndOffload(t, true, false)
 }
 
-func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta bool) {
+func TestNativeGuardedStickyMotionPagesCaptureCrossing(t *testing.T) {
+	testNativeStickyMotionPagesCrossRecoverAndOffload(t, true, true)
+}
+
+func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta, guarded bool) {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.DurableStickyOwnership, config.ScopedWorkIndex, config.StickyMotionPages = true, true, true
 		config.RevisionedWorkIndex, config.StickyMotionMarkerDelta = markerDelta, markerDelta
+		setGuardedMotionPageV2(config, guarded)
 		config.CacheMaxAge = 35 * time.Millisecond
 		config.AdminToken = "sticky-motion-pages-native-admin"
 	})
 	ctx, cancel := context.WithTimeout(c.ctx, 45*time.Second)
 	defer cancel()
+	endpoints := authorityAddresses(t, 2)
+	managementAddress, opsAddress := endpoints[0], endpoints[1]
+	c.westProcess.stop()
+	c.westProcess = c.startWorkerAtStore("west-pages-with-management", "west", c.store,
+		"-management-listen", managementAddress, "-management-traces", "-ops-listen", opsAddress)
+	management, err := v1.NewClient("http://"+managementAddress, c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, ctx, "page-backed Worker management", func(ctx context.Context) error {
+		_, err := management.Capabilities(ctx)
+		return err
+	})
 	kv, _ := failoverStore(t, c.config, []string{c.store})
 	topology := c.topology(c.west)
 	namespace := authority.Namespace(c.config.World, c.config.Space)
-	store, err := authority.OpenStickyMotionPageTopology(ctx, kv, namespace, topology)
+	store, err := authority.OpenExistingMotionPageTopology(ctx, kv, namespace)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +72,9 @@ func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta
 			"public":  {Public: true, Data: []byte("mesh-public")},
 			"private": {Data: []byte("stored-only")},
 		}}
+	if guarded {
+		spec.Position.X = -0.3
+	}
 	var original mesh.Authority
 	if err := c.call(ctx, c.west, "/v1/spawn", spec, &original); err != nil {
 		t.Fatal(err)
@@ -134,7 +158,67 @@ func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta
 		crossed.Migration != nil || len(crossed.Timers) != 1 {
 		t.Fatalf("Tick crossing did not use durable overlay with stationary base and sticky authority: page=%+v base=%+v live=%+v", firstPage, seed, crossed)
 	}
+	query := v1.EventQuery{World: c.config.World, Space: c.config.Space, Worker: "west", Entity: original.Entity, Type: "spatial.cell.changed"}
+	var verifiedCrossingRevision int64
+	waitFor(t, ctx, "one native Sticky Tick crossing at the acknowledged page revision", func(ctx context.Context) error {
+		page, err := management.Events(ctx, query)
+		if err != nil {
+			return err
+		}
+		if len(page.Events) != 1 {
+			return fmt.Errorf("expected a single native crossing, got %+v", page)
+		}
+		event := page.Events[0]
+		payload, ok := event.Payload.(map[string]any)
+		encoded, _ := payload["revision"].(string)
+		revision, versionErr := strconv.ParseInt(encoded, 10, 64)
+		if !ok || versionErr != nil || event.EventOrigin != v1.NativeRuntimeEvent || event.SourceID != "west" ||
+			event.EntityID != original.Entity || event.CellID != "east" || event.Epoch != original.Epoch ||
+			event.StateVersion <= seed.State.Version || event.StateVersion > crossed.State.Version ||
+			event.TopologyVersion != topology.Version || event.MigrationID != "" || event.CommandID != "" ||
+			event.TraceID == "" || event.SpanID == "" ||
+			payload["authority"] != "west" || payload["authorityCell"] != "west" ||
+			payload["previousCell"] != "west" || payload["targetCell"] != "east" {
+			return fmt.Errorf("crossing misreported actual placement, authority, or provenance: %+v", event)
+		}
+		physical, found := historicalMotionPageKey(t, c, ctx, pageKey("west"), revision)
+		if !found || physical.Revision != revision || revision <= seed.Revision || revision > crossed.Revision {
+			return fmt.Errorf("crossing was not tied to the acknowledged motion page: %+v event revision %d", physical, revision)
+		}
+		verifiedCrossingRevision = revision
+		return nil
+	})
+	if markerDelta && os.Getenv("WF_STUDIO_HANDOFF_BROWSER") == "1" {
+		runStudioMotionBrowser(c, []string{managementAddress}, "shows native Sticky page motion",
+			"WF_STUDIO_HANDOFF_ENTITY="+strconv.FormatUint(uint64(original.Entity), 10),
+			"WF_STUDIO_HANDOFF_EPOCH="+strconv.FormatUint(uint64(original.Epoch), 10),
+			"WF_STUDIO_HANDOFF_REVISION="+strconv.FormatInt(verifiedCrossingRevision, 10))
+	}
 	awaitEastView(crossed, "public", "mesh-public")
+	if guarded {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+opsAddress+"/metrics", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := c.client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		sample, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+		const applied = "dwe_world_motion_page_guard_batches_total{outcome=\"applied\"} "
+		_, after, present := strings.Cut(string(sample), applied)
+		rows := strings.Fields(after)
+		if err != nil || response.StatusCode != http.StatusOK || !present || len(rows) == 0 {
+			t.Fatalf("missing native guarded Page transaction counter: %v", err)
+		}
+		count, err := strconv.ParseUint(rows[0], 10, 64)
+		if err != nil || count == 0 {
+			t.Fatalf("crossing used no acknowledged guarded Page batches: %v, %v", count, err)
+		}
+		t.Logf("guarded V2 native crossing at revision %d, acknowledged guard batches %d", verifiedCrossingRevision, count)
+		return
+	}
 
 	checkpoint := haCommand(original.Entity, "page-mover-scalar", "checkpoint", "materialized")
 	requireAuthority(t, c.awaitCommand(c.east, checkpoint), original.Entity, "west", original.Epoch)
@@ -193,13 +277,13 @@ func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta
 
 	stopped, _ = resizePlacement(t, c, store, original.Entity)
 	var westOps string
+	managementFlags := []string{"-management-listen", managementAddress, "-management-traces"}
 	if markerDelta {
 		address := authorityAddresses(t, 1)[0]
 		westOps = "http://" + address
-		c.westProcess = c.startWorkerAtStore("west-compact-motion-reopened", "west", c.store, "-ops-listen", address)
-	} else {
-		c.westProcess = c.startWorker("west-compact-motion-reopened", "west")
+		managementFlags = append(managementFlags, "-ops-listen", address)
 	}
+	c.westProcess = c.startWorkerAtStore("west-compact-motion-reopened", "west", c.store, managementFlags...)
 	awaitStickyResizeReady(t, c, c.west, http.StatusOK)
 	recovered := awaitEastPosition("west", stopped.State.Position.X, original.Epoch+1)
 	// The first startup job may recover and then move through the scalar
@@ -222,6 +306,26 @@ func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta
 		t.Fatalf("restart did not materialize the last durable page before resuming Tick: last=%+v base=%+v current=%+v", stopped, restartBase, recovered)
 	}
 	awaitEastView(recovered, "checkpoint", "materialized")
+	waitFor(t, ctx, "one native Worker recovery tied to the first durable reattachment", func(ctx context.Context) error {
+		page, err := management.Events(ctx, v1.EventQuery{World: c.config.World, Space: c.config.Space,
+			Worker: "west", Entity: original.Entity, Type: "worker.recovered"})
+		if err != nil {
+			return err
+		}
+		if len(page.Events) != 1 {
+			return fmt.Errorf("expected exactly one Worker recovery, got %+v", page)
+		}
+		event := page.Events[0]
+		payload, ok := event.Payload.(map[string]any)
+		if !ok || event.EventOrigin != v1.NativeRuntimeEvent || event.SourceGeneration != recovered.Authority.Incarnation ||
+			event.SourceID != "west" || event.CellID != "west" || event.Epoch != recovered.Authority.Epoch || event.TraceID == "" ||
+			payload["reason"] != "first_entity_reattached" || payload["revision"] != strconv.FormatInt(restartBase.Revision, 10) ||
+			payload["previousEpoch"] != strconv.FormatUint(uint64(stopped.Authority.Epoch), 10) {
+			return fmt.Errorf("Worker recovery differs from first reattachment: %+v", event)
+		}
+		t.Logf("native Worker recovery confirmed at historical entity reattachment revision %d", restartBase.Revision)
+		return nil
+	})
 
 	const deltaProofMetric = `dwe_world_work_tick_marker_delta_total{kind="proved_reads"}`
 	var proofsBefore uint64
@@ -288,6 +392,105 @@ func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta
 		Request: haCommand(original.Entity, "page-mover-old-writer", "forbidden", "stale")}
 	if err := mesh.Call(ctx, c.client, c.west, "/internal/v2/command", c.config.Secret, old, nil); !httpStatus(err, http.StatusConflict) {
 		t.Fatalf("former West authority remained writable: %v", err)
+	}
+	assertRejection := func(command mesh.RoutedCommandV2, reason string) {
+		t.Helper()
+		query := v1.EventQuery{World: c.config.World, Space: c.config.Space, Worker: "west",
+			Entity: original.Entity, CommandID: command.Request.ID, Type: "authority.rejected"}
+		waitFor(t, ctx, "one native authority rejection for "+command.Request.ID, func(ctx context.Context) error {
+			page, err := management.Events(ctx, query)
+			if err != nil {
+				return err
+			}
+			if len(page.Events) != 1 {
+				return fmt.Errorf("expected one native authority rejection, got %+v", page)
+			}
+			event := page.Events[0]
+			payload, ok := event.Payload.(map[string]any)
+			if !ok || event.EventOrigin != v1.NativeRuntimeEvent || event.SourceID != "west" || event.WorkerID != "west" ||
+				event.EntityID != original.Entity || event.CommandID != command.Request.ID || event.TraceID == "" || event.SpanID == "" ||
+				event.CellID != "" || event.Epoch != 0 || payload["previousEpoch"] != strconv.FormatUint(uint64(command.Authority.Epoch), 10) ||
+				payload["previousCell"] != string(command.Authority.Cell) || payload["reason"] != reason {
+				return fmt.Errorf("authority rejection has incorrect scope, routing claim or outcome: %+v", event)
+			}
+			t.Logf("native rejection %s for %s traced at %s", reason, event.CommandID, event.TraceID)
+			return nil
+		})
+	}
+	assertRejection(old, "authority_fenced")
+	previousGeneration := mesh.RoutedCommandV2{Authority: seed.Authority, Fencing: seed.Fencing,
+		Request: haCommand(original.Entity, "page-mover-old-incarnation", "forbidden", "stale")}
+	if err := mesh.Call(ctx, c.client, c.west, "/internal/v2/command", c.config.Secret, previousGeneration, nil); !httpStatus(err, http.StatusConflict) {
+		t.Fatalf("prior West incarnation remained writable: %v", err)
+	}
+	assertRejection(previousGeneration, "route_fence_mismatch")
+	rejectedTimers := []string{"page-mover-old-writer-timer", "page-mover-old-incarnation-timer"}
+	for index, test := range []struct {
+		claimed authority.Record
+		reason  string
+	}{
+		{recovered, "authority_fenced"},
+		{seed, "route_fence_mismatch"},
+	} {
+		timerID := rejectedTimers[index]
+		request := mesh.RoutedTimer{Authority: test.claimed.Authority, Fencing: test.claimed.Fencing,
+			Request: mesh.TimerRequest{ID: timerID, At: time.Now().UTC().Add(time.Hour),
+				Command: entity.Command{Target: original.Entity, Kind: entity.SetComponent, Key: "stale-timer",
+					Component: entity.Component{Public: true, Data: []byte("forbidden")}}}}
+		if err := mesh.Call(ctx, c.client, c.west, "/internal/v2/timer", c.config.Secret, request, nil); !httpStatus(err, http.StatusConflict) {
+			t.Fatalf("former authority accepted timer %s: %v", timerID, err)
+		}
+		query := v1.EventQuery{World: c.config.World, Space: c.config.Space, Worker: "west",
+			Entity: original.Entity, Type: "authority.rejected"}
+		waitFor(t, ctx, "native authority rejection for timer "+timerID, func(ctx context.Context) error {
+			page, err := management.Events(ctx, query)
+			if err != nil {
+				return err
+			}
+			var matching []v1.Event
+			for _, event := range page.Events {
+				if payload, ok := event.Payload.(map[string]any); ok && payload["timerId"] == timerID {
+					if payload["reason"] != test.reason ||
+						payload["previousEpoch"] != strconv.FormatUint(uint64(test.claimed.Authority.Epoch), 10) ||
+						payload["previousCell"] != string(test.claimed.Authority.Cell) {
+						return fmt.Errorf("timer rejection had incorrect routed authority: %+v", event)
+					}
+					matching = append(matching, event)
+				}
+			}
+			if len(matching) != 1 {
+				return fmt.Errorf("expected one timer rejection, found %d", len(matching))
+			}
+			event := matching[0]
+			if event.EventOrigin != v1.NativeRuntimeEvent || event.EntityID != original.Entity ||
+				event.WorkerID != "west" || event.CommandID != "" || event.TraceID == "" || event.SpanID == "" ||
+				event.Epoch != 0 || event.CellID != "" {
+				return fmt.Errorf("timer rejection had incorrect native identity: %+v", event)
+			}
+			trace, err := management.Trace(ctx, v1.TraceQuery{World: query.World, Space: query.Space, Worker: "west", TraceID: event.TraceID})
+			if err != nil {
+				return err
+			}
+			for _, span := range trace.Spans {
+				if span.ID == event.SpanID && span.EntityID == original.Entity && span.HTTPStatus == http.StatusConflict {
+					t.Logf("native %s for timer %s correlated actual HTTP 409 Span %s", test.reason, timerID, span.ID)
+					return nil
+				}
+			}
+			return fmt.Errorf("rejected timer has no sourced HTTP 409 span: %+v", trace)
+		})
+	}
+	evidence, err := store.InspectOperations(ctx, original.Entity, []string{"schedule:" + rejectedTimers[0], "schedule:" + rejectedTimers[1]})
+	if err != nil || len(evidence.Receipts) != 2 || evidence.Receipts[0].Found || evidence.Receipts[1].Found {
+		t.Fatalf("rejected timers have unexpected receipts: %+v %v", evidence, err)
+	}
+	active, err := store.Get(ctx, original.Entity)
+	if err != nil || !reflect.DeepEqual(active.Timers, committedBase.Timers) {
+		t.Fatalf("rejected timers changed the authoritative timer list: %+v %v", active.Timers, err)
+	}
+	if markerDelta && os.Getenv("WF_STUDIO_HANDOFF_BROWSER") == "1" {
+		runStudioMotionBrowser(c, []string{managementAddress}, "opens the Trace for a fenced",
+			"WF_STUDIO_FENCED_COMMAND="+old.Request.ID, "WF_STUDIO_FENCED_TIMER="+rejectedTimers[0], "WF_STUDIO_FENCED_EPOCH="+strconv.FormatUint(uint64(old.Authority.Epoch), 10))
 	}
 	if replay := requireNativeOffload(t, c, c.west, request); replay != result {
 		t.Fatalf("offload replay returned a different receipt: %+v", replay)

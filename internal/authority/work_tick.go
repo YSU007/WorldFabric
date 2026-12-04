@@ -105,6 +105,7 @@ type WorkTickSampleStats struct {
 	MarkerDeparturesProvedAbsent int
 	MarkerWatchAttempts          int
 	MarkerWatchProofs            int
+	MarkerWatchSnapshotSeeds     int
 	MarkerWatchFallbacks         int
 	MarkerWatchEvents            int
 	MarkerWatchDeletes           int

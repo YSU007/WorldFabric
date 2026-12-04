@@ -40,6 +40,22 @@ func BenchmarkDurableLocalTick(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
+			if os.Getenv("WF_STUDIO_BENCH_MOTION_EVENTS") == "1" {
+				n.EnableLifecycleEvents()
+				if !n.EnableMotionLifecycle() {
+					b.Fatal("durable timed motion did not enable summaries")
+				}
+			}
+			if os.Getenv("WF_STUDIO_BENCH_MOTION_ENTITY_EVENTS") == "1" {
+				n.EnableLifecycleEvents()
+				selected := make([]foundation.EntityID, authority.MaxMotionEventEntities)
+				for i := range selected {
+					selected[i] = foundation.EntityID(i + 1)
+				}
+				if !n.EnableMotionEntityEvents(selected) {
+					b.Fatal("durable motion event selection failed")
+				}
+			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {

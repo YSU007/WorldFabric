@@ -26,6 +26,7 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/meshdir"
 	"distributed_world_engine/internal/meshreplica"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -44,6 +45,8 @@ type Node struct {
 	topology          atomic.Pointer[meshTopology]
 	projectedTopology atomic.Int64
 	loaded            atomic.Bool
+	authorityRecovery atomic.Pointer[time.Time]
+	motionLifecycle   atomic.Bool
 	topologyHydration sync.Mutex
 	public            interest.Region
 	feed              *meshreplica.Feed
@@ -65,7 +68,9 @@ type Node struct {
 	motionConstraint  movement.Constraint
 	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
+	peerActivity      atomic.Pointer[peerActivityJournal]
 	store             *authority.Store
+	storageClient     *authoritykv.Etcd
 	leaderReadStore   *authoritykv.Etcd
 	nativeKVStore     *authoritykv.Etcd
 	chunkCache        *chunkCache
@@ -87,6 +92,8 @@ type Node struct {
 	routesMu  sync.Mutex
 	routes    map[foundation.EntityID]route
 
+	replicaEventEntities []foundation.EntityID
+
 	supplierSnapshotCluster uint64 // Immutable authority lineage, pinned when this incarnation attaches.
 
 	setupProjectedRevision atomic.Int64 // Successful complete setup projection watermark.
@@ -103,13 +110,14 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 // NewWithAuthorityClient keeps storage-only credentials out of peer requests.
 // A nil authority client preserves the shared-client deployment behavior.
 func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string, client, authorityClient *http.Client) (*Node, error) {
-	return NewWithAuthorityClientTLS(ctx, config, id, endpoint, directoryURL, client, authorityClient, nil)
+	return NewWithAuthorityClientTLS(ctx, config, id, endpoint, directoryURL, client, authorityClient, nil, false)
 }
 
 // NewWithAuthorityClientTLS shares authority-only TLS settings with the
 // optional native KV transport, even when HTTP tracing wraps the transport.
+// captureLifecycle enables the bounded source before the Worker can serve.
 func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string,
-	client, authorityClient *http.Client, authorityTLS *tls.Config,
+	client, authorityClient *http.Client, authorityTLS *tls.Config, captureLifecycle bool,
 ) (*Node, error) {
 	if _, err := config.Layout(); err != nil {
 		return nil, err
@@ -242,6 +250,7 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 	w, err := world.New(world.Config{ID: config.World, Spaces: []world.SpaceConfig{{
 		ID: config.Space, Cell: local.Cell, Bounds: local.Bounds, ChunkSize: config.ChunkSize, IndexSize: config.IndexSize,
 		Mode: config.SimulationMode, TickInterval: config.CadenceFor(local.Cell).TickInterval, EventLimit: config.EventLimit,
+		CaptureLifecycle: captureLifecycle && store == nil,
 	}}})
 	if err != nil {
 		return nil, err
@@ -267,7 +276,7 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 	}
 	node := &Node{
 		config: config, member: member, http: client, space: space, motionConstraint: constraint,
-		store:  store,
+		store: store, storageClient: kv,
 		public: public, routes: make(map[foundation.EntityID]route),
 		supplierReleases: make(chan supplierRelease, 64),
 		feed:             feed,
@@ -382,6 +391,9 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 			node.nativeKVStore = kv
 			nativeAttached = true
 		}
+		if captureLifecycle {
+			node.EnableLifecycleEvents()
+		}
 		return node, nil
 	}
 	node.directory, err = meshdir.NewClient(directoryURL, config.Secret, client)
@@ -432,7 +444,22 @@ func (n *Node) Close(ctx context.Context) error {
 	return n.directory.Unregister(ctx, n.identity())
 }
 
-func (n *Node) Run(ctx context.Context) error {
+func (n *Node) Run(ctx context.Context) (terminal error) {
+	if events := n.lifecycleJournal(); events != nil {
+		n.recordWorkerEvent(ctx, events, runtimeevents.WorkerStarted, "", "", "", 0)
+		defer func() {
+			reason := "loop_exited"
+			switch {
+			case errors.Is(terminal, authoritykv.ErrLeaseExpired):
+				reason = "membership_lost"
+			case errors.Is(terminal, context.Canceled):
+				reason = "shutdown"
+			case terminal != nil:
+				reason = "runtime_error"
+			}
+			n.recordWorkerEvent(ctx, events, runtimeevents.WorkerStopped, reason, "", "", 0)
+		}()
+	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	var workers sync.WaitGroup
 	defer func() {
@@ -601,7 +628,8 @@ func (n *Node) Run(ctx context.Context) error {
 			n.loaded.Store(false)
 			continue
 		}
-		n.load.finishCadence(motion, events, time.Since(started), err)
+		completedAt := time.Now()
+		n.load.finishCadence(motion, events, completedAt.Sub(started), completedAt, err)
 		if err == nil {
 			if !n.config.EventDeadlineWorkIndex {
 				n.loaded.Store(true)
@@ -726,9 +754,13 @@ func (n *Node) Apply(ctx context.Context, command entity.Command) error {
 
 func (n *Node) applyLocal(ctx context.Context, request mesh.RoutedCommand) error {
 	a := request.Authority
+	reject := func() error {
+		n.recordAuthorityRejection(ctx, a, request.Command.Target, runtimeevents.Event{Reason: authorityRejectionReason(ErrStaleAuthority)})
+		return ErrStaleAuthority
+	}
 	if a.Node != n.member.Node || a.Cell != n.member.Cell || a.Incarnation != n.member.Incarnation ||
 		a.Entity != request.Command.Target || a.Epoch == 0 {
-		return ErrStaleAuthority
+		return reject()
 	}
 	n.writes.Lock()
 	defer n.writes.Unlock()
@@ -737,7 +769,7 @@ func (n *Node) applyLocal(ctx context.Context, request mesh.RoutedCommand) error
 		return entity.ErrNotFound
 	}
 	if local.Epoch != a.Epoch {
-		return ErrStaleAuthority
+		return reject()
 	}
 	if err := n.space.Apply(ctx, request.Command); err != nil {
 		return err

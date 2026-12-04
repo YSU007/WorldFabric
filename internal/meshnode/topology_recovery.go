@@ -49,7 +49,8 @@ func (n *Node) runTopologyRecovery(ctx context.Context) {
 	}
 }
 
-func (n *Node) retargetTopology(ctx context.Context, request mesh.TopologyRetargetRequest) error {
+// RetargetTopology durably replaces a missing destination in an in-flight geometry change.
+func (n *Node) RetargetTopology(ctx context.Context, request mesh.TopologyRetargetRequest) error {
 	if n.store == nil {
 		return ErrPersistentMode
 	}

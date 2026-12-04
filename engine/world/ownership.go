@@ -9,6 +9,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 var (
@@ -119,6 +120,13 @@ func (s *Space) ApplyAtAuthority(ctx context.Context, expected Authority, comman
 		return entity.ErrNotFound
 	}
 	if p.authority() != expected {
+		if s.lifecycle != nil {
+			s.publishLifecycleLocked(runtimeevents.Event{
+				Type: runtimeevents.AuthorityRejected, Entity: command.Target, Cell: p.spatialCell.id,
+				AuthorityCell: p.owner, Epoch: p.epoch, OldEpoch: expected.Epoch, SourceCell: expected.Cell,
+				Version: p.record.Version(), Reason: "authority_fenced",
+			})
+		}
 		return ErrStaleAuthority
 	}
 	return s.applyLocked(command)
@@ -157,5 +165,8 @@ func (s *Space) TransferAuthority(ctx context.Context, id foundation.EntityID, e
 	}
 	p.owner, p.epoch = next.Cell, next.Epoch
 	s.refreshHauntsLocked(id, p, expected)
+	if s.lifecycle != nil {
+		s.publishEntityLifecycleLocked(runtimeevents.LocalAuthorityChanged, id, p, expected.Cell, expected.Epoch)
+	}
 	return next, nil
 }

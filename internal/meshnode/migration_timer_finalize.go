@@ -71,7 +71,7 @@ func (n *Node) acceptFinalizeTimerTransfer(ctx context.Context, notice mesh.Fina
 	}
 	// Publish from the current committed authority and topology before
 	// replying. The V5 inventory recovers a failed publication.
-	if err := n.acceptTimerActivation(ctx, notice.MigrationNotice); err != nil {
+	if err := n.installTimerHandoff(ctx, notice.MigrationNotice, "target_timer_finalize"); err != nil {
 		return errors.Join(authoritykv.ErrResultUnknown, err)
 	}
 	return nil

@@ -247,6 +247,12 @@ func TestCompactStandbySplitRetainsMigrationEvidence(t *testing.T) {
 	if outcome.Revision != saved.Revision {
 		t.Fatalf("abort evidence and recovered record are not atomic: %d vs %d", outcome.Revision, saved.Revision)
 	}
+	if _, err := store.ApplyFailover(ctx, plan, west.Node, memberIdentity(spare)); err != nil {
+		t.Fatalf("replay standby: %v", err)
+	}
+	if committed, aborted := store.HandoffOutcomeCounts(); committed != 0 || aborted != 1 {
+		t.Fatalf("standby abort and its replay counted incorrectly: %d %d", committed, aborted)
+	}
 	if _, live, err := raw.Get(ctx, store.workKey(east.Node, id)); live || err != nil {
 		t.Fatalf("abort retained the migration target marker: %t %v", live, err)
 	}

@@ -16,6 +16,7 @@ type loadCounters struct {
 	eventPoll              cadenceCounters
 	hybridCoalesced        uint64
 	cadenceMu              sync.Mutex // logical lane counters and shared pass count are sampled together
+	latestMovement         cadenceMeasurement
 	tickCatchupRetained    atomic.Uint64
 	tickCatchupSkipped     atomic.Uint64
 	standbyEarlyFences     atomic.Uint64
@@ -61,6 +62,12 @@ type cadenceCounts struct {
 	failures uint64
 }
 
+type cadenceMeasurement struct {
+	completedAt time.Time
+	length      time.Duration
+	lag         time.Duration
+}
+
 type cadenceCounters struct {
 	cadenceCounts
 	length atomic.Int64
@@ -75,11 +82,14 @@ func (c *cadenceCounters) finish(elapsed time.Duration, err error) {
 	}
 }
 
-func (c *loadCounters) finishCadence(motion, events bool, elapsed time.Duration, err error) {
+func (c *loadCounters) finishCadence(motion, events bool, elapsed time.Duration, completedAt time.Time, err error) {
 	c.cadenceMu.Lock()
 	defer c.cadenceMu.Unlock()
 	if motion {
 		c.movementTick.finish(elapsed, err)
+		c.latestMovement = cadenceMeasurement{
+			completedAt: completedAt, length: elapsed, lag: time.Duration(c.movementTick.lag.Load()),
+		}
 	}
 	if events {
 		c.eventPoll.finish(elapsed, err)
@@ -93,6 +103,12 @@ func (c *loadCounters) cadenceSnapshot() (motion, events cadenceCounts, coalesce
 	c.cadenceMu.Lock()
 	defer c.cadenceMu.Unlock()
 	return c.movementTick.cadenceCounts, c.eventPoll.cadenceCounts, c.hybridCoalesced
+}
+
+func (c *loadCounters) movementDiagnostics() (cadenceCounts, cadenceMeasurement) {
+	c.cadenceMu.Lock()
+	defer c.cadenceMu.Unlock()
+	return c.movementTick.cadenceCounts, c.latestMovement
 }
 
 type spatialCost struct {

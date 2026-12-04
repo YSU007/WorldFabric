@@ -5,8 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,18 +24,22 @@ import (
 )
 
 func TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch(t *testing.T) {
-	verifyNativeSLGEventCacheUpgrade(t, false, false)
+	verifyNativeSLGEventCacheUpgrade(t, false, false, false)
 }
 
 func TestNativeSLGSettledCacheUpgradeRecoversPersistedMarch(t *testing.T) {
-	verifyNativeSLGEventCacheUpgrade(t, true, false)
+	verifyNativeSLGEventCacheUpgrade(t, true, false, false)
 }
 
 func TestNativeSLGWatchAfterSettledCacheUpgrade(t *testing.T) {
-	verifyNativeSLGEventCacheUpgrade(t, true, true)
+	verifyNativeSLGEventCacheUpgrade(t, true, true, false)
 }
 
-func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled, enableWatch bool) {
+func TestNativeSLGWatchReseedsAfterSettledCacheUpgrade(t *testing.T) {
+	verifyNativeSLGEventCacheUpgrade(t, true, true, true)
+}
+
+func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled, enableWatch, interruptWatch bool) {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.SimulationMode = simulation.EventDriven
@@ -107,7 +116,13 @@ func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled, enableWatch b
 		t.Fatal(err)
 	}
 	addresses := authorityAddresses(t, 2)
-	c.westProcess = c.startWorkerAtStore("west-event-cache", "west", c.store, "-ops-listen", addresses[0])
+	westStore := c.store
+	var fault *slgWatchInterruption
+	if interruptWatch {
+		fault = startSLGWatchInterruption(t, c.store)
+		westStore = fault.endpoint
+	}
+	c.westProcess = c.startWorkerAtStore("west-event-cache", "west", westStore, "-ops-listen", addresses[0])
 	c.eastProcess = c.startWorkerAtStore("east-event-cache", "east", c.store, "-ops-listen", addresses[1])
 	if enableSettled {
 		if _, err := store.EnsureEventTimerWorkIndex(c.ctx, 0); !errors.Is(err, authority.ErrEventSettledIndexRequired) {
@@ -170,15 +185,62 @@ func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled, enableWatch b
 		assertTimerHandoffWriterFenced(t, c.ctx, store, terminal)
 		t.Log("V4 recovered the V3 terminal migration and reused its fenced stationary row")
 	}
+	var before, afterCommit slgWatchInventory
+	if enableWatch {
+		waitFor(t, c.ctx, "V4 Watch projects the recovered troop before departure", func(ctx context.Context) error {
+			got, err := readSLGWatchInventory(ctx, c.client, "http://"+addresses[0])
+			if err != nil {
+				return err
+			}
+			if got.proofs == 0 || got.seeds == 0 || got.reals != 1 {
+				return fmt.Errorf("expected a proved source inventory containing the recovered troop: %+v", got)
+			}
+			before = got
+			return nil
+		})
+		t.Logf("V4 Watch before departure: %+v", before)
+	}
+	if fault != nil {
+		select {
+		case <-fault.started:
+			close(fault.cut)
+		case <-c.ctx.Done():
+			t.Fatal("native etcd Watch request did not start before the source fault")
+		}
+	}
 	arrived := awaitHybridHandoff(t, c, store, recovered, goal)
 	if enableWatch {
-		waitFor(t, c.ctx, "V4 source Watch observes the recovered timer's committed departure", func(ctx context.Context) error {
-			const metric = "dwe_world_work_tick_marker_watch_total{kind=\"deletes\"}"
-			count, err := nativeMotionStat(ctx, c.client, "http://"+addresses[0], metric)
-			if err != nil || count == 0 {
-				return fmt.Errorf("V4 source watched deletions = %d: %v", count, err)
+		afterCommit, err = readSLGWatchInventory(c.ctx, c.client, "http://"+addresses[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("V4 Watch after durable commit: %+v", afterCommit)
+		if fault != nil {
+			if afterCommit.proofs < before.proofs || afterCommit.deletes != before.deletes {
+				t.Fatalf("the interrupted Watch reported a deletion during the fault: %+v -> %+v", before, afterCommit)
 			}
-			t.Logf("V4 watched source departure after recovering the pre-upgrade timer: %d", count)
+			close(fault.resume)
+		}
+		waitFor(t, c.ctx, "V4 source Watch proves the recovered timer's committed departure", func(ctx context.Context) error {
+			got, err := readSLGWatchInventory(ctx, c.client, "http://"+addresses[0])
+			if err != nil {
+				return fmt.Errorf("last committed inventory %+v: %w", afterCommit, err)
+			}
+			if got.proofs <= afterCommit.proofs || got.seeds < before.seeds ||
+				got.deletes < before.deletes || got.fallbacks < before.fallbacks || got.reals != 0 {
+				return fmt.Errorf("source inventory %+v, before departure %+v, after commit %+v", got, before, afterCommit)
+			}
+			// A cursor rebuilt after the commit proves an empty inventory even
+			// when its counted incrementals start after the deletion revision.
+			// The independent uninterrupted test still requires a deletion.
+			if got.deletes == before.deletes && got.seeds == before.seeds {
+				return fmt.Errorf("source Watch recorded neither deletion nor a complete new inventory: %+v", got)
+			}
+			if fault != nil && (got.seeds <= afterCommit.seeds || got.deletes != before.deletes || got.fallbacks <= before.fallbacks) {
+				return fmt.Errorf("expected a fresh proved inventory beyond the actual fault: %+v", got)
+			}
+			t.Logf("V4 source proved departure: %d incremental deletes, %d new snapshots, %d fallbacks, no retained Real",
+				got.deletes-before.deletes, got.seeds-before.seeds, got.fallbacks-before.fallbacks)
 			return nil
 		})
 	}
@@ -201,4 +263,78 @@ func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled, enableWatch b
 		t.Fatalf("settlement after upgrade: receipts=%d timers=%d err=%v", receipts, len(arrived.Timers), err)
 	}
 	t.Log("persisted timer recovered across the cache upgrade, reused before expiry, then settled once")
+}
+
+type slgWatchInventory struct {
+	proofs, seeds, deletes, fallbacks, reals uint64
+}
+
+func readSLGWatchInventory(ctx context.Context, client *http.Client, endpoint string) (slgWatchInventory, error) {
+	const (
+		proved   = `dwe_world_work_tick_marker_watch_total{kind="proved_reads"}`
+		seeded   = `dwe_world_work_tick_marker_watch_total{kind="snapshot_seeds"}`
+		deleted  = `dwe_world_work_tick_marker_watch_total{kind="deletes"}`
+		fallback = `dwe_world_work_tick_marker_watch_total{kind="fallback_reads"}`
+		reals    = "dwe_world_real_entities"
+	)
+	values, err := nativeMotionStats(ctx, client, endpoint, proved, seeded, deleted, fallback, reals)
+	if err != nil {
+		return slgWatchInventory{}, err
+	}
+	return slgWatchInventory{proofs: values[proved], seeds: values[seeded], deletes: values[deleted],
+		fallbacks: values[fallback], reals: values[reals]}, nil
+}
+
+// Only the owned Watch stream is interrupted. Sampling, canonical writes and
+// settlement continue against the same real etcd member.
+type slgWatchInterruption struct {
+	endpoint             string
+	started, cut, resume chan struct{}
+}
+
+func startSLGWatchInterruption(t *testing.T, upstream string) *slgWatchInterruption {
+	t.Helper()
+	target, err := url.Parse(upstream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fault := &slgWatchInterruption{started: make(chan struct{}), cut: make(chan struct{}), resume: make(chan struct{})}
+	var started sync.Once
+	proxy := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
+		r.SetURL(target)
+		r.Out.Close = r.In.URL.Path == "/v3/watch"
+	}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v3/watch" {
+			proxy.ServeHTTP(w, r)
+			return
+		}
+		if err := http.NewResponseController(w).EnableFullDuplex(); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		select {
+		case <-fault.resume:
+			proxy.ServeHTTP(w, r)
+			return
+		case <-fault.cut:
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		default:
+		}
+		ctx, stop := context.WithCancel(r.Context())
+		defer stop()
+		go func() {
+			select {
+			case <-ctx.Done():
+			case <-fault.cut:
+				stop()
+			}
+		}()
+		started.Do(func() { close(fault.started) })
+		proxy.ServeHTTP(w, r.WithContext(ctx))
+	}))
+	t.Cleanup(server.Close)
+	fault.endpoint = server.URL
+	return fault
 }

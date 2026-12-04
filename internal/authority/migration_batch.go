@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
+	"distributed_world_engine/protocol/mesh"
 )
 
 // MaxHandoffBatch bounds the work included in a single handoff transition.
@@ -39,16 +41,18 @@ var errHandoffCompareFailed = errors.New("handoff batch comparison failed")
 // A nil records slice omits result reconstruction for operations whose
 // callers need only the transaction outcome. Their planned writes must already
 // be validated before reaching this helper.
-func (s *Store) writeHandoffBatch(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write, records []Record, changed []int) ([]Record, error) {
-	result, err := s.writeHandoffBatchWithValues(ctx, checks, nil, writes, records, changed)
+func (s *Store) writeHandoffBatch(ctx context.Context, actor mesh.Identity, stage Stage, checks []authoritykv.Check,
+	writes []authoritykv.Write, records, eventRecords []Record, changed []int, mutations []runtimeevents.Event,
+) ([]Record, error) {
+	result, err := s.writeHandoffBatchWithValues(ctx, actor, stage, checks, nil, writes, records, eventRecords, changed, mutations)
 	if err == errHandoffCompareFailed {
 		err = ErrConflict
 	}
 	return result, err
 }
 
-func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []authoritykv.Check, values []authoritykv.ValueCheck,
-	writes []authoritykv.Write, records []Record, changed []int,
+func (s *Store) writeHandoffBatchWithValues(ctx context.Context, actor mesh.Identity, stage Stage, checks []authoritykv.Check, values []authoritykv.ValueCheck,
+	writes []authoritykv.Write, records, eventRecords []Record, changed []int, mutations []runtimeevents.Event,
 ) ([]Record, error) {
 	if len(changed) == 0 {
 		return records, nil
@@ -104,6 +108,7 @@ func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []author
 		}
 	}
 	applied, revision, err := s.transactRevision(ctx, distinct, values, writes)
+	s.noteLifecycleResult(err)
 	if err != nil {
 		return nil, err
 	}
@@ -111,11 +116,26 @@ func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []author
 		return nil, errHandoffCompareFailed
 	}
 	if revision <= 0 {
+		s.noteLifecycleResult(authoritykv.ErrResultUnknown)
 		return nil, authoritykv.ErrResultUnknown
 	}
+	s.recordHandoffOutcome(stage, uint64(len(changed)))
 	if records != nil {
 		for _, i := range changed {
 			records[i].Revision = revision
+		}
+	}
+	if events := s.lifecycle.Load(); events != nil {
+		if records != nil {
+			eventRecords = records
+		}
+		if eventRecords != nil {
+			for _, i := range changed {
+				publishHandoff(ctx, events, actor, eventRecords[i], revision)
+			}
+		}
+		for _, event := range mutations {
+			publishLifecycleRecord(ctx, events, event, revision)
 		}
 	}
 	return records, nil

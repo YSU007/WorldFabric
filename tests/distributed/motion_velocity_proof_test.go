@@ -2,7 +2,9 @@ package distributed_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +17,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -111,4 +114,109 @@ func nativeGuardedMotionHits(ctx context.Context, client *http.Client, endpoint 
 		return 0, err
 	}
 	return 0, fmt.Errorf("guarded motion proof counter missing")
+}
+
+func TestNativeGuardedTickPublishesLifecycleAndReceipt(t *testing.T) {
+	c := startAuthorityCluster(t, func(cfg *mesh.Config) {
+		cfg.SimulationMode = simulation.FixedTick
+		cfg.TickInterval = 150 * time.Millisecond
+		cfg.DurableStickyOwnership = true
+		cfg.ScopedWorkIndex = true
+		cfg.RevisionedWorkIndex = true
+		cfg.StickyMotionPages = true
+		cfg.StickyMotionMarkerDelta = true
+		cfg.StickyMotionPageGuards = true
+		cfg.StickyMotionTickVelocity = true
+	})
+	management := authorityAddresses(t, 1)[0]
+	c.westProcess.stop()
+	c.westProcess = c.startWorkerAtStore("west-guarded-tick-lifecycle", "west", c.store,
+		"-management-listen", management, "-management-traces")
+	var spawned mesh.Authority
+	if err := c.call(c.ctx, c.west, "/v1/spawn", entity.Spec{Kind: "player", Position: foundation.Vec2{X: -14},
+		Velocity: foundation.Vec2{X: 1}, Components: map[string]entity.Component{"hp": {Public: true, Data: []byte("10")}}}, &spawned); err != nil {
+		t.Fatal(err)
+	}
+	api, err := v1.NewClient("http://"+management, c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const acceptedID, rejectedID = "native-guarded-tick-confirmed", "native-guarded-tick-rejected"
+	guarded := mesh.GuardedVelocityRequest{
+		CommandRequest: mesh.CommandRequest{ID: acceptedID, Command: entity.Command{Target: spawned.Entity,
+			Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 2}}},
+		Condition: entity.PublicUintCondition{Kind: "player", Key: "hp", NonZero: true},
+	}
+	const traceID = "0123456789abcdef0123456789abcdef"
+	call := func(request mesh.GuardedVelocityRequest, status int) {
+		t.Helper()
+		body, err := json.Marshal(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(c.ctx, http.MethodPost, c.west+mesh.GuardedVelocityPath, bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+c.config.Secret)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Traceparent", "00-"+traceID+"-fedcba9876543210-01")
+		resp, err := c.client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != status {
+			content, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+			t.Fatalf("guarded command %s got %d: %s", request.ID, resp.StatusCode, content)
+		}
+	}
+	call(guarded, http.StatusOK)
+	call(guarded, http.StatusOK)
+	guarded.ID = rejectedID
+	guarded.Condition.Key = "missing"
+	call(guarded, http.StatusConflict)
+
+	receipt, err := api.Receipt(c.ctx, c.config.World, c.config.Space, spawned.Entity, acceptedID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := func(id string) map[string][]v1.Event {
+		t.Helper()
+		page, err := api.Events(c.ctx, v1.EventQuery{
+			World: c.config.World, Space: c.config.Space, Worker: "west", Entity: spawned.Entity, CommandID: id,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make(map[string][]v1.Event)
+		for _, event := range page.Events {
+			if event.EventOrigin != v1.NativeRuntimeEvent || event.TraceID != traceID || event.EntityID != spawned.Entity ||
+				event.CommandID != id || event.SourceID != "west" {
+				t.Fatalf("command event source or trace was unexpected: %+v", event)
+			}
+			out[event.Type] = append(out[event.Type], event)
+		}
+		return out
+	}
+	applied := lookup(acceptedID)
+	if len(applied["command.accepted"]) != 2 || len(applied["command.committed"]) != 1 ||
+		len(applied["command.replayed"]) != 1 || len(applied["command.rejected"]) != 0 {
+		t.Fatalf("incomplete acknowledged and replayed lifecycle: %+v", applied)
+	}
+	event := applied["command.committed"][0]
+	payload, ok := event.Payload.(map[string]any)
+	if !ok || payload["reason"] != "guarded_tick_receipt_confirmed" || event.StateVersion != receipt.Version ||
+		event.Epoch != receipt.Epoch || payload["revision"] != strconv.FormatInt(receipt.Revision, 10) {
+		t.Fatalf("acknowledged guarded Tick event and durable receipt do not match: %+v, %+v", event, receipt)
+	}
+	rejected := lookup(rejectedID)
+	if len(rejected["command.accepted"]) != 1 || len(rejected["command.rejected"]) != 1 || len(rejected["command.committed"]) != 0 {
+		t.Fatalf("unexpected rejected guarded lifecycle: %+v", rejected)
+	}
+	report, err := api.Trace(c.ctx, v1.TraceQuery{World: c.config.World, Space: c.config.Space, TraceID: traceID, Worker: "west"})
+	if err != nil || len(report.Spans) == 0 {
+		t.Fatalf("the acknowledged input trace was not retained: %+v, %v", report, err)
+	}
+	t.Logf("guarded Tick receipt revision %d, state version %d, one commit, one replay, one rejection", receipt.Revision, receipt.Version)
 }

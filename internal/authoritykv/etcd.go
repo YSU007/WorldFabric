@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"distributed_world_engine/internal/telemetry"
 )
 
 const (
@@ -39,6 +41,7 @@ type Etcd struct {
 	readLeader               atomic.Pointer[leaderReadPreference]
 	leaderPreferredWriteAcks atomic.Uint64
 	watchNext                atomic.Uint64
+	endpointInspection       endpointInspectionCache
 	native                   nativeKVTransport
 }
 
@@ -234,7 +237,9 @@ func prefixEnd(prefix string) []byte {
 	return []byte{0}
 }
 
-func (e *Etcd) readRange(ctx context.Context, request rangeRequest) (rangeResponse, error) {
+func (e *Etcd) readRange(ctx context.Context, request rangeRequest) (_ rangeResponse, readErr error) {
+	ctx, finish := telemetry.StartWorkerSpan(ctx, "storage.etcd.http.range")
+	defer func() { finish(readErr) }()
 	body, err := json.Marshal(request)
 	if err != nil {
 		return rangeResponse{}, err
@@ -420,11 +425,15 @@ func (e *Etcd) transactValueRevision(ctx context.Context, checks []Check, values
 	return false, 0, errors.Join(append([]error{ErrUnavailable}, failures...)...)
 }
 
-func (e *Etcd) writeTxnAttempt(ctx context.Context, endpoint string, body []byte, request txnRequest) (responseHeader, bool, int, error) {
+func (e *Etcd) writeTxnAttempt(ctx context.Context, endpoint string, body []byte, request txnRequest) (_ responseHeader, _ bool, _ int, writeErr error) {
 	if e.native != nil {
+		ctx, finish := telemetry.StartWorkerSpan(ctx, "storage.etcd.grpc.write_txn")
 		reply, err := e.native.txn(ctx, endpoint, request, true)
+		finish(err)
 		return reply.read.Header, reply.read.Succeeded, reply.operations, err
 	}
+	ctx, finish := telemetry.StartWorkerSpan(ctx, "storage.etcd.http.write_txn")
+	defer func() { finish(writeErr) }()
 	raw, err := e.post(ctx, endpoint, txnPath, body)
 	if err != nil {
 		return responseHeader{}, false, 0, err
@@ -486,7 +495,9 @@ func (e *Etcd) getMany(ctx context.Context, keys []string, after int64, requireI
 // Both exact and mixed reads can safely try another endpoint after a failed
 // response. A bounded response or a definitive rejection leaves read policy
 // to the caller rather than retrying the same request on another endpoint.
-func (e *Etcd) readTxn(ctx context.Context, request txnRequest, decode func([]byte) error) error {
+func (e *Etcd) readTxn(ctx context.Context, request txnRequest, decode func([]byte) error) (readErr error) {
+	ctx, finish := telemetry.StartWorkerSpan(ctx, "storage.etcd.http.read_txn")
+	defer func() { finish(readErr) }()
 	body, err := json.Marshal(request)
 	if err != nil {
 		return err

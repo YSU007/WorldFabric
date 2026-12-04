@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 var (
@@ -142,7 +145,19 @@ func (s *Space) ApplyTopology(ctx context.Context, plan TopologyPlan) (Topology,
 	for id := range cells {
 		s.world.cellOwners[id] = s.ID()
 	}
+	var geometry *runtimeevents.GeometryPublication
+	if s.lifecycle != nil {
+		geometry = &runtimeevents.GeometryPublication{PreviousVersion: s.topology.version, Local: true}
+	}
 	for _, placement := range placements {
+		if geometry != nil {
+			if placement.current.spatialCell.id != placement.next.spatialCell.id {
+				geometry.SpatialChanges++
+			}
+			if placement.current.authority() != placement.next.authority() {
+				geometry.AuthorityChanges++
+			}
+		}
 		*placement.current = placement.next
 	}
 	s.cells, s.single = cells, single
@@ -151,6 +166,13 @@ func (s *Space) ApplyTopology(ctx context.Context, plan TopologyPlan) (Topology,
 	}
 	s.topology = topologyRevision{version: s.topology.version + 1, changeID: plan.ID, layout: layout}
 	s.topologyChanges[plan.ID] = topologyChange{expected: plan.ExpectedVersion, result: s.topology}
+	if geometry != nil {
+		correlation := ""
+		if len(plan.ID) <= 256 && utf8.ValidString(plan.ID) {
+			correlation = strings.Clone(plan.ID)
+		}
+		s.publishLifecycleLocked(runtimeevents.Event{Type: runtimeevents.GeometryPublished, CorrelationID: correlation, Geometry: geometry})
+	}
 	return s.topology.snapshot(s.config.Bounds), nil
 }
 
@@ -190,7 +212,7 @@ func (s *Space) stagePlacementsLocked(ctx context.Context, layout *partition.Fix
 			return nil, err
 		}
 		next.haunts = s.hauntTargets(layout, &next)
-		if err := updateHaunts(cells, &next); err != nil {
+		if err := updateHaunts(cells, &next, nil); err != nil {
 			return nil, err
 		}
 		prepared = append(prepared, stagedPlacement{current: current, next: next})

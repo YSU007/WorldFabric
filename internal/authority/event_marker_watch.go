@@ -150,6 +150,7 @@ func (w *WorkIndex) readMarkerWatch(ctx context.Context, prefix string, node fou
 	if base != nil && (state.stream == nil || (!useFloor && state.revision < base.revision)) {
 		err = state.seed(ctx, prefix, base)
 	}
+	snapshotSeed := base == nil && state.stream == nil
 	if err == nil {
 		if useFloor {
 			deadline, cancel := context.WithTimeout(ctx, state.budget)
@@ -194,6 +195,9 @@ func (w *WorkIndex) readMarkerWatch(ctx context.Context, prefix string, node fou
 		stats.MarkerWatchFloorProofs++
 	}
 	stats.MarkerWatchProofs++
+	if snapshotSeed {
+		stats.MarkerWatchSnapshotSeeds++
+	}
 	stats.MarkerWatchEvents += events
 	stats.MarkerWatchDeletes += deletes
 	return snapshot, nil

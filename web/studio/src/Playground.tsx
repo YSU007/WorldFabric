@@ -6,39 +6,56 @@ import type { CommandResult, Definition, Scenario, Vec } from './protocol'
 import { mergeEvents, selectEntity, useWorld } from './store'
 
 export function useScenarioObservation(scenario: Scenario | undefined) {
+  const playerOnly = useWorld((state) => state.playerOnly)
   useEffect(() => {
     if (!scenario) return
     const abort = new AbortController()
     const path = '?instance=' + encodeURIComponent(scenario.instanceId)
+    const isMMO = scenario.playerPerspective === 'mmo-aoi' || scenario.commands.includes('move')
+    const isSLG = scenario.playerPerspective === 'slg-fog'
     let timer: ReturnType<typeof setTimeout>
-    async function poll() {
+    async function readPlayerView() {
+      if (!isMMO && !(isSLG && playerOnly)) return
       try {
-        if (scenario!.commands.includes('move')) {
-          const view = await request('/player-view' + path, playerViewSchema, { signal: abort.signal })
-          if (!abort.signal.aborted) useWorld.setState({ playerView: view })
-        } else {
-          const [troop, timerEvents] = await Promise.all([
-            request('/troop' + path, troopSchema, { signal: abort.signal }),
-            request('/scenario-events' + path, scenarioEventsSchema, { signal: abort.signal }),
-          ])
-          if (!abort.signal.aborted) useWorld.setState((s) => ({
-            troop, events: mergeEvents(s.events, timerEvents.events, s.instanceId),
-            eventDrops: timerEvents.dropped,
-          }))
-        }
+        const playerView = await request('/player-view' + path, playerViewSchema, { signal: abort.signal })
+        if (!abort.signal.aborted) useWorld.setState({ playerView })
       } catch {
-        if (!abort.signal.aborted) useWorld.setState({ playerView: null, troop: null })
+        if (!abort.signal.aborted) useWorld.setState({ playerView: null })
       }
+    }
+    async function readTroop() {
+      if (isMMO || playerOnly) return
+      try {
+        const [troop, timerEvents] = await Promise.all([
+          request('/troop' + path, troopSchema, { signal: abort.signal }),
+          request('/scenario-events' + path, scenarioEventsSchema, { signal: abort.signal }),
+        ])
+        if (!abort.signal.aborted) useWorld.setState((s) => ({
+          troop, events: mergeEvents(s.events, timerEvents.events, s.instanceId),
+          eventDrops: timerEvents.dropped,
+        }))
+      } catch {
+        if (!abort.signal.aborted) useWorld.setState({ troop: null })
+      }
+    }
+    async function poll() {
+      await Promise.all([readPlayerView(), readTroop()])
       if (!abort.signal.aborted) timer = setTimeout(poll, 450)
     }
     void poll()
     return () => { abort.abort(); clearTimeout(timer) }
-  }, [scenario])
+  }, [scenario, playerOnly])
 }
 
-export function Playground({ mode, scenario, onChange }: { mode: string; scenario?: Scenario; onChange: () => void }) {
+export function Playground({ mode, scenario, onChange, onVerify, onWorkerRecovery, onLargeWorld }: {
+  mode: string; scenario?: Scenario; onChange: () => void; onVerify?: () => void
+  onWorkerRecovery?: () => void; onLargeWorld?: () => void
+}) {
   const [items, setItems] = useState<Definition[]>([])
   const [choice, setChoice] = useState('')
+  const [catalogLoading, setCatalogLoading] = useState(mode === 'sandbox')
+  const [catalogError, setCatalogError] = useState('')
+  const [catalogAttempt, retryCatalog] = useState(0)
   const [result, setResult] = useState<CommandResult>()
   const [attempt, setAttempt] = useState<Record<string, unknown>>()
   const [error, setError] = useState('')
@@ -51,11 +68,16 @@ export function Playground({ mode, scenario, onChange }: { mode: string; scenari
     if (mode !== 'sandbox') return
     const abort = new AbortController()
     request('/scenarios', definitionsSchema, { signal: abort.signal }).then((data) => {
+      if (abort.signal.aborted) return
       setItems(data)
-      setChoice((old) => old || data[0]?.id || '')
-    }).catch((error: Error) => { if (!abort.signal.aborted) setError(error.message) })
+      setChoice((old) => data.some((item) => item.id === old) ? old : data[0]?.id ?? '')
+    }).catch((error: Error) => {
+      if (!abort.signal.aborted) setCatalogError(error.message)
+    }).finally(() => {
+      if (!abort.signal.aborted) setCatalogLoading(false)
+    })
     return () => abort.abort()
-  }, [mode])
+  }, [catalogAttempt, mode])
 
   async function action(callback: () => Promise<void>) {
     setPending(true)
@@ -99,16 +121,31 @@ export function Playground({ mode, scenario, onChange }: { mode: string; scenari
   const definition = scenario?.definition ?? items.find((item) => item.id === choice)
   return <div className="playground">
     <div className="play-controls">
-      <label>Scenario<select aria-label="Scenario" value={choice} onChange={(e) => setChoice(e.currentTarget.value)}>
+      <label>Scenario<select aria-label="Scenario" value={choice} disabled={catalogLoading || !items.length} onChange={(e) => setChoice(e.currentTarget.value)}>
         {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
-      <button className="primary" disabled={!choice || pending} onClick={() => void load(choice)}>Load scenario</button>
+      <button className="primary" disabled={!choice || pending || !!catalogError} onClick={() => void load(choice)}>Load scenario</button>
       {scenario && <>
         <button disabled={pending} onClick={() => void load(scenario.definition.id)}>Reset</button>
         <button disabled={pending} onClick={() => void stop()}>Unload</button>
         <button onClick={() => selectEntity(scenario.actor)}>Inspect actor</button>
+        {onVerify && <button onClick={onVerify}>Open scenario in Test Lab</button>}
       </>}
     </div>
+    {catalogLoading && <p role="status" className="module-empty">Loading available scenarios.</p>}
+    {catalogError && <div className="module-empty">
+      <p role="alert" className="warning">{catalogError}</p>
+      <button onClick={() => {
+        setCatalogLoading(true)
+        setCatalogError('')
+        retryCatalog((count) => count + 1)
+      }}>Retry loading scenarios</button>
+    </div>}
+    {!catalogLoading && !catalogError && !items.length && <p className="module-empty">No scenarios are registered.</p>}
+    {(onWorkerRecovery || onLargeWorld) && <div className="play-controls" role="group" aria-label="Isolated experiments">
+      {onWorkerRecovery && <button onClick={onWorkerRecovery}>Worker Failure and Recovery</button>}
+      {onLargeWorld && <button onClick={onLargeWorld}>Large Scale World</button>}
+    </div>}
     {definition && <div className="scenario-note">
       <b>{definition.name}</b><p>{definition.instructions}</p><p>{definition.expected}</p>
     </div>}

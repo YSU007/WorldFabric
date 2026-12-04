@@ -8,6 +8,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 func TestFusedTickRetainsQueueOrderAndProjectionOwnership(t *testing.T) {
@@ -41,6 +42,7 @@ func TestFusedTickRetainsQueueOrderAndProjectionOwnership(t *testing.T) {
 			warmRequest := queueTickVelocity(t, n.tickVelocity, ctx, queuedTickVelocityInput(warm.Authority.Entity, "first-warm"))
 			coldRequest := queueTickVelocity(t, n.tickVelocity, active, queuedTickVelocityInput(cold.Authority.Entity, "first-cold"))
 			duplicateTarget := queueTickVelocity(t, n.tickVelocity, ctx, queuedTickVelocityInput(cold.Authority.Entity, "next-cold"))
+			n.EnableLifecycleEvents()
 			backend.tracking = true
 			if lost {
 				waited := make(chan tickVelocityReply, 1)
@@ -80,8 +82,21 @@ func TestFusedTickRetainsQueueOrderAndProjectionOwnership(t *testing.T) {
 					row.State.Velocity.X != 2 || (n.known[id].revision >= row.Revision) == lost {
 					t.Fatalf("unexpected published or durable fused state for %d: %v", id, reply.err)
 				}
-				if found, err := n.store.LookupReceipt(ctx, id, request.input.Key); !found || err != nil {
-					t.Fatalf("original receipt unavailable after mixed write: %t %v", found, err)
+				inspection, err := n.store.InspectOperations(ctx, id, []string{request.input.Key.ID})
+				if err != nil || len(inspection.Receipts) != 1 || !inspection.Receipts[0].Found {
+					t.Fatalf("original receipt unavailable after mixed write: %+v %v", inspection, err)
+				}
+				receipt := inspection.Receipts[0]
+				events := n.lifecycleJournal().Read(runtimeevents.Cursor{}, runtimeevents.MaxPage,
+					runtimeevents.Filter{Type: runtimeevents.CommandCommitted, Entity: id})
+				if lost {
+					if len(events.Events) != 0 {
+						t.Fatalf("lost fused acknowledgement published a confirmed event: %+v", events.Events)
+					}
+				} else if len(events.Events) != 1 || events.Events[0].Revision != receipt.Revision ||
+					events.Events[0].Version != receipt.Version || events.Events[0].OperationID != receipt.ID ||
+					receipt.Revision != backend.batches[0].revision {
+					t.Fatalf("fused event does not match its receipt and transaction: %+v %+v", events.Events, receipt)
 				}
 			}
 			if lost {

@@ -12,6 +12,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -216,6 +217,11 @@ func (s *Store) CreateSetupBatch(ctx context.Context, actor mesh.Identity, req m
 		}
 		writes = append(writes, authoritykv.Write{Key: stateKey, Data: data})
 	}
+	events := s.lifecycle.Load()
+	var spawnEvents []runtimeevents.Event
+	if events != nil {
+		spawnEvents = make([]runtimeevents.Event, 0, len(req.Specs))
+	}
 	recordBytes := 0
 	for i, spec := range req.Specs {
 		row, err := buildSetupSpawn(req.After+foundation.EntityID(i+1), spec, top, members)
@@ -237,8 +243,12 @@ func (s *Store) CreateSetupBatch(ctx context.Context, actor mesh.Identity, req m
 			return mesh.SetupSpawnResult{}, err
 		}
 		writes = append(writes, authoritykv.Write{Key: check.Key, Data: data})
+		if events != nil {
+			spawnEvents = append(spawnEvents, lifecycleRecord(runtimeevents.EntityCreated, actor.Node, row))
+		}
 	}
 	applied, revision, err := s.transactRevision(ctx, checks, nil, writes)
+	s.noteLifecycleResult(err)
 	if err != nil {
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
 			check, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
@@ -252,6 +262,9 @@ func (s *Store) CreateSetupBatch(ctx context.Context, actor mesh.Identity, req m
 		return mesh.SetupSpawnResult{}, err
 	}
 	if applied && revision > 0 {
+		for _, event := range spawnEvents {
+			publishLifecycleRecord(ctx, events, event, revision)
+		}
 		return mesh.SetupSpawnResult{Through: receipt.Through, Revision: revision}, nil
 	}
 	// A competing identical retry may have committed first.

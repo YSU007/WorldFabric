@@ -14,6 +14,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -160,6 +161,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 				return Record{}, err
 			}
 			if found {
+				s.publishClientCommand(ctx, runtimeevents.CommandReplayed, actor.Node, current, change.Key.ID, "", "", 0)
 				return current, nil
 			}
 		}
@@ -212,12 +214,15 @@ func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, me
 func (s *Store) commitResolvedWithRecordProof(ctx context.Context, current Record, memberCheck authoritykv.Check, change Update,
 	receipt authoritykv.Write, topology topologySnapshot, proof *motionRecordValue, conditions ...authoritykv.Check,
 ) (Record, bool, error) {
-	if _, err := topology.checkActivePlacement(current.Authority.Node, current.Authority.Cell, change.State.Position); err != nil {
+	placement, err := topology.checkActivePlacement(current.Authority.Node, current.Authority.Cell, change.State.Position)
+	if err != nil {
 		return Record{}, false, err
 	}
 	checks := []authoritykv.Check{s.recordCheck(current), memberCheck, s.topologyCheck(topology)}
 	checks = append(checks, conditions...)
 	before := workTargets(current)
+	previousTimers := current.Timers
+	previousVersion, previousPosition := current.State.Version, current.State.Position
 	current.State = change.State
 	current.Timers = change.Timers
 	current.Deleted = change.Deleted
@@ -231,7 +236,40 @@ func (s *Store) commitResolvedWithRecordProof(ctx context.Context, current Recor
 		}
 		writes = append(writes, receipt)
 	}
-	return s.persistRecord(ctx, current, before, checks, writes, true, proof)
+	var observeState func(int64)
+	if events := s.lifecycle.Load(); events != nil && !current.Deleted && current.State.Version > previousVersion {
+		observeState = func(revision int64) {
+			e := lifecycleRecord(runtimeevents.EntityChanged, current.Authority.Node, current)
+			e.Cell, e.AuthorityCell, e.TopologyVersion = placement.Cell, current.Authority.Cell, topology.Version
+			e.PreviousVersion, e.ViewVersion = previousVersion, current.State.ViewVersion
+			if change.Key != nil {
+				e.OperationID = change.Key.ID
+			}
+			publishLifecycleRecord(ctx, events, e, revision)
+			if topology.StickyOwnership && previousPosition != current.State.Position {
+				prior, err := topology.checkActivePlacement(current.Authority.Node, current.Authority.Cell, previousPosition)
+				if err == nil && prior.Cell != "" && placement.Cell != "" && prior.Cell != placement.Cell {
+					e := spatialTransition(current.Authority.Node, current, prior.Cell, placement.Cell, topology.Version, change.Key, "")
+					publishLifecycleRecord(ctx, events, e, revision)
+				}
+			}
+		}
+	}
+	result, applied, err := s.persistRecord(ctx, current, before, checks, writes, true, proof, observeState)
+	if err != nil {
+		if !current.Deleted && errors.Is(err, authoritykv.ErrResultUnknown) && s.lifecycle.Load() != nil &&
+			(observeState != nil || change.Key != nil && observesClientReceipt(change.Key.ID) || !sameTimers(previousTimers, current.Timers)) {
+			s.noteLifecycleResult(err)
+		}
+		return result, applied, err
+	}
+	if applied && change.Key != nil {
+		s.publishClientCommand(ctx, runtimeevents.CommandCommitted, current.Authority.Node, current, change.Key.ID, change.Outcome, "", result.Revision)
+	}
+	if len(previousTimers) != 0 || len(current.Timers) != 0 {
+		s.observeTimerTransitions(ctx, current.Authority.Node, previousTimers, current, change.Key, change.Outcome, "", result.Revision, applied, nil)
+	}
+	return result, applied, nil
 }
 
 // ResolveCommand reads the published authority and the receipt for routing a

@@ -56,7 +56,7 @@ func (inventory projectionInventory) contains(id foundation.EntityID) bool {
 
 // installSparseProjection requires projectionMu. It returns control to the
 // full publication when the change set does not fit the staging bound.
-func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, rows tickPublicationRows) (bool, error) {
+func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, rows tickPublicationRows, capture *projectionActivationCapture) (bool, error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	previous := n.projection.Load()
 	if previous == nil || (len(previous.replicas) == 0 && len(previous.pages) == 0) {
@@ -107,6 +107,9 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot, rows tic
 					}
 					next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: view}
 				}
+			}
+			if capture != nil && record.Migration != nil {
+				capture.observe(record, prior, next)
 			}
 			pending[id] = next
 		}

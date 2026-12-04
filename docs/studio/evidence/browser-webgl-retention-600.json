@@ -1,0 +1,124 @@
+{
+  "V357": {
+    "elapsedMs": 600126,
+    "postGCwindows": [
+      {
+        "beginSeconds": 90,
+        "endSeconds": 180,
+        "medianBytes": 8925716,
+        "sampleCount": 49
+      },
+      {
+        "beginSeconds": 270,
+        "endSeconds": 360,
+        "medianBytes": 9723416,
+        "sampleCount": 35
+      },
+      {
+        "beginSeconds": 450,
+        "endSeconds": 540,
+        "medianBytes": 10126044,
+        "sampleCount": 23
+      }
+    ],
+    "releaseSamples": 242,
+    "requestedSeconds": 600,
+    "retentionExitStatus": 1,
+    "retentionReview": {
+      "cellLabels": {
+        "EAST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        },
+        "WEST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        }
+      },
+      "devtoolsNetworkResourceNodes": {
+        "early": 0,
+        "late": 0
+      },
+      "webgl": {
+        "early": {
+          "shaderProgramKeys": {
+            "big-triangle": 50,
+            "graphics": 50
+          },
+          "whiteTextureChangeListeners": 51
+        },
+        "late": {
+          "shaderProgramKeys": {
+            "big-triangle": 235,
+            "graphics": 235
+          },
+          "whiteTextureChangeListeners": 236
+        }
+      }
+    },
+    "unreleasedAtCheckpoint": 0
+  },
+  "V373": {
+    "elapsedMs": 601235,
+    "postGCwindows": [
+      {
+        "beginSeconds": 90,
+        "endSeconds": 180,
+        "medianBytes": 8366856,
+        "sampleCount": 41
+      },
+      {
+        "beginSeconds": 270,
+        "endSeconds": 360,
+        "medianBytes": 8563988,
+        "sampleCount": 25
+      },
+      {
+        "beginSeconds": 450,
+        "endSeconds": 540,
+        "medianBytes": 8762026,
+        "sampleCount": 44
+      }
+    ],
+    "releaseSamples": 247,
+    "requestedSeconds": 600,
+    "retentionExitStatus": 0,
+    "retentionReview": {
+      "cellLabels": {
+        "EAST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        },
+        "WEST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        }
+      },
+      "devtoolsNetworkResourceNodes": {
+        "early": 0,
+        "late": 0
+      },
+      "webgl": {
+        "early": {
+          "shaderProgramKeys": {
+            "big-triangle": 1,
+            "graphics": 1
+          },
+          "whiteTextureChangeListeners": 1
+        },
+        "late": {
+          "shaderProgramKeys": {
+            "big-triangle": 1,
+            "graphics": 1
+          },
+          "whiteTextureChangeListeners": 1
+        }
+      }
+    },
+    "unreleasedAtCheckpoint": 0
+  }
+}

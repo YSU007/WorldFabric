@@ -11,6 +11,7 @@ import (
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/meshreplica"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -206,6 +207,7 @@ func TestStickyMotionTickVelocityPublishesOnlyConfirmedResults(t *testing.T) {
 			defer cancel()
 			backend := &gatedPrelockKV{prelockStore: prelockMemory{authoritykv.NewMemory()}}
 			n := newTickFixtureWithPageGuards(t, backend, true, true, true)
+			n.EnableLifecycleEvents()
 			n.config.StickyMotionMarkerDelta = true
 			n.config.StickyMotionTickVelocity = true
 			n.tickVelocity = newTickVelocityQueue(tickVelocityLimit)
@@ -247,6 +249,21 @@ func TestStickyMotionTickVelocityPublishesOnlyConfirmedResults(t *testing.T) {
 			replayed, found, err := n.store.ResolveCommand(ctx, before.Authority.Entity, input.Key)
 			if err != nil || !found || replayed.Revision != after.Revision {
 				t.Fatalf("input receipt missing from authoritative Tick: %+v, %t, %v", replayed, found, err)
+			}
+			inspection, err := n.store.InspectOperations(ctx, before.Authority.Entity, []string{input.Key.ID})
+			if err != nil || len(inspection.Receipts) != 1 || !inspection.Receipts[0].Found {
+				t.Fatalf("the guarded input receipt cannot be inspected: %+v, %v", inspection, err)
+			}
+			receipt := inspection.Receipts[0]
+			journal := n.lifecycleJournal().Read(runtimeevents.Cursor{}, runtimeevents.MaxPage,
+				runtimeevents.Filter{Type: runtimeevents.CommandCommitted, OperationID: input.Key.ID})
+			if tc.loseACK {
+				if len(journal.Events) != 0 {
+					t.Fatalf("an unknown receipt was called confirmed: %+v", journal.Events)
+				}
+			} else if len(journal.Events) != 1 || journal.Events[0].Revision != receipt.Revision ||
+				journal.Events[0].Version != receipt.Version || journal.Events[0].Entity != after.Authority.Entity {
+				t.Fatalf("durable receipt missing from the command journal: %+v", journal.Events)
 			}
 		})
 	}

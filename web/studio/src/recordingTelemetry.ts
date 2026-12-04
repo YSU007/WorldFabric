@@ -1,0 +1,84 @@
+import { z } from 'zod'
+import { eventPageSchema, metricsSchema, request } from './protocol'
+import type { Connected, Space } from './protocol'
+import { readNativePage } from './nativeObservation'
+import type { Cursor, NativeScope } from './nativeObservation'
+
+const body = z.object({
+  elapsedMs: z.number().int().nonnegative().max(86_400_000),
+  receivedAt: z.string().refine((value) => Number.isFinite(Date.parse(value))),
+})
+export const recordingTelemetrySchema = z.discriminatedUnion('kind', [
+  body.extend({ kind: z.literal('events'), baseline: z.boolean(), page: eventPageSchema }),
+  body.extend({ kind: z.literal('metrics'), metrics: metricsSchema }),
+  body.extend({ kind: z.literal('unavailable'), channel: z.enum(['events', 'metrics']), source: z.string().optional() }),
+])
+export type RecordingTelemetry = z.infer<typeof recordingTelemetrySchema>
+
+export function collectRecordingTelemetry(connection: Connected, space: Space, started: number,
+  store: (point: RecordingTelemetry) => void) {
+  const scope: NativeScope = { instanceId: connection.instanceId, worldId: connection.worldId, spaceId: space.id, connectionId: connection.connectionId }
+  const workers = connection.eventSources ?? []
+  const enabledMetrics = connection.diagnostics.length > 0
+  const abort = new AbortController()
+  const available = new Map<string, boolean>()
+  const cursors = new Map<string, Cursor>()
+  let timer: ReturnType<typeof setTimeout>
+  let lastMetrics = -Infinity
+  let metricsAvailable = true
+  const stamp = () => ({
+    elapsedMs: Math.round(performance.now() - started), receivedAt: new Date().toISOString(),
+  })
+
+  async function poll() {
+    const readMetrics = enabledMetrics && performance.now() - lastMetrics >= 1000
+    if (readMetrics) lastMetrics = performance.now()
+    const [pages, metrics] = await Promise.all([
+      Promise.allSettled(workers.map(async (worker) => {
+        const cursor = cursors.get(worker)
+        const page = await readNativePage(scope, worker, cursor, abort.signal, 64)
+        return { page, baseline: !cursor }
+      })),
+      readMetrics ? sampleMetrics() : undefined,
+    ])
+    if (abort.signal.aborted) return
+    let pending = false
+    for (const [index, result] of pages.entries()) {
+      const source = workers[index]
+      if (result.status === 'rejected') {
+        if (available.get(source) !== false) store({ kind: 'unavailable', channel: 'events', source, ...stamp() })
+        available.set(source, false)
+        continue
+      }
+      const { page, baseline } = result.value
+      const recovering = available.get(source) === false
+      available.set(source, true)
+      cursors.set(source, page.next)
+      pending ||= page.more
+      if (baseline || recovering || page.events.length || page.gap?.length) {
+        store({ kind: 'events', baseline, page, ...stamp() })
+      }
+    }
+    if (metrics) {
+      if (metrics.length) store({ kind: 'metrics', metrics, ...stamp() })
+      metricsAvailable = true
+    } else if (readMetrics && metricsAvailable) {
+      store({ kind: 'unavailable', channel: 'metrics', ...stamp() })
+      metricsAvailable = false
+    }
+    if (!abort.signal.aborted) timer = setTimeout(poll, pending ? 200 : 1000)
+  }
+
+  async function sampleMetrics() {
+    const query = new URLSearchParams({ instance: scope.instanceId, world: scope.worldId, space: scope.spaceId })
+    if (scope.connectionId) query.set('connection', scope.connectionId)
+    try {
+      return await request('/diagnostics?' + query, metricsSchema, { signal: abort.signal })
+    } catch {
+      return undefined
+    }
+  }
+
+  if (workers.length || enabledMetrics) void poll()
+  return () => { abort.abort(); clearTimeout(timer) }
+}

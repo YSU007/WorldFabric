@@ -15,6 +15,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -83,7 +84,7 @@ var (
 	errStreamSequence = errors.New("session sequence exhausted")
 )
 
-func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *session, _ [sha256.Size]byte) {
+func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *session, sessionDigest [sha256.Size]byte) {
 	var request ObserveRequest
 	if !readRequest(w, r, &request) {
 		return
@@ -97,7 +98,9 @@ func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *sessio
 	for id := range stream.seen {
 		previous[id] = struct{}{}
 	}
-	views, err := g.observeSession(r.Context(), player, previous)
+	ctx, finish := telemetry.StartLinkedSpan(r.Context(), "gateway.observe.projection", player.admissionSpan)
+	views, err := g.observeSession(ctx, player, previous)
+	defer func() { finish(err) }()
 	if err != nil {
 		writeGameError(w, err)
 		return
@@ -113,11 +116,16 @@ func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *sessio
 		return
 	}
 	if len(data) > g.config.MaxFrameBytes {
-		observationError(w, errObserveBudget)
+		err = errObserveBudget
+		observationError(w, err)
 		return
 	}
 	// Commit before writing the response so a lost response can be replayed.
+	first := player.stream.positionSeq == 0
 	player.stream = stream
+	if g.observationEvents != nil {
+		g.recordObservation(ctx, player.entity, sessionDigest, previous, stream.seen, first, request.Resync)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(data)
 }

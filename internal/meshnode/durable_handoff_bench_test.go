@@ -44,6 +44,17 @@ func BenchmarkDurableTargetHandoffTick(b *testing.B) {
 	}
 }
 
+func BenchmarkDurableObservedHandoffActivation(b *testing.B) {
+	for _, variant := range []handoffVariant{
+		{name: "capture-off", batch: true, cohort: handoffCohortWidth, targetCommit: true},
+		{name: "capture-on", batch: true, cohort: handoffCohortWidth, targetCommit: true, observe: true},
+	} {
+		b.Run(variant.name, func(b *testing.B) {
+			benchmarkDurableHandoffTick(b, 8, variant)
+		})
+	}
+}
+
 func benchmarkDurableHandoffTick(b *testing.B, parallelism int, variant handoffVariant) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -52,6 +63,9 @@ func benchmarkDurableHandoffTick(b *testing.B, parallelism int, variant handoffV
 	fixture := newControlledHandoffCohort(b, ctx, kv, parallelism, variant.batch, variant.cohort)
 	for _, node := range fixture.nodes {
 		node.config.DurableTargetCommit = variant.targetCommit
+		if variant.observe {
+			node.EnableLifecycleEvents()
+		}
 	}
 	const warmTicks = 2
 	for step := range warmTicks {
@@ -108,6 +122,7 @@ type handoffVariant struct {
 	batch        bool
 	cohort       int
 	targetCommit bool
+	observe      bool
 }
 
 var targetHandoffVariants = [...]handoffVariant{

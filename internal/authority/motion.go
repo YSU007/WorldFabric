@@ -277,6 +277,7 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 				w.forgetMotionHint(previousHint)
 			}
 		}
+		s.noteLifecycleResult(err)
 		if len(records) > 1 && errors.Is(err, authoritykv.ErrTransactionLimit) && !errors.Is(err, authoritykv.ErrResultUnknown) {
 			return nil, false, errors.Join(ErrMotionLimit, err)
 		}
@@ -285,12 +286,14 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 	if !ok {
 		if w.hinted != nil && revision != 0 {
 			w.forgetMotionHint(previousHint)
+			s.noteLifecycleResult(authoritykv.ErrResultUnknown)
 			return nil, false, authoritykv.ErrResultUnknown
 		}
 		return nil, false, w.failedCompare(ctx)
 	}
 	if w.hinted != nil && (revision < 0 || revision == math.MaxInt64) {
 		w.forgetMotionHint(previousHint)
+		s.noteLifecycleResult(authoritykv.ErrResultUnknown)
 		return nil, false, authoritykv.ErrResultUnknown
 	}
 	if revision > 0 {
@@ -302,6 +305,7 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 			if w.hinted != nil {
 				if revision <= floor {
 					w.forgetMotionHint(previousHint)
+					s.noteLifecycleResult(authoritykv.ErrResultUnknown)
 					return nil, false, authoritykv.ErrResultUnknown
 				}
 				w.rememberMotionHint(revision, writes, len(records))
@@ -313,6 +317,7 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 				}
 			}
 		}
+		w.observeCommittedMotion(ctx, records, results, revision, nil)
 		for i := range results {
 			results[i] = copyMotionRecord(results[i])
 			results[i].Revision = revision

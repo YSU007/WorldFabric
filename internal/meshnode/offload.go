@@ -36,6 +36,11 @@ func (n *Node) offloadHandlers(mux *http.ServeMux) {
 	})
 }
 
+// SupportsAuthorityOffload reports whether the Runtime can execute an explicit Sticky authority transfer.
+func (n *Node) SupportsAuthorityOffload() bool {
+	return n.store != nil && n.config.DurableStickyOwnership
+}
+
 // OffloadAuthority explicitly moves one sticky entity's authority to an
 // assigned Worker. Routing and terminal replay do not depend on its position.
 func (n *Node) OffloadAuthority(ctx context.Context, request mesh.AuthorityOffloadRequest) (mesh.AuthorityOffloadResult, error) {

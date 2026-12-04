@@ -7,13 +7,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"reflect"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/runtimeevents"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -24,6 +29,21 @@ func TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers(t *testing.T) {
 		config.RevisionedWorkIndex = true
 		config.AdminToken = "sticky-offload-admin-fixture"
 	})
+	c.westProcess.stop()
+	c.eastProcess.stop()
+	addresses := authorityAddresses(t, 2)
+	for i, node := range []foundation.NodeID{"west", "east"} {
+		c.startWorkerAtStore("sticky-offload-observed-"+string(node), node, c.store,
+			"-management-listen", addresses[i], "-management-traces")
+	}
+	apis := make([]*v1.Client, 2)
+	for i, address := range addresses {
+		api, err := v1.NewClient("http://"+address, c.client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		apis[i] = api
+	}
 	_, store := failoverStore(t, c.config, []string{c.store})
 	layout := c.topology(c.west)
 	position := foundation.Vec2{X: -12, Y: 1}
@@ -91,6 +111,14 @@ func TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers(t *testing.T) {
 		t.Fatalf("authority-only move altered placement, state or timers: %+v %+v %v", arrived, physical, err)
 	}
 
+	committedTrace := verifyObservedOffload(t, c, apis, replayed, true)
+	if os.Getenv("WF_STUDIO_HANDOFF_BROWSER") == "1" {
+		runStudioMotionBrowser(c, addresses, "shows an authority-only handoff",
+			"WF_STUDIO_HANDOFF_MIGRATION="+authority.OffloadMigrationID(request.MigrationID),
+			"WF_STUDIO_HANDOFF_ENTITY="+strconv.FormatUint(uint64(request.Entity), 10),
+			"WF_STUDIO_HANDOFF_REVISION="+strconv.FormatInt(replayed.Revision, 10),
+			"WF_STUDIO_HANDOFF_TRACE="+committedTrace)
+	}
 	selection := foundation.Bounds{Min: foundation.Vec2{X: -13, Y: 0}, Max: foundation.Vec2{X: -11, Y: 2}}
 	waitFor(t, c.ctx, "west spatial query sees east authority without duplicate or private data", func(ctx context.Context) error {
 		var views []entity.View
@@ -179,6 +207,7 @@ func TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers(t *testing.T) {
 	if aborted.Stage != mesh.OffloadAborted || requireNativeOffload(t, c, c.west, refused) != aborted {
 		t.Fatalf("aborted migration ID did not retain a permanent outcome: %+v", aborted)
 	}
+	verifyObservedOffload(t, c, apis, aborted, false)
 	final, placement, err := store.GetActivePlacement(c.ctx, initial.Entity)
 	if err != nil || final.Authority.Node != "west" || final.Authority.Epoch != returned.TargetEpoch ||
 		placement != westPlacement || !reflect.DeepEqual(final.State, original.State) ||
@@ -197,4 +226,97 @@ func requireNativeOffload(t *testing.T, c *authorityCluster, ingress string, req
 		t.Fatalf("offload returned the wrong request: %+v", result)
 	}
 	return result
+}
+
+func verifyObservedOffload(t *testing.T, c *authorityCluster, apis []*v1.Client, result mesh.AuthorityOffloadResult, committed bool) string {
+	t.Helper()
+	migration := authority.OffloadMigrationID(result.MigrationID)
+	query := v1.EventQuery{World: c.config.World, Space: c.config.Space, Entity: result.Entity, MigrationID: migration}
+	events := map[string]v1.Event{}
+	var trace string
+	waitFor(t, c.ctx, "native Sticky offload and terminal receipt", func(ctx context.Context) error {
+		clear(events)
+		var activated, failed bool
+		for _, api := range apis {
+			page, err := api.Events(ctx, query)
+			if err != nil {
+				return err
+			}
+			if len(page.Gap) != 0 {
+				t.Fatalf("unexpected offload capture gap: %+v", page.Gap)
+			}
+			for _, event := range page.Events {
+				payload, _ := event.Payload.(map[string]any)
+				if payload["authorityOnly"] != true || event.CorrelationID != migration ||
+					event.EventOrigin != v1.NativeRuntimeEvent || event.MigrationID != migration {
+					t.Fatalf("authority-only offload lost its source or semantics: %+v", event)
+				}
+				switch event.Type {
+				case runtimeevents.HandoffStage:
+					stage, _ := payload["stage"].(string)
+					if stage == "" || events[stage].ID != "" {
+						t.Fatalf("offload phase was missing or repeated: %+v", event)
+					}
+					events[stage] = event
+				case runtimeevents.ActivationConfirmed:
+					if event.SourceID != string(result.Target.Node) || event.Epoch != result.TargetEpoch {
+						t.Fatalf("incorrect authority activation: %+v", event)
+					}
+					activated = true
+				case runtimeevents.HandoffReadyFailed:
+					failed = true
+				default:
+					t.Fatalf("offload unexpectedly advertised a spatial move or different event: %+v", event)
+				}
+			}
+		}
+		expected := []string{"PREPARING", "FROZEN", "TRANSFERRING", "ABORTED"}
+		if committed {
+			expected = []string{"PREPARING", "FROZEN", "TRANSFERRING", "TARGET_READY", "COMMITTING", "COMMITTED", "FORWARDING"}
+			if !activated {
+				return errors.New("waiting for the real target activation")
+			}
+			if failed {
+				t.Fatal("successful offload recorded a failed Ready")
+			}
+		} else if activated || !failed {
+			t.Fatalf("aborted offload activation=%t Ready failure=%t", activated, failed)
+		}
+		if len(events) != len(expected) {
+			return fmt.Errorf("complete offload stages %v", events)
+		}
+		var previous int64
+		for _, stage := range expected {
+			event, ok := events[stage]
+			if !ok {
+				return fmt.Errorf("awaiting phase %s: %v", stage, events)
+			}
+			payload := event.Payload.(map[string]any)
+			if payload["source"] != string(result.Source.Node) || payload["target"] != string(result.Target.Node) {
+				t.Fatalf("offload phase disagrees with authoritative endpoints: %+v", event)
+			}
+			revision, err := strconv.ParseInt(fmt.Sprint(payload["revision"]), 10, 64)
+			if err != nil || revision <= previous {
+				t.Fatalf("offload stage order disagreed with durable revisions: %d then %d, %v", previous, revision, err)
+			}
+			previous = revision
+			if stage == string(result.Stage) {
+				trace = event.TraceID
+				if revision != result.Revision || trace == "" {
+					t.Fatalf("terminal offload event does not carry the receipt revision and Trace: %+v", event)
+				}
+			}
+		}
+		return nil
+	})
+	sourceIndex := slices.Index([]foundation.NodeID{"west", "east"}, result.Source.Node)
+	if sourceIndex < 0 {
+		t.Fatalf("terminal offload refers to unknown fixture source %s", result.Source.Node)
+	}
+	report, err := apis[sourceIndex].Trace(c.ctx, v1.TraceQuery{World: query.World, Space: query.Space, TraceID: trace})
+	if err != nil || report.TraceID != trace || len(report.Spans) == 0 {
+		t.Fatalf("terminal offload has no real local Trace: %d spans, %v", len(report.Spans), err)
+	}
+	t.Logf("native authority-only %s matched terminal revision %d and %d retained spans", result.Stage, result.Revision, len(report.Spans))
+	return trace
 }

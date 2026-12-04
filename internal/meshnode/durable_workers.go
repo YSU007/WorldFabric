@@ -146,6 +146,7 @@ func (n *Node) runTickJob(ctx context.Context, captured authority.Record, now ti
 		if err != nil {
 			return current, err
 		}
+		n.recordWorkerRecovery(ctx, current, recovered)
 		current = recovered
 	}
 	if m := current.Migration; m != nil && unfinished(m.Stage) {

@@ -1,6 +1,7 @@
 package meshnode
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -31,7 +32,7 @@ func (n *Node) readChunk(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, mesh.Empty{}, ErrPersistentMode)
 		return
 	}
-	chunk, found, err := n.chunkCache.read(r.Context(), n.store, n.config, request.ID)
+	chunk, found, err := n.InspectChunk(r.Context(), request.ID)
 	if err != nil {
 		writeChunkError(w, err)
 		return
@@ -41,6 +42,14 @@ func (n *Node) readChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mesh.WriteJSON(w, http.StatusOK, mesh.ChunkReadResponse(chunk))
+}
+
+// InspectChunk reads the confirmed durable map record through the Runtime.
+func (n *Node) InspectChunk(ctx context.Context, id world.ChunkID) (world.Chunk, bool, error) {
+	if n.store == nil {
+		return world.Chunk{}, false, ErrPersistentMode
+	}
+	return n.chunkCache.read(ctx, n.store, n.config, id)
 }
 
 func (n *Node) writeChunk(w http.ResponseWriter, r *http.Request) {

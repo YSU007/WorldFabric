@@ -31,11 +31,7 @@ func (n *Node) topologyHandlers(mux *http.ServeMux) {
 			mesh.WriteError(w, http.StatusUnauthorized, "unauthorized", "admin authorization required")
 			return
 		}
-		if n.store == nil {
-			writeResult(w, nil, ErrPersistentMode)
-			return
-		}
-		progress, err := n.store.TopologyProgress(r.Context())
+		progress, err := n.TopologyProgress(r.Context())
 		writeTopologyControlResult(w, progress, err)
 	})
 	mux.HandleFunc("POST "+mesh.TopologyCancelPath, func(w http.ResponseWriter, r *http.Request) {
@@ -47,11 +43,7 @@ func (n *Node) topologyHandlers(mux *http.ServeMux) {
 			mesh.WriteError(w, http.StatusBadRequest, "invalid_request", "change ID is required")
 			return
 		}
-		if n.store == nil {
-			writeResult(w, nil, ErrPersistentMode)
-			return
-		}
-		writeTopologyControlResult(w, mesh.Empty{}, n.store.CancelTopology(r.Context(), request.ID))
+		writeTopologyControlResult(w, mesh.Empty{}, n.CancelTopology(r.Context(), request.ID))
 	})
 	mux.HandleFunc("POST "+mesh.TopologyRetargetPath, func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.TopologyRetargetRequest
@@ -62,7 +54,7 @@ func (n *Node) topologyHandlers(mux *http.ServeMux) {
 			mesh.WriteError(w, http.StatusBadRequest, "invalid_request", "change ID and distinct NodeIDs are required")
 			return
 		}
-		writeTopologyControlResult(w, mesh.Empty{}, n.retargetTopology(r.Context(), request))
+		writeTopologyControlResult(w, mesh.Empty{}, n.RetargetTopology(r.Context(), request))
 	})
 	mux.HandleFunc("POST /v3/rebalance", func(w http.ResponseWriter, r *http.Request) {
 		var empty mesh.Empty

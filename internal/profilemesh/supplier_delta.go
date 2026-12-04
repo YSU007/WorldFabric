@@ -96,6 +96,7 @@ func (r *Runtime) pullSupplierDelta(ctx context.Context, bounds foundation.Bound
 	}
 	replay := prior != nil && time.Now().Before(prior.expires)
 	var budget supplierRetentionBudget
+	endPull := timeSupplierPhase(ctx, SupplierPull)
 	cached, err := pullSupplierRuns(ctx, len(manifest.Suppliers), func(ctx context.Context, i int) (supplierCachedRun, error) {
 		var before *supplierCachedRun
 		if prior != nil {
@@ -120,9 +121,11 @@ func (r *Runtime) pullSupplierDelta(ctx context.Context, bounds foundation.Bound
 	}, func(run supplierCachedRun) error {
 		return budget.add(len(run.rows), run.bytes)
 	})
+	endPull()
 	if err != nil {
 		return nil, nil, err
 	}
+	defer timeSupplierPhase(ctx, SupplierAssemble)()
 	stage := &supplierDeltaBaseline{manifest: manifest, bounds: bounds, runs: cached}
 	if !indexed {
 		views, err := mergeDetachedSupplierRuns(ctx, cached)

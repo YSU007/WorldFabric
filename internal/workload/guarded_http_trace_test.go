@@ -134,6 +134,9 @@ func TestGuardedHTTPTraceRejectsUnpairedHooks(t *testing.T) {
 	early.mark(guardFirstByte, false)
 	early.mark(guardWrote, true)
 	observation := early.close()
+	// Fast callbacks may report the same clock instant. Callback order
+	// still shows that the response byte arrived before the write hook.
+	observation.at[guardWrote] = observation.at[guardFirstByte]
 	early.mark(guardGetConn, false)
 	if early.repeated {
 		t.Fatal("late hook changed a finished trace")

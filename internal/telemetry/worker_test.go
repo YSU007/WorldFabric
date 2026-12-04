@@ -216,3 +216,40 @@ func TestWorkerTracePreservesTrustedParentSampling(t *testing.T) {
 		t.Fatalf("unexpected sampled parent/child: HTTP=%+v Worker=%+v", root, child)
 	}
 }
+
+func TestOTLPLinkedSpanPreservesCurrentTraceParent(t *testing.T) {
+	telemetry, capture := workerTraceCollector(t)
+	telemetry.EnableManagementTraces()
+	var admission SpanReference
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/join", func(w http.ResponseWriter, r *http.Request) {
+		admission = ReferenceSpan(r.Context())
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("POST /v1/observe", func(w http.ResponseWriter, r *http.Request) {
+		_, finish := StartLinkedSpan(r.Context(), "gateway.observe.projection", admission)
+		defer finish(nil)
+		w.WriteHeader(http.StatusOK)
+	})
+	handler := telemetry.Wrap(mux)
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/join", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/observe", nil))
+	closeTelemetry(t, telemetry)
+	spans := capture.byName(t)
+	join, observe, projection := spans["POST /v1/join"], spans["POST /v1/observe"], spans["gateway.observe.projection"]
+	expected := SpanLink{TraceID: join.TraceID, SpanID: join.SpanID}
+	if expected.TraceID == "" || expected.TraceID == projection.TraceID || projection.TraceID != observe.TraceID ||
+		projection.ParentSpanID != observe.SpanID || len(projection.Links) != 1 || projection.Links[0] != expected {
+		t.Fatalf("OTLP did not preserve the observed link and synchronous parent: %+v", spans)
+	}
+	retained, ok := telemetry.RetainedTrace(observe.TraceID)
+	if !ok {
+		t.Fatal("management capture unavailable")
+	}
+	for _, span := range retained.Spans {
+		if span.ID == projection.SpanID && len(span.Links) == 1 && span.Links[0] == expected {
+			return
+		}
+	}
+	t.Fatal("management capture omitted the exported link")
+}

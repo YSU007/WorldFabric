@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/profilemesh"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/profiles/slg"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -47,7 +49,9 @@ func TestWorkerTickTraceAcrossNativeHandoff(t *testing.T) {
 				config.RevisionedWorkIndex = true
 				config.Secret = secret
 			})
-			collector := startTracedWorkers(t, c, tc.ready, []string{payload, base64.StdEncoding.EncodeToString([]byte(payload))})
+			management := authorityAddresses(t, 2)
+			collector := startTracedWorkers(t, c, tc.ready, []string{payload, base64.StdEncoding.EncodeToString([]byte(payload))},
+				[]string{"-management-listen", management[0], "-management-traces"}, []string{"-management-listen", management[1], "-management-traces"})
 
 			var spawned mesh.Authority
 			if err := c.call(c.ctx, c.west, "/v1/spawn", entity.Spec{
@@ -89,6 +93,85 @@ func TestWorkerTickTraceAcrossNativeHandoff(t *testing.T) {
 				traced, err = collector.handoffTrace("world.tick", tc.handoff)
 				return err
 			})
+			for i, worker := range []foundation.NodeID{"west", "east"} {
+				client, err := v1.NewClient("http://"+management[i], c.client)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = client.Trace(c.ctx, v1.TraceQuery{World: "other-world", Space: c.config.Space, Worker: worker, TraceID: traced})
+				if !errors.Is(err, v1.ErrNotFound) {
+					t.Fatalf("trace crossed the world boundary for %s: %v", worker, err)
+				}
+				waitFor(t, c.ctx, "management event/OTLP span join for "+string(worker), func(ctx context.Context) error {
+					report, err := client.Trace(ctx, v1.TraceQuery{World: c.config.World, Space: c.config.Space, Worker: worker, TraceID: traced})
+					if err != nil {
+						return err
+					}
+					if len(report.Spans) == 0 || len(report.Sources) != 1 || report.Sources[0].WorkerID != worker {
+						return fmt.Errorf("no retained spans for %s and trace %s", worker, traced)
+					}
+					analysis := report.Analysis
+					if report.Sources[0].Sampling != "parent-based-all-local-roots" || analysis == nil ||
+						analysis.Method != v1.CriticalPathMethod || len(analysis.Path) == 0 || analysis.RootSpanID != analysis.Path[0] ||
+						analysis.CoveredDurationNS < 0 || analysis.CoveredDurationNS > analysis.RootDurationNS {
+						return fmt.Errorf("invalid observed path or sampling from %s: %+v", worker, analysis)
+					}
+					if worker == "east" && !slices.Contains(analysis.Limitations, "missing-parent") {
+						return fmt.Errorf("partial east capture did not mark its remote parent: %+v", analysis)
+					}
+					for _, spanID := range analysis.Path {
+						if !slices.ContainsFunc(report.Spans, func(span v1.TraceSpan) bool { return span.ID == spanID }) {
+							return fmt.Errorf("analysis returned a span outside the retained capture: %s", spanID)
+						}
+					}
+					foundTransaction := false
+					for _, span := range report.Spans {
+						if span.Name == "authority.transaction" && span.ParentID != "" && span.EndTimeNS >= span.StartTimeNS {
+							foundTransaction = true
+							break
+						}
+					}
+					if !foundTransaction {
+						return fmt.Errorf("no instrumented authority transaction on %s", worker)
+					}
+					page, err := client.Events(ctx, v1.EventQuery{World: c.config.World, Space: c.config.Space, Worker: worker,
+						Entity: spawned.Entity, TraceID: traced})
+					if err != nil {
+						return err
+					}
+					var correlation string
+					for _, event := range page.Events {
+						if event.Type == "authority.handoff.stage" && event.MigrationID != "" {
+							correlation = event.CorrelationID
+							break
+						}
+					}
+					if correlation == "" {
+						return fmt.Errorf("no native handoff correlation on %s", worker)
+					}
+					related, err := client.Events(ctx, v1.EventQuery{World: c.config.World, Space: c.config.Space,
+						Worker: worker, CorrelationID: correlation})
+					if err != nil || !slices.ContainsFunc(related.Events, func(event v1.Event) bool {
+						return event.TraceID == traced && event.EntityID == spawned.Entity && event.CorrelationID == correlation
+					}) {
+						return fmt.Errorf("correlation did not resolve the retained native event on %s: %v", worker, err)
+					}
+					collector.mu.Lock()
+					defer collector.mu.Unlock()
+					for _, event := range page.Events {
+						span := collector.spans[workerTraceKey{event.TraceID, event.SpanID}]
+						if span.worker != string(worker) || event.MigrationID == "" || event.EventOrigin != v1.NativeRuntimeEvent {
+							continue
+						}
+						for _, row := range report.Spans {
+							if row.ID == event.SpanID && row.Name == span.Name && row.ParentID == span.Parent {
+								return nil
+							}
+						}
+					}
+					return fmt.Errorf("no native event references an exported span: %+v", page)
+				})
+			}
 			t.Logf("verified exported Tick → entity_jobs → %s → peer client → east %s in trace %s",
 				tc.handoff, tc.ready, traced)
 		})
@@ -115,7 +198,7 @@ func TestNativeHybridHandoffUsesCorrectTraceRoot(t *testing.T) {
 				config.RevisionedWorkIndex = true
 			})
 			ops := authorityAddresses(t, 1)[0]
-			collector := startTracedWorkers(t, c, ready, nil, "-ops-listen", ops)
+			collector := startTracedWorkers(t, c, ready, nil, []string{"-ops-listen", ops}, nil)
 			runtime, err := profilemesh.New(c.config, []string{c.west}, c.client)
 			if err != nil {
 				t.Fatal(err)
@@ -198,7 +281,7 @@ func TestNativeHybridHandoffUsesCorrectTraceRoot(t *testing.T) {
 	}
 }
 
-func startTracedWorkers(t *testing.T, c *authorityCluster, ready string, markers []string, westArgs ...string) *workerTraceCollector {
+func startTracedWorkers(t *testing.T, c *authorityCluster, ready string, markers []string, westArgs, eastArgs []string) *workerTraceCollector {
 	t.Helper()
 	c.westProcess.stop()
 	c.eastProcess.stop()
@@ -214,7 +297,7 @@ func startTracedWorkers(t *testing.T, c *authorityCluster, ready string, markers
 	sink := httptest.NewServer(mux)
 	t.Cleanup(sink.Close)
 	c.westProcess = c.startWorkerAtStore("west-otlp", "west", c.store, append([]string{"-otlp-traces", sink.URL + "/west/v1/traces"}, westArgs...)...)
-	c.eastProcess = c.startWorkerAtStore("east-otlp", "east", c.store, "-otlp-traces", sink.URL+"/east/v1/traces")
+	c.eastProcess = c.startWorkerAtStore("east-otlp", "east", c.store, append([]string{"-otlp-traces", sink.URL + "/east/v1/traces"}, eastArgs...)...)
 	return collector
 }
 

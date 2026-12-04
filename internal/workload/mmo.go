@@ -14,6 +14,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/internal/profilemesh"
 	"distributed_world_engine/profiles/mmo"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -37,6 +38,9 @@ func newMMO(e *environment, owners map[foundation.CellID]foundation.NodeID) (*mm
 	conf := mmo.DefaultConfig()
 	conf.Bounds, conf.TickInterval = e.config.bounds, e.config.tick
 	conf.AOIMaxEntities = e.config.AOILimit
+	if e.config.MMOAOIRadius > 0 {
+		conf.AOIRadius = e.config.MMOAOIRadius
+	}
 	conf.Visibility = nil // Use the profile's built-in visibility rule.
 	game, err := mmo.New(e.runtime, conf)
 	if err != nil {
@@ -284,7 +288,7 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 	observe := s.game.Observe
 	if s.config.BatchAOI {
 		start := time.Now()
-		frame, err := s.openMeasuredFrame(ctx, round)
+		frame, err := s.openMeasuredSupplierFrame(ctx, round)
 		s.work.recordMMO("observation_frame", completeMMOOperation(ctx, start, err))
 		if err != nil {
 			return
@@ -311,6 +315,25 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 		outcome.visible = len(views)
 		return outcome
 	}, nil)
+}
+
+func (s *mmoScenario) openMeasuredSupplierFrame(ctx context.Context, round int) (*mmo.ObservationFrame, error) {
+	if !s.config.mesh.ReplicaSupplierSnapshot {
+		return s.openMeasuredFrame(ctx, round)
+	}
+	var timing [profilemesh.SupplierPhaseCount]time.Duration
+	record := func(phase profilemesh.SupplierCapturePhase, elapsed time.Duration) {
+		timing[phase] += elapsed
+	}
+	frame, err := s.openMeasuredFrame(profilemesh.WithSupplierCaptureTiming(ctx, record), round)
+	for phase, path := range [...]string{"supplier_manifest", "supplier_pull", "supplier_assemble", "supplier_confirm"} {
+		if elapsed := timing[phase]; elapsed > 0 {
+			// These measurements are stage elapsed time. The parent frame
+			// owns the outcome because confirm may invalidate a full capture.
+			s.work.record(path, elapsed, nil)
+		}
+	}
+	return frame, err
 }
 
 func (s *mmoScenario) submitInputs(ctx context.Context, round int) {

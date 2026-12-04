@@ -1,8 +1,16 @@
-import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
+import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js'
 import type { Bounds, Entity, Space, Vec } from './protocol'
 import { selectEntity, useWorld } from './store'
+import { frameObserver } from './renderMetrics'
+
+const minOverviewEntities = 2048
+const overviewTilePixels = 12
 
 const palette = [0x63c2b9, 0xe6b760, 0xa398e7, 0x7ba7e8, 0xe48c8c]
+// Pixi keys text measurements by style identity. Reuse the palette across map lifecycles.
+const cellLabelStyles = new Map(palette.map((color) => [color, new TextStyle({
+  fontFamily: 'monospace', fontSize: 10, letterSpacing: 2, fill: color,
+})]))
 export function cellColor(id: string): number {
   let hash = 0
   for (const rune of id) hash = (hash * 31 + rune.charCodeAt(0)) >>> 0
@@ -45,12 +53,17 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
   const geometry = new Graphics()
   const annotations = new Graphics()
   const dots = new Container()
+  const authorityRings = new Container()
+  const ringArtwork = new Graphics().circle(8, 8, 7).stroke({ color: 0xffffff, width: 1.5 })
+  const ringTexture = app.renderer.generateTexture({ target: ringArtwork, resolution: 2, antialias: true })
+  ringArtwork.destroy({ context: true })
   const chrome = new Graphics()
-  const cellLabels = space.cells.map(() => new Text({
-    text: '', style: { fontFamily: 'monospace', fontSize: 10, letterSpacing: 2 },
+  const cellLabels = space.cells.map((cell) => new Text({
+    text: '', style: cellLabelStyles.get(cellColor(cell.worker || cell.id)),
   }))
-  app.stage.addChild(geometry, annotations, dots, ...cellLabels, chrome)
+  app.stage.addChild(geometry, annotations, dots, ...cellLabels, authorityRings, chrome)
   const pool: Sprite[] = []
+  const ringPool: Sprite[] = []
   const labels = new Map(space.cells.map((cell, i) => [cell.id, cellLabels[i]]))
   const bounds = space.bounds
   const camera: Camera = { center: { X: 0, Y: 0 }, scale: 1 }
@@ -59,6 +72,8 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
   let viewportTimer: ReturnType<typeof setTimeout>
   let drag: { start: Point; last: Point; moved: boolean; box: boolean } | null = null
   let painted: Marker[] = []
+  let rendered: Marker[] = []
+  let overview = false
   let disposed = false
 
   function screen(v: Vec): Point {
@@ -92,9 +107,24 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
     if (!frame && !disposed) {
       frame = requestAnimationFrame(() => {
         frame = 0
-        paint()
+        const sample = frameObserver()
+        if (sample) {
+          const started = performance.now()
+          const drawnEntities = paint()
+          sample(performance.now() - started, drawnEntities)
+        } else {
+          paint()
+        }
       })
     }
+  }
+
+  function zoomAt(point: Point, scale: number) {
+    const anchor = world(point)
+    camera.scale = Math.max(fitScale * .35, Math.min(fitScale * 150, scale))
+    const end = world(point)
+    camera.center = { X: camera.center.X + anchor.X - end.X, Y: camera.center.Y + anchor.Y - end.Y }
+    publishViewport()
   }
 
   function fit() {
@@ -117,11 +147,21 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
     const view = viewBounds()
     const layers = state.layers
     const supports = (layer: string) => space.layers.includes(layer)
-    const current = state.playerOnly ? (state.playerView?.visible ?? []) : [...state.entities.values()]
-    painted = [...current].filter((entity) => {
+    const current = state.playerOnly ? (state.playerView?.visible ?? []) : state.entities.values()
+    painted = []
+    for (const entity of current) {
       const p = entity.position
-      return p.X >= view.Min.X && p.X <= view.Max.X && p.Y >= view.Min.Y && p.Y <= view.Max.Y
-    })
+      if (p.X >= view.Min.X && p.X <= view.Max.X && p.Y >= view.Min.Y && p.Y <= view.Max.Y) painted.push(entity)
+    }
+    const densityAvailable = !state.playerOnly && supports('chunks')
+    overview = densityAvailable && layers.entities && painted.length >= minOverviewEntities && camera.scale < fitScale * .75
+    const mode = overview ? 'overview' : 'detail'
+    if (app.canvas.dataset.renderMode !== mode) {
+      app.canvas.dataset.renderMode = mode
+      if (overview) app.canvas.setAttribute('aria-description', 'Density overview of the observed viewport. Click to zoom in.')
+      else app.canvas.removeAttribute('aria-description')
+    }
+    rendered = overview ? painted.filter((entity) => entity.id === actor || entity.id === state.selected) : painted
     geometry.clear()
     annotations.clear()
     chrome.clear()
@@ -143,7 +183,6 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
         if (label.visible) {
           const p = screen({ X: cell.bounds.Min.X, Y: cell.bounds.Max.Y })
           label.position.set(Math.max(p.x + 12, 12), Math.max(p.y + 14, 14))
-          label.style.fill = cellColor(cell.worker || cell.id)
           label.text = (layers.workers && cell.worker ? cell.worker : cell.id).toUpperCase()
         }
       }
@@ -151,24 +190,40 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
       for (const label of cellLabels) label.visible = false
     }
 
-    if (layers.density && !state.playerOnly) {
+    if (overview || layers.density && densityAvailable) {
+      const chunk = space.chunkSize
+      // Keep the overview tiles large enough to distinguish. The counts
+      // always come from the actual entities inside this painted viewport.
+      const group = overview ? Math.max(1, 2 ** Math.ceil(Math.log2(overviewTilePixels / (chunk * camera.scale)))) : 1
+      const size = chunk * group
       const bins = new Map<string, { count: number; x: number; y: number }>()
-      for (const e of painted) {
-        const x = Math.floor(e.position.X / space.chunkSize)
-        const y = Math.floor(e.position.Y / space.chunkSize)
+      let peak = 0
+      for (const entity of painted) {
+        const x = Math.floor(entity.position.X / size)
+        const y = Math.floor(entity.position.Y / size)
         const key = `${x},${y}`
-        const prev = bins.get(key)
-        bins.set(key, { count: (prev?.count ?? 0) + 1, x, y })
+        const prior = bins.get(key)
+        if (prior) {
+          prior.count++
+          peak = Math.max(peak, prior.count)
+        } else {
+          bins.set(key, { count: 1, x, y })
+          peak = Math.max(peak, 1)
+        }
       }
-      const size = space.chunkSize
+      const maxIntensity = Math.log2(1 + peak)
       for (const { count, x, y } of bins.values()) {
+        const alpha = overview ? .15 + .49 * Math.log2(1 + count) / maxIntensity : Math.min(.64, .15 + Math.log2(count) * .09)
         rectangle(geometry, { Min: { X: x * size, Y: y * size }, Max: { X: (x + 1) * size, Y: (y + 1) * size } })
-          .fill({ color: 0x68d7bb, alpha: Math.min(.64, 0.15 + Math.log2(count) * 0.09) })
+          .fill({ color: 0x68d7bb, alpha })
       }
     }
 
     const observer = state.playerView?.visible.find((p) => p.id === actor)
-    if (layers.aoi && observer && state.playerView) {
+    if (state.playerOnly && state.playerView?.bounds) {
+      rectangle(geometry, state.playerView.bounds).fill({ color: 0x18302e })
+        .stroke({ color: 0x68d6c5, width: 1 })
+    } else if (layers.aoi && observer && state.playerView) {
       const p = screen(observer.position)
       annotations.circle(p.x, p.y, state.playerView.radius * camera.scale)
         .fill({ color: 0x6adacd, alpha: 0.04 }).stroke({ color: 0x68d6c5, alpha: 0.7, width: 1 })
@@ -191,9 +246,10 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
     }
 
     const selected = new Set(state.selection)
-    const count = layers.entities ? painted.length : 0
+    const count = layers.entities ? rendered.length : 0
+    authorityRings.visible = layers.authority && !state.playerOnly
     for (let i = 0; i < count; i++) {
-      const e = painted[i]
+      const e = rendered[i]
       if (!pool[i]) {
         const sprite = new Sprite(Texture.WHITE)
         sprite.anchor.set(0.5)
@@ -208,12 +264,27 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
       sprite.rotation = e.kind === 'player' ? Math.PI / 4 : 0
       sprite.tint = kindColor(e.kind)
       sprite.width = sprite.height = e.id === actor ? 9 : camera.scale < fitScale * 0.8 ? 4 : 6
-      if (layers.authority && owner && !state.playerOnly) {
-        chrome.circle(p.x, p.y, 7).stroke({ color: cellColor(owner), width: 1.5, alpha: 0.8 })
+      if (authorityRings.visible && owner && !ringPool[i]) {
+        const ring = new Sprite(ringTexture)
+        ring.anchor.set(0.5)
+        ring.alpha = 0.8
+        authorityRings.addChild(ring)
+        ringPool[i] = ring
+      }
+      const ring = ringPool[i]
+      if (ring && authorityRings.visible) {
+        ring.visible = Boolean(owner)
+        if (owner) {
+          ring.position.set(p.x, p.y)
+          ring.tint = cellColor(owner)
+        }
       }
       if (isSelected) chrome.circle(p.x, p.y, 12).stroke({ color: 0xe3f6fa, width: 1.5 })
     }
     for (let i = count; i < pool.length; i++) pool[i].visible = false
+    for (let i = count; i < ringPool.length; i++) {
+      if (ringPool[i]) ringPool[i].visible = false
+    }
 
     if (layers.ghosts && !state.playerOnly && state.detail?.ghosts.length) {
       const p = screen(state.detail.position)
@@ -233,6 +304,7 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
         .fill({ color: 0x60dfcf, alpha: 0.1 }).stroke({ color: 0x60dfcf, width: 1 })
     }
     app.render()
+    return count
   }
 
   function paintChunks(view: Bounds) {
@@ -300,12 +372,13 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
       } else if (!drag.moved) {
         let distance = 14
         let selected: string | null = null
-        for (const marker of painted) {
+        for (const marker of rendered) {
           const q = screen(marker.position)
           const next = Math.hypot(p.x - q.x, p.y - q.y)
           if (next < distance) { distance = next; selected = marker.id }
         }
-        selectEntity(selected)
+        if (overview && selected === null) zoomAt(p, fitScale)
+        else selectEntity(selected)
       }
     }
     drag = null
@@ -314,12 +387,7 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
   app.canvas.addEventListener('pointercancel', () => { drag = null; invalidate() }, opts)
   app.canvas.addEventListener('wheel', (e) => {
     e.preventDefault()
-    const p = point(e)
-    const anchor = world(p)
-    camera.scale = Math.max(fitScale * .35, Math.min(fitScale * 150, camera.scale * Math.exp(-e.deltaY * .0013)))
-    const end = world(p)
-    camera.center = { X: camera.center.X + anchor.X - end.X, Y: camera.center.Y + anchor.Y - end.Y }
-    publishViewport()
+    zoomAt(point(e), camera.scale * Math.exp(-e.deltaY * .0013))
   }, { ...opts, passive: false })
   app.canvas.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'f') fit()
@@ -363,6 +431,8 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor?: 
     host.removeEventListener('fit-world', fitHandler)
     clearTimeout(viewportTimer)
     cancelAnimationFrame(frame)
+    authorityRings.destroy({ children: true })
+    ringTexture.destroy(true)
     app.destroy({ removeView: true }, { children: true })
   }
 }

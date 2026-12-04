@@ -187,6 +187,8 @@ type readLeaderStatus struct {
 		Member  readLeaderID `json:"member_id"`
 		Term    readLeaderID `json:"raft_term"`
 	} `json:"header"`
+	Version      string       `json:"version"`
+	Errors       []string     `json:"errors"`
 	Leader       readLeaderID `json:"leader"`
 	Learner      bool         `json:"isLearner"`
 	LearnerSnake bool         `json:"is_learner"`

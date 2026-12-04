@@ -176,7 +176,7 @@ func rebalanceDomainFixture(t *testing.T, kv authoritykv.Store, zone string, att
 	if err := reporter.runTick(ctx, tickCombined); err != nil {
 		t.Fatal(err)
 	}
-	reporter.load.finishCadence(true, false, 20*time.Millisecond, nil)
+	reporter.load.finishCadence(true, false, 20*time.Millisecond, time.Now(), nil)
 	remote.Config.Handler = reporter.Handler()
 	remote.Start()
 	var proof provedLoadReport

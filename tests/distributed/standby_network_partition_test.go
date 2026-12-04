@@ -9,10 +9,14 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/runtimeevents"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -27,7 +31,20 @@ func TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition(t *testing.T) {
 		config.RevisionedWorkIndex = true
 	})
 	_, store := failoverStore(t, c.config, []string{c.store})
-	spare := c.startStandby("spare-west")
+	management := authorityAddresses(t, 2)
+	spare := c.startStandby("spare-west", "-management-listen", management[0])
+	api, err := v1.NewClient("http://"+management[0], c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := v1.EventQuery{World: c.config.World, Space: c.config.Space, Worker: "spare-west", Limit: v1.MaxEventPage}
+	baseline, err := api.Events(c.ctx, query)
+	if err != nil || !slices.ContainsFunc(baseline.Events, func(event v1.Event) bool {
+		return event.Type == runtimeevents.WorkerStarted && event.EventOrigin == v1.NativeRuntimeEvent
+	}) {
+		t.Fatalf("standby did not expose its original native event source: %+v, %v", baseline, err)
+	}
+	query.After = baseline.Next
 	original := c.spawn(c.west, "partition-failover", -8)
 	before := failoverRecord(t, c.ctx, store, original.Entity)
 	actor := mesh.Identity{Node: original.Node, Incarnation: original.Incarnation}
@@ -40,6 +57,7 @@ func TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition(t *testing.T) {
 	}
 
 	pid := c.westProcess.command.Process.Pid
+	partitionedAt := time.Now().UTC()
 	link.disconnect()
 	waitHealthy(t, c.ctx, "original worker during isolated store link", c.client, c.west, c.westProcess)
 	retry := moveRequest("west-cut-link-retry", original.Entity, -7)
@@ -96,16 +114,57 @@ func TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition(t *testing.T) {
 		t.Fatalf("standby publication changed the wrong generation: %+v, %v", topology, err)
 	}
 
+	query.CorrelationID = topology.ChangeID
+	waitFor(t, c.ctx, "native loss and takeover are confirmed while the old process is still reachable", func(ctx context.Context) error {
+		page, err := api.Events(ctx, query)
+		if err != nil {
+			return err
+		}
+		if len(page.Gap) != 0 || page.Next.Generation != baseline.Next.Generation ||
+			len(page.Events) != 2 || page.Events[0].Type != runtimeevents.WorkerMembershipLost ||
+			page.Events[1].Type != runtimeevents.StandbyTakeover || page.Events[0].Sequence >= page.Events[1].Sequence {
+			return fmt.Errorf("unexpected native takeover sequence %+v", page)
+		}
+		for _, event := range page.Events {
+			payload, _ := event.Payload.(map[string]any)
+			if event.EventOrigin != v1.NativeRuntimeEvent || event.WorkerID != "spare-west" || event.CellID != "west" ||
+				event.Timestamp.Before(partitionedAt) || event.TopologyVersion != topology.Version ||
+				event.CorrelationID != topology.ChangeID || payload["reason"] != "member_absent" || payload["subject"] != "west" {
+				return fmt.Errorf("native event disagrees with canonical topology or the actual fault: %+v", event)
+			}
+		}
+		payload, _ := page.Events[1].Payload.(map[string]any)
+		if payload["standby"] != "spare-west" {
+			return fmt.Errorf("wrong standby in native outcome: %+v", payload)
+		}
+		return nil
+	})
+	detail, err := api.Entity(c.ctx, c.config.World, c.config.Space, original.Entity)
+	if err != nil || detail.Epoch != promoted.Authority.Epoch || detail.AuthorityWorker != promoted.Authority.Node {
+		t.Fatalf("Management and the durable row disagree on the promoted entity: %+v, %v", detail, err)
+	}
+	t.Logf("native standby transition confirms the real store-link failure, at topology %d and epoch %d", topology.Version, detail.Epoch)
+
 	forwarded := link.forwarded.Load()
 	link.reconnect()
 	awaitWorkerLeaseExit(t, c.ctx, c.westProcess, filepath.Join(c.work, "west.log"))
 	if link.forwarded.Load() <= forwarded {
 		t.Fatal("the original worker did not reach the restored store link before exiting")
 	}
-	c.westProcess = c.startWorkerAtStore("west-after-restored-store-link", "west", link.server.URL)
+	c.westProcess = c.startWorkerAtStore("west-after-restored-store-link", "west", link.server.URL, "-management-listen", management[1])
 	member, err := store.Member(c.ctx, actor.Node)
 	if err != nil || member.Incarnation == actor.Incarnation {
 		t.Fatalf("restarted worker did not establish a new incarnation: %+v %v", member, err)
+	}
+	restarted, err := v1.NewClient("http://"+management[1], c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startup, err := restarted.Events(c.ctx, v1.EventQuery{
+		World: c.config.World, Space: c.config.Space, Worker: "west", Type: runtimeevents.WorkerStarted})
+	if err != nil || len(startup.Events) != 1 || startup.Events[0].InstanceID != member.Incarnation ||
+		startup.Events[0].EventOrigin != v1.NativeRuntimeEvent {
+		t.Fatalf("new West startup event disagrees with its registered incarnation: %+v, %v", startup, err)
 	}
 	stale := mesh.RoutedCommandV2{
 		Authority: original, Fencing: before.Fencing,

@@ -10,7 +10,9 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-func (n *Node) Timer(ctx context.Context, request mesh.TimerRequest) error {
+const timerSchedulePrefix = authority.ClientSchedulePrefix
+
+func (n *Node) Timer(ctx context.Context, request mesh.TimerRequest) (dispatchErr error) {
 	if n.store == nil {
 		return ErrPersistentMode
 	}
@@ -18,16 +20,26 @@ func (n *Node) Timer(ctx context.Context, request mesh.TimerRequest) error {
 		return err
 	}
 	request.At = request.At.UTC()
-	key, err := operationKey("schedule:", request.ID, request)
+	key, err := operationKey(timerSchedulePrefix, request.ID, request)
 	if err != nil {
 		return err
 	}
+	finish := n.beginCommandEvidence(ctx, request.Command.Target, key.ID)
+	defer func() { finish(dispatchErr) }()
 	current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
-	if err != nil || replayed {
+	if err != nil {
 		return err
 	}
+	if replayed {
+		n.recordCommandReplay(ctx, current, key.ID)
+		return nil
+	}
 	if n.owns(current) {
-		return n.timerLocal(ctx, current, request)
+		err := n.timerLocal(ctx, current, request)
+		if reason := authorityRejectionReason(err); reason != "" {
+			n.recordTimerAuthorityRejection(ctx, current.Authority, request, reason)
+		}
+		return err
 	}
 	routed := mesh.RoutedTimer{Authority: current.Authority, Fencing: current.Fencing, Request: request}
 	if err := mesh.Call(ctx, n.http, current.Authority.Endpoint, "/internal/v2/timer", n.config.Secret, routed, nil); err != nil {
@@ -54,15 +66,19 @@ func (n *Node) timerLocal(ctx context.Context, expected authority.Record, reques
 		return err
 	}
 	request.At = request.At.UTC()
-	key, err := operationKey("schedule:", request.ID, request)
+	key, err := operationKey(timerSchedulePrefix, request.ID, request)
 	if err != nil {
 		return err
 	}
 	unlock := n.lockAuthorityWrite(request.Command.Target, true)
 	defer unlock()
 	current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
-	if err != nil || replayed {
+	if err != nil {
 		return err
+	}
+	if replayed {
+		n.recordCommandReplay(ctx, current, key.ID)
+		return nil
 	}
 	if !n.owns(current) || current.Authority.Epoch != expected.Authority.Epoch || current.Fencing != expected.Fencing ||
 		current.Authority.Entity != expected.Authority.Entity || current.Deleted {

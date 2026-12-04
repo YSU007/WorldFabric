@@ -10,11 +10,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "postinstall": "node tools/patch-pixi-webgl.mjs"
   },
   "dependencies": {
     "echarts": "^6.0.0",
-    "pixi.js": "^8.17.0",
+    "pixi.js": "8.23.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.3.0",

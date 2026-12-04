@@ -18,6 +18,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -31,7 +32,28 @@ func configureLeaseFailover(config *mesh.Config) {
 func TestAutomaticStandbyPromotesAfterWorkerKill(t *testing.T) {
 	cluster := startAuthorityCluster(t, configureLeaseFailover)
 	kv, store := failoverStore(t, cluster.config, []string{cluster.store})
-	spare := cluster.startStandby("spare-west")
+	management := authorityAddresses(t, 1)[0]
+	spare := cluster.startStandby("spare-west", "-management-listen", management)
+	events, err := v1.NewClient("http://"+management, cluster.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventQuery := v1.EventQuery{World: cluster.config.World, Space: cluster.config.Space, Worker: "spare-west", Type: "worker.started"}
+	waitFor(t, cluster.ctx, "standby Worker native lifecycle startup", func(ctx context.Context) error {
+		page, err := events.Events(ctx, eventQuery)
+		if err != nil {
+			return err
+		}
+		if len(page.Events) != 1 || page.Events[0].WorkerID != "spare-west" || page.Events[0].EventOrigin != v1.NativeRuntimeEvent {
+			return fmt.Errorf("standby startup event %+v", page)
+		}
+		return nil
+	})
+	idle, err := events.Topology(cluster.ctx, cluster.config.World, cluster.config.Space)
+	if err != nil || idle.AssignmentSource != "durable" || len(idle.Nodes) != 1 || idle.Nodes[0].Role != "standby" ||
+		idle.Nodes[0].Ready == nil || !*idle.Nodes[0].Ready {
+		t.Fatalf("idle standby topology source: %+v, %v", idle, err)
+	}
 	entityAuthority := cluster.spawn(cluster.west, "failover", -8)
 	actor := mesh.Identity{Node: entityAuthority.Node, Incarnation: entityAuthority.Incarnation}
 	originalMember := mesh.Member{Node: actor.Node, Cell: entityAuthority.Cell, Incarnation: actor.Incarnation,
@@ -94,6 +116,34 @@ func TestAutomaticStandbyPromotesAfterWorkerKill(t *testing.T) {
 	}
 	if promoted.State.Position != before.State.Position || promoted.State.ID != before.State.ID {
 		t.Fatalf("standby authority lost entity identity or position")
+	}
+	waitFor(t, cluster.ctx, "durable failover lifecycle events", func(ctx context.Context) error {
+		for _, kind := range []string{"worker.membership.lost", "authority.standby.takeover"} {
+			eventQuery.Type = kind
+			page, err := events.Events(ctx, eventQuery)
+			if err != nil {
+				return err
+			}
+			if len(page.Events) != 1 {
+				return fmt.Errorf("expected one %s event, got %+v", kind, page)
+			}
+			event := page.Events[0]
+			payload, ok := event.Payload.(map[string]any)
+			if !ok || payload["subject"] != "west" || payload["reason"] != "member_absent" ||
+				event.CorrelationID == "" || event.CorrelationID != topology.ChangeID || event.TopologyVersion != topology.Version ||
+				event.EventOrigin != v1.NativeRuntimeEvent || event.CellID != "west" || event.WorkerID != "spare-west" {
+				return fmt.Errorf("native failover event disagrees with durable topology: %+v", event)
+			}
+		}
+		return nil
+	})
+	t.Log("native membership loss and takeover match the confirmed topology revision")
+	active, err := events.Topology(cluster.ctx, cluster.config.World, cluster.config.Space)
+	if err != nil || active.TopologyVersion != topology.Version || len(active.Nodes) != 1 ||
+		active.Nodes[0].ID != "spare-west" || active.Nodes[0].Role != "worker" || !slices.ContainsFunc(active.Cells, func(cell v1.Cell) bool {
+		return cell.Worker == "spare-west" && cell.ID == "west"
+	}) {
+		t.Fatalf("promoted standby topology source: %+v, %v", active, err)
 	}
 
 	// A valid new etcd lease does not let the prior incarnation re-register.

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +19,8 @@ import (
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -26,10 +30,50 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 	lostMergeACK := startEtcdPutGate(t, c.store, geometryReceiptSuffix(mergeID), 0, true)
 	mergeGate := startEtcdPutGate(t, lostMergeACK.endpoint, geometryReceiptSuffix(mergeID), 0, false)
 	splitGate := startEtcdPutGate(t, mergeGate.endpoint, geometryReceiptSuffix(splitID), 0, false)
-	startGatedGeometryPrimaries(c, splitGate.endpoint)
-	middle := "http://" + authorityAddresses(t, 1)[0]
-	startGeometryWorker(c, "staged-geometry-middle", "middle", middle, splitGate.endpoint)
+	c.westProcess.stop()
+	c.eastProcess.stop()
+	addresses := authorityAddresses(t, 4)
+	middle := "http://" + addresses[0]
+	var management []*v1.Client
+	for i, node := range []string{"west", "east", "middle"} {
+		endpoint := []string{c.west, c.east, middle}[i]
+		startGeometryWorker(c, "staged-native-"+node, node, endpoint, splitGate.endpoint, "-management-listen", addresses[i+1])
+		api, err := v1.NewClient("http://"+addresses[i+1], c.client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		management = append(management, api)
+	}
 	store := geometryAuthorityStore(c)
+	kv, err := authoritykv.NewEtcd([]string{c.store}, c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(authority.Namespace(c.config.World, c.config.Space)))
+	receiptRevision := func(id string) int64 {
+		t.Helper()
+		row, found, err := kv.Get(c.ctx, prefix+geometryReceiptSuffix(id))
+		if err != nil || !found || row.Revision <= 0 {
+			t.Fatalf("no real geometry receipt for %s: %v %t %v", id, row.Revision, found, err)
+		}
+		return row.Revision
+	}
+	eventPages := func(ctx context.Context, id string, cursors []v1.EventCursor) ([]v1.EventPage, error) {
+		var pages []v1.EventPage
+		for index, api := range management {
+			query := v1.EventQuery{World: c.config.World, Space: c.config.Space,
+				Type: runtimeevents.GeometryPublished, CorrelationID: id}
+			if cursors != nil {
+				query.After = cursors[index]
+			}
+			page, err := api.Events(ctx, query)
+			if err != nil {
+				return nil, err
+			}
+			pages = append(pages, page)
+		}
+		return pages, nil
+	}
 
 	// Both cohorts start on west and share a physical Chunk. The split cuts
 	// through that Chunk and changes only the authority of the moved cohort.
@@ -70,7 +114,7 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 	chunkID := world.ChunkID{World: c.config.World, Space: c.config.Space, GridCoord: foundation.GridCoord{X: -2}}
 	payload := []byte("persistent terrain crossing the split")
 	var terrain mesh.ChunkWriteResponse
-	err := c.adminCall(c.ctx, c.west, mesh.ChunkWritePath, mesh.ChunkWriteRequest{ID: chunkID, Data: payload}, &terrain)
+	err = c.adminCall(c.ctx, c.west, mesh.ChunkWritePath, mesh.ChunkWriteRequest{ID: chunkID, Data: payload}, &terrain)
 	if err != nil || terrain.Version != 1 {
 		t.Fatalf("seed terrain: version=%d, %v", terrain.Version, err)
 	}
@@ -108,6 +152,11 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 		if err := c.call(c.ctx, c.west, "/v1/query", authorityRegion(middleX), &views); !httpStatus(err, http.StatusConflict) {
 			t.Fatalf("old topology returned an AOI view while its geometry was frozen: %+v, %v", views, err)
 		}
+		frozen, err := management[0].Snapshot(c.ctx, v1.Query{World: c.config.World, Space: c.config.Space,
+			Worker: "west", Bounds: c.config.Bounds, Limit: 128})
+		if !errors.Is(err, v1.ErrUnavailable) {
+			t.Fatalf("the frozen assigned Worker must report unavailable, got %+v %v", frozen, err)
+		}
 		blocked := haCommand(moved, name+"-frozen", "forbidden", name)
 		if _, err := c.command(c.ctx, c.east, blocked); !httpStatus(err, http.StatusConflict) {
 			t.Fatalf("affected command was not fenced before publication: %v", err)
@@ -126,10 +175,54 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 	if result := <-splitDone; !errors.Is(result.err, context.Canceled) {
 		t.Fatalf("interrupted split returned %+v, %v", result.value, result.err)
 	}
+	// Wait for cancellation to reach the storage proxy before releasing a
+	// retained request. Otherwise an already canceled caller may commit first
+	// and the winning transaction will correctly have no confirmed event.
+	select {
+	case <-splitGate.canceled:
+	case <-time.After(8 * time.Second):
+		t.Fatal("cancellation never reached the blocked publication")
+	}
 	splitGate.allow()
 	awaitGeometryPublication(c, c.ctx, initial, splitID)
 	splitResult := c.applyPlan(c.east, split)
 	requireGeometryPublication(t, splitResult, initial, splitID, 3)
+	splitRevision := receiptRevision(splitID)
+	topology, found, err := kv.Get(c.ctx, prefix+"/topology")
+	if err != nil || !found || topology.Revision != splitRevision {
+		t.Fatalf("split receipt and active topology did not commit together: %+v %t %v", topology, found, err)
+	}
+	var splitCursors []v1.EventCursor
+	waitFor(t, c.ctx, "native committed geometry event", func(ctx context.Context) error {
+		pages, err := eventPages(ctx, splitID, nil)
+		if err != nil {
+			return err
+		}
+		var events []v1.Event
+		for _, page := range pages {
+			events = append(events, page.Events...)
+		}
+		if len(events) == 0 {
+			return errors.New("waiting for a confirmed geometry publication")
+		}
+		if len(events) != 1 {
+			t.Fatalf("geometry publication was announced more than once: %+v", events)
+		}
+		event := events[0]
+		payload, _ := event.Payload.(map[string]any)
+		if event.TopologyVersion != splitResult.Version || event.CorrelationID != splitID ||
+			event.EventOrigin != v1.NativeRuntimeEvent || event.SourceID == "" ||
+			payload["revision"] != strconv.FormatInt(splitRevision, 10) ||
+			payload["previousTopologyVersion"] != strconv.FormatUint(initial.Version, 10) ||
+			payload["rewrittenRecords"] != strconv.Itoa(cohortSize) {
+			t.Fatalf("geometry event disagrees with persistent receipt: %+v", event)
+		}
+		for _, page := range pages {
+			splitCursors = append(splitCursors, page.Next)
+		}
+		t.Logf("published split from %s at persisted revision %d with %d rewritten records", event.SourceID, splitRevision, cohortSize)
+		return nil
+	})
 	afterSplit := readGeometryRecords(t, c.ctx, store, len(positions))
 	requireGeometryRelocation(t, before, afterSplit, positions, middleX, "middle", "middle")
 	requireGeometryStaleWriter(t, c, c.west, before[moved], "source-before-split")
@@ -157,6 +250,25 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 	}
 	merged := c.applyPlan(c.east, merge)
 	requireGeometryPublication(t, merged, splitResult, mergeID, 2)
+	mergeRevision := receiptRevision(mergeID)
+	waitFor(t, c.ctx, "native capture gap after lost publication response", func(ctx context.Context) error {
+		pages, err := eventPages(ctx, mergeID, splitCursors)
+		if err != nil {
+			return err
+		}
+		var lost bool
+		for i, page := range pages {
+			if len(page.Events) != 0 {
+				t.Fatalf("ambiguous geometry response was labelled confirmed: %+v", page.Events)
+			}
+			lost = lost || page.Next.Dropped > splitCursors[i].Dropped && slices.Contains(page.Gap, "capture_incomplete")
+		}
+		if !lost {
+			return errors.New("waiting for a reported best-effort geometry capture gap")
+		}
+		t.Logf("merge receipt persisted at revision %d; Management reported the lost acknowledgement as a gap", mergeRevision)
+		return nil
+	})
 	afterMerge := readGeometryRecords(t, c.ctx, store, len(positions))
 	requireGeometryRelocation(t, afterSplit, afterMerge, positions, middleX, "west", "west")
 	requireGeometryStaleWriter(t, c, middle, afterSplit[moved], "source-before-merge")
@@ -181,6 +293,26 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 		}
 		return fmt.Errorf("relocated entity %d has no updated public component in %d views", moved, len(views))
 	})
+	waitFor(t, c.ctx, "unassigned Worker returns an empty current projection", func(ctx context.Context) error {
+		page, err := management[2].Snapshot(ctx, v1.Query{World: c.config.World, Space: c.config.Space, Worker: "middle", Bounds: c.config.Bounds, Limit: 128})
+		if err != nil {
+			return err
+		}
+		if page.TopologyVersion != merged.Version || len(page.Entities) != 0 || page.Next != 0 ||
+			page.TotalEntities == nil || *page.TotalEntities != 0 || page.SampledAt.IsZero() ||
+			page.CountScope != "worker-projection" {
+			return fmt.Errorf("invalid empty projection at topology %d: %+v", merged.Version, page)
+		}
+		t.Logf("the running Middle Worker reported zero active assignments at topology %d", page.TopologyVersion)
+		return nil
+	})
+	if os.Getenv("WF_STUDIO_HANDOFF_BROWSER") == "1" {
+		runStudioMotionBrowser(c, addresses[1:], "shows acknowledged geometry publication",
+			"WF_STUDIO_GEOMETRY_SPLIT="+splitID, "WF_STUDIO_GEOMETRY_MERGE="+mergeID,
+			"WF_STUDIO_GEOMETRY_REVISION="+strconv.FormatInt(splitRevision, 10),
+			"WF_STUDIO_GEOMETRY_REWRITES="+strconv.Itoa(cohortSize),
+			"WF_STUDIO_GEOMETRY_ENTITY="+strconv.FormatUint(uint64(moved), 10))
+	}
 }
 
 func readGeometryRecords(t *testing.T, ctx context.Context, store *authority.Store, count int) map[foundation.EntityID]authority.Record {
@@ -404,11 +536,11 @@ func startGatedGeometryPrimaries(c *authorityCluster, storeEndpoint string) {
 	startGeometryWorker(c, "staged-geometry-east", "east", c.east, storeEndpoint)
 }
 
-func startGeometryWorker(c *authorityCluster, name, node, endpoint, storeEndpoint string) *serviceProcess {
+func startGeometryWorker(c *authorityCluster, name, node, endpoint, storeEndpoint string, options ...string) *serviceProcess {
 	c.t.Helper()
-	process := startService(c.t, c.work, name, c.world,
-		"-mesh", c.configPath, "-node", node, "-listen", strings.TrimPrefix(endpoint, "http://"),
-		"-advertise", endpoint, "-directory", c.directory, "-store", storeEndpoint)
+	args := []string{"-mesh", c.configPath, "-node", node, "-listen", strings.TrimPrefix(endpoint, "http://"),
+		"-advertise", endpoint, "-directory", c.directory, "-store", storeEndpoint}
+	process := startService(c.t, c.work, name, c.world, append(args, options...)...)
 	waitHealthy(c.t, c.ctx, name, c.client, endpoint, process)
 	return process
 }
@@ -495,7 +627,7 @@ func TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires(t *testing.T) {
 		config.Standby = append(config.Standby, mesh.Standby{Node: replacementNode, Cell: "middle"})
 	})
 	gate := startEtcdPutGate(t, c.store, geometryReceiptSuffix(splitID), 0, false)
-	startGatedGeometryPrimaries(c, gate.endpoint)
+	management := startTopologyControlManagement(c, gate.endpoint)
 	addresses := authorityAddresses(t, 2)
 	firstEndpoint, nextEndpoint := "http://"+addresses[0], "http://"+addresses[1]
 	first := startGeometryWorker(c, "retarget-geometry-first", failedNode, firstEndpoint, gate.endpoint)
@@ -560,6 +692,12 @@ func TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires(t *testing.T) {
 	requireGeometryRelocation(t, before, prepared, positions, middleX, failedNode, "middle")
 
 	request := mesh.TopologyRetargetRequest{ID: splitID, FailedNode: failedNode, ReplacementNode: replacementNode}
+	target := v1.TopologyRetargetTarget{ChangeID: splitID, FailedWorker: failedNode, ReplacementWorker: replacementNode}
+	control := v1.TopologyRetargetRequest{TopologyRetargetTarget: target, Confirm: target}
+	management.rejectsRetarget(ctx, control)
+	if _, err := management.api.TopologyRetarget(ctx, management.scope, control); !errors.Is(err, v1.ErrConflict) {
+		t.Fatalf("formal control did not protect the live destination: %v", err)
+	}
 	if err := c.adminCall(ctx, c.east, mesh.TopologyRetargetPath, request, nil); !httpStatus(err, http.StatusConflict) {
 		t.Fatalf("live target was not protected from retarget: %v", err)
 	}
@@ -590,9 +728,20 @@ func TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires(t *testing.T) {
 	if err := checkStaged(ctx, movedCount); err != nil {
 		t.Fatal(err)
 	}
+	wrongCell := control
+	wrongCell.ReplacementWorker = "east"
+	wrongCell.Confirm = wrongCell.TopologyRetargetTarget
+	if _, err := management.api.TopologyRetarget(ctx, management.scope, wrongCell); !errors.Is(err, v1.ErrConflict) {
+		t.Fatalf("formal management accepted a cross-Cell replacement: %v", err)
+	}
+	if err := checkStaged(ctx, movedCount); err != nil {
+		t.Fatal(err)
+	}
 	// Keep all workers at the publication CAS until the standby owns every prepared record.
-	if err := c.adminCall(ctx, c.east, mesh.TopologyRetargetPath, request, nil); err != nil {
-		t.Fatalf("could not retarget the expired destination: %v", err)
+	if os.Getenv("WF_STUDIO_RETARGET_BROWSER") == "1" {
+		management.browserRetarget(ctx, control)
+	} else {
+		management.cliRetarget(ctx, control)
 	}
 	waitFor(t, ctx, "same change ID restaged to the replacement node", func(ctx context.Context) error {
 		return checkStaged(ctx, 2*movedCount)
@@ -619,6 +768,9 @@ func TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires(t *testing.T) {
 		}
 	} else if !httpStatus(result.err, http.StatusServiceUnavailable) && !httpStatus(result.err, http.StatusConflict) {
 		t.Fatalf("unexpected original request failure during lease loss: %v", result.err)
+	}
+	if _, err := management.api.TopologyRetarget(ctx, management.scope, control); err != nil {
+		t.Fatalf("formal replacement receipt could not be replayed: %v", err)
 	}
 	if err := c.adminCall(ctx, c.west, mesh.TopologyRetargetPath, request, nil); err != nil {
 		t.Fatalf("retarget receipt could not be replayed: %v", err)

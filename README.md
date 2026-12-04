@@ -32,7 +32,9 @@ Follow one entity as its authoritative Cell changes and both sides receive AOI u
 
 ## WorldFabric Studio
 
-With Go 1.23+ and Node 22.12+ on a supported Node release, run `make studio` and open `http://127.0.0.1:8090`. The workbench connects to the live engine to inspect Cells, entities, authority, and replicas. A local Sandbox includes MMO movement and SLG marching. For attach mode, development hot reload, and current limits, see the [Studio guide](docs/studio/README.md).
+With Go 1.23+ and Node 22.12+ on a supported Node release, run `make studio` and open `http://127.0.0.1:8090`. The workbench connects to the live engine to inspect Cells, entities, authority, and replicas. A local Sandbox includes MMO movement and SLG marching. For attach mode, development hot reload, and current limits, see the [Studio guide](docs/studio/README.en.md).
+
+wfctl, Scenario Framework, Trace, Replay, Chaos Lab, Load Lab, and Production Management use the same live Runtime and versioned Management API. [Delivery and acceptance report](docs/studio/final-delivery-report.md)
 
 ## Architecture and deployment
 

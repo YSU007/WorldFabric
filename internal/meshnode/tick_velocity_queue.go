@@ -57,9 +57,22 @@ type tickVelocityReply struct {
 }
 
 type tickVelocityCommit struct {
-	request     *tickVelocityRequest
-	owner       mesh.Authority
-	recordIndex int // set only by an acknowledged cold batch
+	request      *tickVelocityRequest
+	owner        mesh.Authority
+	recordIndex  int // set only by an acknowledged cold batch
+	stateVersion foundation.Version
+	revision     int64
+}
+
+func confirmedTickVelocity(request *tickVelocityRequest, record authority.Record, index int, stepped bool) tickVelocityCommit {
+	version := record.State.Version
+	if stepped {
+		// Warm input and one Move share a revision. The receipt is sealed
+		// before that Move. Cold inputs only commit the velocity change.
+		version--
+	}
+	return tickVelocityCommit{request: request, owner: record.Authority, recordIndex: index,
+		stateVersion: version, revision: record.Revision}
 }
 
 // The Tick claims a bounded ordered slice of requests. An active request
@@ -407,7 +420,11 @@ func (n *Node) completeTickVelocities(commits []tickVelocityCommit, err error) {
 	if err != nil {
 		err = errors.Join(authoritykv.ErrResultUnknown, err)
 	}
+	events := n.lifecycleJournal()
 	for _, commit := range commits {
+		if events != nil {
+			n.recordTickVelocityCommit(events, commit)
+		}
 		n.tickVelocity.complete(commit.request, commit.owner, err)
 	}
 	if err == nil && len(commits) > maxTickVelocityLimit {
@@ -441,7 +458,7 @@ func (n *Node) commitTickVelocities(ctx context.Context, writer *authority.Motio
 				err = authoritykv.ErrResultUnknown
 				break
 			}
-			commits = append(commits, tickVelocityCommit{request: request, owner: updated[i].Authority})
+			commits = append(commits, confirmedTickVelocity(request, updated[i], 0, true))
 		}
 	}
 	if err != nil {

@@ -57,6 +57,9 @@ func nativeHandoffStore(ctx context.Context, b *testing.B) (*Store, *countedScan
 	if _, err := store.EnsureTopology(ctx, topologyBounds, topologyAssignments(10, members[0].Node)); err != nil {
 		b.Fatal(err)
 	}
+	if os.Getenv("DWE_BENCH_NATIVE_EVENTS") == "1" {
+		store.EnableLifecycleEvents()
+	}
 	return store, transport, members
 }
 

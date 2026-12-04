@@ -12,6 +12,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -272,6 +273,11 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 			move.Stage = Transferring
 		}
 		before := workTargets(current)
+		var previousID string
+		if old := current.Migration; old != nil && old.Stage == Aborted && old.Key != nil && move.Key != nil &&
+			isClientOperation(move.Key.ID) && *old.Key == *move.Key {
+			previousID = old.ID
+		}
 		current.Migration = &move
 		writes := []authoritykv.Write{{Key: migrationKey, Data: usedMigrationStamp}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
 		if s.stickyGeometry {
@@ -285,6 +291,12 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 			writes = append(writes, authoritykv.Write{Key: slot, Data: stickyOffloadValue(id, request.ID)})
 		}
 		r, ok, err := s.writeRecordAtRevision(ctx, current, before, checks, writes)
+		s.noteLifecycleResult(err)
+		if err == nil && ok && r.Migration != nil && r.Migration.ID == move.ID && r.Migration.Stage == move.Stage {
+			if events := s.lifecycle.Load(); events != nil {
+				publishHandoffWithRetry(ctx, events, actor, r, r.Revision, previousID)
+			}
+		}
 		if err != nil || ok {
 			return r, err
 		}
@@ -429,7 +441,27 @@ func (s *Store) advance(ctx context.Context, actor mesh.Identity, id foundation.
 		if len(plan.checks) == 0 {
 			return plan.record, nil
 		}
-		current, ok, err := s.writeRecordAtRevision(ctx, plan.record, plan.before, plan.checks, plan.writes)
+		var observeChanges func(int64)
+		if next == Committed {
+			if events := s.lifecycle.Load(); events != nil {
+				changes := handoffChanges(actor, r, plan.record, topology)
+				observeChanges = func(revision int64) {
+					for _, event := range changes {
+						if event.Type != "" {
+							publishLifecycleRecord(ctx, events, event, revision)
+						}
+					}
+				}
+			}
+		}
+		current, ok, err := s.persistRecord(ctx, plan.record, plan.before, plan.checks, plan.writes, true, nil, observeChanges)
+		s.noteLifecycleResult(err)
+		if err == nil && ok && current.Migration != nil && current.Migration.ID == migrationID && current.Migration.Stage == next {
+			s.acknowledgeHandoff(ctx, actor, current)
+			if next == Committed && (len(r.Timers) != 0 || len(plan.record.Timers) != 0) {
+				s.observeTimerTransitions(ctx, actor.Node, r.Timers, plan.record, m.Key, Applied, migrationID, current.Revision, true, nil)
+			}
+		}
 		if err != nil || ok {
 			return current, err
 		}
@@ -482,11 +514,13 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 			return Record{}, err
 		}
 		before := workTargets(r)
-		r.Authority = assign(id, r.Authority.Epoch+1, member)
+		formerEpoch := r.Authority.Epoch
+		r.Authority = assign(id, formerEpoch+1, member)
 		r.Fencing = fence
 		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
 		var writes []authoritykv.Write
-		if inProgress(r.Migration) {
+		aborting := inProgress(r.Migration)
+		if aborting {
 			if s.stickyGeometry {
 				if err := s.releaseStickyOffload(ctx, reads.get, id, r.Migration.ID, &checks, &writes); err != nil {
 					return Record{}, err
@@ -499,6 +533,21 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 			}
 		}
 		result, ok, err := s.writeRecordAtRevision(ctx, r, before, checks, writes)
+		s.noteLifecycleResult(err)
+		if err == nil && ok && result.Authority.Epoch == r.Authority.Epoch && identity(result.Authority) == actor {
+			aborted := aborting && result.Migration != nil && result.Migration.ID == r.Migration.ID && result.Migration.Stage == Aborted
+			if aborted {
+				s.recordHandoffOutcome(Aborted, 1)
+			}
+			if events := s.lifecycle.Load(); events != nil {
+				event := lifecycleRecord(runtimeevents.Recovered, actor.Node, result)
+				event.OldEpoch = formerEpoch
+				publishLifecycleRecord(ctx, events, event, result.Revision)
+				if aborted {
+					publishHandoff(ctx, events, actor, result, result.Revision)
+				}
+			}
+		}
 		if err != nil || ok {
 			return result, err
 		}

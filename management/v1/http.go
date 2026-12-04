@@ -23,10 +23,20 @@ func WriteError(w http.ResponseWriter, err error) {
 	failure := Failure{Code: "internal", Message: "management request failed"}
 	status := http.StatusInternalServerError
 	switch {
+	case errors.Is(err, ErrUnauthenticated):
+		status, failure = http.StatusUnauthorized, Failure{"unauthenticated", err.Error()}
+	case errors.Is(err, ErrForbidden):
+		status, failure = http.StatusForbidden, Failure{"permission_denied", err.Error()}
+	case errors.Is(err, ErrRateLimited):
+		status, failure = http.StatusTooManyRequests, Failure{"rate_limited", err.Error()}
 	case errors.Is(err, ErrBadQuery):
 		status, failure = http.StatusBadRequest, Failure{"invalid_query", err.Error()}
+	case errors.Is(err, ErrRequestTooLarge):
+		status, failure = http.StatusRequestEntityTooLarge, Failure{"request_too_large", ErrRequestTooLarge.Error()}
 	case errors.Is(err, ErrNotFound):
 		status, failure = http.StatusNotFound, Failure{"not_found", err.Error()}
+	case errors.Is(err, ErrConflict):
+		status, failure = http.StatusConflict, Failure{"conflict", ErrConflict.Error()}
 	case errors.Is(err, ErrUnsupported):
 		status, failure = http.StatusNotImplemented, Failure{"unsupported", err.Error()}
 	case errors.Is(err, ErrBudget):
@@ -59,8 +69,30 @@ func Handler(backend Backend) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Prefix+"/capabilities", func(w http.ResponseWriter, r *http.Request) {
 		result, err := backend.Capabilities(r.Context())
-		reply(w, result, err)
+		reply(w, WithTraceAssociationCapability(result), err)
 	})
+	mux.HandleFunc("GET "+Prefix+"/events", EventHandler(func(*http.Request) (EventReader, error) {
+		source, ok := backend.(EventReader)
+		if !ok {
+			return nil, ErrUnsupported
+		}
+		return source, nil
+	}))
+	mux.HandleFunc("GET "+Prefix+"/storage", StorageHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+TopologyProgressPath, TopologyProgressHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+Prefix+"/topology", TopologyHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+TraceAssociationPath, TraceAssociationHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+Prefix+"/traces/{trace}", TraceHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
 	mux.HandleFunc("GET "+Prefix+"/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		query, err := ParseQuery(r.URL.Query())
 		if err != nil {
@@ -68,6 +100,24 @@ func Handler(backend Backend) http.Handler {
 			return
 		}
 		result, err := backend.Snapshot(r.Context(), query)
+		reply(w, result, err)
+	})
+	mux.HandleFunc("GET "+ChunkPath+"/{x}/{y}", ChunkHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+WideViewportPath, wideViewportHandler(backend))
+	mux.HandleFunc("GET "+ViewportPath, func(w http.ResponseWriter, r *http.Request) {
+		query, err := ParseViewportQuery(r.URL.Query())
+		if err != nil {
+			WriteError(w, err)
+			return
+		}
+		reader, ok := backend.(ViewportInspector)
+		if !ok {
+			WriteError(w, ErrUnsupported)
+			return
+		}
+		result, err := reader.Viewport(r.Context(), query)
 		reply(w, result, err)
 	})
 	mux.HandleFunc("GET "+Prefix+"/entity/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -80,6 +130,9 @@ func Handler(backend Backend) http.Handler {
 		result, err := backend.Entity(r.Context(), wid, sid, foundation.EntityID(id))
 		reply(w, result, err)
 	})
+	mux.HandleFunc("GET "+Prefix+"/entity/{id}/ghosts", BoundaryGhostHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
 	mux.HandleFunc("GET "+Prefix+"/entity/{id}/receipt", ReceiptHandler(func(*http.Request) (Backend, error) {
 		return backend, nil
 	}))
@@ -92,34 +145,74 @@ func Handler(backend Backend) http.Handler {
 		result, err := backend.Diagnostics(r.Context(), wid, sid)
 		reply(w, result, err)
 	})
-	mux.HandleFunc("POST "+Prefix+"/control", func(w http.ResponseWriter, _ *http.Request) {
-		WriteError(w, ErrUnsupported)
-	})
+	unsupportedWrite := func(w http.ResponseWriter, _ *http.Request) { WriteError(w, ErrUnsupported) }
+	mux.HandleFunc("POST "+ControlPath, unsupportedWrite)
+	mux.HandleFunc("POST "+AuthorityOffloadPath, unsupportedWrite)
 	active := make(chan struct{}, 8)
 	streams := make(chan struct{}, 4)
+	eventStreams := make(chan struct{}, 4)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == Prefix+"/observe" {
-			select {
-			case streams <- struct{}{}:
-				defer func() { <-streams }()
-			default:
-				WriteError(w, ErrUnavailable)
-				return
+		w.Header().Set(VersionHeader, Version)
+		slots := active
+		var stream func(http.ResponseWriter, *http.Request, Backend)
+		if r.Method == http.MethodGet {
+			switch r.URL.Path {
+			case Prefix + "/events/watch":
+				slots, stream = eventStreams, serveEventWatch
+			case Prefix + "/observe":
+				slots, stream = streams, serveObservation
 			}
-			serveObservation(w, r, backend)
-			return
 		}
 		select {
-		case active <- struct{}{}:
-			defer func() { <-active }()
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
 		default:
 			WriteError(w, ErrUnavailable)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
+		if err := checkReadInstance(ctx, backend, r.URL.RawQuery); err != nil {
+			WriteError(w, err)
+			return
+		}
+		if stream != nil {
+			cancel()
+			stream(w, r, backend)
+			return
+		}
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// checkReadInstance validates the process identity before any scoped read or
+// streaming response. Built-in adapters can supply it without inspecting state.
+func checkReadInstance(ctx context.Context, backend Backend, rawQuery string) error {
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return ErrBadQuery
+	}
+	instances, present := query["instance"]
+	if !present {
+		return nil
+	}
+	if len(instances) != 1 || instances[0] == "" || len(instances[0]) > 128 {
+		return ErrBadQuery
+	}
+	var current string
+	if identified, ok := backend.(interface{ InstanceID() string }); ok {
+		current = identified.InstanceID()
+	} else {
+		caps, err := backend.Capabilities(ctx)
+		if err != nil {
+			return err
+		}
+		current = caps.InstanceID
+	}
+	if instances[0] != current {
+		return ErrUnavailable
+	}
+	return nil
 }
 
 func reply(w http.ResponseWriter, value any, err error) {
@@ -132,16 +225,34 @@ func reply(w http.ResponseWriter, value any, err error) {
 
 // ParseScope requires an explicit world and space on every inspection request.
 func ParseScope(values url.Values) (foundation.WorldID, foundation.SpaceID, error) {
-	worldID, spaceID := values.Get("world"), values.Get("space")
-	if worldID == "" || spaceID == "" || len(worldID) > 128 || len(spaceID) > 128 {
+	world, space := values["world"], values["space"]
+	if len(world) != 1 || len(space) != 1 || world[0] == "" || space[0] == "" ||
+		len(world[0]) > 128 || len(space[0]) > 128 || !utf8.ValidString(world[0]) || !utf8.ValidString(space[0]) {
 		return "", "", ErrBadQuery
 	}
-	return foundation.WorldID(worldID), foundation.SpaceID(spaceID), nil
+	return foundation.WorldID(world[0]), foundation.SpaceID(space[0]), nil
 }
 
 // ParseQuery requires a closed rectangular viewport so callers cannot
 // unintentionally request an entire world.
 func ParseQuery(values url.Values) (Query, error) {
+	return parseEntityQuery(values, MaxPage)
+}
+
+// ParseViewportQuery validates the cursor-free expanded viewport contract.
+func ParseViewportQuery(values url.Values) (Query, error) {
+	if values.Has("after") {
+		return Query{}, ErrBadQuery
+	}
+	return parseEntityQuery(values, MaxViewport)
+}
+
+func parseEntityQuery(values url.Values, maximum int) (Query, error) {
+	for _, key := range []string{"bounds", "limit", "after", "cell", "authorityCell", "worker", "kind"} {
+		if len(values[key]) > 1 {
+			return Query{}, ErrBadQuery
+		}
+	}
 	worldID, spaceID, err := ParseScope(values)
 	if err != nil {
 		return Query{}, err
@@ -163,10 +274,10 @@ func ParseQuery(values url.Values) (Query, error) {
 	if !bounds.Valid() {
 		return Query{}, ErrBadQuery
 	}
-	limit := MaxPage
+	limit := maximum
 	if raw := values.Get("limit"); raw != "" {
 		limit, err = strconv.Atoi(raw)
-		if err != nil || limit <= 0 || limit > MaxPage {
+		if err != nil || limit <= 0 || limit > maximum {
 			return Query{}, ErrBadQuery
 		}
 	}
@@ -191,8 +302,9 @@ func ReceiptHandler(selectBackend func(*http.Request) (Backend, error)) http.Han
 	return func(w http.ResponseWriter, r *http.Request) {
 		wid, sid, err := ParseScope(r.URL.Query())
 		id, parseErr := strconv.ParseUint(r.PathValue("id"), 10, 64)
-		operation := r.URL.Query().Get("command")
-		if err != nil || parseErr != nil || id == 0 || len(operation) == 0 || len(operation) > 256 || !utf8.ValidString(operation) {
+		key := r.URL.Query().Get("command")
+		operation := ReceiptOperation(r.URL.Query().Get("operation"))
+		if err != nil || parseErr != nil || id == 0 || !operation.Valid() || len(key) == 0 || len(key) > 256 || !utf8.ValidString(key) {
 			WriteError(w, ErrBadQuery)
 			return
 		}
@@ -201,12 +313,22 @@ func ReceiptHandler(selectBackend func(*http.Request) (Backend, error)) http.Han
 			WriteError(w, err)
 			return
 		}
+		if operation != "" {
+			reader, ok := backend.(OperationReceiptInspector)
+			if !ok {
+				WriteError(w, ErrUnsupported)
+				return
+			}
+			value, err := reader.OperationReceipt(r.Context(), wid, sid, foundation.EntityID(id), operation, key)
+			reply(w, value, err)
+			return
+		}
 		reader, ok := backend.(ReceiptInspector)
 		if !ok {
 			WriteError(w, ErrUnsupported)
 			return
 		}
-		value, err := reader.Receipt(r.Context(), wid, sid, foundation.EntityID(id), operation)
+		value, err := reader.Receipt(r.Context(), wid, sid, foundation.EntityID(id), key)
 		reply(w, value, err)
 	}
 }

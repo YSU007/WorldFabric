@@ -6,6 +6,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -73,6 +74,7 @@ func (s *Store) commitVelocity(ctx context.Context, actor mesh.Identity, cell fo
 			}
 		}
 		if replayed {
+			s.publishClientCommand(ctx, runtimeevents.CommandReplayed, actor.Node, current, key.ID, "", "", 0)
 			return current, true, nil
 		}
 		if current.Deleted || identity(current.Authority) != actor || current.Authority.Cell != cell {

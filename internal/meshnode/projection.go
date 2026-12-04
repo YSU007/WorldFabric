@@ -84,10 +84,42 @@ func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
 }
 
 // Only the durable Tick supplies its classification and acknowledged dirty slots.
-func (n *Node) installAt(snapshot authority.WorkSnapshot, rows tickPublicationRows) (err error) {
+func (n *Node) installAt(snapshot authority.WorkSnapshot, rows tickPublicationRows) error {
+	if snapshot.Revision == 0 {
+		return n.installObserved(snapshot, rows, nil, nil)
+	}
+	journal := n.lifecycleJournal()
+	if journal == nil {
+		return n.installObserved(snapshot, rows, nil, nil)
+	}
+	var capture projectionActivationCapture
+	if err := n.installObserved(snapshot, rows, nil, &capture); err != nil {
+		return err
+	}
+	capture.publish(journal)
+	return nil
+}
+
+func (n *Node) installObserved(snapshot authority.WorkSnapshot, rows tickPublicationRows, published func(),
+	capture *projectionActivationCapture,
+) (err error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
+	if capture != nil {
+		defer func() {
+			if err == nil {
+				capture.confirm(n.known)
+			}
+		}()
+	}
+	if published != nil {
+		defer func() {
+			if err == nil {
+				published()
+			}
+		}()
+	}
 	if rows.uncertain {
 		n.invalidateStampedProjectionLocked()
 	}
@@ -112,11 +144,14 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot, rows tickPublicationRo
 		return n.installProjectionPatch(records)
 	}
 	if n.config.DurableSparseProjection {
-		if handled, err := n.installSparseProjection(snapshot, rows); handled {
+		if handled, err := n.installSparseProjection(snapshot, rows, capture); handled {
 			return err
 		}
+		if capture != nil {
+			capture.reset()
+		}
 	}
-	return n.installFullProjection(snapshot)
+	return n.installFullProjection(snapshot, capture)
 }
 
 type projectionUndo struct {
@@ -128,7 +163,7 @@ type projectionUndo struct {
 // installFullProjection requires projectionMu. The replica feed validates the
 // entire replacement before publishing it. Until then, only the locked map
 // may change, with one rollback entry per mutation.
-func (n *Node) installFullProjection(snapshot authority.WorkSnapshot) (err error) {
+func (n *Node) installFullProjection(snapshot authority.WorkSnapshot, capture *projectionActivationCapture) (err error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	undo := n.projectionUndo[:0]
 	defer func() {
@@ -169,6 +204,9 @@ func (n *Node) installFullProjection(snapshot authority.WorkSnapshot) (err error
 		if accepted {
 			undo = append(undo, projectionUndo{id: id, previous: previous, found: found})
 			n.known[id] = next
+			if capture != nil && record.Migration != nil {
+				capture.observe(&record, previous, next)
+			}
 			changed = changed || next.replica != previous.replica
 		}
 	}

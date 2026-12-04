@@ -386,12 +386,14 @@ func (w *MotionWriter) tryCommitPageGuardedInputs(ctx context.Context, records [
 		revision, err = w.commitCompactTransactionForCluster(ctx, checks, writes, w.rosterAck, w.coldStops.clusterFor(pages))
 	}
 	if err != nil {
+		w.store.noteLifecycleResult(err)
 		if !errors.Is(err, authoritykv.ErrResultUnknown) &&
 			(errors.Is(err, ErrConflict) || errors.Is(err, ErrMotionLimit)) {
 			return nil, false, nil
 		}
 		return nil, false, err
 	}
+	w.observeCommittedMotion(ctx, records, results, revision, pending)
 	w.coldStops.advance(pages, revision)
 
 	tail := pages[records[len(records)-1].tickBase.compactPage.check.Key]
@@ -469,7 +471,9 @@ func (w *MotionWriter) planGuardedVelocityAndStep(current Record, input MotionVe
 		return Record{}, authoritykv.Write{}, false
 	}
 	beforeStep := r.State.Version
-	if err := r.State.ApplyKinematics(move); err != nil || r.State.Version <= beforeStep {
+	// The acknowledged warm batch exposes the receipt version as the final
+	// version minus this single Move. Cold inputs have no subsequent step.
+	if err := r.State.ApplyKinematics(move); err != nil || r.State.Version != beforeStep+1 {
 		return Record{}, authoritykv.Write{}, false
 	}
 	if len(r.State.Components) == 0 {

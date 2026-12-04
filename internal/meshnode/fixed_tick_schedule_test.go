@@ -74,6 +74,17 @@ func TestFixedTickScheduleBoundsBacklogAndKeepsPhase(t *testing.T) {
 	}
 }
 
+func BenchmarkStudioCadenceSampling(b *testing.B) {
+	var counters loadCounters
+	started := time.Now()
+	b.ReportAllocs()
+	for range b.N {
+		counters.movementTick.lag.Store(int64(time.Millisecond))
+		completedAt := time.Now()
+		counters.finishCadence(true, false, completedAt.Sub(started), completedAt, nil)
+	}
+}
+
 type catchupProbe struct {
 	seq       int64
 	scheduled time.Time

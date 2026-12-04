@@ -1,0 +1,102 @@
+name: Studio extended verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: Extended Studio verification
+        type: choice
+        default: stability
+        options:
+          - stability
+          - million-entities
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-stability:
+    if: inputs.experiment == 'stability'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run the long observation test
+        env:
+          WF_STUDIO_STABILITY_REPORT: studio-runtime-stability.json
+        run: make studio-stability WF_STUDIO_STABILITY_SECONDS=1800
+      - name: Check runtime release evidence
+        run: python3 -B tools/studio_stability_review.py runtime studio-runtime-stability.json --seconds 1800 > studio-runtime-review.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-runtime-stability
+          path: |
+            studio-runtime-stability.json
+            studio-runtime-review.json
+
+  browser-stability:
+    if: inputs.experiment == 'stability'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/studio/package-lock.json
+      - run: make studio-build
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+        working-directory: web/studio
+      - name: Run the long browser lifecycle test
+        env:
+          WF_STUDIO_BROWSER_STABILITY_REPORT: ${{ github.workspace }}/studio-browser-stability.json
+          WF_STUDIO_BROWSER_HEAP_DIR: ${{ runner.temp }}/studio-browser-heaps
+        run: make -o studio-build studio-browser-stability WF_STUDIO_BROWSER_STABILITY_SECONDS=1800
+      - name: Check browser release evidence
+        run: python3 -B tools/studio_stability_review.py browser studio-browser-stability.json --seconds 1800 > studio-browser-review.json
+      - name: Check Pixi WebGL retention
+        run: >-
+          python3 -B tools/studio_browser_heap_review.py
+          "$RUNNER_TEMP/studio-browser-heaps/early.heapsnapshot" "$RUNNER_TEMP/studio-browser-heaps/late.heapsnapshot"
+          --label EAST --label WEST --verify-webgl > studio-browser-heap-review.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-browser-stability
+          path: |
+            studio-browser-stability.json
+            studio-browser-review.json
+            studio-browser-heap-review.json
+            web/studio/test-results/
+
+  million-entities:
+    if: inputs.experiment == 'million-entities'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Observe a one-million-entity Runtime
+        env:
+          GOMEMLIMIT: 3GiB
+          GOMAXPROCS: '2'
+        run: |
+          go run ./cmd/wfctl benchmark run \
+            -allow-million-entities -studio-stream -entities 1000000 -visible 100 -movers 100 \
+            -observers 2 -aoi-radius 24 -consumers 1 -duration-ms 1500 -interval-ms 250 -seed 42 \
+            > studio-million-entities.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-million-entities
+          path: studio-million-entities.json

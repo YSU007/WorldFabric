@@ -206,25 +206,45 @@ func checkBarrierDiscovery(t *testing.T, c *authorityCluster) {
 }
 
 func nativeMotionStat(ctx context.Context, client *http.Client, endpoint, name string) (uint64, error) {
+	result, err := nativeMotionStats(ctx, client, endpoint, name)
+	return result[name], err
+}
+
+func nativeMotionStats(ctx context.Context, client *http.Client, endpoint string, names ...string) (map[string]uint64, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/metrics", nil)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("metrics returned HTTP %d", response.StatusCode)
+		return nil, fmt.Errorf("metrics returned HTTP %d", response.StatusCode)
 	}
+	pending := make(map[string]bool, len(names))
+	for _, name := range names {
+		pending[name] = true
+	}
+	result := make(map[string]uint64, len(pending))
 	scanner := bufio.NewScanner(io.LimitReader(response.Body, 1<<20))
 	for scanner.Scan() {
-		if raw, matched := strings.CutPrefix(scanner.Text(), name+" "); matched {
-			return strconv.ParseUint(raw, 10, 64)
+		name, raw, found := strings.Cut(scanner.Text(), " ")
+		if !found || !pending[name] {
+			continue
+		}
+		count, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", name, err)
+		}
+		result[name] = count
+		delete(pending, name)
+		if len(pending) == 0 {
+			return result, nil
 		}
 	}
-	return 0, fmt.Errorf("metrics missing %s: %v", name, scanner.Err())
+	return nil, fmt.Errorf("missing metrics %v: %v", pending, scanner.Err())
 }
 
 func awaitBarrierRestart(t *testing.T, c *authorityCluster, store *authority.Store, old authority.Record) authority.Record {

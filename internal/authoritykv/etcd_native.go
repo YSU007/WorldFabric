@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+
+	"distributed_world_engine/internal/telemetry"
 )
 
 // nativeKVTransport is used only for exact linearizable reads and atomic
@@ -54,7 +56,9 @@ func (e *Etcd) CloseNativeKV() error {
 	return e.native.close()
 }
 
-func (e *Etcd) readExactNative(ctx context.Context, request txnRequest, keys []string, after int64, identified bool) (IdentifiedSnapshot, error) {
+func (e *Etcd) readExactNative(ctx context.Context, request txnRequest, keys []string, after int64, identified bool) (_ IdentifiedSnapshot, readErr error) {
+	ctx, finish := telemetry.StartWorkerSpan(ctx, "storage.etcd.grpc.read_txn")
+	defer func() { finish(readErr) }()
 	start := e.next.Add(1) - 1
 	preferred := e.preferredReadIndex()
 	failures := []error{ErrUnavailable}

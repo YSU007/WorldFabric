@@ -131,7 +131,7 @@ func (s *Store) stageStandbyBatch(ctx context.Context, live topologySnapshot, me
 ) error {
 	start := time.Now()
 	timing.stageAttempts++
-	checks, writes, prepared, err := s.stageStandbyRecords(ctx, live, member, recovery, base, rows, proofs)
+	checks, writes, planned, err := s.stageStandbyRecords(ctx, live, member, recovery, base, rows, proofs)
 	if err != nil || len(writes) == 0 {
 		timing.stage += time.Since(start)
 		return err
@@ -153,7 +153,8 @@ func (s *Store) stageStandbyBatch(ctx context.Context, live topologySnapshot, me
 	if !applied {
 		return ErrConflict
 	}
+	s.recordHandoffOutcome(Aborted, planned.aborted)
 	timing.acknowledgedPages++
-	timing.preparedRows += prepared
+	timing.preparedRows += planned.prepared
 	return nil
 }

@@ -3,6 +3,8 @@ package distributed_test
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/internal/gateway"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/profiles/mmo"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -24,7 +27,7 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 		config.RevisionedWorkIndex = true
 		config.BoundaryGhostMargin = 22
 	})
-	ports := authorityAddresses(t, 3)
+	ports := authorityAddresses(t, 4)
 	westOps, eastOps, gatewayEndpoint := "http://"+ports[0], "http://"+ports[1], "http://"+ports[2]
 	tap := startSupplierReplicaTap(t, c.east, c.config.Secret)
 	startEast := func(name string) {
@@ -36,7 +39,7 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 	}
 	c.westProcess.stop()
 	startEast("east-boundary-supplier")
-	c.westProcess = c.startWorkerAtStore("west-boundary-requester", "west", c.store, "-ops-listen", ports[0])
+	c.westProcess = c.startWorkerAtStore("west-boundary-requester", "west", c.store, "-ops-listen", ports[0], "-management-listen", ports[3])
 	_, store := failoverStore(t, c.config, []string{c.store})
 
 	npc := mesh.Authority{}
@@ -57,6 +60,36 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 	requester := mesh.Identity{Node: west.Node, Incarnation: west.Incarnation}
 	supplier := mesh.Identity{Node: npc.Node, Incarnation: npc.Incarnation}
 	initial := c.topology(c.west)
+	management, err := v1.NewClient("http://"+ports[3], c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := v1.EventCursor{}
+	waitGhostEvent := func(kind string) v1.Event {
+		t.Helper()
+		var matched v1.Event
+		waitFor(t, c.ctx, "native west boundary "+kind, func(ctx context.Context) error {
+			page, err := management.Events(ctx, v1.EventQuery{World: c.config.World, Space: c.config.Space, Worker: "west",
+				Entity: npc.Entity, Type: kind, After: cursor})
+			if err != nil {
+				return err
+			}
+			for _, event := range page.Events {
+				if event.EventOrigin == v1.NativeRuntimeEvent && event.WorkerID == "west" && event.CellID == "west" &&
+					event.TopologyVersion == initial.Version && event.Epoch == npc.Epoch {
+					payload, ok := event.Payload.(map[string]any)
+					if !ok || payload["scope"] != "boundary_hold" || payload["supplierWorker"] != "east" || payload["authorityCell"] != "east" {
+						return fmt.Errorf("invalid boundary Ghost event attribution: %+v", event)
+					}
+					matched = event
+					cursor = v1.EventCursor{Generation: event.SourceGeneration, Sequence: event.Sequence, Dropped: page.Next.Dropped}
+					return nil
+				}
+			}
+			return fmt.Errorf("missing validated %s event: %+v", kind, page)
+		})
+		return matched
+	}
 	const replicasGauge = "dwe_world_boundary_ghost_replicas"
 	const hitsCounter = "dwe_world_boundary_ghost_aoi_hits_total"
 	awaitGauge := func(endpoint, metric string, want int) {
@@ -71,6 +104,55 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 	}
 	awaitGauge(westOps, replicasGauge, 1)
 	awaitGauge(eastOps, supplierLeaseGauge, 1)
+	caps, err := management.Capabilities(c.ctx)
+	if err != nil || !slices.Contains(caps.Diagnostics, "ghost.boundary.replicas") || !slices.Contains(caps.Queries, v1.BoundaryGhostQuery) {
+		t.Fatalf("missing boundary Ghost diagnostics capability: %+v, %v", caps.Diagnostics, err)
+	}
+	awaitManagedMetric := func(name, unit, kind string, minValue int) {
+		t.Helper()
+		waitFor(t, c.ctx, "Management "+name, func(ctx context.Context) error {
+			samples, err := management.Diagnostics(ctx, c.config.World, c.config.Space)
+			if err != nil {
+				return err
+			}
+			for _, sample := range samples {
+				value, err := strconv.Atoi(sample.Value)
+				if sample.Name == name && sample.Unit == unit && sample.Type == kind && sample.Source == "meshnode.worker" &&
+					sample.Scope == "west" && sample.InstanceID == west.Incarnation && !sample.SampledAt.IsZero() && err == nil &&
+					value >= minValue {
+					return nil
+				}
+			}
+			return fmt.Errorf("no matching sample for %s with value >= %d: %+v", name, minValue, samples)
+		})
+	}
+	awaitManagedMetric("ghost.boundary.replicas", "replica", "gauge", 1)
+	awaitManagedMetric("ghost.boundary.strips", "strip", "gauge", 1)
+	created := waitGhostEvent("ghost.created")
+	awaitReplica := func(wantPresent bool, viewVersion uint64) {
+		t.Helper()
+		waitFor(t, c.ctx, "exact fresh Worker-held Ghost via Management", func(ctx context.Context) error {
+			result, err := management.WithInstance(caps.InstanceID).BoundaryGhosts(ctx, c.config.World, c.config.Space, npc.Entity)
+			if err != nil {
+				return err
+			}
+			if len(result.Sources) != 1 || result.Sources[0].Status != "complete" || result.Sources[0].WorkerID != "west" {
+				return fmt.Errorf("incomplete Worker scope: %+v", result.Sources)
+			}
+			if !wantPresent && len(result.Replicas) == 0 {
+				return nil
+			}
+			if wantPresent && len(result.Replicas) == 1 {
+				replica := result.Replicas[0]
+				if replica.ReplicaCell == "west" && replica.ReplicaWorker == "west" && replica.SourceCell == "east" &&
+					replica.SupplierWorker == "east" && replica.Epoch == npc.Epoch && uint64(replica.ViewVersion) >= viewVersion {
+					return nil
+				}
+			}
+			return fmt.Errorf("unexpected retained Ghost state: %+v", result)
+		})
+	}
+	awaitReplica(true, 1)
 	firstLease := tap.onlyLeaseForNPC(t, npc, requester, supplier, 0)
 	if anonymous, _ := tap.readCounts(); anonymous != 0 {
 		t.Fatal("automatic boundary replication used an anonymous fallback")
@@ -100,6 +182,33 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 	}, &player); err != nil {
 		t.Fatal(err)
 	}
+	var observerRef string
+	waitObserverEvent := func(kind, reason string) {
+		t.Helper()
+		waitFor(t, c.ctx, kind+" for committed regional observer", func(ctx context.Context) error {
+			page, err := management.Events(ctx, v1.EventQuery{World: c.config.World, Space: c.config.Space, Worker: "west", Type: kind})
+			if err != nil {
+				return err
+			}
+			for _, event := range page.Events {
+				payload, ok := event.Payload.(map[string]any)
+				if !ok || payload["scope"] != "regional_hold" || event.EventOrigin != v1.NativeRuntimeEvent || event.WorkerID != "west" {
+					continue
+				}
+				ref, ok := payload["observerRef"].(string)
+				if !ok || len(ref) != 32 || reason != "" && payload["reason"] != reason {
+					continue
+				}
+				if observerRef == "" {
+					observerRef = ref
+				}
+				if ref == observerRef {
+					return nil
+				}
+			}
+			return fmt.Errorf("no native observer event in the committed real query: %+v", page)
+		})
+	}
 	waitFor(t, c.ctx, "real Gateway observes the held boundary Ghost", func(ctx context.Context) error {
 		var observation gateway.ObserveResponse
 		if err := mesh.Call(ctx, c.client, gatewayEndpoint, "/v1/observe", player.Token, gateway.ObserveRequest{}, &observation); err != nil {
@@ -117,9 +226,12 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 		}
 		return nil
 	})
+	awaitManagedMetric("ghost.boundary.aoi_hits", "contribution", "counter", 1)
+	waitObserverEvent("observer.created", "")
 	if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/leave", player.Token, mesh.Empty{}, nil); err != nil {
 		t.Fatal(err)
 	}
+	waitObserverEvent("observer.closed", "explicit_release")
 
 	c.awaitCommand(c.east, moveRequest("ghost-delta", npc.Entity, 2))
 	waitFor(t, c.ctx, "same background lease delivers updated projection", func(context.Context) error {
@@ -128,6 +240,21 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 		}
 		return nil
 	})
+	ghostVersion := func(event v1.Event) uint64 {
+		t.Helper()
+		payload := event.Payload.(map[string]any)
+		version, _ := payload["viewVersion"].(string)
+		value, err := strconv.ParseUint(version, 10, 64)
+		if err != nil || value == 0 || event.StateVersion != 0 {
+			t.Fatalf("Ghost event should expose the actual public view version: %#v", event)
+		}
+		return value
+	}
+	updated := waitGhostEvent("ghost.updated")
+	awaitReplica(true, ghostVersion(updated))
+	if ghostVersion(updated) <= ghostVersion(created) {
+		t.Fatalf("Ghost update did not advance the public view version: %#v then %#v", created, updated)
+	}
 	c.awaitCommand(c.east, moveRequest("leave-boundary-strip", npc.Entity, 31))
 	awaitGauge(westOps, replicasGauge, 0)
 	waitFor(t, c.ctx, "same background lease removes the departed Ghost", func(context.Context) error {
@@ -136,6 +263,12 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 		}
 		return nil
 	})
+
+	removed := waitGhostEvent("ghost.removed")
+	awaitReplica(false, 0)
+	if ghostVersion(removed) != ghostVersion(updated) {
+		t.Fatalf("Ghost removal changed the last held public view version: %#v", removed)
+	}
 
 	c.awaitCommand(c.east, moveRequest("return-for-boundary-change", npc.Entity, 2))
 	awaitGauge(westOps, replicasGauge, 1)

@@ -75,22 +75,29 @@ func (n *Node) supplierSnapshot(ctx context.Context, bounds foundation.Bounds) (
 		TopologyRevision: top.revision, Suppliers: suppliers[:len(assignments)]}, nil
 }
 
-func (n *Node) checkSupplierSnapshot(ctx context.Context, req mesh.ReplicaPageRequest) error {
+func (n *Node) supplierObservationTopology(ctx context.Context, req mesh.ReplicaPageRequest) (*meshTopology, error) {
 	if n.store == nil || !n.config.DurableStickyOwnership || !n.config.ReplicaSupplierSnapshot {
-		return ErrInactiveCell
+		return nil, ErrInactiveCell
 	}
 	fence := *req.SupplierFence
 	if fence.World != n.config.World || fence.Space != n.config.Space {
-		return errPageGone
+		return nil, errPageGone
 	}
 	state, clusterID, suppliers, err := n.store.ReadSnapshotSuppliers(ctx, []foundation.NodeID{n.member.Node})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !state.Topology.StickyOwnership || clusterID != n.supplierSnapshotCluster || clusterID != fence.ClusterID || state.Revision != fence.TopologyRevision ||
 		state.Topology.Version != req.TopologyVersion || state.Topology.Bounds != req.Bounds || len(state.FrozenCells) != 0 ||
 		suppliers[0].Revision != fence.MemberRevision || suppliers[0].Member != n.member {
-		return errPageGone
+		return nil, errPageGone
 	}
-	return nil
+	top, err := n.adoptTopology(state)
+	if err != nil {
+		return nil, err
+	}
+	if top.revision != state.Revision {
+		return nil, errPageGone
+	}
+	return top, ctx.Err()
 }

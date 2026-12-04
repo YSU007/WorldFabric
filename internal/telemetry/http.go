@@ -3,19 +3,24 @@ package telemetry
 
 import (
 	"context"
+	"errors"
+	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
 // Telemetry is a process-local metrics registry with an optional trace exporter.
 type Telemetry struct {
-	metrics registry
-	export  *exporter
+	metrics        registry
+	serviceSockets serviceSocketMetrics
+	export         *exporter
+	retained       atomic.Pointer[traceBuffer]
 }
 
-// New configures telemetry for service. An empty traceEndpoint disables tracing.
-// Otherwise traceEndpoint is the full OTLP/HTTP trace URL, including its path.
+// New configures telemetry for service. A nonempty traceEndpoint is the full
+// OTLP/HTTP export URL, including its path. Local management retention is optional.
 func New(service, traceEndpoint string) (*Telemetry, error) {
 	t := &Telemetry{metrics: registry{requests: make(map[requestKey]requestData)}}
 	if traceEndpoint != "" {
@@ -42,12 +47,14 @@ func (t *Telemetry) WrapTrusted(next http.Handler, trust func(*http.Request) boo
 		method := methodLabel(r.Method)
 		var span spanContext
 		var parent spanContext
-		if t.export != nil {
+		var active *activeTrace
+		if t.enabledTracing() {
 			if values := r.Header.Values("Traceparent"); len(values) == 1 && trust != nil && trust(r) {
 				parent = parseTraceparent(values[0])
 			}
 			span = newSpanContext(parent)
-			r = r.WithContext(context.WithValue(r.Context(), spanKey{}, activeTrace{span: span, telemetry: t}))
+			active = &activeTrace{span: span, telemetry: t, bindHTTP: span.sampled()}
+			r = r.WithContext(context.WithValue(r.Context(), spanKey{}, active))
 		}
 
 		writer := &responseWriter{ResponseWriter: w}
@@ -65,7 +72,9 @@ func (t *Telemetry) WrapTrusted(next http.Handler, trust func(*http.Request) boo
 			end := time.Now()
 			t.metrics.observe(method, route, status, end.Sub(start))
 			if span.sampled() {
-				t.export.submit(httpSpan(span, parent, serverSpan, method, route, status, start, end))
+				observed := httpSpan(span, parent, serverSpan, method, route, status, start, end)
+				observed.addEntity(active.entity.Load())
+				t.submitTrace(observed)
 			}
 		}()
 		next.ServeHTTP(writer, r)
@@ -80,12 +89,12 @@ func (t *Telemetry) Client(client *http.Client) *http.Client {
 		client = http.DefaultClient
 	}
 	clone := *client
-	if t.export != nil {
+	if t.configuredTracing() {
 		transport := clone.Transport
 		if transport == nil {
 			transport = http.DefaultTransport
 		}
-		clone.Transport = &tracedTransport{base: transport, export: t.export}
+		clone.Transport = &tracedTransport{base: transport, telemetry: t}
 	}
 	return &clone
 }
@@ -163,13 +172,14 @@ func routeLabel(pattern string) string {
 }
 
 type tracedTransport struct {
-	base   http.RoundTripper
-	export *exporter
+	base      http.RoundTripper
+	telemetry *Telemetry
 }
 
 func (t *tracedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := time.Now()
-	parent := traceFromContext(req.Context()).span
+	active := traceFromContext(req.Context())
+	parent := active.span
 	span := newSpanContext(parent)
 	out := req.Clone(req.Context())
 	if out.Header == nil {
@@ -186,9 +196,25 @@ func (t *tracedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err == nil && resp != nil {
 			status = resp.StatusCode
 		}
-		t.export.submit(httpSpan(span, parent, clientSpan, methodLabel(req.Method), "", status, start, time.Now()))
+		observed := httpSpan(span, parent, clientSpan, methodLabel(req.Method), "", status, start, time.Now())
+		observed.addEntity(active.entity.Load())
+		if err != nil {
+			observed.Attributes = append(observed.Attributes, stringAttribute("error.type", transportErrorClass(err)))
+		}
+		t.telemetry.submitTrace(observed)
 	}
 	return resp, err
+}
+
+func transportErrorClass(err error) string {
+	if errors.Is(err, context.Canceled) {
+		return "canceled"
+	}
+	var network net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &network) && network.Timeout()) {
+		return "timeout"
+	}
+	return "transport_error"
 }
 
 func (t *tracedTransport) CloseIdleConnections() {

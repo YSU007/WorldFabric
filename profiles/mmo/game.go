@@ -20,6 +20,9 @@ import (
 	"distributed_world_engine/engine/profile"
 )
 
+// ProfileVersion identifies the public rules and state contract implemented by this Profile.
+const ProfileVersion = "v1"
+
 const (
 	KindPlayer = "player"
 	KindNPC    = "npc"

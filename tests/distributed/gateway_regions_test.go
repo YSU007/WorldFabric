@@ -5,21 +5,28 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/internal/gateway"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/profiles/mmo"
 	"distributed_world_engine/protocol/mesh"
 )
 
 func TestGatewaySharesRetainedReplicaAcrossRealWorkers(t *testing.T) {
 	c := startAuthorityCluster(t)
-	addresses := authorityAddresses(t, 2)
+	addresses := authorityAddresses(t, 3)
 	c.westProcess.stop()
-	c.westProcess = c.startWorkerAtStore("west-observed", "west", c.store, "-ops-listen", addresses[1])
+	c.westProcess = c.startWorkerAtStore("west-observed", "west", c.store, "-ops-listen", addresses[1],
+		"-management-listen", addresses[2])
+	management, err := v1.NewClient("http://"+addresses[2], c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
 	const credential = "gateway-observed-region-fixture"
 	endpoint := "http://" + addresses[0]
 	process := startService(t, c.work, "gateway", buildGateway(t, c), "-listen", addresses[0],
@@ -82,6 +89,30 @@ func TestGatewaySharesRetainedReplicaAcrossRealWorkers(t *testing.T) {
 				!strings.Contains(lines, fmt.Sprintf("\ndwe_world_retained_regions %d\n", regions)) ||
 				!strings.Contains(lines, fmt.Sprintf("\ndwe_world_retained_observer_refs %d\n", refs)) {
 				return fmt.Errorf("expected retained regions/observer refs %d/%d", regions, refs)
+			}
+			caps, err := management.Capabilities(ctx)
+			if err != nil {
+				return err
+			}
+			metrics, err := management.Diagnostics(ctx, c.config.World, c.config.Space)
+			if err != nil {
+				return err
+			}
+			expected := map[string]int{"worker.observer.retained": refs, "worker.observer.references": refs,
+				"worker.observer.regions": regions}
+			for _, metric := range metrics {
+				want, tracked := expected[metric.Name]
+				if !tracked {
+					continue
+				}
+				if metric.Value != strconv.Itoa(want) || metric.Source != "meshnode.worker" || metric.Scope != "west" ||
+					metric.Type != "gauge" || metric.InstanceID != caps.InstanceID || metric.SampledAt.IsZero() {
+					return fmt.Errorf("management sample did not reflect the real holds: %+v", metric)
+				}
+				delete(expected, metric.Name)
+			}
+			if len(expected) != 0 {
+				return fmt.Errorf("missing actual Management samples: %v", expected)
 			}
 			for _, line := range strings.Split(lines, "\n") {
 				if strings.HasPrefix(line, "dwe_world_retained_") {

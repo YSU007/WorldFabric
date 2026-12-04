@@ -29,7 +29,7 @@ func (n *Node) planHandlers(mux *http.ServeMux) {
 	})
 }
 
-func (n *Node) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
+func (n *Node) SubmitPlan(ctx context.Context, plan simulation.Plan) (dispatchErr error) {
 	if n.store == nil {
 		return ErrPersistentMode
 	}
@@ -37,14 +37,20 @@ func (n *Node) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
 	if err != nil {
 		return err
 	}
+	finish := n.beginCommandEvidence(ctx, plan.Command.Target, key.ID)
+	defer func() { finish(dispatchErr) }()
 	if n.config.EventAnchoredPlans && n.hasLocalReplica(plan.Command.Target) {
 		if handled, err := n.tryAnchoredPlan(ctx, plan, *key); handled {
 			return err
 		}
 	}
 	current, replayed, err := n.store.ResolveCommand(ctx, plan.Command.Target, *key)
-	if err != nil || replayed {
+	if err != nil {
 		return err
+	}
+	if replayed {
+		n.recordCommandReplay(ctx, current, key.ID)
+		return nil
 	}
 	if current.Deleted {
 		return entity.ErrNotFound
@@ -78,7 +84,7 @@ func (n *Node) canonicalPlan(plan simulation.Plan) (simulation.Plan, *authority.
 	if len(plan.Timers) == 0 {
 		plan.Timers = nil
 	}
-	key, err := operationKey("plan:", plan.ID, plan)
+	key, err := operationKey(authority.ClientPlanPrefix, plan.ID, plan)
 	return plan, key, err
 }
 
@@ -97,8 +103,12 @@ func (n *Node) planLocal(ctx context.Context, request mesh.RoutedPlan) error {
 	defer unlock()
 	for range 3 {
 		current, replayed, err := n.store.ResolveCommand(ctx, plan.Command.Target, *key)
-		if err != nil || replayed {
+		if err != nil {
 			return err
+		}
+		if replayed {
+			n.recordCommandReplay(ctx, current, key.ID)
+			return nil
 		}
 		if !n.owns(current) || current.Authority.Epoch != request.Authority.Epoch || current.Fencing != request.Fencing {
 			return ErrStaleAuthority
@@ -128,6 +138,7 @@ func (n *Node) tryAnchoredPlan(ctx context.Context, plan simulation.Plan, key au
 		n.load.anchoredPlanErrors.Add(1)
 		return true, err
 	case replayed:
+		n.recordCommandReplay(ctx, next, key.ID)
 		n.load.anchoredPlanReplays.Add(1)
 		return true, nil
 	default:

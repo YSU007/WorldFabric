@@ -82,6 +82,9 @@ func TestStickyTopologyReconcilesLostBootstrapAndRejectsLayoutChanges(t *testing
 	if err != nil || !backend.lost {
 		t.Fatalf("bootstrap with lost reply: %v, lost=%t", err, backend.lost)
 	}
+	if creation := store.TakeInitialTopologyCommit(); creation != nil {
+		t.Fatalf("unknown result attributed World creation to this worker: %+v", creation)
+	}
 	value, exists, err := backend.Memory.Get(ctx, store.topologyKey())
 	if err != nil || !exists {
 		t.Fatalf("missing fixed topology: %v", err)
@@ -129,10 +132,15 @@ type stickyBootstrapLoss struct {
 }
 
 func (k *stickyBootstrapLoss) Transact(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
-	ok, err := k.Memory.Transact(ctx, checks, writes)
+	ok, _, err := k.TransactRevision(ctx, checks, writes)
+	return ok, err
+}
+
+func (k *stickyBootstrapLoss) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
+	ok, revision, err := k.Memory.TransactRevision(ctx, checks, writes)
 	if err == nil && ok && !k.lost {
 		k.lost = true
-		return false, authoritykv.ErrResultUnknown
+		return false, 0, authoritykv.ErrResultUnknown
 	}
-	return ok, err
+	return ok, revision, err
 }

@@ -9,6 +9,7 @@ import (
 
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -73,6 +74,9 @@ func (n *Node) runMembership(ctx context.Context) error {
 				err = n.store.CheckMember(check, n.identity())
 				cancel()
 				if errors.Is(err, authority.ErrNoMember) {
+					if events := n.lifecycleJournal(); events != nil {
+						n.recordWorkerEvent(ctx, events, runtimeevents.WorkerMembershipLost, "local_membership_absent", n.member.Node, "", 0)
+					}
 					return authoritykv.ErrLeaseExpired
 				}
 			}
@@ -213,6 +217,10 @@ func (n *Node) promoteStandby(ctx context.Context, probe *standbyProbe) error {
 	}
 	committed, err := n.store.ApplyFailover(ctx, plan, current.Node, n.identity())
 	if err == nil {
+		if events := n.lifecycleJournal(); events != nil {
+			n.recordWorkerEvent(ctx, events, runtimeevents.WorkerMembershipLost, "member_absent", current.Node, plan.ID, committed.Version)
+			n.recordWorkerEvent(ctx, events, runtimeevents.StandbyTakeover, "member_absent", current.Node, plan.ID, committed.Version)
+		}
 		slog.Info("standby took ownership of missing member cell", "old_node", current.Node,
 			"node", n.member.Node, "cell", current.Cell, "topology_version", committed.Version,
 			"promotion_duration", time.Since(started))
@@ -231,6 +239,14 @@ func (n *Node) applyProbedFailover(ctx context.Context, probe *standbyProbe) err
 			"change_id", reservation.plan.ID, "expected_topology_version", reservation.plan.ExpectedVersion)
 	}
 	if err == nil {
+		if events := n.lifecycleJournal(); events != nil {
+			reason := "membership_reconciled"
+			if fenced {
+				reason = "fenced_after_probe"
+			}
+			n.recordWorkerEvent(ctx, events, runtimeevents.WorkerMembershipLost, reason, reservation.source.Member.Node, reservation.plan.ID, committed.Version)
+			n.recordWorkerEvent(ctx, events, runtimeevents.StandbyTakeover, reason, reservation.source.Member.Node, reservation.plan.ID, committed.Version)
+		}
 		slog.Info("standby took ownership after source probe", "old_node", reservation.source.Member.Node,
 			"node", n.member.Node, "cell", n.member.Cell, "topology_version", committed.Version, "early_fence", fenced)
 	} else if !errors.Is(err, authority.ErrConflict) && !errors.Is(err, authority.ErrFenced) {

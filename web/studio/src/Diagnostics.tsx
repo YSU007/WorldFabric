@@ -1,18 +1,41 @@
 import { useEffect, useRef, useState } from 'react'
-import { metricsSchema, request, scope } from './protocol'
+import { diagnosticsReportSchema, isPermissionDenied, request, scope } from './protocol'
 import type { Connected, Metric, Space } from './protocol'
 import { useWorld } from './store'
+import { BrowserRendering } from './BrowserRendering'
+import { CellHeatmaps } from './CellHeatmaps'
+import { MetricEventWindow } from './MetricEventWindow'
 
 type History = Record<string, [number, number][]>
-const keyFor = (m: Metric) => JSON.stringify([m.scope, m.name])
+const keyFor = (m: Metric) => JSON.stringify([m.scope, m.name, m.instanceId])
 
-export default function Diagnostics({ connection, space }: { connection: Connected; space: Space }) {
+const pressureMetrics = [
+  { name: 'tick.latest.lag', label: 'Tick lag', display: 'ms', scale: 1000 },
+  { name: 'worker.pending.timers', label: 'Pending timers', display: '', scale: 1 },
+  { name: 'rpc.authority.rate', label: 'Authority RPC', display: 'calls/s', scale: 1 },
+  { name: 'replica.egress.rate', label: 'Replica egress', display: 'B/s', scale: 1 },
+  { name: 'replica.cache.entries', label: 'Cached replicas', display: '', scale: 1 },
+  { name: 'ghost.boundary.replicas', label: 'Boundary Ghosts', display: '', scale: 1 },
+] as const
+type PressureMetric = typeof pressureMetrics[number]['name']
+
+export default function Diagnostics({ connection, space, worker, onTrace, onCell, onNode, onVerify }: {
+  connection: Connected; space: Space; worker?: string; onTrace?: (id: string) => void; onCell: (id: string) => void;
+  onNode?: (id: string) => void; onVerify?: () => void
+}) {
   const [metrics, setMetrics] = useState<Metric[]>([])
+  const [missingWorkers, setMissingWorkers] = useState<string[]>([])
+  const [now, setNow] = useState(Date.now)
   const [history, setHistory] = useState<History>({})
   const [error, setError] = useState('')
+  const [historyError, setHistoryError] = useState('')
+  const [loading, setLoading] = useState(true)
   const [name, setName] = useState('')
   const [windowSeconds, setWindow] = useState(60)
+  const [eventSource, setEventSource] = useState('')
+  const [ranking, setRanking] = useState<PressureMetric>('tick.latest.lag')
   const status = useWorld((s) => s.status)
+  const canReadMetrics = useRef(true)
   const chartRef = useRef<HTMLDivElement>(null)
   const chart = useRef<import('echarts/core').EChartsType | null>(null)
   const query = scope(connection, space).toString()
@@ -21,31 +44,124 @@ export default function Diagnostics({ connection, space }: { connection: Connect
     let timer: ReturnType<typeof setTimeout>
     async function poll() {
       try {
-        const current = await request(`/diagnostics?${query}`, metricsSchema, { signal: abort.signal })
+        const report = await request('/diagnostics/report?' + query, diagnosticsReportSchema, { signal: abort.signal })
         if (abort.signal.aborted) return
-        setMetrics(current)
+        canReadMetrics.current = true
+        const scoped = worker ? report.metrics.filter((metric) => metric.scope === worker) : report.metrics
+        setMetrics(scoped)
+        setMissingWorkers(report.missingWorkers)
         setError('')
-        setName((previous) => previous || current[0]?.name || '')
+        setName((previous) => previous || scoped[0]?.name || '')
         setHistory((previous) => {
-          const next = { ...previous }
-          for (const m of current) {
+          const next: History = {}
+          const maxHistoryPoints = Math.min(121, Math.floor(38400 / Math.max(1, scoped.length)))
+          for (const m of scoped) {
             const key = keyFor(m)
-            next[key] = [...(next[key] ?? []), [Date.parse(m.sampledAt), Number(m.value)] as [number, number]].slice(-121)
+            const value = Number(m.value)
+            if (m.type === 'histogram' || !Number.isFinite(value)) continue
+            const at = Date.parse(m.sampledAt)
+            const points = previous[key] ?? []
+            next[key] = points.at(-1)?.[0] === at ? points : [...points, [at, value] as [number, number]].slice(-maxHistoryPoints)
           }
           return next
         })
       } catch (error) {
-        if (!abort.signal.aborted) setError(error instanceof Error ? error.message : 'Diagnostics unavailable.')
+        if (!abort.signal.aborted) {
+          if (isPermissionDenied(error)) {
+            canReadMetrics.current = false
+            setMetrics([])
+            setMissingWorkers([])
+            setHistory({})
+          }
+          setError(error instanceof Error ? error.message : 'Diagnostics unavailable.')
+        }
       }
-      if (!abort.signal.aborted) timer = setTimeout(poll, 1000)
+      if (!abort.signal.aborted) {
+        setLoading(false)
+        setNow(Date.now())
+        timer = setTimeout(poll, 1000)
+      }
     }
     void poll()
     return () => { abort.abort(); clearTimeout(timer) }
-  }, [query])
-  const series = metrics.filter((m) => m.name === name).map((m) => ({
+  }, [query, worker])
+  const pressure = new Map<string, Map<string, Metric>>()
+  for (const metric of metrics) {
+    if (metric.name === 'worker.ready' && metric.source === 'meshnode.worker') pressure.set(metric.scope, new Map())
+  }
+  for (const source of missingWorkers) {
+    if (!worker || worker === source) pressure.set(source, new Map())
+  }
+  for (const metric of metrics) {
+    if (pressureMetrics.some((entry) => entry.name === metric.name)) pressure.get(metric.scope)?.set(metric.name, metric)
+  }
+  const pressureColumns = pressureMetrics.filter((metric) =>
+    metric.name !== 'ghost.boundary.replicas' || connection.diagnostics.includes(metric.name) ||
+    metrics.some((sample) => sample.name === metric.name))
+  const rankValue = (metric?: Metric) => metric && isFresh(metric, now) && Number.isFinite(Number(metric.value))
+    ? Number(metric.value) : -Infinity
+  const ranked = [...pressure].sort(([workerA, metricsA], [workerB, metricsB]) => {
+    const a = rankValue(metricsA.get(ranking))
+    const b = rankValue(metricsB.get(ranking))
+    return a === b ? workerA.localeCompare(workerB) : b - a
+  })
+  const unreadyWorkers = metrics.filter((metric) => metric.name === 'worker.ready' &&
+    metric.source === 'meshnode.worker' && metric.value === '0' && isFresh(metric, now)).map((metric) => metric.scope)
+  const faultedWorkers = [...new Set([...missingWorkers, ...unreadyWorkers])]
+  const selected = metrics.filter((m) => m.name === name)
+  const available = [...new Set([...connection.diagnostics, ...metrics.map((m) => m.name)])].sort()
+  const isHistogram = selected.some((m) => m.type === 'histogram')
+  useEffect(() => {
+    setHistoryError('')
+    if (!name || isHistogram) return
+    const abort = new AbortController()
+    const filter = new URLSearchParams(query)
+    filter.set('historyMetric', name)
+    filter.set('historyWindowSeconds', '120')
+    request('/diagnostics/report?' + filter.toString(), diagnosticsReportSchema, { signal: abort.signal }).then((report) => {
+      if (abort.signal.aborted || !canReadMetrics.current) return
+      const retained = new Map<string, Map<number, number>>()
+      for (const metric of report.history ?? []) {
+        if (worker && metric.scope !== worker) continue
+        const at = Date.parse(metric.sampledAt)
+        const value = Number(metric.value)
+        if (!Number.isFinite(value)) continue
+        const key = keyFor(metric)
+        let points = retained.get(key)
+        if (!points) {
+          points = new Map()
+          retained.set(key, points)
+        }
+        points.set(at, value)
+      }
+      setHistory((previous) => {
+        const next = { ...previous }
+        for (const [key, points] of retained) {
+          for (const [at, value] of previous[key] ?? []) points.set(at, value)
+          next[key] = [...points].sort(([atA], [atB]) => atA - atB)
+        }
+        const entries = Object.entries(next)
+        const maxPoints = Math.min(121, Math.floor(38400 / Math.max(1, entries.length)))
+        return Object.fromEntries(entries.map(([key, points]) => [key, points.slice(-maxPoints)]))
+      })
+    }).catch(() => {
+      if (!abort.signal.aborted) setHistoryError('Retained metric samples are unavailable.')
+    })
+    return () => abort.abort()
+  }, [isHistogram, name, query, worker])
+  const eventMetrics = selected.filter((m) => m.instanceId && m.type !== 'histogram' && connection.eventSources?.includes(m.scope))
+  const eventMetric = eventSource ? eventMetrics.find((m) => m.scope === eventSource) : eventMetrics[0]
+  const eventSamples = eventMetric ? (history[keyFor(eventMetric)] ?? []).filter(([at]) => at >= now - windowSeconds * 1000) : []
+  const series = selected.filter((m) => m.type !== 'histogram').map((m) => ({
     type: 'line', name: m.scope, showSymbol: false,
-    data: (history[keyFor(m)] ?? []).filter(([at]) => at >= Date.now() - windowSeconds * 1000),
+    data: (history[keyFor(m)] ?? []).filter(([at]) => at >= now - windowSeconds * 1000),
   }))
+  let plottedSampleCount = 0
+  let earliestSample = Infinity
+  for (const line of series) {
+    plottedSampleCount += line.data.length
+    if (line.data.length) earliestSample = Math.min(earliestSample, line.data[0][0])
+  }
   useEffect(() => {
     const el = chartRef.current
     if (!el) return
@@ -64,28 +180,103 @@ export default function Diagnostics({ connection, space }: { connection: Connect
   useEffect(() => {
     chart.current?.setOption({
       grid: { top: 14, left: 64, bottom: 30, right: 20 },
-      xAxis: { type: 'time', axisLabel: { color: '#9eb3c4' } },
+      xAxis: { type: 'time', min: now - windowSeconds * 1000, max: now, axisLabel: { color: '#9eb3c4' } },
       yAxis: { type: 'value', axisLabel: { color: '#9eb3c4' }, splitLine: { lineStyle: { color: '#263744' } } },
       tooltip: { trigger: 'axis' },
       series,
       animation: false,
-    })
-  }, [series])
+    }, { replaceMerge: ['series'] })
+  }, [now, series, windowSeconds])
   return <div className="diagnostics">
-    {error && <p className="warning">{error}</p>}
-    {status !== 'live' && metrics.length > 0 && <p className="warning">Samples may be stale.</p>}
+    <BrowserRendering live={status === 'live'} />
+    <CellHeatmaps instance={connection.instanceId} space={space} onCell={onCell} />
+    {loading && <p role="status" className="module-empty">Loading metric samples.</p>}
+    {error && <p className="warning" role="alert">{error}</p>}
+    {missingWorkers.length > 0 && <p className="warning" role="status">Worker metrics unavailable: {missingWorkers.join(', ')}</p>}
+    {unreadyWorkers.length > 0 && <p className="warning" role="status">Workers awaiting readiness: {unreadyWorkers.join(', ')}</p>}
+    {onNode && faultedWorkers.length > 0 && <div className="topology-actions">
+      {faultedWorkers.map((id) => <button type="button" key={id} onClick={() => onNode(id)}>Inspect node {id}</button>)}
+    </div>}
+    {metrics.some((m) => !isFresh(m, now)) && <p className="warning">Some metric samples are stale.</p>}
+    {status !== 'live' && metrics.length > 0 && <p className="warning">World observation is disconnected.</p>}
     <div className="metric-options">
+      {worker && <strong>{worker}</strong>}
       <select aria-label="Metric" value={name} onChange={(e) => setName(e.currentTarget.value)}>
-        {[...new Set(metrics.map((m) => m.name))].map((label) => <option key={label}>{label}</option>)}
+        <option value="">Select metric</option>
+        {available.map((label) => <option key={label}>{label}</option>)}
       </select>
-      <select aria-label="Time window" value={windowSeconds} onChange={(e) => setWindow(Number(e.currentTarget.value))}>
+      <select aria-label="Time window" disabled={isHistogram} value={windowSeconds} onChange={(e) => setWindow(Number(e.currentTarget.value))}>
         <option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option>
       </select>
+      {onVerify && <button type="button" onClick={onVerify}>Verify the current Sandbox scenario</button>}
     </div>
-    <div className="metric-chart" ref={chartRef} />
-    <table><thead><tr><th>Metric</th><th>Scope</th><th>Value</th><th>Unit</th><th>Type</th><th>Source</th><th>Sampled</th></tr></thead>
-      <tbody>{metrics.map((m) => <tr key={keyFor(m)}><td>{m.name}</td><td>{m.scope}</td><td>{m.value}</td><td>{m.unit}</td>
-        <td>{m.type}</td><td>{m.source}</td><td>{new Date(m.sampledAt).toLocaleTimeString()}</td></tr>)}</tbody>
-    </table>
+    {ranked.length > 0 && <div className="worker-pressure">
+      <div className="metric-options">
+        <label>Rank Workers by
+          <select aria-label="Rank Workers by" value={ranking} onChange={(event) => {
+            const match = pressureColumns.find((metric) => metric.name === event.currentTarget.value)
+            if (match) setRanking(match.name)
+          }}>
+            {pressureColumns.map((metric) => <option key={metric.name} value={metric.name}>{metric.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <table aria-label="Worker pressure">
+        <thead><tr><th scope="col">Worker</th>{pressureColumns.map((metric) => <th scope="col" key={metric.name}
+          aria-sort={ranking === metric.name ? 'descending' : undefined}>{metric.label}</th>)}</tr></thead>
+        <tbody>{ranked.map(([scope, samples]) => <tr key={scope}>
+          <th scope="row">{scope}</th>
+          {pressureColumns.map((entry) => {
+            const metric = samples.get(entry.name)
+            if (!metric || !Number.isFinite(Number(metric.value))) return <td key={entry.name}>Unavailable</td>
+            if (!isFresh(metric, now)) return <td key={entry.name}>Stale</td>
+            const value = Number(metric.value) * entry.scale
+            return <td key={entry.name}><button title={'Chart ' + entry.label + ' for ' + scope}
+              aria-label={'Chart ' + entry.label + ' for ' + scope}
+              onClick={() => { setName(entry.name); setEventSource(scope) }}>
+              {value.toLocaleString(undefined, { maximumFractionDigits: 3 })}{entry.display && ' ' + entry.display}
+            </button></td>
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>}
+    {!loading && name && !selected.length && <p className="module-empty">No samples for this metric.</p>}
+    {selected.some((metric) => metric.source.startsWith('net.service_listener')) &&
+      <p className="module-empty">Accepted Runtime service sockets · TLS records included when enabled</p>}
+    {historyError && <p role="status" className="module-empty">{historyError}</p>}
+    {Number.isFinite(earliestSample) && <p className="module-empty">
+      {plottedSampleCount} plotted samples · Earliest <time aria-label="Oldest plotted sample" dateTime={new Date(earliestSample).toISOString()}>{new Date(earliestSample).toLocaleTimeString()}</time>
+    </p>}
+    <div className="metric-chart" ref={chartRef} hidden={isHistogram || !selected.length} />
+    {eventMetrics.length > 0 && <div className="metric-options">
+      <label>Runtime event source<select value={eventSource} onChange={(e) => setEventSource(e.target.value)}>
+        <option value="">First sampled source</option>
+        {eventMetrics.map((m) => <option key={m.scope}>{m.scope}</option>)}
+      </select></label>
+    </div>}
+    {eventMetric?.instanceId && <MetricEventWindow
+      key={JSON.stringify([query, eventMetric.scope, eventMetric.instanceId])}
+      scope={{ instanceId: connection.instanceId, worldId: connection.worldId, spaceId: space.id, connectionId: connection.connectionId }}
+      source={eventMetric.scope} generation={eventMetric.instanceId}
+      start={eventSamples.length > 1 ? eventSamples[0][0] : undefined} end={eventSamples.at(-1)?.[0]}
+      onTrace={onTrace} />}
+    {isHistogram && selected.map((m) => <table key={keyFor(m)} aria-label={m.scope + ' histogram'}>
+      <caption>{m.scope} · Runtime histogram · {m.value} samples since process start</caption>
+      <thead><tr><th>From ({m.unit})</th><th>To ({m.unit})</th><th>Samples</th></tr></thead>
+      <tbody>{m.buckets?.map((bucket) => <tr key={bucket.from}><td>{bucket.from}</td><td>{bucket.to}</td><td>{bucket.count}</td></tr>)}</tbody>
+    </table>)}
+    {metrics.length > 0 && <table aria-label="Runtime metric samples">
+      <thead><tr><th>Metric</th><th>Scope</th><th>Value</th><th>Unit</th><th>Type</th><th>Source</th><th>Sampled</th></tr></thead>
+      <tbody>{metrics.map((m) => <tr key={keyFor(m)}>
+        <td>{m.name}</td><td>{m.scope}</td><td>{m.value}</td><td>{m.type === 'histogram' ? 'samples' : m.unit}</td>
+        <td title={m.type === 'gauge' ? 'Sampled value' : 'Cumulative since source start'}>{m.type}</td><td>{m.source}</td>
+        <td><time dateTime={m.sampledAt}>{new Date(m.sampledAt).toLocaleTimeString()}</time>{!isFresh(m, now) && ' · Stale'}</td>
+      </tr>)}</tbody>
+    </table>}
   </div>
+}
+
+function isFresh(metric: Metric, now: number) {
+  const age = now - Date.parse(metric.sampledAt)
+  return age >= -2_000 && age <= 5_000
 }

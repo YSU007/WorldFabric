@@ -2,22 +2,32 @@ package world
 
 import (
 	"errors"
+	"sync/atomic"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
+var ErrObserverClosed = errors.New("observation cursor is closed")
+
 // Observer is a local replication cursor bound to one space or cell. Calls to
-// Pull and Resync must be serialized by its owner.
+// Pull, Resync and Close must be serialized by its owner, which must close the
+// cursor when it is no longer in use.
 type Observer struct {
 	space   *Space
 	cell    foundation.CellID
 	tracker interest.Tracker
+	id      uint64
+	closed  *atomic.Bool
 }
 
 func (s *Space) NewObserver() *Observer {
-	return &Observer{space: s}
+	o := &Observer{space: s}
+	o.open()
+	return o
 }
 
 // NewCellObserver reads the cell's spatially indexed Reals and Ghosts. If that
@@ -28,7 +38,9 @@ func (s *Space) NewCellObserver(cellID foundation.CellID) (*Observer, error) {
 	if s.cells[cellID] == nil {
 		return nil, ErrCell
 	}
-	return &Observer{space: s, cell: cellID}, nil
+	o := &Observer{space: s, cell: cellID}
+	o.open()
+	return o, nil
 }
 
 func (o *Observer) Pull(region interest.Region, visible interest.Visibility) (interest.Frame, error) {
@@ -40,11 +52,16 @@ func (o *Observer) Resync(region interest.Region, visible interest.Visibility) (
 }
 
 func (o *Observer) observe(region interest.Region, visible interest.Visibility, reset bool) (interest.Frame, error) {
+	if o.closed != nil && o.closed.Load() {
+		return interest.Frame{}, ErrObserverClosed
+	}
 	if !region.Valid() {
 		return interest.Frame{}, interest.ErrRegion
 	}
 	if visible == nil {
-		return o.tracker.Diff(nil, reset), nil
+		frame := o.tracker.Diff(nil, reset)
+		o.recordFrame(frame)
+		return frame, nil
 	}
 	var views []entity.View
 	var err error
@@ -66,5 +83,57 @@ func (o *Observer) observe(region interest.Region, visible interest.Visibility, 
 			authorized = append(authorized, view)
 		}
 	}
-	return o.tracker.Diff(authorized, reset), nil
+	frame := o.tracker.Diff(authorized, reset)
+	o.recordFrame(frame)
+	return frame, nil
+}
+
+func (o *Observer) open() {
+	o.closed = new(atomic.Bool)
+	o.space.openObservers.Add(1)
+	if o.space.lifecycle != nil {
+		o.id = o.space.lifecycle.nextObserver.Add(1)
+		o.recordLifecycle(runtimeevents.ObserverCreated)
+	}
+}
+
+// Close releases tracking state and prevents reuse of this observation cursor.
+func (o *Observer) Close() {
+	if o.closed == nil || !o.closed.CompareAndSwap(false, true) {
+		return
+	}
+	o.tracker = interest.Tracker{}
+	o.space.openObservers.Add(-1)
+	o.recordLifecycle(runtimeevents.ObserverClosed)
+}
+
+func (o *Observer) recordLifecycle(kind string) {
+	if o.space.lifecycle != nil {
+		o.space.lifecycle.events.Publish(runtimeevents.Event{Type: kind, At: time.Now().UTC(), Cell: o.cell, ObserverID: o.id})
+	}
+}
+
+func (o *Observer) recordFrame(frame interest.Frame) {
+	logger := o.space.lifecycle
+	if logger == nil || (!frame.Reset && len(frame.Changes) == 0) {
+		return
+	}
+	if frame.Reset {
+		o.recordLifecycle(runtimeevents.ObserverResynced)
+	}
+	at := time.Now().UTC()
+	for _, change := range frame.Changes {
+		var kind string
+		switch change.Kind {
+		case interest.Enter:
+			kind = runtimeevents.AOIEntered
+		case interest.Leave:
+			kind = runtimeevents.AOILeft
+		default:
+			continue
+		}
+		logger.events.Publish(runtimeevents.Event{Type: kind, At: at, Entity: change.ID,
+			Cell: o.cell, ObserverID: o.id, ObserverReset: frame.Reset, ViewVersion: change.Version,
+		})
+	}
 }

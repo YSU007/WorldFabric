@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -411,6 +414,34 @@ func (s *Store) commitGeometry(ctx context.Context, checks []authoritykv.Check, 
 		return errGeometryRetry
 	}
 	return err
+}
+
+// A replay can recover the command result after an unknown response, but
+// only the worker with an acknowledged publication can emit its native event.
+func (s *Store) commitGeometryPublication(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
+	topology mesh.Topology, geometry runtimeevents.GeometryPublication,
+) (bool, error) {
+	journal := s.LifecycleEvents()
+	if journal == nil {
+		return s.commitTopology(ctx, checks, writes)
+	}
+	if err := s.checkTopologyPageBudget(checks, writes, false); err != nil {
+		return false, err
+	}
+	applied, revision, err := s.transactRevision(ctx, checks, nil, writes)
+	if err != nil || !applied {
+		s.noteLifecycleResult(err)
+		return applied, err
+	}
+	if revision <= 0 {
+		journal.NoteLoss()
+		return true, nil
+	}
+	trace, span := telemetry.TraceIdentifiers(ctx)
+	journal.Publish(runtimeevents.Event{Type: runtimeevents.GeometryPublished, At: time.Now().UTC(),
+		CorrelationID: strings.Clone(topology.ChangeID), TopologyVersion: topology.Version, Revision: revision,
+		Geometry: &geometry, TraceID: trace, SpanID: span})
+	return true, nil
 }
 
 // CancelTopology releases a reservation only while canonical authority records

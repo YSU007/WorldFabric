@@ -6,6 +6,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -91,6 +92,8 @@ func (s *Store) advanceHandoffBatch(ctx context.Context, actor, source, target m
 	changed := make([]int, 0, len(entries))
 	checks := []authoritykv.Check{batch.memberCheck, s.topologyCheck(batch.topology)}
 	var writes []authoritykv.Write
+	var mutations []runtimeevents.Event
+	captureChanges := next == Committed && s.lifecycle.Load() != nil
 	for i, current := range batch.records {
 		plan, err := s.planAdvance(ctx, batch.reads, actor, current, next, batch.topology)
 		if err != nil {
@@ -115,14 +118,17 @@ func (s *Store) advanceHandoffBatch(ctx context.Context, actor, source, target m
 		}
 		writes = append(writes, authoritykv.Write{Key: s.recordKey(current.Authority.Entity), Data: data})
 		changed = append(changed, i)
+		if captureChanges {
+			mutations = collectHandoffChanges(mutations, len(entries), actor, current, plan.record, batch.topology)
+		}
 	}
 	// The peer Ready path already validated the canonical records and only
 	// changes their migration stage. With no rows to return, it does not
 	// need to reconstruct normalized result snapshots from the write bytes.
 	if !returnRecords {
-		batch.records = nil
+		return s.writeHandoffBatch(ctx, actor, next, checks, writes, nil, batch.records, changed, mutations)
 	}
-	return s.writeHandoffBatch(ctx, checks, writes, batch.records, changed)
+	return s.writeHandoffBatch(ctx, actor, next, checks, writes, batch.records, nil, changed, mutations)
 }
 
 type handoffBatchObservation struct {

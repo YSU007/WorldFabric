@@ -31,6 +31,7 @@ type Config struct {
 	NPCPatrol     bool
 	BatchAOI      bool
 	AOILimit      int
+	MMOAOIRadius  float64
 	Parallelism   int // Zero uses serial execution.
 	Cells         int
 	Size          float64
@@ -67,6 +68,9 @@ type Config struct {
 	// WorkloadStarted runs after setup and marks entry into the measured
 	// workload. A callback error aborts before the first round.
 	WorkloadStarted func(time.Time) error
+	// WorkloadRoundComplete observes the number of completed offered rounds.
+	// The callback should return promptly and is called on the workload loop.
+	WorkloadRoundComplete func(int)
 }
 
 type runConfig struct {
@@ -100,6 +104,10 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if p.SLGRetainedObservation && (p.Scenario != "slg" || p.MeshPath == "" || !p.BatchAOI) {
 		return p, fmt.Errorf("slg-retained-observation requires the slg scenario, a mesh, and batch-aoi")
+	}
+	if p.MMOAOIRadius < 0 || math.IsNaN(p.MMOAOIRadius) || math.IsInf(p.MMOAOIRadius, 0) ||
+		p.Scenario != "mmo" && p.MMOAOIRadius != 0 {
+		return p, fmt.Errorf("mmo-aoi-radius must be finite, nonnegative and only used with mmo")
 	}
 	if p.AOILimit < 0 || (p.Scenario == "slg" && p.AOILimit != 0) {
 		return p, fmt.Errorf("aoi-limit must be nonnegative and is only supported for mmo")
@@ -202,6 +210,9 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if p.BatchAOI && p.Observers > 0 {
 		perRound++
+		if p.Scenario == "mmo" && p.mesh.ReplicaSupplierSnapshot {
+			perRound += 4 // Manifest, supplier reads, local assembly and confirmation.
+		}
 	}
 	if p.Scenario == "slg" {
 		perRound += 2 * int64(p.Movers) // poll before/after advancing

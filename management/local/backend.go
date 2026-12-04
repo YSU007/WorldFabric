@@ -7,28 +7,57 @@ import (
 	"encoding/hex"
 	"errors"
 	"runtime/debug"
+	"slices"
 	"strconv"
+	"strings"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/spatial"
 	"distributed_world_engine/engine/world"
+	"distributed_world_engine/internal/runtimeevents"
+	"distributed_world_engine/management/internal/processmetrics"
 	v1 "distributed_world_engine/management/v1"
 )
 
 type Backend struct {
-	world         *world.World
-	instance      string
-	profile       string
-	engineVersion string
+	world          *world.World
+	instance       string
+	profile        string
+	profileVersion string
+	engineVersion  string
+	profileMetrics []ProfileMetric
+	wideCapture    chan struct{}
 }
 
 func New(w *world.World, profile string) (*Backend, error) {
+	return NewWithProfileVersion(w, profile, "")
+}
+
+// NewWithProfileVersion publishes the version declared by the hosting Profile.
+func NewWithProfileVersion(w *world.World, profile, version string) (*Backend, error) {
+	return NewWithProfile(w, ProfileOptions{Name: profile, Version: version})
+}
+
+// NewWithProfile binds a hosted Profile and its optional diagnostic readers.
+func NewWithProfile(w *world.World, options ProfileOptions) (*Backend, error) {
+	profile, version := options.Name, options.Version
+	if version != "" && (profile == "" || len(version) > 64 || strings.ContainsFunc(version, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune(".+-_", r))
+	})) {
+		return nil, errors.New("invalid Management profile version")
+	}
+	if err := validateProfileMetrics(profile, options.Metrics); err != nil {
+		return nil, err
+	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
 		return nil, err
 	}
-	b := &Backend{world: w, instance: hex.EncodeToString(id[:]), profile: profile}
+	b := &Backend{
+		world: w, instance: hex.EncodeToString(id[:]), profile: profile, profileVersion: version,
+		profileMetrics: slices.Clone(options.Metrics), wideCapture: make(chan struct{}, 1),
+	}
 	if info, ok := debug.ReadBuildInfo(); ok {
 		b.engineVersion = info.Main.Version
 		for _, setting := range info.Settings {
@@ -40,22 +69,44 @@ func New(w *world.World, profile string) (*Backend, error) {
 	return b, nil
 }
 
+// InstanceID is the stable identity of this Management process.
+func (b *Backend) InstanceID() string { return b.instance }
+
 func (b *Backend) Capabilities(ctx context.Context) (v1.Capabilities, error) {
 	out := v1.Capabilities{
 		APIVersion: v1.Version, EngineVersion: b.engineVersion, InstanceID: b.instance, WorldID: b.world.ID(),
-		Mode: "in-process", Profile: b.profile, Permissions: []string{"inspect", "diagnostics"},
-		Queries: []string{"spaces", "entity", "spatial-page", "plan-timers"}, EventTypes: v1.ObservedEventTypes(), Control: []string{},
-		Diagnostics: []string{"simulation.tick", "simulation.time", "entities", "scheduled.commands", "ghosts"},
+		Mode: "in-process", Profile: b.profile, ProfileVersion: b.profileVersion, Permissions: []string{"inspect", "diagnostics"},
+		Queries: []string{"spaces", "entity", "spatial-page", "plan-timers", v1.ChunkQuery}, EventTypes: v1.ObservedEventTypes(), Control: []string{},
+		Diagnostics: []string{"simulation.tick", "simulation.time", "entities", "scheduled.commands", "ghosts", "observers.open"},
 		Limits: []string{"Authority identifies logical Cells; this runtime has no remote Workers.",
 			"Spatial pages are live. Narrow the viewport if its query exceeds the inspection budget.",
 			"Diagnostics count local scheduled commands. Durable timers are unavailable."},
+	}
+	out.Diagnostics = append(out.Diagnostics, processmetrics.Names()...)
+	for _, metric := range b.profileMetrics {
+		out.Diagnostics = append(out.Diagnostics, b.profileMetricName(metric.Name))
 	}
 	for _, id := range b.world.SpaceIDs() {
 		if err := ctx.Err(); err != nil {
 			return v1.Capabilities{}, err
 		}
 		s, _ := b.world.Space(id)
-		meta, err := s.InspectSpace()
+		if len(out.EventSources) == 0 && s.LifecycleGeneration() != "" {
+			out.EventSources = []foundation.NodeID{localEventSource}
+			out.Queries = append(out.Queries, "native-events", "native-event-watch", v1.TimerEventQuery)
+			out.EventTypes = append(out.EventTypes, runtimeevents.WorldCreated, runtimeevents.SpaceStarted, runtimeevents.SpaceStopped, runtimeevents.GeometryPublished,
+				runtimeevents.EntityCreated, runtimeevents.EntityDeleted, runtimeevents.EntityChanged, runtimeevents.SpatialChanged,
+				runtimeevents.LocalAuthorityChanged, runtimeevents.AuthorityRejected, runtimeevents.TimerScheduled,
+				runtimeevents.TimerCancelled, runtimeevents.TimerFired, runtimeevents.TimerFailed,
+				runtimeevents.GhostCreated, runtimeevents.GhostUpdated, runtimeevents.GhostRemoved,
+				runtimeevents.ObserverCreated, runtimeevents.ObserverClosed, runtimeevents.ObserverResynced,
+				runtimeevents.AOIEntered, runtimeevents.AOILeft)
+		}
+		if s.HasProfileCommandEvents() && !slices.Contains(out.EventTypes, runtimeevents.CommandAccepted) {
+			out.EventTypes = append(out.EventTypes, runtimeevents.CommandAccepted, runtimeevents.CommandCommitted,
+				runtimeevents.CommandReplayed, runtimeevents.CommandRejected)
+		}
+		meta, err := s.InspectSpaceContext(ctx)
 		if err != nil {
 			return v1.Capabilities{}, normalize(err)
 		}
@@ -65,6 +116,9 @@ func (b *Backend) Capabilities(ctx context.Context) (v1.Capabilities, error) {
 		}
 		if meta.BoundedQuery {
 			space.Layers = append(space.Layers, "entities", "authority")
+			if !slices.Contains(out.Queries, v1.ViewportQuery) {
+				out.Queries = append(out.Queries, v1.ViewportQuery, v1.WideViewportQuery)
+			}
 		}
 		if meta.Ghosts {
 			space.Layers = append(space.Layers, "ghosts")
@@ -87,6 +141,27 @@ func (b *Backend) space(worldID foundation.WorldID, spaceID foundation.SpaceID) 
 }
 
 func (b *Backend) Snapshot(ctx context.Context, q v1.Query) (v1.Snapshot, error) {
+	return b.snapshot(ctx, q, (*world.Space).InspectEntities)
+}
+
+func (b *Backend) Viewport(ctx context.Context, q v1.Query) (v1.Snapshot, error) {
+	return b.snapshot(ctx, q, (*world.Space).InspectViewport)
+}
+
+func (b *Backend) WideViewport(ctx context.Context, q v1.Query) (v1.Snapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return v1.Snapshot{}, err
+	}
+	select {
+	case b.wideCapture <- struct{}{}:
+		defer func() { <-b.wideCapture }()
+	default:
+		return v1.Snapshot{}, v1.ErrUnavailable
+	}
+	return b.snapshot(ctx, q, (*world.Space).InspectWideViewport)
+}
+
+func (b *Backend) snapshot(ctx context.Context, q v1.Query, inspect func(*world.Space, context.Context, world.EntitySelection) (world.EntityPage, error)) (v1.Snapshot, error) {
 	if q.Worker != "" {
 		return v1.Snapshot{}, v1.ErrUnsupported
 	}
@@ -94,7 +169,7 @@ func (b *Backend) Snapshot(ctx context.Context, q v1.Query) (v1.Snapshot, error)
 	if err != nil {
 		return v1.Snapshot{}, err
 	}
-	page, err := s.InspectEntities(ctx, world.EntitySelection{
+	page, err := inspect(s, ctx, world.EntitySelection{
 		Bounds: q.Bounds, Kind: q.Kind, Cell: q.Cell, AuthorityCell: q.AuthorityCell, After: q.After, Limit: q.Limit,
 	})
 	if err != nil {
@@ -144,7 +219,7 @@ func (b *Backend) Diagnostics(ctx context.Context, worldID foundation.WorldID, s
 	if err != nil {
 		return nil, err
 	}
-	x, err := s.InspectDiagnostics()
+	x, err := s.InspectDiagnosticsContext(ctx)
 	if err != nil {
 		return nil, normalize(err)
 	}
@@ -152,13 +227,19 @@ func (b *Backend) Diagnostics(ctx context.Context, worldID foundation.WorldID, s
 		return v1.Metric{Name: name, Unit: unit, Type: typ, Value: value,
 			Scope: string(spaceID), Source: "world.Space", SampledAt: x.SampledAt}
 	}
-	return []v1.Metric{
+	values := []v1.Metric{
 		metric("simulation.tick", "tick", "counter", strconv.FormatUint(uint64(x.Tick), 10)),
 		metric("simulation.time", "nanosecond", "gauge", strconv.FormatInt(int64(x.SimTime), 10)),
 		metric("entities", "entity", "gauge", strconv.Itoa(x.EntityCount)),
 		metric("scheduled.commands", "command", "gauge", strconv.Itoa(x.TimerCount)),
 		metric("ghosts", "replica", "gauge", strconv.Itoa(x.GhostCount)),
-	}, nil
+		metric("observers.open", "cursor", "gauge", strconv.FormatInt(x.OpenObservers, 10)),
+	}
+	values = processmetrics.Append(values, "hosted-process")
+	for i := range values {
+		values[i].InstanceID = b.instance
+	}
+	return b.appendProfileMetrics(ctx, spaceID, values)
 }
 
 func entityView(e world.EntityInspection) v1.Entity {

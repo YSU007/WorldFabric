@@ -12,6 +12,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -184,7 +185,8 @@ func (s *Store) applyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan,
 		return mesh.Topology{}, err
 	}
 	writes := []authoritykv.Write{topology, {Key: receiptKey, Data: receipt}}
-	ok, err := s.commitTopology(ctx, checks, append(writes, extraWrites...))
+	ok, err := s.commitGeometryPublication(ctx, checks, append(writes, extraWrites...), proposed,
+		runtimeevents.GeometryPublication{PreviousVersion: live.Version, Sticky: true})
 	if ok && err == nil {
 		return proposed, nil
 	}

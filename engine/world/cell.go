@@ -10,6 +10,7 @@ import (
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/spatial"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 var ErrCell = errors.New("cell not found in space")
@@ -124,6 +125,14 @@ func (s *Space) moveLocked(p *placement, command entity.Command) error {
 	}
 	p.spatialCell, p.owner, p.epoch = to, next.Cell, next.Epoch
 	s.refreshHauntsLocked(id, p, before)
+	if s.lifecycle != nil {
+		if from != to {
+			s.publishEntityLifecycleLocked(runtimeevents.SpatialChanged, id, p, from.id, 0)
+		}
+		if before != next {
+			s.publishEntityLifecycleLocked(runtimeevents.LocalAuthorityChanged, id, p, before.Cell, before.Epoch)
+		}
+	}
 	return nil
 }
 
@@ -132,13 +141,14 @@ func (s *Space) refreshHauntsLocked(id foundation.EntityID, p *placement, previo
 		return
 	}
 	targets := s.hauntTargets(s.topology.layout, p)
-	for _, old := range p.haunts {
+	prior := p.haunts
+	for _, old := range prior {
 		if _, keep := slices.BinarySearch(targets, old); !keep {
 			s.removeGhost(id, old, previous)
 		}
 	}
 	p.haunts = targets
-	s.updateHauntsLocked(p)
+	s.updateLiveHauntsLocked(p, prior)
 }
 
 func (s *Space) hauntTargets(layout *partition.Fixed, p *placement) []foundation.CellID {
@@ -164,21 +174,44 @@ func (s *Space) hauntTargets(layout *partition.Fixed, p *placement) []foundation
 }
 
 func (s *Space) updateHauntsLocked(p *placement) {
-	if err := updateHaunts(s.cells, p); err != nil {
+	s.updateLiveHauntsLocked(p, p.haunts)
+}
+
+func (s *Space) updateLiveHauntsLocked(p *placement, prior []foundation.CellID) {
+	var installed func(ghost.Replica, foundation.CellID)
+	if s.lifecycle != nil {
+		installed = func(replica ghost.Replica, target foundation.CellID) {
+			kind := runtimeevents.GhostUpdated
+			if _, hadReplica := slices.BinarySearch(prior, target); !hadReplica {
+				kind = runtimeevents.GhostCreated
+			}
+			s.publishLifecycleLocked(runtimeevents.Event{
+				Type: kind, Entity: replica.View.ID, Cell: target, AuthorityCell: replica.Owner,
+				Epoch: replica.Epoch, ViewVersion: replica.View.Version,
+			})
+		}
+	}
+	if err := updateHaunts(s.cells, p, installed); err != nil {
 		// Live projections use validated Reals and indexes that support the full Space.
 		// An error means the internal ownership/index invariant failed.
 		panic(err)
 	}
 }
 
-func updateHaunts(cells map[foundation.CellID]*cell, p *placement) error {
+func updateHaunts(cells map[foundation.CellID]*cell, p *placement,
+	installed func(ghost.Replica, foundation.CellID),
+) error {
 	if len(p.haunts) == 0 {
 		return nil
 	}
 	replica := ghost.Replica{Owner: p.owner, Epoch: p.epoch, View: p.record.View()}
 	for _, target := range p.haunts {
-		if _, err := cells[target].ghosts.Upsert(replica); err != nil {
+		applied, err := cells[target].ghosts.Upsert(replica)
+		if err != nil {
 			return err
+		}
+		if applied && installed != nil {
+			installed(replica, target)
 		}
 	}
 	return nil
@@ -222,5 +255,10 @@ func makeCellIndex(config SpaceConfig, id foundation.CellID, role string) (spati
 func (s *Space) removeGhost(id foundation.EntityID, target foundation.CellID, source Authority) {
 	if removed, err := s.cells[target].ghosts.Remove(id, source.Cell, source.Epoch); err != nil || !removed {
 		panic("local ghost index diverged from haunt registration")
+	}
+	if s.lifecycle != nil {
+		s.publishLifecycleLocked(runtimeevents.Event{
+			Type: runtimeevents.GhostRemoved, Entity: id, Cell: target, AuthorityCell: source.Cell, Epoch: source.Epoch,
+		})
 	}
 }

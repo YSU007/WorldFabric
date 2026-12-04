@@ -12,6 +12,7 @@ import (
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -233,6 +234,11 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 	started = time.Now()
 	err = n.callHandoffBatch(ctx, batch, activateBatchPath)
 	n.load.observeHandoffBatchStage(handoffBatchActivate, started, err)
+	if err != nil {
+		for _, record := range committed {
+			n.recordHandoffNoticeFailure(ctx, record, runtimeevents.ActivationFailed, "batch_activation", err)
+		}
+	}
 	return 0, nil
 }
 
@@ -284,7 +290,11 @@ func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Re
 func (n *Node) callHandoffBatch(ctx context.Context, batch tickHandoffBatch, path string) error {
 	attempt, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	return mesh.Call(attempt, n.http, batch.target.Endpoint, path, n.config.Secret, batch.notice, nil)
+	err := mesh.Call(attempt, n.http, batch.target.Endpoint, path, n.config.Secret, batch.notice, nil)
+	if err == nil && path == readyBatchPath {
+		n.observePeerAck(mesh.Identity{Node: batch.target.Node, Incarnation: batch.target.Incarnation}, "handoff.batch.ready")
+	}
+	return err
 }
 
 func (n *Node) acceptHandoffBatch(ctx context.Context, notice mesh.MigrationBatchNotice, stage authority.Stage) error {
@@ -304,7 +314,7 @@ func (n *Node) acceptHandoffBatch(ctx context.Context, notice mesh.MigrationBatc
 	if err != nil {
 		return err
 	}
-	return n.install(confirmed...)
+	return n.installHandoffProjection(ctx, "batch_activation_notice", confirmed...)
 }
 
 func (n *Node) callFinalizeMotionBatch(ctx context.Context, batch tickHandoffBatch) error {
@@ -312,8 +322,12 @@ func (n *Node) callFinalizeMotionBatch(ctx context.Context, batch tickHandoffBat
 	defer cancel()
 	client := *n.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return mesh.Call(attempt, &client, batch.target.Endpoint, finalizeMotionBatchPath, n.config.Secret,
+	err := mesh.Call(attempt, &client, batch.target.Endpoint, finalizeMotionBatchPath, n.config.Secret,
 		mesh.FinalizeMotionBatchNotice{MigrationBatchNotice: batch.notice, PrepareRevision: batch.prepared.Revision}, &mesh.Empty{})
+	if err == nil {
+		n.observePeerAck(mesh.Identity{Node: batch.target.Node, Incarnation: batch.target.Incarnation}, "handoff.batch.finalize")
+	}
+	return err
 }
 
 func missingFinalizeMotionBatchEndpoint(err error) bool {
@@ -342,7 +356,7 @@ func (n *Node) acceptFinalizeMotionBatch(ctx context.Context, notice mesh.Finali
 	if err != nil {
 		return errors.Join(authoritykv.ErrResultUnknown, err)
 	}
-	if err := n.install(confirmed...); err != nil {
+	if err := n.installHandoffProjection(ctx, "target_batch_finalize", confirmed...); err != nil {
 		return errors.Join(authoritykv.ErrResultUnknown, err)
 	}
 	return nil

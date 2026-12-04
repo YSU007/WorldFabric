@@ -62,7 +62,7 @@ func TestStickyBalanceSplitAndMergeResumeWithoutLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	leader.collectCosts(all, initial.Revision)
-	leader.load.finishCadence(true, false, 20*time.Millisecond, nil)
+	leader.load.finishCadence(true, false, 20*time.Millisecond, time.Now(), nil)
 	split, err := leader.Rebalance(ctx)
 	if err != nil || len(split.Assignments) != 2 || split.Version != initial.Topology.Version+1 {
 		t.Fatalf("split publication = %+v, %v", split, err)
@@ -104,8 +104,8 @@ func TestStickyBalanceSplitAndMergeResumeWithoutLoad(t *testing.T) {
 	}
 	leader.collectCosts(all[:len(all)-1], atSplit.Revision)
 	child.collectCosts([]authority.Record{moved}, atSplit.Revision)
-	leader.load.finishCadence(true, false, time.Microsecond, nil)
-	child.load.finishCadence(true, false, time.Microsecond, nil)
+	leader.load.finishCadence(true, false, time.Microsecond, time.Now(), nil)
+	child.load.finishCadence(true, false, time.Microsecond, time.Now(), nil)
 	merging, err := leader.Rebalance(ctx)
 	if err != nil || merging.Version != split.Version {
 		t.Fatalf("merge publication before drain = %+v, %v", merging, err)

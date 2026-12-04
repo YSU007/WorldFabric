@@ -63,7 +63,7 @@ func TestObservedCacheSharesCursorUntilLastReferenceLeaves(t *testing.T) {
 	observe(1, 1, 0)
 	observe(2, 1, 1)
 	assertHeld(t, cache, 1, 2)
-	if err := cache.Release(observerOperation(clock, 1, 2)); err != nil {
+	if err := cache.Release(context.Background(), observerOperation(clock, 1, 2)); err != nil {
 		t.Fatal(err)
 	}
 	assertHeld(t, cache, 1, 1)
@@ -122,7 +122,7 @@ func TestObservedCacheRejectsInFlightCompletionAfterRelease(t *testing.T) {
 	}
 	release := observerOperation(now, 1, 2)
 	for range 2 {
-		if err := cache.Release(release); err != nil {
+		if err := cache.Release(context.Background(), release); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -143,7 +143,7 @@ func TestObservedCacheRejectsInFlightCompletionAfterRelease(t *testing.T) {
 	if err := next.Commit(context.Background(), func(RegionSource) bool { return true }); err != nil {
 		t.Fatal(err)
 	}
-	if err := cache.Release(release); !errors.Is(err, ErrObservationStale) {
+	if err := cache.Release(context.Background(), release); !errors.Is(err, ErrObservationStale) {
 		t.Fatalf("prior release deleted a newer holder: %v", err)
 	}
 	if err := old.Commit(context.Background(), func(RegionSource) bool { return true }); !errors.Is(err, ErrObservationStale) {
@@ -261,5 +261,60 @@ func TestObservedCacheDiscardCanceledRefreshAndIdleGeneration(t *testing.T) {
 func observedLocalFetch(feed *Feed) func(context.Context, string, int64, mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 	return func(_ context.Context, _ string, _ int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 		return feed.Frame(request)
+	}
+}
+
+func TestObservationLifecycleTracksCommittedHolds(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(200, 0)
+	cache := NewObservationCache(2, 2, 0, nil)
+	cache.now = func() time.Time { return now }
+	var transitions []ObservationTransition
+	cache.CaptureLifecycle(func(_ context.Context, event ObservationTransition) {
+		transitions = append(transitions, event)
+	})
+	feed := NewFeed("source", 8)
+	publish(t, feed, testReplica(1, 1, 1))
+	selection := mesh.ReplicaRequest{Bounds: lineRegion(0, 4)}
+	first := RegionSource{Key: "east/1", Revision: 1}
+	second := RegionSource{Key: "east/2", Revision: 2}
+	attempt, err := cache.Begin(observerOperation(now, 1, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempt.Abort()
+	if len(transitions) != 0 {
+		t.Fatalf("aborted attempt emitted lifecycle: %+v", transitions)
+	}
+	for _, step := range []struct {
+		source RegionSource
+		serial uint64
+	}{{first, 2}, {first, 3}, {second, 4}} {
+		attempt, err := cache.Begin(observerOperation(now, 1, step.serial))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := attempt.PullSelected(ctx, step.source, selection, observedLocalFetch(feed)); err != nil {
+			t.Fatal(err)
+		}
+		if err := attempt.Commit(ctx, func(source RegionSource) bool { return source == step.source }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now = now.Add(ObservationTTL)
+	cache.Sweep(nil)
+	id := observerOperation(now, 1, 1).ID
+	want := []ObservationTransition{
+		{ID: id, Kind: ObservationEstablished},
+		{ID: id, Kind: ObservationResynced, Reason: "supplier_scope_changed"},
+		{ID: id, Kind: ObservationReleased, Reason: "expired"},
+	}
+	if len(transitions) != len(want) {
+		t.Fatalf("unexpected lifecycle count %+v", transitions)
+	}
+	for i := range want {
+		if transitions[i] != want[i] {
+			t.Fatalf("lifecycle transition %d = %+v, want %+v", i, transitions[i], want[i])
+		}
 	}
 }

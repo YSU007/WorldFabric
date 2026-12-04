@@ -10,6 +10,7 @@ import (
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/profilemesh"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/profiles/slg"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -27,9 +28,24 @@ func TestNativeSLGArrivalFromCacheAndDirectTransfer(t *testing.T) {
 }
 
 func TestNativeSLGArrivalUsesCompleteWatchInventory(t *testing.T) {
-	testNativeSLGArrival(t, markerArrivalOptions{
-		timerCache: true, directTransfer: true, watch: true, watchDelete: true,
-	})
+	for attempt := 1; attempt <= 3; attempt++ {
+		var ran, incremental bool
+		if !t.Run(fmt.Sprintf("real Watch %d", attempt), func(t *testing.T) {
+			incremental = testNativeSLGArrival(t, markerArrivalOptions{timerCache: true, directTransfer: true, watch: true})
+			ran = true
+		}) {
+			return
+		}
+		if !ran {
+			t.Skip("distributed Watch fixture was skipped")
+		}
+		if incremental {
+			return
+		}
+		// A full re-seed still has to prove a correct departure. Start a new
+		// fixture only after witnessing that valid, independently checked path.
+	}
+	t.Fatal("no uninterrupted native Watch captured an incremental departure")
 }
 
 func TestNativeSLGCombinedEventWorkAndAnchoredPlan(t *testing.T) {
@@ -52,10 +68,10 @@ func TestNativeSLGDeadlineAndReadOnlyTimerActivation(t *testing.T) {
 }
 
 type markerArrivalOptions struct {
-	timerCache, directTransfer, watch, watchDelete, settledCache, anchoredPlan, readOnlyActivation, deadlineIndex bool
+	timerCache, directTransfer, watch, settledCache, anchoredPlan, readOnlyActivation, deadlineIndex bool
 }
 
-func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
+func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) bool {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.EventTimerWorkCache = options.timerCache
@@ -76,12 +92,13 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 	c.westProcess.stop()
 	c.westProcess = c.startWorkerAtStore("west-departure-metrics", "west", c.store, "-ops-listen", address)
 	ops := "http://" + address
-	var targetOps string
+	var targetOps, targetManagement string
 	if options.readOnlyActivation {
-		targetAddress := authorityAddresses(t, 1)[0]
+		addresses := authorityAddresses(t, 2)
 		c.eastProcess.stop()
-		c.eastProcess = c.startWorkerAtStore("east-activation-metrics", "east", c.store, "-ops-listen", targetAddress)
-		targetOps = "http://" + targetAddress
+		c.eastProcess = c.startWorkerAtStore("east-activation-metrics", "east", c.store,
+			"-ops-listen", addresses[0], "-management-listen", addresses[1])
+		targetOps, targetManagement = "http://"+addresses[0], "http://"+addresses[1]
 	}
 	runtime, err := profilemesh.New(c.config, []string{c.west, c.east}, c.client)
 	if err != nil {
@@ -109,6 +126,20 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 		}
 		return nil
 	})
+	var initialWatch slgWatchInventory
+	if options.watch {
+		waitFor(t, c.ctx, "source Watch proves the populated inventory before departure", func(ctx context.Context) error {
+			got, err := readSLGWatchInventory(ctx, c.client, ops)
+			if err != nil {
+				return err
+			}
+			if got.proofs == 0 || got.seeds == 0 || got.reals != 1 {
+				return fmt.Errorf("expected a complete source Watch with one Real: %+v", got)
+			}
+			initialWatch = got
+			return nil
+		})
+	}
 	store := geometryAuthorityStore(c)
 	before := failoverRecord(t, c.ctx, store, id)
 	goal := foundation.Vec2{X: 2, Y: 2}
@@ -168,6 +199,11 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 		if err != nil || !hit {
 			t.Fatalf("original settlement receipt = %t: %v", hit, err)
 		}
+		client, err := v1.NewClient(targetManagement, c.client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireHandoffActivation(c, client, current, "timer_activation_notice")
 		t.Logf("read-only native target activation preserved committed revision %d and one original timer receipt", current.Revision)
 	}
 	if options.deadlineIndex {
@@ -190,33 +226,30 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 		t.Fatal("committed departure retained the fired timer")
 	}
 	if options.watch {
-		const proofs = `dwe_world_work_tick_marker_watch_total{kind="proved_reads"}`
-		var observed uint64
-		if got, err := nativeMotionStat(c.ctx, c.client, ops, proofs); err == nil {
-			observed = got
-		} else {
+		afterCommit, err := readSLGWatchInventory(c.ctx, c.client, ops)
+		if err != nil {
 			t.Fatal(err)
 		}
+		var uninterrupted bool
 		waitFor(t, c.ctx, "source Watch proves a complete projection after departure", func(ctx context.Context) error {
-			proved, err := nativeMotionStat(ctx, c.client, ops, proofs)
-			if err != nil || proved <= observed {
-				return fmt.Errorf("Watch inventory proofs = %d after baseline %d: %v", proved, observed, err)
+			got, err := readSLGWatchInventory(ctx, c.client, ops)
+			if err != nil {
+				return err
 			}
-			reals, err := nativeMotionStat(ctx, c.client, ops, localReals)
-			if err != nil || reals != 0 {
-				return fmt.Errorf("source projected %d Reals after departure: %v", reals, err)
+			if got.proofs <= afterCommit.proofs || got.reals != 0 || got.seeds < initialWatch.seeds ||
+				got.deletes < initialWatch.deletes || got.fallbacks < initialWatch.fallbacks {
+				return fmt.Errorf("post-commit inventory %+v, initial inventory %+v, commit inventory %+v", got, initialWatch, afterCommit)
 			}
-			deleted, err := nativeMotionStat(ctx, c.client, ops, `dwe_world_work_tick_marker_watch_total{kind="deletes"}`)
-			// A Watch that reconnects around the move can prove the same complete empty
-			// inventory from a fresh snapshot. The dedicated uninterrupted Watch
-			// test also requires an incremental deletion.
-			if err != nil || (options.watchDelete && deleted == 0) {
-				return fmt.Errorf("Watch incremental deletes = %d: %v", deleted, err)
+			if got.deletes == initialWatch.deletes && got.seeds == initialWatch.seeds {
+				return fmt.Errorf("source recorded neither an incremental departure nor a complete new Watch inventory: %+v", got)
 			}
-			t.Logf("source proved %d Watch samples, %d incremental deletes and no retained Real", proved, deleted)
+			uninterrupted = got.seeds == initialWatch.seeds && got.fallbacks == initialWatch.fallbacks &&
+				got.deletes > initialWatch.deletes
+			t.Logf("source proved departure: %d incremental deletes, %d new snapshots, %d fallbacks, no retained Real",
+				got.deletes-initialWatch.deletes, got.seeds-initialWatch.seeds, got.fallbacks-initialWatch.fallbacks)
 			return nil
 		})
-		return
+		return uninterrupted
 	}
 	const checks = `dwe_world_work_tick_marker_delta_total{kind="departure_checks"}`
 	const absent = `dwe_world_work_tick_marker_delta_total{kind="departures_proved_absent"}`
@@ -238,6 +271,7 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 			probed, proved, fallback)
 		return nil
 	})
+	return false
 }
 
 func TestNativeSLGWatchRecoversAfterEtcdEndpointLoss(t *testing.T) {
@@ -272,12 +306,25 @@ func TestNativeSLGWatchRecoversAfterEtcdEndpointLoss(t *testing.T) {
 	watchValue := func(ctx context.Context, kind string) (uint64, error) {
 		return nativeMotionStat(ctx, cluster.client, cluster.eastOps, fmt.Sprintf("dwe_world_work_tick_marker_watch_total{kind=%q}", kind))
 	}
-	var accepted uint64
-	waitFor(t, ctx, "active source watch", func(ctx context.Context) error {
+	const sourceReals = "dwe_world_real_entities"
+	var accepted, initialSeeds, initialDeletes uint64
+	waitFor(t, ctx, "source Watch populated before etcd loss", func(ctx context.Context) error {
 		var err error
 		accepted, err = watchValue(ctx, "proved_reads")
 		if err != nil || accepted < 3 {
 			return fmt.Errorf("accepted Watch samples = %d: %v", accepted, err)
+		}
+		initialSeeds, err = watchValue(ctx, "snapshot_seeds")
+		if err != nil || initialSeeds == 0 {
+			return fmt.Errorf("complete Watch inventory seeds = %d: %v", initialSeeds, err)
+		}
+		initialDeletes, err = watchValue(ctx, "deletes")
+		if err != nil {
+			return err
+		}
+		reals, err := nativeMotionStat(ctx, cluster.client, cluster.eastOps, sourceReals)
+		if err != nil || reals != 1 {
+			return fmt.Errorf("source Real count = %d before etcd loss: %v", reals, err)
 		}
 		return nil
 	})
@@ -312,13 +359,34 @@ func TestNativeSLGWatchRecoversAfterEtcdEndpointLoss(t *testing.T) {
 		next = row
 		return nil
 	})
-	waitFor(t, ctx, "source Watch sees the migrated marker disappear", func(ctx context.Context) error {
-		got, err := watchValue(ctx, "deletes")
-		if err != nil || got == 0 {
-			return fmt.Errorf("source Watch deletes = %d: %v", got, err)
+	postCommitProofs, err := watchValue(ctx, "proved_reads")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, ctx, "source Watch proves an empty inventory after migration", func(ctx context.Context) error {
+		proved, err := watchValue(ctx, "proved_reads")
+		if err != nil || proved <= postCommitProofs {
+			return fmt.Errorf("post-commit Watch proofs = %d (baseline %d): %v", proved, postCommitProofs, err)
 		}
-		t.Logf("after stopping %s, source Watch proved %d deletions and the march committed to epoch %d",
-			member.name, got, next.Authority.Epoch)
+		deletes, err := watchValue(ctx, "deletes")
+		if err != nil {
+			return err
+		}
+		seeds, err := watchValue(ctx, "snapshot_seeds")
+		if err != nil || seeds < initialSeeds || deletes < initialDeletes {
+			return fmt.Errorf("invalid Watch evidence (%d seeds, %d deletes): %v", seeds, deletes, err)
+		}
+		// A fresh proved inventory can start after the deletion revision. The
+		// uninterrupted test independently requires an incremental deletion.
+		if deletes == initialDeletes && seeds == initialSeeds {
+			return fmt.Errorf("source Watch neither observed a deletion nor proved a fresh inventory")
+		}
+		reals, err := nativeMotionStat(ctx, cluster.client, cluster.eastOps, sourceReals)
+		if err != nil || reals != 0 {
+			return fmt.Errorf("source retained %d Reals after migration: %v", reals, err)
+		}
+		t.Logf("after stopping %s, source proved an empty inventory, incremental deletes=%d fresh snapshots=%d, committed epoch=%d",
+			member.name, deletes-initialDeletes, seeds-initialSeeds, next.Authority.Epoch)
 		return nil
 	})
 }

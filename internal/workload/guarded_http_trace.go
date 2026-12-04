@@ -161,13 +161,15 @@ const (
 
 type guardedHTTPObservation struct {
 	at                      [guardHookCount]time.Time
+	order                   [guardHookCount]uint8
 	ended                   time.Time
 	reused, wrote, repeated bool
 }
 
 type guardedHTTPTraceSample struct {
-	mu     sync.Mutex
-	closed bool
+	mu       sync.Mutex
+	closed   bool
+	sequence uint8
 	guardedHTTPObservation
 }
 
@@ -185,6 +187,8 @@ func (s *guardedHTTPTraceSample) mark(hook guardedHTTPHook, flag bool) {
 		s.repeated = true
 		return
 	}
+	s.sequence++
+	s.order[hook] = s.sequence
 	s.at[hook] = time.Now()
 	switch hook {
 	case guardGotConn:
@@ -210,7 +214,9 @@ func (r *GuardedInputHTTPRoute) observe(s guardedHTTPObservation, err error) {
 		return
 	}
 	get, got, wrote, first := s.at[guardGetConn], s.at[guardGotConn], s.at[guardWrote], s.at[guardFirstByte]
-	connected := !get.IsZero() && !got.IsZero() && !got.Before(get)
+	// Clock resolution can give two differently ordered callbacks the same
+	// timestamp. Use the observed callback order for stage pairing.
+	connected := !get.IsZero() && !got.IsZero() && s.order[guardGetConn] < s.order[guardGotConn]
 	if connected {
 		bucket := guardedHTTPBucket(got.Sub(get))
 		r.Connection.Completed[bucket]++
@@ -220,8 +226,8 @@ func (r *GuardedInputHTTPRoute) observe(s guardedHTTPObservation, err error) {
 			r.NewConnectionWait[bucket]++
 		}
 	}
-	wroteAfterConn := connected && s.wrote && !wrote.Before(got)
-	received := wroteAfterConn && !first.IsZero() && !first.Before(wrote)
+	wroteAfterConn := connected && s.wrote && s.order[guardGotConn] < s.order[guardWrote]
+	received := wroteAfterConn && !first.IsZero() && s.order[guardWrote] < s.order[guardFirstByte]
 	if received {
 		r.FirstByte.completed(first.Sub(wrote))
 	}

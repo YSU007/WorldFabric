@@ -276,6 +276,7 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 			pinned.stickyResize, pinned.stickyBalanceEnabled = s.stickyResize, s.stickyBalanceEnabled
 			pinned.stickyMotionRosterStamp = s.stickyMotionRosterStamp
 			pinned.compactVelocityReceipts = s.compactVelocityReceipts
+			pinned.initialTopologyCommit.Store(s.TakeInitialTopologyCommit())
 			if motionPages != nil {
 				pinned.stickyMotionPage = true
 				pinned.motionPages, pinned.kv = motionPages, motionPages
@@ -298,7 +299,7 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 			return nil, ErrPlacementMode
 		}
 		checks := []authoritykv.Check{s.topologyCheck(live), {Key: s.nextIDKey()}}
-		_, err = s.commitTopology(ctx, checks, writes)
+		_, err = s.commitInitialTopology(ctx, checks, writes, base.Version)
 		if err != nil && !errors.Is(err, authoritykv.ErrResultUnknown) && !errors.Is(err, ErrPlacementMode) {
 			return nil, err
 		}

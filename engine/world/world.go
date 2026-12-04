@@ -14,6 +14,7 @@ import (
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/spatial"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 var (
@@ -25,8 +26,9 @@ var (
 )
 
 type Config struct {
-	ID     foundation.WorldID
-	Spaces []SpaceConfig
+	ID               foundation.WorldID
+	Spaces           []SpaceConfig
+	CaptureLifecycle bool
 }
 
 type SpaceConfig struct {
@@ -44,6 +46,9 @@ type SpaceConfig struct {
 	TickInterval       time.Duration
 	Mode               simulation.Mode // Omitted uses fixed ticks.
 	EventLimit         int
+	// CaptureLifecycle enables events for this Space when it is hosted as a
+	// partition of a larger Runtime. World creation is announced by Config.
+	CaptureLifecycle bool
 	// MotionConstraint is an optional pure, deterministic velocity policy.
 	// It runs under the Space write lock and must not call back into Space.
 	MotionConstraint movement.Constraint
@@ -87,7 +92,18 @@ func New(config Config) (*World, error) {
 			}
 			w.cellOwners[id] = s.ID()
 		}
+		if config.CaptureLifecycle || c.CaptureLifecycle {
+			s.lifecycle, err = newSpaceLifecycle()
+			if err != nil {
+				return nil, err
+			}
+		}
 		w.spaces[c.ID] = s
+	}
+	if config.CaptureLifecycle {
+		for _, space := range w.spaces {
+			space.publishSpaceLifecycle(runtimeevents.WorldCreated, "")
+		}
 	}
 	return w, nil
 }

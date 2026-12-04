@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -26,6 +27,8 @@ func (s *Store) FinalizeTickHandoffBatch(ctx context.Context, target, source mes
 	checks := []authoritykv.Check{batch.memberCheck, s.topologyCheck(batch.topology)}
 	writes := make([]authoritykv.Write, 0, 4*len(entries))
 	changed := make([]int, 0, len(entries))
+	var mutations []runtimeevents.Event
+	captureChanges := s.lifecycle.Load() != nil
 	for i, current := range batch.records {
 		m := current.Migration
 		if m.TickFinalizeMembers != len(entries) {
@@ -82,11 +85,15 @@ func (s *Store) FinalizeTickHandoffBatch(ctx context.Context, target, source mes
 			return err
 		}
 		writes = append(writes, authoritykv.Write{Key: s.recordKey(current.Authority.Entity), Data: data})
+		batch.records[i] = committed.record
 		changed = append(changed, i)
+		if captureChanges {
+			mutations = collectHandoffChanges(mutations, len(entries), target, current, committed.record, batch.topology)
+		}
 	}
 	if len(changed) > 0 && len(changed) != len(entries) {
 		return ErrConflict
 	}
-	_, err = s.writeHandoffBatch(ctx, checks, writes, nil, changed)
+	_, err = s.writeHandoffBatch(ctx, target, Committed, checks, writes, nil, batch.records, changed, mutations)
 	return err
 }

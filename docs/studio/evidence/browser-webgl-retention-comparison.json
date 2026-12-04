@@ -1,0 +1,92 @@
+{
+  "V357": {
+    "cycles": 242,
+    "elapsedMs": 600126,
+    "resourcesReleasedChecks": 242,
+    "retainedHeapAtCycles30And70Bytes": [
+      8377800,
+      8874204
+    ],
+    "retainedHeapIncreaseBetweenCycles30And70Bytes": 496404,
+    "retention": {
+      "cellLabels": {
+        "EAST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        },
+        "WEST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        }
+      },
+      "devtoolsNetworkResourceNodes": {
+        "early": 0,
+        "late": 0
+      },
+      "webgl": {
+        "early": {
+          "shaderProgramKeys": {
+            "big-triangle": 50,
+            "graphics": 50
+          },
+          "whiteTextureChangeListeners": 51
+        },
+        "late": {
+          "shaderProgramKeys": {
+            "big-triangle": 235,
+            "graphics": 235
+          },
+          "whiteTextureChangeListeners": 236
+        }
+      }
+    },
+    "retentionExitStatus": 1
+  },
+  "V370": {
+    "cycles": 76,
+    "elapsedMs": 183005,
+    "resourcesReleasedChecks": 76,
+    "retainedHeapAtCycles30And70Bytes": [
+      8201760,
+      8413152
+    ],
+    "retainedHeapIncreaseBetweenCycles30And70Bytes": 211392,
+    "retention": {
+      "cellLabels": {
+        "EAST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        },
+        "WEST": {
+          "early": 1,
+          "late": 1,
+          "new": 0
+        }
+      },
+      "devtoolsNetworkResourceNodes": {
+        "early": 0,
+        "late": 0
+      },
+      "webgl": {
+        "early": {
+          "shaderProgramKeys": {
+            "big-triangle": 1,
+            "graphics": 1
+          },
+          "whiteTextureChangeListeners": 1
+        },
+        "late": {
+          "shaderProgramKeys": {
+            "big-triangle": 1,
+            "graphics": 1
+          },
+          "whiteTextureChangeListeners": 1
+        }
+      }
+    },
+    "retentionExitStatus": 0
+  }
+}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
@@ -16,6 +17,33 @@ import (
 const supplierSnapshotParallelism = 4
 
 var errSupplierSnapshotUnsupported = errors.New("supplier snapshot unavailable on the configured ingress")
+
+type SupplierCapturePhase uint8
+
+const (
+	SupplierManifest SupplierCapturePhase = iota
+	SupplierPull
+	SupplierAssemble
+	SupplierConfirm
+	SupplierPhaseCount
+)
+
+type supplierCaptureTimingKey struct{}
+
+// WithSupplierCaptureTiming collects sequential wall time for each actual
+// stage of a full supplier capture. Retries can contribute more than once.
+func WithSupplierCaptureTiming(ctx context.Context, record func(SupplierCapturePhase, time.Duration)) context.Context {
+	return context.WithValue(ctx, supplierCaptureTimingKey{}, record)
+}
+
+func timeSupplierPhase(ctx context.Context, phase SupplierCapturePhase) func() {
+	record, _ := ctx.Value(supplierCaptureTimingKey{}).(func(SupplierCapturePhase, time.Duration))
+	if record == nil {
+		return func() {}
+	}
+	start := time.Now()
+	return func() { record(phase, time.Since(start)) }
+}
 
 func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bounds foundation.Bounds) ([]entity.View, error) {
 	views, _, err := r.captureSupplierSnapshot(ctx, entry, bounds, false)
@@ -63,7 +91,9 @@ func (r *Runtime) captureSupplierSnapshot(ctx context.Context, entry string, bou
 	}
 	request := mesh.SupplierSnapshotRequest{World: r.world, Space: r.space, Bounds: bounds}
 	var manifest mesh.SupplierSnapshot
+	endManifest := timeSupplierPhase(ctx, SupplierManifest)
 	err := mesh.Call(ctx, r.guardClient, entry, mesh.SupplierSnapshotPath, r.internal, request, &manifest)
+	endManifest()
 	if mesh.ObservationUnsupported(err) {
 		return nil, nil, errSupplierSnapshotUnsupported
 	}
@@ -114,14 +144,19 @@ func (r *Runtime) captureSupplierSnapshot(ctx context.Context, entry string, bou
 		if staged != nil {
 			snapshot = staged.indexed
 		} else {
+			endAssemble := timeSupplierPhase(ctx, SupplierAssemble)
 			snapshot, err = profile.NewIndexedSnapshot(ctx, views)
+			endAssemble()
 			if err != nil {
 				return nil, nil, err
 			}
 		}
 	}
 	var current mesh.SupplierSnapshot
-	if err := mesh.Call(ctx, r.guardClient, entry, mesh.SupplierSnapshotPath, r.internal, request, &current); err != nil {
+	endConfirm := timeSupplierPhase(ctx, SupplierConfirm)
+	err = mesh.Call(ctx, r.guardClient, entry, mesh.SupplierSnapshotPath, r.internal, request, &current)
+	endConfirm()
+	if err != nil {
 		return nil, nil, err
 	}
 	if !sameSupplierManifest(current, manifest) {
@@ -143,13 +178,16 @@ func sameSupplierManifest(a, b mesh.SupplierSnapshot) bool {
 }
 
 func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bounds, manifest mesh.SupplierSnapshot) ([]entity.View, error) {
+	endPull := timeSupplierPhase(ctx, SupplierPull)
 	runs, err := pullSupplierRuns(ctx, len(manifest.Suppliers), func(ctx context.Context, i int) ([]supplierRow, error) {
 		frame, err := r.readSupplierFrame(ctx, bounds, manifest, manifest.Suppliers[i], nil)
 		return packSupplierRows(frame.Changes), err
 	}, nil)
+	endPull()
 	if err != nil {
 		return nil, err
 	}
+	defer timeSupplierPhase(ctx, SupplierAssemble)()
 	return mergeSupplierRows(ctx, runs)
 }
 

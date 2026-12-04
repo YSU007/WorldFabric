@@ -165,7 +165,7 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	if len(result.Included) == 0 {
 		return TickHandoffPreparation{}, ErrHandoffBatchLimit
 	}
-	sealed, err := s.writeHandoffBatch(ctx, plan.checks, plan.writes, records, changed)
+	sealed, err := s.writeHandoffBatch(ctx, actor, Transferring, plan.checks, plan.writes, records, nil, changed, nil)
 	if err != nil {
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
 			return result, err

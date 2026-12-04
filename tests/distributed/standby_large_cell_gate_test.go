@@ -24,6 +24,7 @@ type etcdPutGate struct {
 	reached     chan struct{}
 	armed       atomic.Bool
 	dropped     chan struct{}
+	canceled    chan struct{}
 	release     chan struct{}
 	releaseOnce sync.Once
 }
@@ -41,9 +42,9 @@ func startMatchingEtcdPutGate(t *testing.T, upstream string, match func(string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	gate := &etcdPutGate{reached: make(chan struct{}), dropped: make(chan struct{}), release: make(chan struct{})}
+	gate := &etcdPutGate{reached: make(chan struct{}), dropped: make(chan struct{}), canceled: make(chan struct{}), release: make(chan struct{})}
 	closed := make(chan struct{})
-	var reached, dropped sync.Once
+	var reached, dropped, canceled sync.Once
 	var matching atomic.Uint64
 	reverse := httputil.NewSingleHostReverseProxy(target)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +98,7 @@ func startMatchingEtcdPutGate(t *testing.T, upstream string, match func(string) 
 			}
 			select {
 			case <-r.Context().Done():
+				canceled.Do(func() { close(gate.canceled) })
 			case <-closed:
 			case <-gate.release:
 				reverse.ServeHTTP(w, r)

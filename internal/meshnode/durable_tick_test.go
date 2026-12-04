@@ -13,6 +13,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -53,8 +54,23 @@ func TestDurableTickUnknownBatchResultDoesNotReplay(t *testing.T) {
 	ctx := context.Background()
 	kv := &tickKV{Store: authoritykv.NewMemory()}
 	n := newTickFixture(t, kv)
+	n.EnableLifecycleEvents()
+	if !n.EnableMotionLifecycle() {
+		t.Fatal("durable timed motion did not enable summaries")
+	}
 	a := tickMover(t, n)
 	b := tickMover(t, n)
+	if !n.EnableMotionEntityEvents([]foundation.EntityID{a.Authority.Entity}) {
+		t.Fatal("durable motion entity selection failed")
+	}
+	selectedEvents := func() []runtimeevents.Event {
+		return n.lifecycleJournal().Read(runtimeevents.Cursor{}, runtimeevents.MaxPage,
+			runtimeevents.Filter{Type: runtimeevents.EntityChanged, Entity: a.Authority.Entity}).Events
+	}
+	motionEvents := func() []runtimeevents.Event {
+		return n.lifecycleJournal().Read(runtimeevents.Cursor{}, runtimeevents.MaxPage,
+			runtimeevents.Filter{Type: runtimeevents.TickMotionCommitted}).Events
+	}
 	kv.hook = func(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
 		if len(writes) != 2 {
 			t.Fatalf("expected one two-row batch, wrote %d records", len(writes))
@@ -77,11 +93,23 @@ func TestDurableTickUnknownBatchResultDoesNotReplay(t *testing.T) {
 			t.Fatalf("unconfirmed state published: %+v", stored)
 		}
 	}
+	if events := motionEvents(); len(events) != 0 {
+		t.Fatalf("an unknown outcome produced a committed motion summary: %+v", events)
+	}
+	if events := selectedEvents(); len(events) != 0 {
+		t.Fatalf("an unknown outcome produced an exact committed motion event: %+v", events)
+	}
 	if n.load.motionBatches.rows.Load() != 0 || n.load.motionBatches.unknown.Load() != 1 || n.load.motionBatches.splits.Load() != 0 {
 		t.Fatal("the unacknowledged batch must be counted as unknown only")
 	}
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if events := motionEvents(); len(events) != 1 || events[0].MotionBatches != 1 || events[0].MotionRows != 2 {
+		t.Fatalf("native summary must include only acknowledged batches: %+v", events)
+	}
+	if events := selectedEvents(); len(events) != 0 {
+		t.Fatalf("a backend without revision acknowledgements produced an exact motion event: %+v", events)
 	}
 	var metrics strings.Builder
 	n.load.motionBatches.writeMetrics(&metrics)

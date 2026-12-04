@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "v1",
+  "cases": [
+    {
+      "id": "project-east-crossing",
+      "name": "Project eastward crossing",
+      "description": "Verify that the seeded MMO scout advances its authority Epoch when crossing east.",
+      "tags": ["authority", "mmo"],
+      "base": "mmo-seamless",
+      "seed": "18446744073709551615",
+      "initialState": {"actorPosition": {"X": -9, "Y": 2}},
+      "configuration": {"mmoAOIRadius": 2},
+      "timeoutMs": 7000,
+      "steps": [
+        {"id": "move-east", "kind": "input", "vector": {"X": 12, "Y": 0}},
+        {"id": "wait-for-east", "kind": "await-spatial", "cell": "east"},
+        {"id": "east-authority", "kind": "assert-authority", "cell": "east", "epoch": "advanced"},
+        {"id": "native-authority", "kind": "assert-native", "event": "authority.local.changed"},
+        {"id": "tick-progress", "kind": "assert-progress"}
+      ]
+    },
+    {
+      "id": "project-premature-east-authority",
+      "name": "Project assertion failure",
+      "base": "mmo-seamless",
+      "steps": [
+        {"id": "premature-east-authority", "kind": "assert-authority", "cell": "east", "epoch": "advanced"}
+      ]
+    },
+    {
+      "id": "project-requires-managed-runtime",
+      "name": "Project capability unavailable",
+      "base": "mmo-seamless",
+      "requires": ["managed-runtime"],
+      "steps": [
+        {"id": "tick-progress", "kind": "assert-progress"}
+      ]
+    },
+    {
+      "id": "project-local-resources",
+      "name": "Project actual resource availability",
+      "base": "mmo-seamless",
+      "requiredResources": {"minSpaces": 1, "minCells": 2, "minEntities": 6},
+      "steps": [
+        {"id": "west-preserved", "kind": "assert-authority", "cell": "west", "epoch": "same"}
+      ]
+    },
+    {
+      "id": "project-slow-east-crossing",
+      "name": "Project slow eastward crossing",
+      "base": "mmo-seamless",
+      "initialState": {"actorPosition": {"X": -9, "Y": 0}},
+      "timeoutMs": 15000,
+      "steps": [
+        {"id": "move-east-slowly", "kind": "input", "vector": {"X": 1.25, "Y": 0}},
+        {"id": "await-slow-crossing", "kind": "await-spatial", "cell": "east", "timeoutMs": 12000},
+        {"id": "east-authority", "kind": "assert-authority", "cell": "east", "epoch": "advanced"}
+      ]
+    },
+    {
+      "id": "project-required-resources-unavailable",
+      "name": "Project resource unavailable",
+      "base": "mmo-seamless",
+      "requiredResources": {"minEntities": 7},
+      "steps": [
+        {"id": "movement-not-run", "kind": "input", "vector": {"X": 12, "Y": 0}}
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "schemaVersion": "v1",
+      "id": "project-authority-regressions",
+      "name": "Project authority regressions",
+      "cases": ["project-east-crossing", "slg-sticky"]
+    },
+    {
+      "schemaVersion": "v1",
+      "id": "project-diagnostic-outcomes",
+      "name": "Project diagnostic outcomes",
+      "cases": ["project-premature-east-authority", "project-requires-managed-runtime", "project-east-crossing"]
+    }
+  ]
+}

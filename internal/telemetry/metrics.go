@@ -114,6 +114,10 @@ func (t *Telemetry) Metrics(w http.ResponseWriter, _ *http.Request) {
 	}
 	scalar(w, "dwe_http_requests_active", "gauge", "HTTP requests being served.", t.metrics.active.Load())
 	scalar(w, "dwe_http_request_errors_total", "counter", "HTTP responses with a server error.", t.metrics.errors.Load())
+	if received, sent, enabled := t.ServiceSocketBytes(); enabled {
+		scalar(w, "dwe_service_socket_received_bytes_total", "counter", "Bytes read from accepted runtime service sockets.", received)
+		scalar(w, "dwe_service_socket_sent_bytes_total", "counter", "Bytes written to accepted runtime service sockets.", sent)
+	}
 	var exported, dropped, failures uint64
 	if t.export != nil {
 		exported = t.export.exported.Load()

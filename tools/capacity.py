@@ -13,10 +13,13 @@ import socket
 import subprocess
 import tempfile
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import urlopen
 
+import capacity_studio_tls
 import etcd_compaction
+from capacity_receipts import durable_inventory
 from capacity_resources import (
     ResourceTarget, add_resource_arguments, collect_resources, role_env_options, role_limits,
     validate_resource_arguments, write_resource_observation,
@@ -74,7 +77,7 @@ def wait_sampled_bot(child, timeout):
             return child.wait(), True
 
 
-def wait_ready(checks):
+def wait_ready(checks, open_endpoint=urlopen):
     deadline = time.monotonic() + 25
     pending = list(checks)
     while pending:
@@ -82,7 +85,7 @@ def wait_ready(checks):
             if service.poll() is not None:
                 raise RuntimeError(f"process exited before readiness ({address})")
             try:
-                with urlopen(address, timeout=0.4) as response:
+                with open_endpoint(address, timeout=0.4) as response:
                     if response.status == 200:
                         pending.remove((service, address))
             except (URLError, TimeoutError):
@@ -447,7 +450,7 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
             *storage, *wal, "--enable-grpc-gateway=true",
         ], dest / log_name, **role_env_options(gomaxprocs)))
         if targets is not None:
-            targets.append(ResourceTarget(name, "etcd", store, endpoint))
+            targets.append(ResourceTarget(name, "etcd", store, endpoint, data_dir / name / "member/snap/db"))
         checks.append((store, endpoint + "/readyz"))
     wait_ready(checks)
     layout = {
@@ -468,6 +471,69 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     return endpoints
 
 
+def management_collection_evidence(ports, mode, secure=None):
+    def get(origin, path, open_endpoint):
+        limit = 2 << 20
+        with open_endpoint(origin + "/management/v1/" + path, timeout=3) as response:
+            body = response.read(limit + 1)
+        if len(body) > limit:
+            raise ValueError("Management proof exceeded the response budget")
+        return json.loads(body)
+
+    sources = []
+    event_sample = trace_sample = False
+    for index, address in enumerate(ports):
+        origin = ("https://" if secure else "http://") + address
+        opener = secure.worker_reader(index) if secure else urlopen
+        caps = get(origin, "capabilities", opener)
+        expected_events, expected_traces = mode != "off", mode == "events-and-traces"
+        has_events = "native-events" in caps["queries"]
+        has_traces = "trace-query" in caps["queries"]
+        if (has_events, has_traces) != (expected_events, expected_traces):
+            raise ValueError("Management did not advertise the requested collection settings")
+
+        scope = {"world": caps["worldId"], "space": caps["spaces"][0]["id"]}
+        event_url = "events?" + urlencode({**scope, "type": "command.committed", "limit": 64})
+        evidence = {"source": caps["workerId"], "events": has_events, "traces": has_traces}
+        if has_events:
+            event_page = get(origin, event_url, opener)
+            events = event_page["events"]
+            if event_page["sourceId"] != caps["workerId"] or any(
+                    event["eventOrigin"] != "native.runtime" or event["type"] != "command.committed" for event in events):
+                raise ValueError("Management returned an unexpected event source or type")
+            evidence["command_committed_samples"] = len(events)
+            event_sample |= bool(events)
+            if has_traces:
+                for event in reversed(events):
+                    trace = event.get("traceId")
+                    if not trace or len(trace) != 32 or any(x not in "0123456789abcdef" for x in trace):
+                        continue
+                    try:
+                        retained = get(origin, f"traces/{trace}?" + urlencode(scope), opener)
+                    except HTTPError as err:
+                        if err.code == 404:
+                            continue
+                        raise
+                    if retained["traceId"] != trace or not retained["spans"]:
+                        raise ValueError("Management trace disagreed with the actual command")
+                    evidence.update(trace_id=trace, retained_spans=len(retained["spans"]))
+                    trace_sample = True
+                    break
+        else:
+            try:
+                get(origin, event_url, opener)
+            except HTTPError as err:
+                if err.code != 501:
+                    raise
+                evidence["native_events_http_status"] = err.code
+            else:
+                raise ValueError("Management returned native events although collection was off")
+        sources.append(evidence)
+    if (mode != "off" and not event_sample) or (mode == "events-and-traces" and not trace_sample):
+        raise ValueError("workload did not produce the requested native event and trace proofs")
+    return {"mode": mode, "sources": sources, "validated_after_workload": True}
+
+
 def run_case(args, scenario, workers, binaries):
     name = f"{scenario}-{workers}"
     dest = args.output / name
@@ -477,14 +543,21 @@ def run_case(args, scenario, workers, binaries):
         if args.etcd_wal_root is not None:
             wal_dir = Path(services.enter_context(tempfile.TemporaryDirectory(
                 prefix="dwe-capacity-wal-", dir=args.etcd_wal_root)))
-        ports = addresses(2 * (args.etcd_members + workers))
+        studio_mode = getattr(args, "studio_observation", "runtime-only")
+        management_enabled = studio_mode != "runtime-only"
+        studio_collection = getattr(args, "studio_collection", None)
+        studio_enabled = studio_mode in ("studio-idle", "studio-live")
+        ports = addresses(2 * (args.etcd_members + workers) + workers * management_enabled + studio_enabled)
         store_clients = ports[:args.etcd_members]
         store_peers = ports[args.etcd_members:2 * args.etcd_members]
         worker_ports = ports[2 * args.etcd_members:]
-        clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
+        clients, diagnostics = worker_ports[:workers], worker_ports[workers:2 * workers]
+        management_ports = worker_ports[2 * workers:3 * workers] if management_enabled else []
         data = Path(data_dir)
         linux_io_ms = getattr(args, "linux_io_sample_ms", 0)
-        targets = [] if args.etcd_sample_ms or args.process_sample_ms or linux_io_ms else None
+        worker_runtime_ms = getattr(args, "worker_runtime_sample_ms", 0)
+        etcd_mapping_ms = getattr(args, "etcd_mapping_sample_ms", 0)
+        targets = [] if args.etcd_sample_ms or args.process_sample_ms or worker_runtime_ms or linux_io_ms or etcd_mapping_ms else None
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
                                retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
                                targets=targets, wal_dir=wal_dir,
@@ -515,6 +588,9 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_target_commit"] = True
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
+        studio_tls = (capacity_studio_tls.temporary_studio_tls(data / "studio-tls", workers, settings["world"])
+                      if getattr(args, "studio_tls", False) else None)
+        management_scheme = "https://" if studio_tls else "http://"
         checks = []
         for i, (address, ops) in enumerate(zip(clients, diagnostics)):
             command = [
@@ -522,15 +598,50 @@ def run_case(args, scenario, workers, binaries):
                 "-listen", address, "-advertise", "http://" + address, "-store", store_urls,
                 "-ops-listen", ops,
             ]
+            if management_enabled:
+                command.extend(("-management-listen", management_ports[i]))
+            if studio_tls:
+                command.extend(studio_tls.worker_flags(i))
+            if studio_collection == "off":
+                command.append("-management-events=false")
+            elif studio_collection == "events-and-traces":
+                command.append("-management-traces")
             if i == args.profile_worker:
                 command.append("-pprof")
             service = services.enter_context(process(command, dest / f"worker-{i}.log",
                                                      **role_env_options(args.worker_gomaxprocs)))
             if targets is not None:
-                targets.append(ResourceTarget(f"node-{i}", "worker", service))
+                worker_report = None
+                if worker_runtime_ms:
+                    scope = urlencode({"world": settings["world"], "space": settings["space"]})
+                    worker_report = management_scheme + management_ports[i] + "/management/v1/diagnostics?" + scope
+                opener = studio_tls.worker_reader(i) if studio_tls and worker_report else urlopen
+                targets.append(ResourceTarget(f"node-{i}", "worker", service, worker_report, open_endpoint=opener))
             checks.append((service, "http://" + address + "/readyz"))
         wait_ready(checks)
+        studio_origin = ""
+        if studio_enabled:
+            studio_address = ports[-1]
+            studio_origin = management_scheme + studio_address
+            studio = [binaries["studiod"], "-listen", studio_address]
+            if studio_tls:
+                studio.extend(studio_tls.studio_flags(management_ports, endpoints[0]))
+            else:
+                for endpoint in management_ports:
+                    studio.extend(("-runtime", management_scheme + endpoint))
+            studio_process = services.enter_context(process(studio, dest / "studiod.log"))
+            if targets is not None:
+                targets.append(ResourceTarget("studio", "studio", studio_process))
+            studio_ready = [(studio_process, studio_origin + "/studio/v1/capabilities")]
+            if studio_tls:
+                wait_ready(studio_ready, studio_tls.studio_reader)
+                studio_tls.verify_viewer(studio_origin)
+            else:
+                wait_ready(studio_ready)
         sample_metrics(dest, diagnostics, "before")
+        inventory_before = None
+        if getattr(args, "etcd_receipt_inventory", False):
+            inventory_before = durable_inventory(endpoints[0], settings["world"], settings["space"])
         distribution = args.mmo_distribution if scenario == "mmo" else args.slg_distribution
         bot = [
             binaries["bot"], "-scenario", scenario, "-distribution", distribution,
@@ -572,6 +683,7 @@ def run_case(args, scenario, workers, binaries):
         resource_capture = None
         timed_out = False
         report = {}
+        studio_probe, management_probe = None, None
         try:
             with ExitStack() as capture:
                 if args.tick_sample_ms:
@@ -579,9 +691,26 @@ def run_case(args, scenario, workers, binaries):
                         dest / "worker-ticks.jsonl", worker_diagnostics, args.tick_sample_ms,
                         lambda name: fetch_worker_metrics(worker_diagnostics[name]),
                     ))
-                if args.profile_worker is not None or targets is not None:
+                if args.profile_worker is not None or targets is not None or studio_mode in ("studio-live", "management-active"):
                     marker = Path(data_dir) / "workload-start"
                     bot.extend(("-workload-start-file", str(marker)))
+                if studio_mode == "studio-live":
+                    probe = [
+                        binaries["studio-capacity-stream"], "-origin", studio_origin, "-start-file", str(marker),
+                        "-consumers", str(args.studio_consumers), "-viewport-fraction", str(args.studio_viewport_fraction),
+                        "-center-entity", str(args.studio_center_entity), "-viewport", args.studio_viewport,
+                        "-observation-timeout", f"{args.timeout + 1}s",
+                    ]
+                    if studio_tls:
+                        probe.extend(studio_tls.probe_flags())
+                    studio_probe = capture.enter_context(process(probe, dest / "studio-stream.json"))
+                if studio_mode == "management-active":
+                    probe = [
+                        binaries["studio-capacity-management"], "-origins", ",".join("http://" + p for p in management_ports),
+                        "-start-file", str(marker), "-viewport-fraction", str(args.studio_viewport_fraction),
+                        "-timeout", f"{args.timeout + 1}s",
+                    ]
+                    management_probe = capture.enter_context(process(probe, dest / "management-poll.json"))
                 if args.profile_worker is not None:
                     profile = capture.enter_context(capture_worker_cpu(
                         args.profile_worker, diagnostics[args.profile_worker], args.profile_seconds, marker,
@@ -597,6 +726,10 @@ def run_case(args, scenario, workers, binaries):
                         targets.append(ResourceTarget("bot", "bot", child))
                         try:
                             options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
+                            if worker_runtime_ms:
+                                options["worker_runtime_ms"] = worker_runtime_ms
+                            if etcd_mapping_ms:
+                                options["etcd_mapping_ms"] = etcd_mapping_ms
                             with collect_resources(marker, targets, args.etcd_sample_ms, args.process_sample_ms,
                                                    **options) as resource_capture:
                                 status, timed_out = wait_sampled_bot(child, args.timeout)
@@ -667,6 +800,12 @@ def run_case(args, scenario, workers, binaries):
                 if settings.get("replica_supplier_snapshot_delta"):
                     report["replica_supplier_snapshot_delta"] = True
                 report["replica_spatial_index"] = settings.get("replica_spatial_index", False)
+                if management_enabled:
+                    report["studio_observation"] = studio_mode
+                    if studio_enabled:
+                        report["studio_transport"] = "production_mtls" if studio_tls else "loopback_http"
+                if studio_mode == "studio-live":
+                    report["studio_viewport"] = args.studio_viewport
                 report.update(motion_page_report(args, settings))
                 (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
@@ -692,8 +831,29 @@ def run_case(args, scenario, workers, binaries):
             raise RuntimeError(f"bot exceeded its {args.timeout}s process budget, see {dest / 'report.json'}")
         if completed.returncode != 0:
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
+        if studio_probe is not None:
+            stream_path = dest / "studio-stream.json"
+            if studio_probe.returncode != 0:
+                raise RuntimeError(f"Studio viewport probe exited with status {studio_probe.returncode}, see {stream_path}")
+            stream = json.loads(stream_path.read_text())
+            if not (stream["workloadStartNs"] == report["workload_started_unix_ns"] and
+                    stream["windowStartNs"] >= stream["workloadStartNs"] and
+                    stream["windowStartNs"] + stream["elapsedNs"] >= report["workload_ended_unix_ns"]):
+                raise RuntimeError(f"Studio did not observe through the end of the Bot workload, see {stream_path}")
+        if management_probe is not None:
+            probe_path = dest / "management-poll.json"
+            if management_probe.returncode != 0:
+                raise RuntimeError(f"Management viewport probe exited with status {management_probe.returncode}, see {probe_path}")
+            polling = json.loads(probe_path.read_text())
+            if not (polling["workloadStartNs"] == report["workload_started_unix_ns"] and
+                    polling["windowStartNs"] >= polling["workloadStartNs"] and
+                    polling["windowStartNs"] + polling["elapsedNs"] >= report["workload_ended_unix_ns"]):
+                raise RuntimeError(f"Management polling did not cover the full Bot workload, see {probe_path}")
         if bot_failures:
             raise RuntimeError(f"Bot schedule gate failed ({', '.join(bot_failures)}), see {dest / 'bot-schedule.json'}")
+        if studio_collection is not None:
+            evidence = management_collection_evidence(management_ports, studio_collection, studio_tls)
+            (dest / "management-collection.json").write_text(json.dumps(evidence, indent=2) + "\n")
         if settings.get("replica_supplier_snapshot"):
             snapshots = report.get("supplier_snapshots")
             if type(snapshots) is not int or snapshots <= 0 or snapshots != report.get("rounds_completed"):
@@ -709,6 +869,12 @@ def run_case(args, scenario, workers, binaries):
         if profile_issue:
             profile_path = dest / f"worker-{args.profile_worker}-cpu-profile.json"
             raise RuntimeError(f"Worker CPU profile unavailable ({profile_issue}), see {profile_path}")
+        if inventory_before is not None:
+            inventory_after = durable_inventory(endpoints[0], settings["world"], settings["space"])
+            if inventory_after["revision"] <= inventory_before["revision"]:
+                raise RuntimeError("durable inventory did not advance during the real workload")
+            inventory = {"version": "v1", "before": inventory_before, "after": inventory_after}
+            (dest / "durable-inventory.json").write_text(json.dumps(inventory, indent=2) + "\n")
         print(f"{name}: {dest / 'report.json'}", flush=True)
 
 
@@ -716,12 +882,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
     parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8, 16), nargs="+", default=[1, 2, 4, 8])
+    parser.add_argument("--studio-observation", choices=("runtime-only", "management-idle", "management-active", "studio-idle", "studio-live"),
+                        default="runtime-only", help="switch the Studio observation phase for disposable Workers")
+    parser.add_argument("--studio-collection", choices=("off", "events", "events-and-traces"),
+                        help="verify the requested native capture on Workers with a Management listener")
+    parser.add_argument("--studio-tls", action="store_true",
+                        help="measure a disposable Production mTLS Studio and authenticated Workers")
+    parser.add_argument("--studio-viewport", choices=("standard", "wide", "wide-motion"), default="standard",
+                        help="negotiate a wide viewport and optional compact movement for live Studio sampling")
+    parser.add_argument("--studio-consumers", type=int, choices=(1, 2, 3, 4), default=1)
+    parser.add_argument("--studio-viewport-fraction", type=float, default=0.5,
+                        help="sample a central viewport with this fraction of the Space width and height")
+    parser.add_argument("--studio-center-entity", type=int, default=0,
+                        help="center the live viewport on this actual entity at workload start")
     parser.add_argument("--etcd-members", type=int, choices=(1, 3), default=1,
                         help="number of local etcd voting members")
     parser.add_argument("--etcd-retention-seconds", type=int,
                         help="enable periodic etcd compaction in the temporary cluster with this history window")
     parser.add_argument("--etcd-quota-backend-bytes", type=int,
                         help="override the backend quota in bytes for each disposable etcd process")
+    parser.add_argument("--etcd-receipt-inventory", action="store_true",
+                        help="report bounded, revision-pinned durable key counts and bytes before and after the workload")
     etcd_compaction.add_arguments(parser)
     parser.add_argument("--etcd-wal-root", type=Path,
                         help="existing directory for disposable per-member etcd WALs; backend data stays in its usual directory")
@@ -905,6 +1086,8 @@ def main():
             raise ValueError("etcd compaction tuning requires the 10k cross-all MMO or the fixed guarded 100k walk batch trial")
     except ValueError as err:
         parser.error(str(err))
+    if args.worker_runtime_sample_ms and args.studio_observation == "runtime-only":
+        parser.error("--worker-runtime-sample-ms requires an active Management listener")
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
@@ -1022,12 +1205,28 @@ def main():
         parser.error("--slg-troop-parallelism requires an SLG pan or zoom scenario")
     if min(args.entities, args.observers, args.world_size, args.chunk_size, args.timeout) < 1 or not 1 <= args.tick_hz <= 1000:
         parser.error("entities, observers, sizes and timeout must be positive and tick-hz must be 1–1000")
+    if args.studio_observation in ("studio-live", "management-active") and args.timeout >= 3600:
+        parser.error("the Studio observation must fit within the one-hour probe lifetime")
     if args.movers < 0 or args.movers > args.entities:
         parser.error("movers must be between zero and entities")
     if args.world_size % (args.chunk_size * max(args.workers)):
         parser.error("worker stripes must contain whole chunks")
     if len(set(args.workers)) != len(args.workers) or len(set(args.scenarios)) != len(args.scenarios):
         parser.error("repeat trials with separate output directories")
+    if args.studio_collection is not None and args.studio_observation == "runtime-only":
+        parser.error("--studio-collection requires a Management listener for the comparison")
+    if args.studio_tls and (not args.studio_observation.startswith("studio-") or min(args.workers) < 2):
+        parser.error("--studio-tls requires a Studio phase and at least two Workers")
+    if args.studio_observation.startswith("studio-") and max(args.workers) > 8:
+        parser.error("Studio attaches up to eight Worker sources")
+    if args.studio_observation == "management-active" and (min(args.workers) < 2 or max(args.workers) > 8):
+        parser.error("independent Management polling needs two to eight durable Workers")
+    if args.studio_viewport != "standard" and args.studio_observation != "studio-live":
+        parser.error("--studio-viewport requires live Studio observation")
+    if not 0 < args.studio_viewport_fraction <= 1:
+        parser.error("Studio viewport fraction must be positive and at most one")
+    if not 0 <= args.studio_center_entity < 1 << 64 or args.studio_center_entity and args.studio_observation != "studio-live":
+        parser.error("Studio viewport centering requires a valid entity ID and live observation")
     if args.etcd_wal_root is not None:
         try:
             args.etcd_wal_root = args.etcd_wal_root.resolve(strict=True)
@@ -1043,9 +1242,16 @@ def main():
     failures = []
     with tempfile.TemporaryDirectory(prefix="dwe-capacity-bin-") as binary_dir:
         binaries = {"etcd": etcd}
-        for command in ("worldd", "bot"):
+        commands = {"worldd": "./cmd/worldd", "bot": "./cmd/bot"}
+        if args.studio_observation.startswith("studio-"):
+            commands["studiod"] = "./cmd/studiod"
+        if args.studio_observation == "studio-live":
+            commands["studio-capacity-stream"] = "tools/studio-capacity-stream.go"
+        if args.studio_observation == "management-active":
+            commands["studio-capacity-management"] = "tools/studio-capacity-management.go"
+        for command, source in commands.items():
             path = str(Path(binary_dir) / command)
-            subprocess.run(["go", "build", "-trimpath", "-o", path, f"./cmd/{command}"], cwd=ROOT, check=True)
+            subprocess.run(["go", "build", "-trimpath", "-o", path, source], cwd=ROOT, check=True)
             binaries[command] = path
         for scenario in args.scenarios:
             for count in args.workers:

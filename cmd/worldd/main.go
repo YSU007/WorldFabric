@@ -31,8 +31,10 @@ func main() {
 	}
 }
 
-func exampleWorld(ctx context.Context) (*world.World, *world.Space, error) {
-	w, err := world.New(world.Config{ID: "example", Spaces: []world.SpaceConfig{{
+const defaultExampleWorld foundation.WorldID = "example"
+
+func exampleWorld(ctx context.Context, id foundation.WorldID, captureLifecycle bool) (*world.World, *world.Space, error) {
+	w, err := world.New(world.Config{ID: id, CaptureLifecycle: captureLifecycle, Spaces: []world.SpaceConfig{{
 		ID: "overworld", Cell: "origin",
 		Bounds:    foundation.Bounds{Min: foundation.Vec2{X: -32, Y: -32}, Max: foundation.Vec2{X: 32, Y: 32}},
 		ChunkSize: 8, IndexSize: 4, TickInterval: time.Second, EventLimit: 32,
@@ -59,7 +61,7 @@ func exampleWorld(ctx context.Context) (*world.World, *world.Space, error) {
 }
 
 func demo(ctx context.Context, out io.Writer) error {
-	_, space, err := exampleWorld(ctx)
+	_, space, err := exampleWorld(ctx, defaultExampleWorld, false)
 	if err != nil {
 		return err
 	}
@@ -68,6 +70,7 @@ func demo(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	observer := space.NewObserver()
+	defer observer.Close()
 	visible := func(entity.View) bool { return true }
 	frame, err := observer.Resync(region, visible)
 	if err != nil {

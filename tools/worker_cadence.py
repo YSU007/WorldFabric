@@ -48,6 +48,11 @@ _GO_RUNTIME_METRICS = {
     "dwe_go_cpu_available_seconds_total": ("available_cpu_seconds", float),
     "dwe_go_cpu_user_seconds_total": ("user_cpu_seconds", float),
 }
+_SERVICE_NETWORK_FIELDS = {
+    "dwe_service_socket_received_bytes_total": "accepted_socket_received_bytes",
+    "dwe_service_socket_sent_bytes_total": "accepted_socket_sent_bytes",
+    "dwe_world_replica_bytes_total": "replica_payload_sent_bytes",
+}
 _GO_RUNTIME_FIELDS = {field: kind for field, kind in _GO_RUNTIME_METRICS.values()}
 _FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE)) | {
     metric for metric, (_, kind) in _GO_RUNTIME_METRICS.items() if kind is float
@@ -92,6 +97,7 @@ _OPTIONAL_SERIES.update({
 
 _OPTIONAL_COUNTS = {
     **{metric: ("go_runtime", field) for metric, (field, _) in _GO_RUNTIME_METRICS.items()},
+    **{metric: ("runtime_network", field) for metric, field in _SERVICE_NETWORK_FIELDS.items()},
     "dwe_world_handoffs_total": ("scalar_handoffs", "attempts"),
     "dwe_world_handoff_failures_total": ("scalar_handoffs", "failures"),
     _HANDOFF_ELAPSED: ("scalar_handoffs", "sum_seconds"),
@@ -445,6 +451,7 @@ class _WorkerWindow:
     histograms: dict[str, dict[str, _HistogramWindow]] = field(default_factory=dict)
     event_polls: _EventPollWindow | None = None
     go_runtime: dict[str, _RuntimeCounterWindow] = field(default_factory=dict)
+    runtime_network: dict[str, _RuntimeCounterWindow] = field(default_factory=dict)
 
     def add(self, row):
         if "error" in row:
@@ -475,6 +482,11 @@ class _WorkerWindow:
                     if name not in self.go_runtime:
                         self.go_runtime[name] = _RuntimeCounterWindow()
                     self.go_runtime[name].add(value, kind)
+        network_values = row.get("runtime_network")
+        if isinstance(network_values, dict):
+            for name in _SERVICE_NETWORK_FIELDS.values():
+                if name in network_values:
+                    self.runtime_network.setdefault(name, _RuntimeCounterWindow()).add(network_values[name], int)
         for group in _OPTIONAL_HISTOGRAMS:
             if group in row:
                 windows = self.histograms.setdefault(group, {})
@@ -521,6 +533,13 @@ class _WorkerWindow:
                 name: window.report(self.samples, self.scrape_errors)
                 for name, window in self.go_runtime.items()
             }
+        if self.runtime_network:
+            result["runtime_network"] = {}
+            for name, window in self.runtime_network.items():
+                counter = window.report(self.samples, self.scrape_errors)
+                if counter["status"] == "measured":
+                    counter["bytes_per_second"] = counter["delta"] * 1_000_000_000 / elapsed
+                result["runtime_network"][name] = counter
         return result
 
 

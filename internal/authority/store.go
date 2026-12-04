@@ -20,6 +20,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -78,6 +79,12 @@ type Store struct {
 	motionPages             *motionPageStore
 	topologyMotion          atomic.Pointer[compiledTopologyMotion]
 	eventWriter             atomic.Pointer[eventWriterSchema]
+	lifecycle               atomic.Pointer[runtimeevents.Journal]
+	motionEventEntities     atomic.Pointer[map[foundation.EntityID]struct{}]
+	initialTopologyCommit   atomic.Pointer[InitialTopologyCommit]
+	handoffCommitted        atomic.Uint64
+	handoffAborted          atomic.Uint64
+	storageTiming           atomic.Pointer[storageTiming]
 }
 
 // Namespace is the stable, unambiguous world/space storage namespace.
@@ -218,15 +225,15 @@ func decodeRecord(value authoritykv.Value) (Record, error) {
 }
 
 func (s *Store) writeRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
-	return s.persistRecord(ctx, r, before, checks, writes, false, nil)
+	return s.persistRecord(ctx, r, before, checks, writes, false, nil, nil)
 }
 
 func (s *Store) writeRecordAtRevision(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
-	return s.persistRecord(ctx, r, before, checks, writes, true, nil)
+	return s.persistRecord(ctx, r, before, checks, writes, true, nil, nil)
 }
 
 func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check,
-	writes []authoritykv.Write, useWriteRevision bool, proof *motionRecordValue,
+	writes []authoritykv.Write, useWriteRevision bool, proof *motionRecordValue, acknowledged func(revision int64),
 ) (Record, bool, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
@@ -251,11 +258,19 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 		backend, checks, writes = s.motionPages.revisions, physicalChecks, physicalWrites
 	}
 	applied, revision, err := s.transactAuthorityUsing(ctx, backend, checks, nil, writes, useWriteRevision)
+	if r.Revision == 0 || r.Deleted {
+		if events := s.lifecycle.Load(); events != nil {
+			s.observeEntityTransition(ctx, events, r, applied, revision, err)
+		}
+	}
 	if err != nil {
 		return Record{}, false, err
 	}
 	if !applied {
 		return Record{}, false, s.rejectedEventWrite(ctx, checks)
+	}
+	if acknowledged != nil {
+		acknowledged(revision)
 	}
 	if revision > 0 {
 		// Decode the committed bytes to preserve copies and normalization.

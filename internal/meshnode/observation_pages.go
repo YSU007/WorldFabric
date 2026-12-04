@@ -294,12 +294,12 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 			writePageError(w, errBadPage)
 			return
 		}
-		n.serveObservation(w, r, queryObservation, req.PageCursor, func(ctx context.Context, version uint64) (observation, error) {
+		n.serveObservation(w, r, queryObservation, req.PageCursor, n.observationTopology, func(ctx context.Context, top *meshTopology) (observation, error) {
 			views, err := n.Query(ctx, req.Bounds)
 			if err != nil {
 				return observation{}, err
 			}
-			return encodeObservation(ctx, views, observation{scope: queryObservation, topology: version})
+			return encodeObservation(ctx, views, observation{scope: queryObservation, topology: top.value.Version})
 		})
 	})
 	mux.HandleFunc("POST "+mesh.CandidatePagePath, func(w http.ResponseWriter, r *http.Request) {
@@ -312,12 +312,12 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 			writePageError(w, errBadPage)
 			return
 		}
-		n.serveObservation(w, r, candidateObservation, req.PageCursor, func(ctx context.Context, version uint64) (observation, error) {
+		n.serveObservation(w, r, candidateObservation, req.PageCursor, n.observationTopology, func(ctx context.Context, top *meshTopology) (observation, error) {
 			views, err := n.querySelected(ctx, selection)
 			if err != nil {
 				return observation{}, err
 			}
-			return encodeObservation(ctx, views, observation{scope: candidateObservation, topology: version})
+			return encodeObservation(ctx, views, observation{scope: candidateObservation, topology: top.value.Version})
 		})
 	})
 	mux.HandleFunc("POST "+mesh.ReplicaPagePath, func(w http.ResponseWriter, r *http.Request) {
@@ -334,34 +334,40 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 			writePageError(w, errBadPage)
 			return
 		}
-		n.serveObservation(w, r, replicaObservation, req.PageCursor, func(ctx context.Context, version uint64) (observation, error) {
+		readTopology := n.observationTopology
+		if req.SupplierFence != nil {
+			readTopology = func(ctx context.Context) (*meshTopology, error) {
+				return n.supplierObservationTopology(ctx, req)
+			}
+		}
+		n.serveObservation(w, r, replicaObservation, req.PageCursor, readTopology, func(ctx context.Context, top *meshTopology) (observation, error) {
+			version := top.value.Version
 			if req.TopologyVersion != 0 && req.TopologyVersion != version {
 				return observation{}, errPageGone
 			}
+			var frame mesh.ReplicaFrame
+			var err error
 			if req.SupplierFence != nil {
-				if err := n.checkSupplierSnapshot(ctx, req); err != nil {
-					return observation{}, err
-				}
+				// serveObservation verifies the exact topology and member
+				// together before and after the fenced page is encoded.
+				frame, err = n.replicaFrameAt(ctx, top, req.ReplicaRequest)
+			} else {
+				frame, err = n.replicaFrame(ctx, req.ReplicaRequest)
 			}
-			frame, err := n.replicaFrame(ctx, req.ReplicaRequest)
 			if err != nil {
 				return observation{}, err
 			}
-			state, err := encodeObservation(ctx, frame.Changes, observation{
+			return encodeObservation(ctx, frame.Changes, observation{
 				scope: replicaObservation, topology: version, replica: &mesh.ReplicaPageVersion{
 					Generation: frame.Generation, Base: frame.Base, Sequence: frame.Sequence, Reset: frame.Reset,
 				},
 			})
-			if err == nil && req.SupplierFence != nil {
-				err = n.checkSupplierSnapshot(ctx, req)
-			}
-			return state, err
 		})
 	})
 }
 
 func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope observationScope, req mesh.PageCursor,
-	capture func(context.Context, uint64) (observation, error),
+	readTopology func(context.Context) (*meshTopology, error), capture func(context.Context, *meshTopology) (observation, error),
 ) {
 	ctx, cancel := n.observationContext(r.Context())
 	defer cancel()
@@ -375,7 +381,7 @@ func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope ob
 		mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
 		return
 	}
-	top, err := n.observationTopology(ctx)
+	top, err := readTopology(ctx)
 	if err != nil {
 		writePageError(w, err)
 		return
@@ -385,11 +391,11 @@ func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope ob
 		page, err = n.pages.next(scope, req, top)
 	} else {
 		page, err = n.pages.start(ctx, func(ctx context.Context) (observation, error) {
-			state, err := capture(ctx, top.value.Version)
+			state, err := capture(ctx, top)
 			if err != nil {
 				return observation{}, err
 			}
-			current, err := n.observationTopology(ctx)
+			current, err := readTopology(ctx)
 			if err != nil {
 				return observation{}, err
 			}

@@ -17,6 +17,7 @@ import (
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/spatial"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 type Space struct {
@@ -24,6 +25,7 @@ type Space struct {
 	config         SpaceConfig
 	chunks         chunks
 	conditionScope [32]byte
+	lifecycle      *spaceLifecycle
 
 	mu              sync.RWMutex
 	topology        topologyRevision
@@ -39,6 +41,7 @@ type Space struct {
 	now             foundation.SimTime
 	tick            foundation.TickID
 	running         atomic.Bool
+	openObservers   atomic.Int64
 }
 
 func newSpace(w *World, c SpaceConfig) (*Space, error) {
@@ -176,6 +179,9 @@ func (s *Space) spawn(ctx context.Context, id foundation.EntityID, spec entity.S
 		s.moving[id] = p
 	}
 	s.refreshHauntsLocked(id, p, p.authority())
+	if s.lifecycle != nil {
+		s.publishEntityLifecycleLocked(runtimeevents.EntityCreated, id, p, "", 0)
+	}
 	return id, nil
 }
 
@@ -199,8 +205,13 @@ func (s *Space) applyLocked(command entity.Command) error {
 	if err := p.record.CheckVersion(command); err != nil {
 		return err
 	}
+	beforeVersion := p.record.Version()
 	if command.Moves() {
-		return s.moveLocked(p, command)
+		err := s.moveLocked(p, command)
+		if err == nil && s.lifecycle != nil && p.record.Version() != beforeVersion {
+			s.publishEntityLifecycleLocked(runtimeevents.EntityChanged, command.Target, p, "", 0)
+		}
+		return err
 	}
 
 	switch command.Kind {
@@ -222,6 +233,9 @@ func (s *Space) applyLocked(command entity.Command) error {
 		}
 		delete(s.moving, command.Target)
 		s.cancelEntityPlansLocked(command.Target)
+		if s.lifecycle != nil {
+			s.publishEntityLifecycleLocked(runtimeevents.EntityDeleted, command.Target, p, "", 0)
+		}
 		return nil
 	case entity.SetVelocity:
 		if err := p.record.Apply(command); err != nil {
@@ -232,6 +246,9 @@ func (s *Space) applyLocked(command entity.Command) error {
 		} else {
 			s.moving[command.Target] = p
 		}
+		if s.lifecycle != nil && p.record.Version() != beforeVersion {
+			s.publishEntityLifecycleLocked(runtimeevents.EntityChanged, command.Target, p, "", 0)
+		}
 		return nil
 	default:
 		before := p.record.ViewVersion()
@@ -240,6 +257,9 @@ func (s *Space) applyLocked(command entity.Command) error {
 		}
 		if p.record.ViewVersion() != before {
 			s.updateHauntsLocked(p)
+		}
+		if s.lifecycle != nil && p.record.Version() != beforeVersion {
+			s.publishEntityLifecycleLocked(runtimeevents.EntityChanged, command.Target, p, "", 0)
 		}
 		return nil
 	}
@@ -360,6 +380,13 @@ func (s *Space) advanceLocked(at foundation.SimTime) TickResult {
 		s.forgetGroupEventLocked(event)
 		command := event.Value.command
 		err := s.applyLocked(command)
+		if s.lifecycle != nil {
+			if err == nil {
+				s.publishTimerLifecycleLocked(runtimeevents.TimerFired, event, "applied", "")
+			} else {
+				s.publishTimerLifecycleLocked(runtimeevents.TimerFailed, event, "rejected", "")
+			}
+		}
 		result.Events = append(result.Events, EventResult{ID: event.ID, At: event.At, Target: command.Target, Err: err})
 	}
 	return result
@@ -369,11 +396,23 @@ func (s *Space) advanceLocked(at foundation.SimTime) TickResult {
 // callback error. The callback runs outside the Space lock. Event and hybrid
 // modes use TickInterval as the poll cadence and preserve exact logical
 // deadlines. Step alone can jump directly to the next boundary for replay.
-func (s *Space) Run(ctx context.Context, afterStep func(TickResult) error) error {
+func (s *Space) Run(ctx context.Context, afterStep func(TickResult) error) (terminal error) {
 	if !s.running.CompareAndSwap(false, true) {
 		return ErrRunning
 	}
 	defer s.running.Store(false)
+	if s.lifecycle != nil {
+		s.publishSpaceLifecycle(runtimeevents.SpaceStarted, "")
+		defer func() {
+			reason := ""
+			if ctx.Err() != nil {
+				reason = "shutdown"
+			} else if terminal != nil {
+				reason = "runtime_error"
+			}
+			s.publishSpaceLifecycle(runtimeevents.SpaceStopped, reason)
+		}()
+	}
 	ticker := time.NewTicker(s.config.TickInterval)
 	defer ticker.Stop()
 	wallStart := time.Now()

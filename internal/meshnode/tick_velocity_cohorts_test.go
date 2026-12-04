@@ -13,6 +13,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -212,6 +213,7 @@ func TestNativeVelocityCohortsPublishExactReceipts(t *testing.T) {
 	if _, _, _, err := n.workIndex.ListForCompactMotionWorkerTick(ctx, n.member, true); err != nil {
 		t.Fatal(err)
 	}
+	n.EnableLifecycleEvents()
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +231,40 @@ func TestNativeVelocityCohortsPublishExactReceipts(t *testing.T) {
 			t.Fatalf("native receipt and acknowledgement disagree for %d: %+v %t %v", id, reply, found, err)
 		}
 	}
-	t.Log("48 sparse cold velocities acknowledged and replay-resolvable across three fenced transactions")
+	events := n.lifecycleJournal().Read(runtimeevents.Cursor{}, runtimeevents.MaxPage, runtimeevents.Filter{Type: runtimeevents.CommandCommitted})
+	if len(events.Events) != len(inputs) {
+		t.Fatalf("expected one native commit per cold receipt, got %d events for %d inputs", len(events.Events), len(inputs))
+	}
+	byEntity := make(map[foundation.EntityID]runtimeevents.Event, len(inputs))
+	revisions := map[int64]bool{}
+	for _, event := range events.Events {
+		if _, duplicate := byEntity[event.Entity]; duplicate {
+			t.Fatalf("duplicate native cold commit for entity %d", event.Entity)
+		}
+		byEntity[event.Entity], revisions[event.Revision] = event, true
+	}
+	for offset := 0; offset < len(inputs); offset += authority.MaxInspectedOperations {
+		batch := inputs[offset:min(offset+authority.MaxInspectedOperations, len(inputs))]
+		selections := make([]authority.ReceiptSelection, 0, len(batch))
+		for _, input := range batch {
+			selections = append(selections, authority.ReceiptSelection{Entity: input.input.Command.Target, ID: input.input.Key.ID})
+		}
+		report, err := n.store.InspectReceipts(ctx, selections)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range report.Receipts {
+			event := byEntity[row.Entity]
+			if !row.Found || event.Revision != row.Revision || event.Version != row.Version ||
+				event.Epoch != row.Epoch || event.OperationID != row.ID || event.Owner != row.Owner {
+				t.Fatalf("native cold commit does not match the independent store receipt: %+v %+v", event, row)
+			}
+		}
+	}
+	if len(revisions) != 3 {
+		t.Fatalf("expected three distinct cold transaction revisions, got %v", revisions)
+	}
+	t.Log("48 native cold input events correspond to 48 distinct durable receipts across three fenced revisions")
 }
 
 func TestVelocityCohortsKeepBackpressureAndSameEntityOrder(t *testing.T) {

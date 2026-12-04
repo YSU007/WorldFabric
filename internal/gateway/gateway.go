@@ -19,6 +19,8 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/internal/runtimeevents"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -39,6 +41,7 @@ type Config struct {
 	JoinReserveTTL      time.Duration
 	JoinRecoverySecret  []byte
 	RetainRemoteRegions bool
+	CaptureObservations bool
 }
 
 // MeshScope names the configured durable world and space. Local gateways leave
@@ -49,23 +52,25 @@ type MeshScope struct {
 }
 
 type Gateway struct {
-	game            profile.PlayerGame
-	observationGame profile.ObservationGame
-	config          Config
-	routes          *http.ServeMux
-	now             func() time.Time
-	admission       *pendingAdmission
+	game              profile.PlayerGame
+	observationGame   profile.ObservationGame
+	config            Config
+	routes            *http.ServeMux
+	now               func() time.Time
+	admission         *pendingAdmission
+	observationEvents *runtimeevents.Journal
 
 	mu       sync.RWMutex
 	sessions map[[sha256.Size]byte]*session
 }
 
 type session struct {
-	entity   foundation.EntityID
-	gate     chan struct{}
-	stream   replicaStream
-	pending  *pendingSession
-	observer profile.Observer
+	entity        foundation.EntityID
+	gate          chan struct{}
+	stream        replicaStream
+	pending       *pendingSession
+	observer      profile.Observer
+	admissionSpan telemetry.SpanReference
 
 	// Set lastActivity before publishing the entity, then hold the session gate
 	// for activity and retry updates. Expired tokens are rejected while cleanup
@@ -94,6 +99,9 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 	g := &Gateway{
 		game: game, config: config, routes: http.NewServeMux(), now: time.Now,
 		sessions: make(map[[sha256.Size]byte]*session),
+	}
+	if config.CaptureObservations {
+		g.observationEvents = new(runtimeevents.Journal)
 	}
 	if config.RetainRemoteRegions {
 		var ok bool
@@ -167,7 +175,10 @@ func (g *Gateway) join(w http.ResponseWriter, r *http.Request) {
 	if g.config.IdleTTL > 0 {
 		player.lastActivity = g.now()
 	}
+	telemetry.BindHTTPEntity(r.Context(), uint64(id))
+	admission := telemetry.ReferenceSpan(r.Context())
 	g.mu.Lock()
+	player.admissionSpan = admission
 	player.entity = id
 	g.mu.Unlock()
 	mesh.WriteJSON(w, http.StatusOK, JoinResponse{Token: token, Entity: id})
@@ -239,10 +250,11 @@ func (g *Gateway) sessionRoute(handler sessionHandler, acceptsPending bool) http
 			return
 		}
 		if !unclaimed && g.config.IdleTTL > 0 && g.markExpired(player) {
-			g.releaseObservation(r.Context(), player)
+			g.releaseObservation(r.Context(), digest, player, "idle_timeout")
 			unauthorized(w)
 			return
 		}
+		telemetry.BindHTTPEntity(r.Context(), uint64(player.entity))
 		handler(w, r, player, digest)
 		if !unclaimed && g.config.IdleTTL > 0 {
 			player.lastActivity = g.now()
@@ -275,7 +287,7 @@ func (g *Gateway) leavePlayer(ctx context.Context, digest [sha256.Size]byte, pla
 	if err := g.game.Leave(ctx, player.entity); err != nil && !errors.Is(err, entity.ErrNotFound) {
 		return err
 	}
-	g.releaseObservation(ctx, player)
+	g.releaseObservation(ctx, digest, player, "player_left")
 	g.removeSession(digest, player)
 	return nil
 }

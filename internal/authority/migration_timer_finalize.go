@@ -72,7 +72,19 @@ func (s *Store) FinalizeDueTimerTransfer(ctx context.Context, target, source mes
 	// Ready row has never installed a target recovery marker.
 	checks := append(ready.checks, committed.checks...)
 	checks = append(checks, authoritykv.Check{Key: stamp.Key, Revision: stamp.Revision})
-	_, applied, err := s.writeRecordAtRevision(ctx, committed.record, ready.before, checks, committed.writes)
+	result, applied, err := s.writeRecordAtRevision(ctx, committed.record, ready.before, checks, committed.writes)
+	s.noteLifecycleResult(err)
+	if err == nil && applied && result.Migration != nil && result.Migration.ID == ref.ID && result.Migration.Stage == Committed {
+		s.acknowledgeHandoff(ctx, target, result)
+		if events := s.lifecycle.Load(); events != nil {
+			for _, event := range handoffChanges(target, current, committed.record, topology) {
+				if event.Type != "" {
+					publishLifecycleRecord(ctx, events, event, result.Revision)
+				}
+			}
+		}
+		s.observeTimerTransitions(ctx, target.Node, current.Timers, committed.record, m.Key, Applied, ref.ID, result.Revision, true, nil)
+	}
 	if err == nil && !applied {
 		return false, ErrConflict
 	}

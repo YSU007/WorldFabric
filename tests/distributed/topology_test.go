@@ -127,12 +127,13 @@ func TestMeasuredRebalancePromotesStandby(t *testing.T) {
 	c.awaitTopologyViews(c.east, map[foundation.EntityID]float64{left.Entity: -22, right.Entity: -5})
 }
 
-func (c *authorityCluster) startStandby(id foundation.NodeID) string {
+func (c *authorityCluster) startStandby(id foundation.NodeID, extra ...string) string {
 	c.t.Helper()
 	address := authorityAddresses(c.t, 1)[0]
 	endpoint := "http://" + address
-	process := startService(c.t, c.work, string(id), c.world, "-mesh", c.configPath, "-node", string(id),
-		"-listen", address, "-advertise", endpoint, "-directory", c.directory, "-store", c.store)
+	args := []string{"-mesh", c.configPath, "-node", string(id),
+		"-listen", address, "-advertise", endpoint, "-directory", c.directory, "-store", c.store}
+	process := startService(c.t, c.work, string(id), c.world, append(args, extra...)...)
 	waitHealthy(c.t, c.ctx, string(id), c.client, endpoint, process)
 	return endpoint
 }

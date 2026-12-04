@@ -139,8 +139,10 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 	}
 	revision, err := w.commitCompactTransaction(ctx, checks, writes, nil)
 	if err != nil {
+		store.noteLifecycleResult(err)
 		return nil, false, err
 	}
+	w.observeCommittedMotion(ctx, records, results, revision, nil)
 	// Scoped work is in ID order. Only the trailing page can also hold
 	// rows from the next batch, so keep at most that acknowledged page.
 	tail := snapshot.records[keys[len(keys)-1]].page.check.Key

@@ -9,6 +9,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -55,6 +56,7 @@ func TestSetupSpawnBatchPreservesOrderAndFencesOnGuardedStore(t *testing.T) {
 	}
 	backend := &setupSpawnKV{Memory: authoritykv.NewMemory()}
 	store := open(backend, "setup-batch")
+	journal := store.EnableLifecycleEvents()
 	serial := open(authoritykv.NewMemory(), "setup-serial")
 	req := mesh.SetupSpawnRequest{World: "world", Space: "space", Run: "test-run", ClusterID: 7}
 	var expected []Record
@@ -152,6 +154,40 @@ func TestSetupSpawnBatchPreservesOrderAndFencesOnGuardedStore(t *testing.T) {
 		if err != nil || !found || stamp.Revision != got.Revision {
 			t.Fatalf("atomic work stamp missing for %s: %+v, %v", member.Node, stamp, err)
 		}
+	}
+	unconfirmed := journal.Read(runtimeevents.Cursor{}, runtimeevents.MaxPage, runtimeevents.Filter{Type: runtimeevents.EntityCreated})
+	if len(unconfirmed.Events) != 0 || unconfirmed.Next.Dropped != 1 {
+		t.Fatalf("ambiguous setup produced definitive events or lost its gap: %+v", unconfirmed)
+	}
+	confirmed := open(authoritykv.NewMemory(), "setup-observed")
+	observed := confirmed.EnableLifecycleEvents()
+	if err := confirmed.PrepareSetupSpawn(ctx, memberIdentity(west), prepare); err != nil {
+		t.Fatal(err)
+	}
+	accepted, err := confirmed.CreateSetupBatch(ctx, memberIdentity(west), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayed, err := confirmed.CreateSetupBatch(ctx, memberIdentity(west), req); err != nil || replayed != accepted {
+		t.Fatalf("event-enabled setup replay %+v %v", replayed, err)
+	}
+	seen := 0
+	for cursor := (runtimeevents.Cursor{}); ; {
+		page := observed.Read(cursor, runtimeevents.MaxPage, runtimeevents.Filter{Type: runtimeevents.EntityCreated})
+		for _, event := range page.Events {
+			if seen >= len(expected) || event.Entity != expected[seen].Authority.Entity ||
+				event.Actor != west.Node || event.Owner != expected[seen].Authority.Node || event.Revision != accepted.Revision {
+				t.Fatalf("unexpected setup event at entry %d: %+v", seen, event)
+			}
+			seen++
+		}
+		if !page.More {
+			break
+		}
+		cursor = page.Next
+	}
+	if seen != len(expected) {
+		t.Fatalf("observed %d created entities, expected %d", seen, len(expected))
 	}
 	req.Specs[0].Position.X--
 	if _, err := store.CreateSetupBatch(ctx, memberIdentity(east), req); !errors.Is(err, ErrOperationConflict) {

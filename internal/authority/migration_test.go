@@ -9,6 +9,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -16,6 +17,7 @@ func TestMigrationStagesReceiptAndAmbiguousCommit(t *testing.T) {
 	ctx := context.Background()
 	kv := &testKV{Store: authoritykv.NewMemory()}
 	s, source, target := setup(t, kv)
+	events := s.EnableLifecycleEvents()
 	r := addTimer(t, s, source, createTestEntity(t, s, source))
 	id := r.Authority.Entity
 	key := commandKey("timer/march", "march payload")
@@ -91,12 +93,29 @@ func TestMigrationStagesReceiptAndAmbiguousCommit(t *testing.T) {
 	if retry.Revision != final.Revision || retry.Fencing != final.Fencing {
 		t.Fatalf("second commit changed stored result: %+v", retry)
 	}
+	if committed, aborted := s.HandoffOutcomeCounts(); committed != 0 || aborted != 0 {
+		t.Fatalf("an uncertain reply or its replay created a terminal sample: %d %d", committed, aborted)
+	}
 	if _, err := s.Commit(ctx, source, r, Update{State: r.State}); !errors.Is(err, ErrFenced) {
 		t.Fatalf("source write after handoff: %v", err)
 	}
 	forwarding := advance(t, s, target, id, request.ID, Forwarding)
 	if _, err := s.Commit(ctx, target, forwarding, Update{State: moving(forwarding.State, 13)}); err != nil {
 		t.Fatalf("target write after activation: %v", err)
+	}
+
+	page := events.Read(runtimeevents.Cursor{}, runtimeevents.MaxPage, runtimeevents.Filter{Entity: id, Type: runtimeevents.HandoffStage})
+	want := []Stage{Preparing, Frozen, Transferring, TargetReady, Committing, Forwarding}
+	if len(page.Events) != len(want) || !page.Dropped || page.Next.Dropped != 1 {
+		t.Fatalf("expected only acknowledged transitions and one ambiguous result: %+v", page)
+	}
+	var previousSequence uint64
+	for i, event := range page.Events {
+		if event.Stage != string(want[i]) || event.OperationID != key.ID || event.MigrationID != request.ID ||
+			event.Sequence <= previousSequence || event.At.IsZero() {
+			t.Fatalf("stage %d: %+v, want %s", i, event, want[i])
+		}
+		previousSequence = event.Sequence
 	}
 }
 

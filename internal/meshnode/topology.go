@@ -114,6 +114,33 @@ func (n *Node) ApplyTopology(ctx context.Context, request mesh.TopologyPlan) (me
 	return n.store.ApplyTopology(ctx, request)
 }
 
+// SupportsTopologyPublication reports whether this Worker can publish reviewed
+// geometry through one of the durable Runtime topology protocols.
+func (n *Node) SupportsTopologyPublication() bool {
+	return n.store != nil && (!n.config.DurableStickyOwnership || n.config.DurableStickyGeometry)
+}
+
+// SupportsStagedTopologyCancellation reports the mode covered by the scoped
+// Management operation. Sticky balance has a different cancellation contract.
+func (n *Node) SupportsStagedTopologyCancellation() bool {
+	return n.store != nil && !n.config.DurableStickyOwnership
+}
+
+// CancelTopology uses the durable topology protocol to cancel a reservation.
+func (n *Node) CancelTopology(ctx context.Context, changeID string) error {
+	if n.store == nil {
+		return ErrPersistentMode
+	}
+	return n.store.CancelTopology(ctx, changeID)
+}
+
+func (n *Node) TopologyProgress(ctx context.Context) (mesh.TopologyProgress, error) {
+	if n.store == nil {
+		return mesh.TopologyProgress{}, ErrPersistentMode
+	}
+	return n.store.TopologyProgress(ctx)
+}
+
 func (n *Node) checkTopologyAssignments(ctx context.Context, request mesh.TopologyPlan) error {
 	if n.store == nil {
 		return ErrPersistentMode

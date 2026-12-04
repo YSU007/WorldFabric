@@ -45,7 +45,7 @@ type workTickSampleMetrics struct {
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 	markerWatchAttempts, markerWatchProofs              atomic.Uint64
 	markerWatchFallbacks, markerWatchEvents             atomic.Uint64
-	markerWatchDeletes                                  atomic.Uint64
+	markerWatchDeletes, markerWatchSnapshotSeeds        atomic.Uint64
 }
 
 func (m *workTickSampleMetrics) observeFusion(stats authority.WorkTickSampleStats) {
@@ -158,6 +158,7 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	if stats.MarkerWatchAttempts != 0 {
 		m.markerWatchAttempts.Add(uint64(stats.MarkerWatchAttempts))
 		m.markerWatchProofs.Add(uint64(stats.MarkerWatchProofs))
+		m.markerWatchSnapshotSeeds.Add(uint64(stats.MarkerWatchSnapshotSeeds))
 		m.markerWatchFallbacks.Add(uint64(stats.MarkerWatchFallbacks))
 		m.markerWatchEvents.Add(uint64(stats.MarkerWatchEvents))
 		m.markerWatchDeletes.Add(uint64(stats.MarkerWatchDeletes))
@@ -311,6 +312,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		io.WriteString(out, "# HELP "+markerWatch+" Event marker Watch proof outcomes and applied changes.\n# TYPE "+markerWatch+" counter\n")
 		fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerWatch, attempted)
 		fmt.Fprintf(out, "%s{kind=\"proved_reads\"} %d\n", markerWatch, m.markerWatchProofs.Load())
+		fmt.Fprintf(out, "%s{kind=\"snapshot_seeds\"} %d\n", markerWatch, m.markerWatchSnapshotSeeds.Load())
 		fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", markerWatch, m.markerWatchFallbacks.Load())
 		fmt.Fprintf(out, "%s{kind=\"events\"} %d\n", markerWatch, m.markerWatchEvents.Load())
 		fmt.Fprintf(out, "%s{kind=\"deletes\"} %d\n", markerWatch, m.markerWatchDeletes.Load())

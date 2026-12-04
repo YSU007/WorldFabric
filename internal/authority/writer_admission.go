@@ -3,8 +3,10 @@ package authority
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/telemetry"
 )
 
 // ErrPlacementMode indicates that the Store's pinned namespace write mode
@@ -64,17 +66,28 @@ func (s *Store) transactAuthorityUsing(ctx context.Context, store authoritykv.St
 	checks = append(checks, s.placementWriteFence)
 	var applied bool
 	var revision int64
+	txnCtx, end := telemetry.StartWorkerSpan(ctx, "authority.transaction")
+	timing := s.storageTiming.Load()
+	var storageStarted time.Time
+	if timing != nil {
+		storageStarted = time.Now()
+	}
 	if len(values) != 0 {
 		backend, ok := store.(authoritykv.ValueRevisionStore)
 		if !ok {
+			end(authoritykv.ErrInvalid)
 			return false, 0, authoritykv.ErrInvalid
 		}
-		applied, revision, err = backend.TransactValueRevision(ctx, checks, values, writes)
+		applied, revision, err = backend.TransactValueRevision(txnCtx, checks, values, writes)
 	} else if backend, ok := store.(authoritykv.RevisionStore); wantRevision && ok {
-		applied, revision, err = backend.TransactRevision(ctx, checks, writes)
+		applied, revision, err = backend.TransactRevision(txnCtx, checks, writes)
 	} else {
-		applied, err = store.Transact(ctx, checks, writes)
+		applied, err = store.Transact(txnCtx, checks, writes)
 	}
+	if timing != nil {
+		timing.observe(time.Since(storageStarted), err)
+	}
+	end(err)
 	// Only a known comparison rejection can be classified by reading the
 	// marker. Preserve backend acknowledgements and ambiguous results.
 	if !applied && revision == 0 && err == nil {

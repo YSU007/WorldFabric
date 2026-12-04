@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,6 +23,9 @@ import (
 var ErrUnavailable = profile.ErrUnavailable
 
 type Runtime struct {
+	// Keep this sampler separate from the command path.
+	ingressHealthProbe   sync.Mutex
+	ingressHealth        atomic.Pointer[IngressHealth]
 	supplierReads        atomic.Uint64
 	supplierSnapshot     bool
 	supplierDelta        *supplierDeltaState

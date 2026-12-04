@@ -18,6 +18,7 @@ import (
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -27,7 +28,7 @@ var (
 	ErrTimerCapacity  = authority.ErrTimerCapacity
 )
 
-const durableCommandPrefix = "command:"
+const durableCommandPrefix = authority.ClientOperationPrefix
 
 func validOperationID(id string) bool {
 	return len(id) > 0 && len(id) <= 96 && utf8.ValidString(id) && strings.TrimSpace(id) == id
@@ -45,7 +46,7 @@ func operationKey(prefix, id string, value any) (*authority.CommandKey, error) {
 	return &authority.CommandKey{ID: prefix + id, Digest: hex.EncodeToString(hash[:])}, nil
 }
 
-func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.Authority, error) {
+func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (_ mesh.Authority, commandErr error) {
 	if n.store == nil {
 		return mesh.Authority{}, ErrPersistentMode
 	}
@@ -55,6 +56,15 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 	key, err := operationKey(durableCommandPrefix, request.ID, request.Command)
 	if err != nil {
 		return mesh.Authority{}, err
+	}
+	telemetry.BindHTTPEntity(ctx, uint64(request.Command.Target))
+	if events := n.store.LifecycleEvents(); events != nil {
+		n.recordCommandIngress(ctx, events, request.Command.Target, key.ID, runtimeevents.CommandAccepted, nil)
+		defer func() {
+			if commandErr != nil && !errors.Is(commandErr, authoritykv.ErrResultUnknown) {
+				n.recordCommandIngress(ctx, events, request.Command.Target, key.ID, runtimeevents.CommandRejected, commandErr)
+			}
+		}()
 	}
 	if request.Command.Kind == entity.SetVelocity && n.hasLocalReplica(request.Command.Target) {
 		current, err := n.commandVelocityLocal(ctx, request.Command, *key, nil, nil)
@@ -67,6 +77,7 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 		return mesh.Authority{}, err
 	}
 	if replayed {
+		n.recordCommandReplay(ctx, current, key.ID)
 		return current.Authority, nil
 	}
 	if current.Deleted {
@@ -81,6 +92,7 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 	if err := mesh.Call(ctx, n.http, current.Authority.Endpoint, "/internal/v2/command", n.config.Secret, routed, &result); err != nil {
 		return mesh.Authority{}, peerCommandError(err)
 	}
+	n.observePeerAck(mesh.Identity{Node: current.Authority.Node, Incarnation: current.Authority.Incarnation}, "command.forward")
 	return result, nil
 }
 
@@ -107,6 +119,7 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 			return mesh.Authority{}, err
 		}
 		if replayed {
+			n.recordCommandReplay(ctx, current, key.ID)
 			return current.Authority, nil
 		}
 		if !n.owns(current) || current.Authority.Epoch != expected.Authority.Epoch || current.Fencing != expected.Fencing ||
@@ -428,6 +441,11 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		if prelock {
 			defer func() { n.load.motionPrelock[prelockHold].observe(time.Since(locked)) }()
 		}
+	}
+	if integrate && n.HasMotionLifecycle() {
+		batches := n.load.motionBatches.acknowledged.Load()
+		rows := n.load.motionBatches.rows.Load()
+		defer n.recordTickMotion(ctx, batches, rows)
 	}
 	useVelocityProofs := n.config.DurableMotionAckVelocity && pass&tickMotion != 0
 	keepVelocityProofs := false

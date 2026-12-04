@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Bounds, Connected, Space } from './protocol'
+import { maxViewportEntities, maxWideViewportEntities, type Bounds, type Connected, type Space, type ViewportMode } from './protocol'
 import { selectEntity, useWorld } from './store'
 import type { Layer } from './store'
 
@@ -60,12 +60,14 @@ function Overview({ space }: { space: Space }) {
   return <canvas className="overview" aria-label="World overview" ref={ref} width={158} height={92} />
 }
 
-export function Explorer({ connection, space, kind, onKind, cell, onCell }: {
+export function Explorer({ connection, space, kind, onKind, cell, onCell, viewportMode, onViewportMode, canExpand, canUseWide }: {
   connection: Connected; space: Space; kind: string; onKind: (value: string) => void
   cell: string; onCell: (value: string) => void
+  viewportMode: ViewportMode; onViewportMode: (mode: ViewportMode) => void; canExpand: boolean; canUseWide: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const [renderError, setRenderError] = useState('')
+  const [renderPending, setRenderPending] = useState(false)
   const tool = useWorld((s) => s.tool)
   const playerOnly = useWorld((s) => s.playerOnly)
   const follow = useWorld((s) => s.follow)
@@ -82,12 +84,25 @@ export function Explorer({ connection, space, kind, onKind, cell, onCell }: {
     if (!target) return
     const abort = new AbortController()
     let dispose: (() => void) | undefined
+    setRenderError('')
+    setRenderPending(false)
+    const deadline = setTimeout(() => setRenderPending(true), 1500)
     import('./renderer').then(({ startRenderer }) => startRenderer(target, space, actor, abort.signal))
-      .then((next) => { if (abort.signal.aborted) next(); else dispose = next })
-      .catch((err: unknown) => {
-        if (!abort.signal.aborted) setRenderError(err instanceof Error ? err.message : 'GPU renderer unavailable.')
+      .then((next) => {
+        if (abort.signal.aborted) {
+          next()
+        } else {
+          dispose = next
+          setRenderPending(false)
+        }
       })
-    return () => { abort.abort(); dispose?.() }
+      .catch((err: unknown) => {
+        if (abort.signal.aborted) return
+        setRenderPending(false)
+        setRenderError(err instanceof Error ? err.message : 'GPU renderer unavailable.')
+      })
+      .finally(() => clearTimeout(deadline))
+    return () => { clearTimeout(deadline); abort.abort(); dispose?.() }
   }, [space, actor])
   return <section className="explorer" aria-label="World Explorer">
     <div className="viewport-title"><div><span className="section-icon">◎</span> World Explorer</div>
@@ -103,12 +118,15 @@ export function Explorer({ connection, space, kind, onKind, cell, onCell }: {
       <button className="tool-button" disabled={!detail || playerOnly} onClick={() => {
         if (detail) useWorld.setState({ locate: { ...detail.position } })
       }}>Locate</button>
-      {connection.scenario?.commands.includes('move') && <div className="segment perspective">
+      {(connection.scenario?.playerPerspective || connection.scenario?.commands.includes('move')) && <div className="segment perspective">
         <button aria-pressed={!playerOnly} onClick={() => useWorld.setState({ playerOnly: false })}>Admin</button>
         <button aria-pressed={playerOnly} onClick={() => {
           selectEntity(null)
+          if (!playerOnly && connection.scenario?.playerPerspective === 'slg-fog') {
+            useWorld.setState({ playerView: null })
+          }
           useWorld.setState({ playerOnly: true, follow: false })
-        }}>Player AOI</button>
+        }}>{connection.scenario?.playerPerspective === 'slg-fog' ? 'Player fog view' : 'Player AOI'}</button>
       </div>}
       {!playerOnly && <div className="viewport-filters">
         <input aria-label="Entity type filter" placeholder="Entity type" value={kind} onChange={(e) => onKind(e.currentTarget.value)} />
@@ -116,10 +134,18 @@ export function Explorer({ connection, space, kind, onKind, cell, onCell }: {
           <option value="">All Cells</option>
           {space.cells.map((tile) => <option key={tile.id} value={tile.id}>{tile.id}</option>)}
         </select>
+        {(canExpand || canUseWide) && <select aria-label="Viewport entity limit" value={viewportMode}
+          onChange={(event) => onViewportMode(event.currentTarget.value as ViewportMode)}>
+          <option value="standard">512 entities</option>
+          {canExpand && <option value="expanded">{maxViewportEntities.toLocaleString()} entities</option>}
+          {canUseWide && <option value="wide">{maxWideViewportEntities.toLocaleString()} entities</option>}
+        </select>}
       </div>}
     </div>
     <div className="map">
       <div ref={host} className="canvas-host" />
+      <div className="map-density-note">Viewport density · Click the map to zoom in</div>
+      {renderPending && <div className="map-note" role="status">Loading the world map renderer…</div>}
       {renderError && <div className="map-note warning" role="alert">{renderError}</div>}
       {error && !renderError && <div className="map-note warning" role="status">{error}</div>}
       {status === 'live' && count === 0 && !playerOnly && <div className="map-note">No entities in this viewport.</div>}
@@ -130,7 +156,8 @@ export function Explorer({ connection, space, kind, onKind, cell, onCell }: {
   </section>
 }
 
-export function EntityList({ playerOnly }: { playerOnly: boolean }) {
+export function EntityList({ playerOnly, wide }: { playerOnly: boolean; wide: boolean }) {
+  const [page, setPage] = useState(0)
   const entities = useWorld((s) => s.entities)
   const player = useWorld((s) => s.playerView)
   const selected = useWorld((s) => s.selected)
@@ -139,9 +166,19 @@ export function EntityList({ playerOnly }: { playerOnly: boolean }) {
     {player?.visible.map((e) => <div className="scene-row" key={e.id}><i />{e.kind}<small>#{e.id}</small></div>)}
     {player?.visible.length === 0 && <p className="muted">No visible entities.</p>}
   </section>
+  const pageSize = 128
+  const lastPage = Math.max(0, Math.ceil(entities.size / pageSize) - 1)
+  const visiblePage = Math.min(page, lastPage)
+  const items = Array.from(entities.values())
+  const rows = wide ? items.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize) : items
   return <section className="sidebar-section scene-list">
     <h2>VIEWPORT ENTITIES <span>{entities.size}</span></h2>
-    {Array.from(entities.values()).map((e) => <button className="scene-row" key={e.id} aria-pressed={e.id === selected}
+    {wide && lastPage > 0 && <div className="play-controls" aria-label="Viewport entity pages">
+      <button disabled={!visiblePage} onClick={() => setPage(visiblePage - 1)}>Previous</button>
+      <span>{visiblePage + 1} / {lastPage + 1}</span>
+      <button disabled={visiblePage === lastPage} onClick={() => setPage(visiblePage + 1)}>Next</button>
+    </div>}
+    {rows.map((e) => <button className="scene-row" key={e.id} aria-pressed={e.id === selected}
       onClick={() => selectEntity(e.id)}><i data-kind={e.kind} />{e.kind}<small>#{e.id}</small></button>)}
   </section>
 }

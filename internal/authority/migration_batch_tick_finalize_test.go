@@ -9,6 +9,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -40,6 +41,7 @@ func TestFinalizeTickHandoffBatchAtomicAndReplay(t *testing.T) {
 			for i, ref := range request.Moves {
 				before[i] = storedRecord(t, s, ref.Entity)
 			}
+			events := s.EnableLifecycleEvents()
 			kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
 			if name == "lost-ack" {
 				kv.after = func(ok bool, revision int64, err error) (bool, int64, error) {
@@ -63,6 +65,29 @@ func TestFinalizeTickHandoffBatchAtomicAndReplay(t *testing.T) {
 				t.Fatalf("confirm committed ownership: %d, %v", len(rows), err)
 			}
 			assertReadCounts(t, kv, 3, 1)
+			wantCommits := uint64(len(rows))
+			if name == "lost-ack" {
+				wantCommits = 0
+			}
+			if committed, aborted := s.HandoffOutcomeCounts(); committed != wantCommits || aborted != 0 {
+				t.Fatalf("expected %d acknowledged members after replay, got %d %d", wantCommits, committed, aborted)
+			}
+			spatial := events.Read(runtimeevents.Cursor{}, len(rows), runtimeevents.Filter{Type: runtimeevents.SpatialChanged})
+			if name == "lost-ack" {
+				if !spatial.Dropped || len(spatial.Events) != 0 {
+					t.Fatalf("unconfirmed write or replay manufactured a spatial transition: %+v", spatial)
+				}
+			} else {
+				if spatial.Dropped || len(spatial.Events) != len(rows) {
+					t.Fatalf("acknowledged cohort emitted wrong spatial events: %+v", spatial)
+				}
+				for i, event := range spatial.Events {
+					if event.Entity != rows[i].Authority.Entity || event.MigrationID != rows[i].Migration.ID ||
+						event.Revision != rows[i].Revision || event.SourceCell != "west" || event.Cell != "east" {
+						t.Fatalf("unexpected acknowledged spatial transition: %+v", event)
+					}
+				}
+			}
 			for i, row := range rows {
 				old := before[i]
 				m := row.Migration

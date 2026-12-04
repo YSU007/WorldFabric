@@ -1,0 +1,31 @@
+{
+  "frozenTree": "6d72695639f74074e92ec65caa4ab95cd7e82a59",
+  "reports": {
+    "studio-distributed-scenario": {
+      "junitCases": 7,
+      "scenarios": 1,
+      "steps": 7
+    },
+    "studio-gateway-scenario": {
+      "junitCases": 11,
+      "scenarios": 1,
+      "steps": 11
+    },
+    "studio-handoff-scenario": {
+      "junitCases": 6,
+      "scenarios": 1,
+      "steps": 6
+    },
+    "studio-performance-smoke": {
+      "junitCases": 3,
+      "scenarios": 1,
+      "steps": 3
+    },
+    "studio-scenario-results": {
+      "junitCases": 43,
+      "scenarios": 4,
+      "steps": 43
+    }
+  },
+  "totalCases": 70
+}

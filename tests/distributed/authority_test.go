@@ -12,12 +12,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -159,6 +162,13 @@ func TestDurableHandoffFaults(t *testing.T) {
 
 func TestSourceDeathAfterDestinationReady(t *testing.T) {
 	cluster := startAuthorityCluster(t)
+	address := authorityAddresses(t, 1)[0]
+	cluster.eastProcess.stop()
+	cluster.eastProcess = cluster.startWorkerAtStore("east-source-death-observer", "east", cluster.store, "-management-listen", address)
+	target, err := v1.NewClient("http://"+address, cluster.client)
+	if err != nil {
+		t.Fatal(err)
+	}
 	initial := cluster.spawn(cluster.west, "crash-test", -8)
 	move := moveRequest("source-dies-after-ready", initial.Entity, 8)
 	gate := &readyGate{reached: make(chan struct{}), release: make(chan struct{})}
@@ -187,6 +197,54 @@ func TestSourceDeathAfterDestinationReady(t *testing.T) {
 
 	// The destination commits without any live source process or external retry.
 	cluster.awaitView(cluster.east, authorityRegion(8), initial.Entity, 8, "", "")
+	store := geometryAuthorityStore(cluster)
+	row, err := store.GetActive(cluster.ctx, initial.Entity)
+	if err != nil || row.Migration == nil || row.Authority.Node != "east" {
+		t.Fatalf("destination did not commit before client retry: %+v %v", row, err)
+	}
+	proof, err := store.InspectMigration(cluster.ctx, initial.Entity, row.Migration.ID)
+	if err != nil || proof.Metadata == nil || proof.Metadata.Stage != authority.Committed || proof.Revision <= 0 {
+		t.Fatalf("canonical interrupted handoff evidence is missing: %+v %v", proof, err)
+	}
+	query := v1.EventQuery{World: cluster.config.World, Space: cluster.config.Space, Worker: "east", Entity: initial.Entity,
+		Type: "authority.handoff.stage", CommandID: move.ID, MigrationID: row.Migration.ID}
+	var ready, committed v1.Event
+	waitFor(t, cluster.ctx, "destination records actual Ready and recovery commit", func(ctx context.Context) error {
+		page, err := target.Events(ctx, query)
+		if err != nil {
+			return err
+		}
+		for _, event := range page.Events {
+			payload, _ := event.Payload.(map[string]any)
+			switch payload["stage"] {
+			case "TARGET_READY":
+				ready = event
+			case "COMMITTED":
+				committed = event
+			}
+		}
+		if ready.ID == "" || committed.ID == "" {
+			return fmt.Errorf("actual destination journal has not published both transaction stages: %+v", page.Events)
+		}
+		return nil
+	})
+	receipt, err := target.Receipt(cluster.ctx, query.World, query.Space, initial.Entity, move.ID)
+	revision := strconv.FormatInt(proof.Revision, 10)
+	if err != nil || !receipt.Found || receipt.Revision != proof.Revision ||
+		committed.Payload.(map[string]any)["revision"] != revision || committed.Sequence <= ready.Sequence ||
+		committed.CommandID != move.ID || committed.MigrationID != ready.MigrationID ||
+		committed.CorrelationID != ready.CorrelationID || committed.EventOrigin != v1.NativeRuntimeEvent ||
+		committed.WorkerID != "east" || committed.Epoch != initial.Epoch+1 {
+		t.Fatalf("native recovery did not match exact committed receipt: ready=%+v commit=%+v receipt=%+v %v",
+			ready, committed, receipt, err)
+	}
+	activation := requireHandoffActivation(cluster, target, row, "local_commit", "work_reconciliation")
+	if activation.MigrationID != committed.MigrationID || activation.CommandID != committed.CommandID ||
+		activation.TraceID != "" || activation.SpanID != "" {
+		t.Fatalf("autonomous destination publication lost the durable identity or invented a request Trace: %+v", activation)
+	}
+	t.Logf("source lost before acknowledgement; destination alone confirmed Ready seq=%d commit seq=%d revision=%s epoch=%d",
+		ready.Sequence, committed.Sequence, revision, committed.Epoch)
 	recovered := cluster.awaitCommand(cluster.east, move)
 	requireAuthority(t, recovered, initial.Entity, "east", initial.Epoch+1)
 	cluster.westProcess = cluster.startWorker("west-after-source-death", "west")
@@ -300,14 +358,14 @@ func startAuthorityClusterWithWestStore(t *testing.T, westStoreEndpoint func(str
 	return cluster
 }
 
-func (c *authorityCluster) startCoordinator(name string) *serviceProcess {
+func (c *authorityCluster) startCoordinator(name string, extra ...string) *serviceProcess {
 	c.t.Helper()
 	address, err := url.Parse(c.directory)
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	process := startService(c.t, c.work, name, c.coordinator, "-config", c.configPath, "-listen", address.Host,
-		"-id-file", filepath.Join(c.work, "coordinator-id"))
+	args := []string{"-config", c.configPath, "-listen", address.Host, "-id-file", filepath.Join(c.work, "coordinator-id")}
+	process := startService(c.t, c.work, name, c.coordinator, append(args, extra...)...)
 	waitHealthy(c.t, c.ctx, name, c.client, c.directory, process)
 	return process
 }
@@ -425,6 +483,7 @@ func (c *authorityCluster) awaitView(endpoint string, region foundation.Bounds, 
 
 const (
 	readyPath         = "/internal/v2/ready"
+	activatePath      = "/internal/v2/activate"
 	batchReadyPath    = "/internal/v3/ready-batch"
 	batchActivatePath = "/internal/v3/activate-batch"
 )
@@ -437,6 +496,8 @@ type readyGate struct {
 type readyProxy struct {
 	endpoint              string
 	rejectReady           atomic.Bool
+	rejectActivation      atomic.Bool
+	activationFailures    atomic.Uint64
 	rejectOffloadReady    atomic.Bool
 	rejectOffloadRelay    atomic.Bool
 	dropNextReady         atomic.Bool
@@ -539,6 +600,11 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 			if (request.URL.Path == mesh.AuthorityOffloadReadyPath && fault.rejectOffloadReady.Load()) ||
 				(request.URL.Path == mesh.RoutedAuthorityOffloadPath && fault.rejectOffloadRelay.Load()) {
 				http.NotFound(w, request)
+				return
+			}
+			if request.URL.Path == activatePath && fault.rejectActivation.Load() {
+				fault.activationFailures.Add(1)
+				http.Error(w, "test relay disconnected from activation", http.StatusServiceUnavailable)
 				return
 			}
 			if request.URL.Path == readyPath && fault.rejectReady.Load() {

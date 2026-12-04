@@ -97,14 +97,14 @@ func attachFusedTickResults(moved, moving, inventory, started []authority.Record
 		if !found {
 			return fusedTickVelocity{}, authoritykv.ErrResultUnknown
 		}
-		result.warm = append(result.warm, tickVelocityCommit{request: request, owner: moved[i].Authority})
+		result.warm = append(result.warm, confirmedTickVelocity(request, moved[i], 0, true))
 	}
 	for i, request := range cold {
 		row, index := started[i], indices[i]
 		if row.Authority.Entity != request.input.Command.Target || row.Authority != inventory[index].Authority {
 			return fusedTickVelocity{}, authoritykv.ErrResultUnknown
 		}
-		result.cold = append(result.cold, tickVelocityCommit{request: request, owner: row.Authority, recordIndex: index})
+		result.cold = append(result.cold, confirmedTickVelocity(request, row, index, false))
 	}
 	for i, index := range indices {
 		inventory[index] = started[i]

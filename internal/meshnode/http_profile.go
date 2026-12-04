@@ -10,6 +10,8 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -68,16 +70,26 @@ func (n *Node) handleGuardedVelocity(w http.ResponseWriter, r *http.Request, rou
 		writeResult(w, mesh.Empty{}, ErrPersistentMode)
 		return
 	}
-	key, err := operationKey("command:", request.ID, request.Command)
+	key, err := operationKey(durableCommandPrefix, request.ID, request.Command)
 	if err != nil {
 		writeResult(w, mesh.Empty{}, err)
 		return
 	}
+	ctx := r.Context()
+	telemetry.BindHTTPEntity(ctx, uint64(request.Command.Target))
+	journal := n.lifecycleJournal()
+	if journal != nil && request.Command.Kind == entity.SetVelocity &&
+		request.Command.Validate() == nil && request.Condition.Validate() == nil {
+		n.recordCommandIngress(ctx, journal, request.Command.Target, key.ID, runtimeevents.CommandAccepted, nil)
+	}
 	var current mesh.Authority
 	if routed {
-		current, err = n.routeGuardedVelocity(r.Context(), request, *key)
+		current, err = n.routeGuardedVelocity(ctx, request, *key)
 	} else {
-		current, err = n.submitTickVelocity(r.Context(), request, *key)
+		current, err = n.submitTickVelocity(ctx, request, *key)
+	}
+	if journal != nil && err != nil && !errors.Is(err, authoritykv.ErrResultUnknown) {
+		n.recordCommandIngress(ctx, journal, request.Command.Target, key.ID, runtimeevents.CommandRejected, err)
 	}
 	switch {
 	case errors.Is(err, authoritykv.ErrResultUnknown):

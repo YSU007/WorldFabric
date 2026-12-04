@@ -95,7 +95,7 @@ func TestCoalescedHybridCountersPublishTogether(t *testing.T) {
 			if i%2 == 0 {
 				err = failed
 			}
-			counts.finishCadence(true, true, time.Millisecond, err)
+			counts.finishCadence(true, true, time.Millisecond, time.Now(), err)
 		}
 	}()
 	for {
@@ -105,7 +105,7 @@ func TestCoalescedHybridCountersPublishTogether(t *testing.T) {
 		}
 		select {
 		case <-done:
-			counts.finishCadence(true, false, time.Millisecond, nil)
+			counts.finishCadence(true, false, time.Millisecond, time.Now(), nil)
 			motion, events, coalesced = counts.cadenceSnapshot()
 			if motion != (cadenceCounts{attempts: 1025, failures: 512}) ||
 				events != (cadenceCounts{attempts: 1024, failures: 512}) || coalesced != 1024 {

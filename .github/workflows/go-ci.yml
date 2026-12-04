@@ -12,7 +12,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -30,7 +30,7 @@ jobs:
             docker cp "$container:/usr/local/bin/$tool" "$tool_dir/$tool"
           done
           echo "$tool_dir" >> "$GITHUB_PATH"
-      - run: make verify
+      - run: make verify GO_TEST_TIMEOUT=30m
       - run: make demo
       - name: Test acceptance and capacity tooling
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p '*_test.py'
@@ -42,7 +42,7 @@ jobs:
 
   studio:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -55,11 +55,64 @@ jobs:
           cache-dependency-path: web/studio/package-lock.json
       - run: make studio-build
       - run: make studio-test
-      - run: web/studio/.build/studiod -verify-scenario mmo-seamless
-      - run: web/studio/.build/studiod -verify-scenario slg-sticky
+      - run: python3 tools/studio_acceptance.py
+      - run: go run ./cmd/wfctl tests run -suite local-regressions -junit studio-scenario-results.xml > studio-scenario-results.json
+      - run: go run ./cmd/wfctl scenarios run -id performance-regression -junit studio-performance-smoke.xml > studio-performance-smoke.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-scenario-results
+          path: |
+            studio-scenario-results.json
+            studio-scenario-results.xml
+            studio-performance-smoke.json
+            studio-performance-smoke.xml
       - run: ./node_modules/.bin/playwright install --with-deps chromium
         working-directory: web/studio
       - run: make studio-e2e
+      - run: make studio-custom-profile-e2e
+      - name: Install pinned etcd for Studio recovery
+        run: |
+          image=$(awk '$1 == "image:" {print $2; exit}' deployments/authority/compose.yaml)
+          container=$(docker create "$image")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          tool_dir="$RUNNER_TEMP/studio-tools"
+          mkdir -p "$tool_dir"
+          docker cp "$container:/usr/local/bin/etcd" "$tool_dir/etcd"
+          echo "$tool_dir" >> "$GITHUB_PATH"
+      - run: make studio-mesh-e2e
+      - run: make studio-ephemeral-mesh-e2e
+      - run: make studio-ghost-hotspots-e2e
+      - run: make studio-worker-recovery-e2e
+      - run: make studio-optimized-handoff-e2e
+      - run: make studio-chaos-test
+      - run: make studio-chaos-e2e
+      - name: Verify a distributed scenario through wfctl
+        run: >-
+          go run ./cmd/wfctl scenarios run -sandbox-binaries web/studio/.build/chaos
+          -id worker-link-recovery -junit studio-distributed-scenario.xml > studio-distributed-scenario.json
+      - name: Verify the durable authority handoff through wfctl
+        run: >-
+          go run ./cmd/wfctl scenarios run -sandbox-binaries web/studio/.build/chaos
+          -id durable-cross-worker-handoff -junit studio-handoff-scenario.xml > studio-handoff-scenario.json
+      - name: Verify the Gateway session scenario through wfctl
+        run: >-
+          go run ./cmd/wfctl scenarios run -sandbox-binaries web/studio/.build/chaos
+          -id gateway-session-after-worker-failure -junit studio-gateway-scenario.xml > studio-gateway-scenario.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-distributed-scenario
+          path: |
+            studio-distributed-scenario.json
+            studio-distributed-scenario.xml
+            studio-handoff-scenario.json
+            studio-handoff-scenario.xml
+            studio-gateway-scenario.json
+            studio-gateway-scenario.xml
+      - run: make studio-production-e2e
+      - run: make studio-production-clusters-e2e
+      - run: make studio-production-control-e2e
 
   compose-partition:
     runs-on: ubuntu-latest

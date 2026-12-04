@@ -1,0 +1,36 @@
+{
+  "original": {
+    "durationMs": 240771,
+    "cycles": 53,
+    "measurementKeys": {
+      "early": 22,
+      "late": 96
+    }
+  },
+  "sharedStyles": {
+    "durationMs": 243708,
+    "cycles": 57,
+    "measurementKeys": {
+      "early": 2,
+      "late": 2
+    }
+  },
+  "fixedStyleReview": {
+    "cellLabels": {
+      "EAST": {
+        "early": 1,
+        "late": 1,
+        "new": 0
+      },
+      "WEST": {
+        "early": 1,
+        "late": 1,
+        "new": 0
+      }
+    },
+    "devtoolsNetworkResourceNodes": {
+      "early": 517,
+      "late": 1369
+    }
+  }
+}

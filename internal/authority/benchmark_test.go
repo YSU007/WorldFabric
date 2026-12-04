@@ -8,10 +8,23 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
 func BenchmarkFencedHandoff(b *testing.B) {
+	benchmarkFencedHandoff(b, false, false)
+}
+
+func BenchmarkFencedHandoffEvents(b *testing.B) {
+	benchmarkFencedHandoff(b, true, false)
+}
+
+func BenchmarkFencedHandoffStorageTiming(b *testing.B) {
+	benchmarkFencedHandoff(b, false, true)
+}
+
+func benchmarkFencedHandoff(b *testing.B, capture, measureStorage bool) {
 	ctx := context.Background()
 	store, err := New(authoritykv.NewMemory(), "bench")
 	if err != nil {
@@ -29,6 +42,13 @@ func BenchmarkFencedHandoff(b *testing.B) {
 	current, err := store.Create(ctx, memberIdentity(members[0]), entity.Spec{Kind: "unit"})
 	if err != nil {
 		b.Fatal(err)
+	}
+	var events *runtimeevents.Journal
+	if capture {
+		events = store.EnableLifecycleEvents()
+	}
+	if measureStorage {
+		store.EnableStorageTiming()
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -58,6 +78,18 @@ func BenchmarkFencedHandoff(b *testing.B) {
 		}
 	}
 	b.StopTimer()
+	if capture {
+		page := events.Read(runtimeevents.Cursor{}, runtimeevents.MaxPage, runtimeevents.Filter{})
+		if len(page.Events) == 0 || page.Next.Dropped != 0 || page.Overwritten+uint64(min(b.N*7, runtimeevents.Capacity)) != uint64(b.N)*7 {
+			b.Fatalf("unexpected event retention: %+v", page)
+		}
+	}
+	if measureStorage {
+		sample, ready := store.StorageTiming()
+		if !ready || sample.Completed < uint64(b.N) || sample.LatestNS == 0 || sample.Failed != 0 {
+			b.Fatalf("incomplete storage measurement: %+v", sample)
+		}
+	}
 	if current.Authority.Epoch != foundation.Epoch(b.N)+1 {
 		b.Fatal(current.Authority)
 	}

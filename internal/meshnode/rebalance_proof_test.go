@@ -91,7 +91,7 @@ func TestProvedLoadKeepsOriginalSampleUntilTickProgress(t *testing.T) {
 	if err := node.runTick(ctx, tickCombined); err != nil {
 		t.Fatal(err)
 	}
-	node.load.finishCadence(true, true, 20*time.Millisecond, nil)
+	node.load.finishCadence(true, true, 20*time.Millisecond, time.Now(), nil)
 	first, err := node.provedLoad(ctx)
 	if err != nil || first.SampledAt.IsZero() || first.Load.TickDuration != 20*time.Millisecond {
 		t.Fatalf("initial load proof = %+v, %v", first, err)
@@ -130,8 +130,8 @@ func TestProvedLoadUsesTheLocalCellCadence(t *testing.T) {
 	if err := node.runTick(ctx, tickEvents); err != nil {
 		t.Fatal(err)
 	}
-	node.load.finishCadence(true, false, 2*time.Millisecond, nil)
-	node.load.finishCadence(false, true, 80*time.Millisecond, nil)
+	node.load.finishCadence(true, false, 2*time.Millisecond, time.Now(), nil)
+	node.load.finishCadence(false, true, 80*time.Millisecond, time.Now(), nil)
 	node.load.eventPoll.lag.Store(int64(3 * time.Millisecond))
 	aged := *node.load.entities.Load()
 	aged.sampledAt = time.Now().Add(-20 * time.Second)
@@ -396,8 +396,8 @@ func TestRebalanceAccountsForIndependentHybridEventPressure(t *testing.T) {
 		MinSize: 1, MaxCells: 2, High: 2, Low: 1,
 		Weights: balance.Weights{TickMS: 0.1, LagMS: 0.1, Migration: 1},
 	}
-	worker.load.finishCadence(true, false, time.Millisecond, nil)
-	worker.load.finishCadence(false, true, 80*time.Millisecond, nil)
+	worker.load.finishCadence(true, false, time.Millisecond, time.Now(), nil)
+	worker.load.finishCadence(false, true, 80*time.Millisecond, time.Now(), nil)
 	worker.load.movementTick.lag.Store(int64(3 * time.Millisecond))
 	worker.load.eventPoll.lag.Store(int64(2 * time.Millisecond))
 	legacy := worker.loadReport()
@@ -413,7 +413,7 @@ func TestRebalanceAccountsForIndependentHybridEventPressure(t *testing.T) {
 	if err != nil || unchanged.Version != initial.value.Version || kv.topologyWrites != writesBefore {
 		t.Fatalf("expensive event lane was treated as mergeable idle load: layout=%+v err=%v", unchanged, err)
 	}
-	worker.load.finishCadence(true, true, time.Millisecond, nil)
+	worker.load.finishCadence(true, true, time.Millisecond, time.Now(), nil)
 	worker.load.eventPoll.lag.Store(int64(4 * time.Millisecond))
 	shared, err := worker.provedLoad(ctx)
 	if err != nil || shared.Load.TickDuration != time.Millisecond || shared.Load.TickLag != 4*time.Millisecond {

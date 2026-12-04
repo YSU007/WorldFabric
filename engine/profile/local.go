@@ -10,12 +10,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/world"
+	"distributed_world_engine/internal/runtimeevents"
 )
 
 const (
@@ -54,9 +56,10 @@ type receiptKey struct {
 // Local adapts an in-process Space. Keep one Local per Space and route profile
 // mutations through it to share its in-memory admission receipts.
 type Local struct {
-	space *world.Space
-	start time.Time
-	limit int
+	space       *world.Space
+	start       time.Time
+	limit       int
+	emitCommand func(runtimeevents.Event)
 
 	mu       sync.Mutex
 	receipts map[receiptKey][sha256.Size]byte
@@ -84,7 +87,7 @@ func NewLocal(space *world.Space, start time.Time, options ...LocalOption) (*Loc
 		return nil, fmt.Errorf("%w: receipt limit must be positive", ErrInput)
 	}
 	return &Local{
-		space: space, start: start.UTC(), limit: config.receiptLimit,
+		space: space, start: start.UTC(), limit: config.receiptLimit, emitCommand: space.EnableProfileCommandEvents(),
 		receipts: make(map[receiptKey][sha256.Size]byte),
 	}, nil
 }
@@ -186,7 +189,7 @@ func (r *Local) Schedule(ctx context.Context, id string, at time.Time, command e
 		if delta <= 0 || !r.start.Add(delta).Equal(at) {
 			return simulation.ErrDeadline
 		}
-		_, err := r.space.Schedule(ctx, foundation.SimTime(delta), command)
+		_, err := r.space.ScheduleWithOperationID(ctx, foundation.SimTime(delta), command, id)
 		return err
 	})
 }
@@ -237,20 +240,36 @@ func (r *Local) accept(ctx context.Context, id string, scope commandScope, at ti
 	return r.admit(ctx, key, commandFingerprint(at, command), command.Validate, execute)
 }
 
-func (r *Local) admit(ctx context.Context, key receiptKey, digest [sha256.Size]byte, validate, execute func() error) error {
+func (r *Local) admit(ctx context.Context, key receiptKey, digest [sha256.Size]byte, validate, execute func() error) (err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	observe := r.emitCommand != nil && key.id != "" && utf8.ValidString(key.id)
+	if observe {
+		key.id = strings.Clone(key.id)
+		defer func() {
+			if err != nil {
+				r.recordCommand(key, runtimeevents.CommandRejected, localRejectionReason(err), "")
+			}
+		}()
+	}
 	if previous, seen := r.receipts[key]; seen {
 		if previous != digest {
 			return ErrConflict
+		}
+		if observe {
+			r.recordCommand(key, runtimeevents.CommandAccepted, "ingress_validated", "")
+			r.recordCommand(key, runtimeevents.CommandReplayed, "in_process_receipt", "replayed")
 		}
 		return nil
 	}
 	if err := validate(); err != nil {
 		return err
+	}
+	if observe {
+		r.recordCommand(key, runtimeevents.CommandAccepted, "ingress_validated", "")
 	}
 	if len(r.receipts) >= r.limit {
 		return ErrCapacity
@@ -258,9 +277,56 @@ func (r *Local) admit(ctx context.Context, key receiptKey, digest [sha256.Size]b
 	if err := execute(); err != nil {
 		return err
 	}
-	key.id = strings.Clone(key.id)
+	if !observe {
+		key.id = strings.Clone(key.id)
+	}
 	r.receipts[key] = digest
+	if observe {
+		outcome := "applied"
+		if key.scope == scheduleScope {
+			outcome = "scheduled"
+		}
+		r.recordCommand(key, runtimeevents.CommandCommitted, "in_process_receipt", outcome)
+	}
 	return nil
+}
+
+func (r *Local) recordCommand(key receiptKey, kind, reason, outcome string) {
+	scope := runtimeevents.ApplyOperation
+	switch key.scope {
+	case scheduleScope:
+		scope = runtimeevents.ScheduleOperation
+	case planScope:
+		scope = runtimeevents.PlanOperation
+	}
+	r.emitCommand(runtimeevents.Event{
+		Type: kind, Entity: key.target, OperationID: key.id, OperationScope: scope, Reason: reason, Outcome: outcome,
+	})
+}
+
+func localRejectionReason(err error) string {
+	switch {
+	case errors.Is(err, ErrConflict):
+		return "operation_conflict"
+	case errors.Is(err, ErrCapacity):
+		return "receipt_capacity"
+	case errors.Is(err, entity.ErrVersionConflict):
+		return "version_conflict"
+	case errors.Is(err, entity.ErrNotFound):
+		return "entity_not_found"
+	case errors.Is(err, simulation.ErrDeadline):
+		return "invalid_timer_deadline"
+	case errors.Is(err, simulation.ErrPlan):
+		return "invalid_plan"
+	case errors.Is(err, entity.ErrInvalid):
+		return "invalid_command"
+	case errors.Is(err, context.Canceled):
+		return "cancelled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline_exceeded"
+	default:
+		return "local_operation_failed"
+	}
 }
 
 // The receipt identity binds the operation scope and target. A bounded digest

@@ -138,6 +138,21 @@ class WorkerTickEvidenceTests(unittest.TestCase):
         self.assertIsNone(_worker_metrics(tick + reset.replace(b"9007199254740993", b"-1"))
                           ["replica_selections"]["reset_scan"])
 
+    def test_runtime_network_uses_actual_window_and_invalidates_reset(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
+        source = b"dwe_service_socket_received_bytes_total 9007199254740993\n"
+        metric = "accepted_socket_received_bytes"
+        self.assertEqual(_worker_metrics(tick + source)["runtime_network"], {metric: 9_007_199_254_740_993})
+        rows = [
+            sample(SECOND, 20, 0, runtime_network={metric: 9_007_199_254_740_993}),
+            sample(9 * SECOND, 180, 0, runtime_network={metric: 9_007_199_254_741_793}),
+        ]
+        def summary():
+            return summarize_worker_ticks(rows, WINDOW, ["node-0"])["workers"]["node-0"]["runtime_network"][metric]
+        self.assertEqual(summary(), {"status": "measured", "delta": 800, "bytes_per_second": 100})
+        rows[1]["runtime_network"][metric] = 1
+        self.assertEqual(summary(), {"status": "unavailable", "issue": "counter_reset"})
+
     def test_go_runtime_parser_keeps_units_counts_and_optional_fields(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
         self.assertNotIn("go_runtime", _worker_metrics(tick))

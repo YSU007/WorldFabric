@@ -11,6 +11,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/runtimeevents"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -340,9 +341,13 @@ func (s *Store) publishGeometry(ctx context.Context, layout geometryLayout, chec
 		return mesh.Topology{}, false, err
 	}
 	checks = append(checks, authoritykv.Check{Key: s.topologyReceiptKey(change.Request.ID)})
-	err = s.commitGeometry(ctx, checks, writes)
+	applied, err := s.commitGeometryPublication(ctx, checks, writes, layout.next,
+		runtimeevents.GeometryPublication{PreviousVersion: change.Request.ExpectedVersion, RecordWrites: change.Processed})
 	if err == nil {
-		return layout.next, true, nil
+		if applied {
+			return layout.next, true, nil
+		}
+		err = errGeometryRetry
 	}
 	if errors.Is(err, errGeometryRetry) || errors.Is(err, authoritykv.ErrResultUnknown) {
 		top, found, readErr := s.replayTopology(ctx, change.Request, "")

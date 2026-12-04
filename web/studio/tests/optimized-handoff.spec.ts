@@ -108,7 +108,9 @@ test('opens the Trace for a fenced timer from its native Timeline event', async 
   const rejection = page.locator('details.event').filter({ has: page.getByText('authority.rejected', { exact: true }) })
   await expect(rejection).toHaveCount(1)
   await rejection.locator('summary').click()
-  await expect(rejection.getByText(timerId, { exact: true })).toBeVisible()
+  const timer = rejection.locator('dt:text-is("Timer") + dd')
+  await expect(timer).toBeVisible()
+  await expect(timer).toHaveText(timerId)
   const event = JSON.parse((await rejection.locator('pre').textContent())!)
   expect(event).toMatchObject({ timerId, sourceId: 'west', eventOrigin: 'native.runtime',
     payload: { timerId, previousEpoch, previousCell: 'west', reason: 'authority_fenced' },

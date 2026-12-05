@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const sandboxOrigin = 'http://127.0.0.1:' + (process.env.WF_STUDIO_SANDBOX_PORT ?? '8097')
 const attachedOrigin = 'http://127.0.0.1:' + (process.env.WF_STUDIO_ATTACHED_PORT ?? '8098')
@@ -429,6 +429,17 @@ if (process.env.WF_STUDIO_WIDE_LOAD_E2E === '1') {
   })
 }
 
+async function waitForRecordedCrossing(page: Page, actor: string) {
+  // This Timeline event arrives in the same viewport delta that the recorder captures.
+  await page.getByRole('button', { name: 'Event Timeline', exact: true }).click()
+  const timeline = page.getByRole('region', { name: 'Event Timeline' })
+  await timeline.getByLabel('Event scope field').selectOption('entityId')
+  await timeline.getByLabel('Event scope filter').fill(actor)
+  const event = timeline.locator('details.event > summary').getByText('observed.authority.changed', { exact: true })
+  await expect(event).toBeVisible()
+  await page.getByRole('button', { name: 'Replay', exact: true }).click()
+}
+
 test('seeks a recorded Runtime delta and verifies imported recording integrity', async ({ page, request }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Load scenario' }).click()
@@ -438,12 +449,14 @@ test('seeks a recorded Runtime delta and verifies imported recording integrity',
   await page.getByRole('button', { name: 'Replay', exact: true }).click()
   const replay = page.getByRole('region', { name: 'Observation Replay' })
   await replay.getByRole('button', { name: 'Record viewport' }).click()
+  await expect(replay.getByText(/^[1-9]\d* recorded frames$/)).toBeVisible()
   const move = await request.post('/studio/v1/command', {
     headers: { Origin: sandboxOrigin },
-    data: { instanceId: caps.scenario.instanceId, id: 'recorded-crossing', action: 'move', vector: { X: 12, Y: 0 } },
+    data: { instanceId: caps.scenario.instanceId, id: 'recorded-crossing', action: 'move', vector: { X: 4, Y: 0 } },
   })
-  expect(move.ok()).toBe(true)
-  await expect(replay.getByText(/[5-9][0-9]* recorded frames/)).toBeVisible()
+  await expect(move).toBeOK()
+  expect((await move.json()).accepted).toBe(true)
+  await waitForRecordedCrossing(page, actor)
   await replay.getByRole('button', { name: 'Stop recording' }).click()
   const seek = replay.getByLabel('Replay position')
   const first = replay.getByLabel('Recorded entity')
@@ -541,15 +554,16 @@ test('persists real observation recordings with bounded device retention', async
 
   for (let index = 0; index < 5; index++) {
     await replay.getByRole('button', { name: 'Record viewport' }).click()
+    await expect(replay.getByText(/^[1-9]\d* recorded frames$/)).toBeVisible()
     if (index === 4) {
       const move = await request.post('/studio/v1/command', {
         headers: { Origin: new URL(page.url()).origin },
-        data: { instanceId: scenario.instanceId, id: 'retained-crossing', action: 'move', vector: { X: 12, Y: 0 } },
+        data: { instanceId: scenario.instanceId, id: 'retained-crossing', action: 'move', vector: { X: 4, Y: 0 } },
       })
-      expect(move.ok(), await move.text()).toBe(true)
-      await expect(replay.getByText(/[5-9][0-9]* recorded frames/)).toBeVisible()
-    } else {
-      await expect(replay.getByText(/recorded frames/)).toBeVisible()
+      await expect(move).toBeOK()
+      expect((await move.json()).accepted).toBe(true)
+      await waitForRecordedCrossing(page, scenario.actor)
+      await shelf.getByText('Saved recordings', { exact: true }).click()
     }
     await replay.getByRole('button', { name: 'Stop recording' }).click()
     await shelf.getByRole('button', { name: 'Save on this device' }).click()

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,24 @@ import (
 	"distributed_world_engine/management/local"
 	v1 "distributed_world_engine/management/v1"
 )
+
+// The audit logger may still be writing after the event stream returns to the client.
+type auditLogBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *auditLogBuffer) Write(data []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(data)
+}
+
+func (b *auditLogBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 func TestProtectedManagementUsesTLSRolesScopesAndAudit(t *testing.T) {
 	if err := (Settings{Mode: "production"}).ValidateListener("127.0.0.1:0"); err == nil {
@@ -70,7 +89,7 @@ func TestProtectedManagementUsesTLSRolesScopesAndAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	cert, key, ca, clientCert, clientKey, clientTLS := testtls.Issue(t)
-	var audit bytes.Buffer
+	var audit auditLogBuffer
 	settings := Settings{
 		Mode: "production", AccessFile: path, CertFile: cert, KeyFile: key, ClientCA: ca,
 		Logger: slog.New(slog.NewJSONHandler(&audit, nil)),

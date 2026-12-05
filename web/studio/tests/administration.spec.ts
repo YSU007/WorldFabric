@@ -143,8 +143,20 @@ test('an explicitly authorized Production operator confirms and traces a Sticky 
   await expect(row.getByText('committed', { exact: true })).toBeVisible()
   await operation.getByRole('button', { name: 'Inspect migration events' }).click()
   await expect(page.getByLabel('Event scope filter')).toHaveValue(receipt.runtimeMigrationId)
-  const commit = page.locator('details.event > summary').filter({ hasText: 'authority.handoff.stage · COMMITTED' })
-  await expect(commit.first().getByText('Runtime', { exact: true })).toBeVisible()
+  const prepared = page.locator('details.event > summary').filter({ hasText: 'authority.handoff.stage · PREPARING' })
+  await expect(prepared.getByText('Runtime', { exact: true })).toBeVisible()
+
+  // The source and destination can race to commit. Read both journals through the cluster connection.
+  await page.getByRole('combobox', { name: 'Management connection' }).selectOption('sticky-observation')
+  const timeline = page.getByRole('region', { name: 'Event Timeline' })
+  await timeline.getByLabel('Event scope field').selectOption('migrationId')
+  await timeline.getByLabel('Event scope filter').fill(receipt.runtimeMigrationId)
+  const commit = timeline.locator('details.event').filter({
+    has: page.getByText('authority.handoff.stage · COMMITTED', { exact: true }),
+  })
+  await expect(commit.getByText('Runtime', { exact: true })).toBeVisible()
+  await commit.locator('summary').click()
+  await expect(commit.locator('pre')).toContainText('"revision": "' + receipt.revision + '"')
   await operator.close()
 })
 

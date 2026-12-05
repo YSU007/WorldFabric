@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/managementhttp"
 	"distributed_world_engine/internal/studio"
@@ -74,9 +75,9 @@ func TestProductionManagementExecutesScopedStickyAuthorityOffload(t *testing.T) 
 		t.Fatal(err)
 	}
 	policy := write("authority-offload.access.json", data)
-	address := authorityAddresses(t, 1)[0]
-	origin := "https://" + address
-	start := func(name string, enabled bool) *serviceProcess {
+	addresses := authorityAddresses(t, 2)
+	origin := "https://" + addresses[0]
+	start := func(name string, node foundation.NodeID, address string, enabled bool) *serviceProcess {
 		t.Helper()
 		args := []string{"-management-listen", address, "-management-mode", "production",
 			"-management-access-file", policy, "-management-cert-file", cert,
@@ -84,9 +85,9 @@ func TestProductionManagementExecutesScopedStickyAuthorityOffload(t *testing.T) 
 		if enabled {
 			args = append(args, "-management-control")
 		}
-		return cluster.startWorkerAtStore(name, "west", cluster.store, args...)
+		return cluster.startWorkerAtStore(name, node, cluster.store, args...)
 	}
-	cluster.westProcess = start("scoped-offload-west", true)
+	cluster.westProcess = start("scoped-offload-west", "west", addresses[0], true)
 	clients := make(map[string]*v1.Client)
 	for _, group := range groups {
 		client, cleanup, err := (managementhttp.ClientSettings{
@@ -279,9 +280,16 @@ func TestProductionManagementExecutesScopedStickyAuthorityOffload(t *testing.T) 
 	})
 
 	if os.Getenv("WF_STUDIO_OFFLOAD_BROWSER") == "1" {
+		cluster.eastProcess.stop()
+		cluster.eastProcess = start("scoped-offload-east", "east", addresses[1], false)
+		storage, err := clients["studio-read"].Storage(cluster.ctx, scope.WorldID, scope.SpaceID)
+		if err != nil || storage.Membership == nil || storage.Membership.ClusterID == 0 || storage.Divergent {
+			t.Fatalf("cannot pin the offload observation cluster to its store: %+v %v", storage, err)
+		}
 		browserSubject := cluster.spawn(cluster.west, "studio-scoped-offload", -6)
 		runStudioOffloadBrowser(cluster, studioOffloadBrowser{
-			upstream: origin, serverCert: cert, serverKey: key, ca: ca, cert: clientCert, key: clientKey,
+			upstream: origin, eastUpstream: "https://" + addresses[1], storageCluster: storage.Membership.ClusterID,
+			serverCert: cert, serverKey: key, ca: ca, cert: clientCert, key: clientKey,
 			readCredential: credentials["studio-read"], controlCredential: credentials["offload"],
 			entity: strconv.FormatUint(uint64(browserSubject.Entity), 10), upstreamTLS: rawTLS,
 		})
@@ -291,7 +299,7 @@ func TestProductionManagementExecutesScopedStickyAuthorityOffload(t *testing.T) 
 		}
 	}
 	cluster.westProcess.stop()
-	cluster.westProcess = start("scoped-offload-read-only", false)
+	cluster.westProcess = start("scoped-offload-read-only", "west", addresses[0], false)
 	readonly, err := allowed.Capabilities(cluster.ctx)
 	if err != nil || len(readonly.Control) != 0 || readonly.InstanceID == caps.InstanceID {
 		t.Fatalf("read-only restart advertised control: %+v %v", readonly.Control, err)
@@ -305,8 +313,11 @@ func TestProductionManagementExecutesScopedStickyAuthorityOffload(t *testing.T) 
 }
 
 type studioOffloadBrowser struct {
-	upstream, serverCert, serverKey, ca, cert, key, readCredential, controlCredential, entity string
-	upstreamTLS                                                                               *tls.Config
+	upstream, eastUpstream                    string
+	serverCert, serverKey, ca, cert, key      string
+	readCredential, controlCredential, entity string
+	storageCluster                            uint64
+	upstreamTLS                               *tls.Config
 }
 
 func runStudioOffloadBrowser(c *authorityCluster, options studioOffloadBrowser) {
@@ -334,16 +345,21 @@ func runStudioOffloadBrowser(c *authorityCluster, options studioOffloadBrowser) 
 		return hex.EncodeToString(hash[:])
 	}
 	auditPath := filepath.Join(c.work, "studio-offload-audit.json")
+	west := managementhttp.ClientSettings{Origin: options.upstream, CAFile: options.ca, CertFile: options.cert,
+		KeyFile: options.key, TokenFile: options.readCredential}
+	east := west
+	east.Origin = options.eastUpstream
 	config := studio.ProductionConfig{
 		CertFile: options.serverCert, KeyFile: options.serverKey, ClientCA: trust,
-		Connections: []studio.ProductionConnection{{
-			ID: "sticky", Label: "Persistent Sticky", ControlTokenFile: options.controlCredential, AuditFile: auditPath,
-			ClientSettings: managementhttp.ClientSettings{Origin: options.upstream, CAFile: options.ca, CertFile: options.cert,
-				KeyFile: options.key, TokenFile: options.readCredential},
-		}},
+		Connections: []studio.ProductionConnection{
+			{ID: "sticky", Label: "Persistent Sticky", ControlTokenFile: options.controlCredential,
+				AuditFile: auditPath, ClientSettings: west},
+			{ID: "sticky-observation", Label: "Persistent Sticky cluster", StorageCluster: options.storageCluster,
+				Workers: []managementhttp.ClientSettings{west, east}},
+		},
 		Principals: []studio.ProductionPrincipal{
 			{ID: "authority-operator", Role: "Operator", CertificateSHA256: fingerprint(options.upstreamTLS),
-				Connections: []string{"sticky"}, OffloadConnections: []string{"sticky"}},
+				Connections: []string{"sticky", "sticky-observation"}, OffloadConnections: []string{"sticky"}},
 			{ID: "legacy-operator", Role: "Operator", CertificateSHA256: fingerprint(viewerTLS),
 				Connections: []string{"sticky"}, ControlConnections: []string{"sticky"}},
 		},

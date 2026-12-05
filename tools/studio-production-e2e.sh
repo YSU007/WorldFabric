@@ -66,25 +66,40 @@ const { createHash, randomBytes, X509Certificate } = require('node:crypto')
 const [directory, alphaPort, betaPort, gammaPort] = process.argv.slice(2)
 const file = (name) => directory + '/' + name
 const save = (name, data) => fs.writeFileSync(file(name), typeof data === 'string' ? data : JSON.stringify(data))
-const connections = [
+// Give the quota scenario its own upstream request budget on the same Runtime.
+const endpoints = [
   ['alpha', 'Alpha Runtime', alphaPort, 'example'],
   ['beta', 'Beta Runtime', betaPort, 'example'],
   ['gamma', 'Gamma Runtime', gammaPort, 'gamma-world'],
-].map(([id, label, port, world]) => {
+  ['quota', 'Quota Runtime', alphaPort, 'example'],
+]
+const access = new Map()
+const connections = endpoints.map(([id, label, port, world]) => {
   const token = randomBytes(32).toString('hex')
   save(id + '.token', token)
-  save(id + '.access', { principals: [{ id, role: 'Developer', tokenSha256: createHash('sha256').update(token).digest('hex'), worlds: [world] }] })
+  const endpoint = id === 'quota' ? 'alpha' : id
+  const principals = access.get(endpoint) ?? []
+  principals.push({ id, role: 'Developer', tokenSha256: createHash('sha256').update(token).digest('hex'), worlds: [world] })
+  access.set(endpoint, principals)
   return { id, label, origin: 'https://127.0.0.1:' + port, tokenFile: file(id + '.token'),
     caFile: file('ca.pem'), certFile: file('upstream.pem'), keyFile: file('upstream.key') }
 })
+for (const [endpoint, principals] of access) {
+  save(endpoint + '.access', { principals })
+}
+
 const roles = {
   operator: 'Developer', viewer: 'Viewer', tester: 'Tester', maintainer: 'Operator', administrator: 'Administrator',
   'quota-operator': 'Operator', 'quota-viewer': 'Viewer',
 }
+const readConnections = {
+  operator: ['alpha', 'beta', 'gamma'],
+  'quota-operator': ['quota'], 'quota-viewer': ['quota'],
+}
 const principals = Object.entries(roles).map(([id, role]) => ({
   id, role,
   certificateSha256: new X509Certificate(fs.readFileSync(file(id + '.pem'))).fingerprint256.replaceAll(':', ''),
-  connections: id === 'operator' ? ['alpha', 'beta', 'gamma'] : ['alpha'],
+  connections: readConnections[id] ?? ['alpha'],
 }))
 save('studio.json', { certFile: file('server.pem'), keyFile: file('server.key'), clientCaFile: file('ca.pem'), connections, principals })
 JS

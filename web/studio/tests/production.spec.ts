@@ -253,7 +253,7 @@ test('Production isolates concurrent stream quotas and releases them on disconne
   const client = await browser.newContext({ ignoreHTTPSErrors: true, clientCertificates: [identity('quota-operator')] })
   const viewer = await browser.newContext({ ignoreHTTPSErrors: true, clientCertificates: [identity('quota-viewer')] })
   const path = origin + '/studio/v1'
-  const capabilityURL = path + '/capabilities?connection=alpha'
+  const capabilityURL = path + '/capabilities?connection=quota'
   try {
     const page = await client.newPage()
     const initial = await page.goto(capabilityURL)
@@ -263,7 +263,7 @@ test('Production isolates concurrent stream quotas and releases them on disconne
     const socketURL = new URL(path + '/stream')
     socketURL.protocol = 'wss:'
     socketURL.search = new URLSearchParams({
-      connection: 'alpha',
+      connection: 'quota',
       instance: scope.instanceId,
       world: scope.worldId,
       space: space.id,
@@ -279,7 +279,7 @@ test('Production isolates concurrent stream quotas and releases them on disconne
           if (frame.type === 'snapshot' && frame.snapshot.entities.length === 1) {
             resolve()
           } else {
-            reject(new Error('Stream did not provide a bounded Runtime snapshot'))
+            reject(new Error('Stream did not provide a bounded Runtime snapshot: ' + (frame.failure?.code ?? frame.type)))
           }
         }, { once: true })
       })))

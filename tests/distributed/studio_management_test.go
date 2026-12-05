@@ -422,14 +422,20 @@ func TestStudioManagementObservesDurableWorkers(t *testing.T) {
 			t.Fatalf("aborted handoff published %s: %+v %v", kind, failures, err)
 		}
 	}
+	var eastStages []v1.Event
+	for _, stage := range stages {
+		if stage.SourceID == "east" {
+			eastStages = append(eastStages, stage)
+		}
+	}
 	eventQuery := v1.EventQuery{World: caps.WorldID, Space: caps.Spaces[0].ID, Entity: a.Entity, Worker: "east", Type: "authority.handoff.stage", CommandID: move.ID, Limit: 1}
 	eastFirst, err := source.Events(cluster.ctx, eventQuery)
-	if err != nil || !eastFirst.More || len(eastFirst.Events) != 1 || eastFirst.Events[0].ID != stages[3].ID {
+	if err != nil || !eastFirst.More || len(eastFirst.Events) != 1 || eastFirst.Events[0].ID != eastStages[0].ID {
 		t.Fatalf("native event first page %+v %v", eastFirst, err)
 	}
 	eventQuery.After = eastFirst.Next
 	eastNext, err := source.Events(cluster.ctx, eventQuery)
-	if err != nil || len(eastNext.Events) != 1 || eastNext.Events[0].ID != stages[6].ID {
+	if err != nil || len(eastNext.Events) != 1 || eastNext.Events[0].ID != eastStages[1].ID {
 		t.Fatalf("native event resumed page %+v %v", eastNext, err)
 	}
 	eastClient, err := v1.NewClient("http://"+addrs[1], cluster.client)
@@ -461,7 +467,7 @@ func TestStudioManagementObservesDurableWorkers(t *testing.T) {
 	if _, err := cluster.command(cluster.ctx, cluster.east, moveRequest(move.ID, a.Entity, 8)); !httpStatus(err, http.StatusConflict) {
 		t.Fatalf("the committed command ID accepted a different payload: %v", err)
 	}
-	committedQuery := v1.EventQuery{World: q.World, Space: q.Space, Worker: "west", Entity: a.Entity, Type: "command.committed", CommandID: move.ID}
+	committedQuery := v1.EventQuery{World: q.World, Space: q.Space, Worker: stages[5].WorkerID, Entity: a.Entity, Type: "command.committed", CommandID: move.ID}
 	committedCommand, err := source.Events(cluster.ctx, committedQuery)
 	if err != nil || len(committedCommand.Events) != 1 || committedCommand.Events[0].MigrationID != stages[5].MigrationID ||
 		committedCommand.Events[0].Epoch != migrated.Epoch {
@@ -669,9 +675,20 @@ func TestStudioManagementObservesDurableWorkers(t *testing.T) {
 		t.Fatal(err)
 	}
 	fireQuery.Entity = b.Entity
-	transferred := waitForTimerEvent(t, cluster.ctx, source, fireQuery, moveTimer.ID, "applied")
+	// Either the source or destination may commit and publish the timer outcome.
+	transferred := waitForTimerEvent(t, cluster.ctx, source, fireQuery, moveTimer.ID, "applied", "west")
 	if transferred.MigrationID == "" || transferred.Epoch != remoteBefore.Epoch+1 {
 		t.Fatalf("migrating timer lost migration identity or its new Epoch: %+v", transferred)
+	}
+	commitQuery := v1.EventQuery{World: q.World, Space: q.Space, Worker: transferred.WorkerID, Entity: b.Entity,
+		Type: "authority.handoff.stage", MigrationID: transferred.MigrationID}
+	commitEvents, err := source.Events(cluster.ctx, commitQuery)
+	if err != nil || !slices.ContainsFunc(commitEvents.Events, func(event v1.Event) bool {
+		payload, ok := event.Payload.(map[string]any)
+		return ok && payload["stage"] == "COMMITTED" && payload["revision"] == transferred.Payload.(map[string]any)["revision"] &&
+			event.SourceID == transferred.SourceID && event.Epoch == transferred.Epoch
+	}) {
+		t.Fatalf("timer did not match the committing Worker's native event: %+v %+v %v", transferred, commitEvents, err)
 	}
 	remoteAfter, err := source.Entity(cluster.ctx, q.World, q.Space, b.Entity)
 	if err != nil || remoteAfter.Epoch != transferred.Epoch || remoteAfter.AuthorityWorker != "west" ||
@@ -815,19 +832,27 @@ func waitForHandoffEvents(t *testing.T, ctx context.Context, source v1.EventRead
 	return out
 }
 
-func waitForTimerEvent(t *testing.T, ctx context.Context, source v1.EventReader, query v1.EventQuery, id, outcome string) v1.Event {
+func waitForTimerEvent(t *testing.T, ctx context.Context, source v1.EventReader, query v1.EventQuery, id, outcome string,
+	otherWorkers ...foundation.NodeID,
+) v1.Event {
 	t.Helper()
 	var found v1.Event
 	query.TimerID = id
+	workers := append([]foundation.NodeID{query.Worker}, otherWorkers...)
 	waitFor(t, ctx, query.Type+" "+id, func(ctx context.Context) error {
-		page, err := source.Events(ctx, query)
-		if err != nil {
-			return err
+		var matches []v1.Event
+		for _, worker := range workers {
+			query.Worker = worker
+			page, err := source.Events(ctx, query)
+			if err != nil {
+				return err
+			}
+			matches = append(matches, page.Events...)
 		}
-		if len(page.Events) != 1 || page.Events[0].TimerID != id {
-			return fmt.Errorf("exact Timer filter returned %d events for %s", len(page.Events), id)
+		if len(matches) != 1 || matches[0].TimerID != id {
+			return fmt.Errorf("exact Timer filter returned %d events for %s across Workers %v", len(matches), id, workers)
 		}
-		event := page.Events[0]
+		event := matches[0]
 		payload, ok := event.Payload.(map[string]any)
 		value, _ := payload["outcome"].(string)
 		if !ok || payload["timerId"] != id || value != outcome || event.EventOrigin != v1.NativeRuntimeEvent || payload["deadline"] == nil {

@@ -756,10 +756,15 @@ test('ranks actual Worker-owned boundary Ghost strips', async ({ page, request }
   await page.getByRole('button', { name: 'Find', exact: true }).click()
   await expect(page.getByTestId('authority-cell')).toHaveText('east')
   const inventory = page.getByRole('region', { name: 'Worker boundary Ghosts' })
-  await inventory.getByRole('button', { name: 'Inspect boundary replicas' }).click()
-  await expect(inventory.getByText('west / west', { exact: true })).toBeVisible()
+  const sample = inventory.getByRole('button', { name: /^(Inspect|Refresh) boundary replicas$/ })
+  const westSource = inventory.getByRole('list', { name: 'Boundary sources' }).getByText(/west · complete/)
+  // The Profiler and the per-entity inventory sample independently across Worker refreshes.
+  await expect(async () => {
+    await sample.click({ timeout: 2000 })
+    await expect(inventory.getByText('west / west', { exact: true })).toBeVisible({ timeout: 1000 })
+    await expect(westSource).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 10_000 })
   await expect(inventory.getByText(/Supplier east \/ east.*epoch/)).toBeVisible()
-  await expect(inventory.getByRole('list', { name: 'Boundary sources' }).getByText(/west · complete/)).toBeVisible()
 })
 
 test('restores real Profiler history and filters it by the chosen time window', async ({ page }) => {

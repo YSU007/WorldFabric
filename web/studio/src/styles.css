@@ -381,3 +381,30 @@ pre { font: 11px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywher
 .player-observer-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 8px; }
 .player-observer-source select { min-width: 0; max-width: 55%; }
 .player-observer-members p { margin: 6px 0; max-height: 120px; overflow: auto; overflow-wrap: anywhere; }
+
+.live-world-entry { align-content: start; padding: 24px; overflow: auto; }
+.live-world-launcher { width: min(100%, 36rem); margin: 0 auto; padding: 18px; background: var(--surface); border: 1px solid var(--line); }
+.live-world-entry > .live-world-launcher { text-align: left; }
+.live-world-launcher form, .live-world-state { display: grid; gap: 12px; }
+.live-world-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.live-world-options label { display: grid; gap: 4px; }
+.live-world-options :is(input, select) { min-width: 0; }
+.live-world-launcher form > button, .live-world-state > button { justify-self: start; }
+
+.live-world-summary dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.live-world-summary dd { margin: 0; color: var(--dim); text-align: right; }
+
+.live-player-aoi { padding: 12px 16px; }
+.live-player-aoi p { color: var(--dim); }
+.live-player-aoi dl { display: flex; gap: 12px 24px; flex-wrap: wrap; }
+.live-player-aoi dl dd { margin: 5px 0 0; color: var(--mint); font-family: var(--mono); }
+
+.live-world-config-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.live-world-config-actions input[type=file] { margin-left: 4px; }
+
+.live-world-map-note { left: 12px; transform: none; width: min(400px, calc(100% - 24px)); }
+.live-world-aggregate-details > summary { margin-top: 4px; color: var(--dim); cursor: pointer; }
+.live-world-summary details > summary { margin: 8px 0; cursor: pointer; }
+
+.live-world-player-list { display: grid; gap: 6px; padding: 6px 0; }
+.live-world-player-list label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4px; }

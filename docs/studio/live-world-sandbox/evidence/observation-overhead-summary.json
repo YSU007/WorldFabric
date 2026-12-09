@@ -1,0 +1,72 @@
+[
+  {
+    "mode": "runtime-without-browser",
+    "samples": 5,
+    "diagnostics_ms_median": 4.402000000001863,
+    "input_accepted_delta": 300,
+    "input_rejected_delta": 0,
+    "latest_tick_ms_median": 16.4515205,
+    "last_sample_aggregates_open": 0,
+    "last_sample_details_open": 0
+  },
+  {
+    "mode": "global-aggregate",
+    "samples": 5,
+    "diagnostics_ms_median": 18.050959000000148,
+    "input_accepted_delta": 300,
+    "input_rejected_delta": 0,
+    "latest_tick_ms_median": 12.440541999999999,
+    "last_sample_aggregates_open": 1.0,
+    "last_sample_details_open": 0
+  },
+  {
+    "mode": "detailed-viewport",
+    "samples": 5,
+    "diagnostics_ms_median": 3.2856659999961266,
+    "input_accepted_delta": 400,
+    "input_rejected_delta": 0,
+    "latest_tick_ms_median": 12.5756875,
+    "last_sample_aggregates_open": 0.0,
+    "last_sample_details_open": 1.0
+  },
+  {
+    "mode": "tracked-player-aggregate",
+    "samples": 5,
+    "diagnostics_ms_median": 3.8621249999996508,
+    "input_accepted_delta": 300,
+    "input_rejected_delta": 0,
+    "latest_tick_ms_median": 23.3547705,
+    "last_sample_aggregates_open": 1.0,
+    "last_sample_details_open": 0.0
+  },
+  {
+    "mode": "actual-player-aoi",
+    "samples": 5,
+    "diagnostics_ms_median": 2.4865419999987353,
+    "input_accepted_delta": 300,
+    "input_rejected_delta": 0,
+    "latest_tick_ms_median": 11.101666499999999,
+    "last_sample_aggregates_open": 0.0,
+    "last_sample_details_open": 0.0
+  },
+  {
+    "mode": "recorded-player-aoi",
+    "samples": 5,
+    "diagnostics_ms_median": 2.7774999999965075,
+    "input_accepted_delta": 400,
+    "input_rejected_delta": 0,
+    "latest_tick_ms_median": 12.0338955,
+    "last_sample_aggregates_open": 0.0,
+    "last_sample_details_open": 0.0
+  },
+  {
+    "mode": "player-aoi-and-second-studio",
+    "samples": 5,
+    "diagnostics_ms_median": 9.850374999994528,
+    "input_accepted_delta": 300,
+    "input_rejected_delta": 0,
+    "latest_tick_ms_median": 15.432417000000001,
+    "last_sample_aggregates_open": 1.0,
+    "last_sample_details_open": 0.0
+  }
+]

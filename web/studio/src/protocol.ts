@@ -250,11 +250,11 @@ const connectedSchema = z.object({
   permissions: z.array(z.string()), limits: z.array(z.string()), studioMode: z.string(),
   worldSpaceSources: z.array(z.object({ connection: z.string().min(1).max(48), space: z.string().min(1).max(128) })).min(2).max(8).optional(),
   scenario: scenarioSchema.optional(), connectionId: z.string().optional(), experiments: z.array(z.string()).max(12).optional(),
-  wideMotionDelta: z.boolean().optional(), meshLoad: z.boolean().optional(),
+  wideMotionDelta: z.boolean().optional(), liveSession: z.string().optional(), meshLoad: z.boolean().optional(), liveWorld: z.boolean().optional(),
 })
 export const connectionSchema = z.union([
   connectedSchema,
-  z.object({ studioMode: z.string(), apiVersion: z.undefined().optional(), meshLoad: z.boolean().optional(), experiments: z.array(z.string()).max(12).optional() }),
+  z.object({ studioMode: z.string(), apiVersion: z.undefined().optional(), meshLoad: z.boolean().optional(), liveWorld: z.boolean().optional(), experiments: z.array(z.string()).max(12).optional() }),
 ])
 export type Connection = z.infer<typeof connectionSchema>
 export type Connected = z.infer<typeof connectedSchema>
@@ -437,7 +437,7 @@ export const diagnosticsReportSchema = z.object({
 
 export const playerViewSchema = z.object({
   actor: decimal, radius: z.number(), bounds: bounds.optional(), entered: z.array(decimal), left: z.array(decimal), sequence: decimal, sampledAt: time, visible: z.array(z.object({ id: decimal, kind: z.string(), position: vec, version: decimal })),
-  aoi: playerAOISchema.optional(), geometry: playerObservationGeometry.optional(), captureDurationNs: decimal.optional(),
+  resync: z.boolean().optional(), aoi: playerAOISchema.optional(), geometry: playerObservationGeometry.optional(), captureDurationNs: decimal.optional(),
 })
 export type PlayerView = z.infer<typeof playerViewSchema>
 
@@ -546,7 +546,7 @@ export const sandboxAuditSchema = z.object({
   schemaVersion: z.literal('sandbox-audit/v1'),
   runs: z.array(z.object({
     id: sandboxAuditID, experiment: z.string(),
-    requestedBy: z.literal('sandbox-loopback'), entryPoint: z.enum(['chaos-lab', 'test-lab', 'load-lab']),
+    requestedBy: z.literal('sandbox-loopback'), entryPoint: z.enum(['chaos-lab', 'test-lab', 'load-lab', 'live-world-sandbox']),
     state: z.union([scenarioStatus, experimentStop, z.enum(['running', 'interrupted'])]),
     requestedAt: time, finishedAt: time.optional(), instanceId: z.string().optional(),
     processes: z.array(processEventSchema).max(32).optional(), dropped: z.number().int().nonnegative().optional(),

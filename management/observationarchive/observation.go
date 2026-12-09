@@ -26,6 +26,23 @@ const (
 	entryLimit     = 240
 )
 
+type LiveWorldConfig struct {
+	MapID          string `json:"mapId"`
+	MapName        string `json:"mapName"`
+	Scenario       string `json:"scenario"`
+	Seed           int64  `json:"seed"`
+	Workers        int    `json:"workers"`
+	ServerPlayers  int    `json:"serverPlayers"`
+	GatewayPlayers int    `json:"gatewayPlayers"`
+}
+
+func (c LiveWorldConfig) valid() bool {
+	return c.MapID != "" && len(c.MapID) <= 64 && c.MapName != "" && len(c.MapName) <= 128 &&
+		c.Scenario != "" && len(c.Scenario) <= 64 && c.Seed >= -(1<<53-1) && c.Seed <= (1<<53-1) &&
+		(c.Workers == 2 || c.Workers == 4 || c.Workers == 8) && c.ServerPlayers >= 1 &&
+		c.GatewayPlayers >= 0 && c.GatewayPlayers <= 16 && c.ServerPlayers <= 10_000-c.GatewayPlayers
+}
+
 type Summary struct {
 	SchemaVersion             string             `json:"schemaVersion"`
 	Kind                      string             `json:"type"`
@@ -47,22 +64,27 @@ type Summary struct {
 	CameraSamples             int                `json:"cameraSamples,omitempty"`
 	ObserverSamples           int                `json:"observerSamples,omitempty"`
 	ObserverMembershipSamples int                `json:"observerMembershipSamples,omitempty"`
+	PlayerObservations        int                `json:"playerObservations,omitempty"`
+	LiveSessionID             string             `json:"liveSessionId,omitempty"`
+	LiveWorldConfig           *LiveWorldConfig   `json:"liveWorldConfig,omitempty"`
 	TraceRefs                 int                `json:"traceReferences,omitempty"`
 }
 
 type observationArchive struct {
-	Version        string             `json:"version"`
-	Type           string             `json:"type"`
-	WorldID        foundation.WorldID `json:"worldId"`
-	Space          v1.Space           `json:"space"`
-	InstanceID     string             `json:"instanceId"`
-	Runtime        string             `json:"runtimeVersion,omitempty"`
-	Profile        string             `json:"profile,omitempty"`
-	ProfileVersion string             `json:"profileVersion,omitempty"`
-	StartedAt      time.Time          `json:"startedAt"`
-	Legacy         bool               `json:"legacy,omitempty"`
-	Entries        []observationEntry `json:"entries"`
-	Telemetry      []struct {
+	Version         string             `json:"version"`
+	Type            string             `json:"type"`
+	WorldID         foundation.WorldID `json:"worldId"`
+	Space           v1.Space           `json:"space"`
+	InstanceID      string             `json:"instanceId"`
+	Runtime         string             `json:"runtimeVersion,omitempty"`
+	Profile         string             `json:"profile,omitempty"`
+	ProfileVersion  string             `json:"profileVersion,omitempty"`
+	StartedAt       time.Time          `json:"startedAt"`
+	LiveSessionID   string             `json:"liveSessionId,omitempty"`
+	LiveWorldConfig *LiveWorldConfig   `json:"liveWorldConfig,omitempty"`
+	Legacy          bool               `json:"legacy,omitempty"`
+	Entries         []observationEntry `json:"entries"`
+	Telemetry       []struct {
 		Kind       string
 		ElapsedMS  int
 		ReceivedAt time.Time
@@ -78,6 +100,7 @@ type observationEntry struct {
 	Frame      archiveFrame      `json:"frame"`
 	Camera     *recordedCamera   `json:"camera,omitempty"`
 	Observer   *recordedObserver `json:"observer,omitempty"`
+	Events     []json.RawMessage `json:"events,omitempty"`
 }
 
 type recordedPoint struct{ X, Y *float64 }
@@ -153,8 +176,46 @@ func (camera recordedCamera) valid() bool {
 		!math.IsInf(1024/width, 0) && !math.IsInf(1024/height, 0)
 }
 
+type archivePlayerView struct {
+	Actor, Sequence uint64 `json:",string"`
+	SampledAt       time.Time
+	Entered, Left   []string
+	Visible         []struct {
+		ID, Version uint64 `json:",string"`
+		Kind        string
+		Position    recordedPoint
+	}
+}
+
+func (view *archivePlayerView) valid() bool {
+	if view.Actor == 0 || view.Sequence == 0 || view.SampledAt.IsZero() ||
+		len(view.Visible) > 256 || len(view.Entered) > 256 || len(view.Left) > 256 || view.Visible == nil || view.Entered == nil || view.Left == nil {
+		return false
+	}
+	for _, ids := range [][]string{view.Entered, view.Left} {
+		seen := make(map[uint64]bool, len(ids))
+		for _, token := range ids {
+			id, err := strconv.ParseUint(token, 10, 64)
+			if err != nil || id == 0 || strconv.FormatUint(id, 10) != token || seen[id] {
+				return false
+			}
+			seen[id] = true
+		}
+	}
+	seen := make(map[uint64]bool, len(view.Visible))
+	for _, entry := range view.Visible {
+		if entry.ID == 0 || entry.Version == 0 || entry.Position.X == nil || entry.Position.Y == nil || len(entry.Kind) > 64 || seen[entry.ID] {
+			return false
+		}
+		seen[entry.ID] = true
+	}
+	return true
+}
+
 type archiveFrame struct {
 	v1.Frame
+	Player    *archivePlayerView   `json:"sample,omitempty"`
+	Gap       *bool                `json:"gap,omitempty"`
 	TileFrame *v1.SpatialTileFrame `json:"tileFrame,omitempty"`
 	Window    *struct {
 		Level      uint8
@@ -193,7 +254,7 @@ func Inspect(input io.Reader) (Summary, error) {
 	if envelope.Version == "v1" {
 		return inspectLegacy(body)
 	}
-	if envelope.Version != "v2" && envelope.Version != "v3" || envelope.Algorithm != "SHA-256" || len(envelope.Data) > payloadLimit {
+	if envelope.Version != "v2" && envelope.Version != "v3" && envelope.Version != "v4" || envelope.Algorithm != "SHA-256" || len(envelope.Data) > payloadLimit {
 		return Summary{}, errors.New("unsupported recording envelope or payload size")
 	}
 	digest := sha256.Sum256([]byte(envelope.Data))
@@ -211,11 +272,21 @@ func Inspect(input io.Reader) (Summary, error) {
 }
 
 func (a observationArchive) summary() (Summary, error) {
-	if a.Version != "v2" && a.Version != "v3" || a.Type != archiveType || a.WorldID == "" || a.Space.ID == "" || a.InstanceID == "" ||
+	if a.Version != "v2" && a.Version != "v3" && a.Version != "v4" || a.Type != archiveType || a.WorldID == "" || a.Space.ID == "" || a.InstanceID == "" ||
 		a.StartedAt.IsZero() || !a.Space.Bounds.Valid() || len(a.Entries) == 0 || len(a.Entries) > entryLimit || len(a.Telemetry) > 480 {
 		return Summary{}, errors.New("invalid observation recording metadata")
 	}
+	if a.LiveWorldConfig != nil && (a.Version != "v4" || !a.LiveWorldConfig.valid()) {
+		return Summary{}, errors.New("invalid recorded Live World configuration")
+	}
+	if a.Version == "v4" {
+		id, err := hex.DecodeString(a.LiveSessionID)
+		if err != nil || len(id) != 16 || hex.EncodeToString(id) != a.LiveSessionID || a.Legacy || len(a.Telemetry) != 0 {
+			return Summary{}, errors.New("invalid Live World Player recording scope")
+		}
+	}
 	info := Summary{
+		LiveSessionID: a.LiveSessionID, LiveWorldConfig: a.LiveWorldConfig,
 		SchemaVersion: a.Version, Kind: a.Type, WorldID: a.WorldID, SpaceID: a.Space.ID, InstanceID: a.InstanceID,
 		Runtime: a.Runtime, Profile: a.Profile, ProfileVersion: a.ProfileVersion, StartedAt: a.StartedAt, Integrity: "verified",
 	}
@@ -228,7 +299,7 @@ func (a observationArchive) summary() (Summary, error) {
 	var window v1.TileQuery
 	seen := map[string]bool{}
 	var observerKind string
-	var observerID uint64
+	var observerID, recordedPlayer, playerSequence uint64
 	var observerSource v1.ObserverSource
 	for _, entry := range a.Entries {
 		frame := entry.Frame
@@ -266,6 +337,22 @@ func (a observationArchive) summary() (Summary, error) {
 			if observer.Members != nil {
 				info.ObserverMembershipSamples++
 			}
+		}
+		if frame.Type == "player-observation" {
+			sample := frame.Player
+			if a.Version != "v4" || sample == nil || !sample.valid() || frame.Gap == nil ||
+				entry.Observer != nil || len(entry.Events) != 0 || frame.TileFrame != nil || frame.Snapshot != nil || frame.Delta != nil ||
+				(recordedPlayer != 0 && (sample.Actor != recordedPlayer || sample.Sequence <= playerSequence ||
+					!*frame.Gap && sample.Sequence-playerSequence != 1)) {
+				return Summary{}, errors.New("invalid Live World Player observation or sequence")
+			}
+			recordedPlayer, playerSequence = sample.Actor, sample.Sequence
+			info.PlayerObservations++
+			info.DurationMS = entry.ElapsedMS
+			continue
+		}
+		if a.Version == "v4" || frame.Player != nil {
+			return Summary{}, errors.New("Player recordings contain only actual Player AOI samples")
 		}
 		if frame.Type == "spatial-tiles" {
 			tile := frame.TileFrame

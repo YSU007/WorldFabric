@@ -1,0 +1,12 @@
+{
+  "sessionState": "stopped",
+  "error": "Session lease expired.",
+  "elapsedSeconds": 300.99,
+  "runningWorkers": 2,
+  "workersAfterExpiry": 0,
+  "players": 10,
+  "observationsOpen": 10,
+  "acceptedInput": "1450",
+  "rejectedInput": "0",
+  "auditPresent": true
+}

@@ -231,7 +231,9 @@ func run(args []string) error {
 		}
 	}
 	static := http.FileServerFS(os.DirFS(*assets))
-	mux := studio.New(ctx, source, runner, *interval, options...).Handler(static)
+	workspace := studio.New(ctx, source, runner, *interval, options...)
+	defer workspace.CloseLiveWorld()
+	mux := workspace.Handler(static)
 	server := &http.Server{
 		Handler: mux, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 3 * time.Second,
 		WriteTimeout: 8 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 8 << 10,

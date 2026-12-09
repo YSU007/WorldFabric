@@ -1,3 +1,4 @@
+import type { LiveWorldSession } from './LiveWorldLauncher'
 import { create } from 'zustand'
 import type { Connected, Space, SpatialTileFrame, SpatialTilePage } from './protocol'
 import { maxViewportEntities, scope } from './protocol'
@@ -19,6 +20,7 @@ type ActiveRecording = {
   started: number
   bytes: number
   includeCamera: boolean
+  playerOnly?: boolean
   observer?: ObserverHistory
   unsubscribe?: () => void
   stopTelemetry?: () => void
@@ -82,8 +84,51 @@ export function startRecording(connection: Connected, space: Space, aggregate = 
   }
 }
 
+export function startLivePlayerRecording(connection: Connected, space: Space, session: LiveWorldSession) {
+  const current = useWorld.getState()
+  if (connection.liveSession !== session.id || !current.playerOnly || !current.playerView || current.instanceId !== connection.instanceId) return
+  finishRecording()
+  const id = current.playerView.actor
+  const archive: Recording = {
+    version: 'v4', type: 'observation-recording', liveSessionId: session.id, instanceId: connection.instanceId, worldId: connection.worldId,
+    liveWorldConfig: { mapId: session.config.map.id, mapName: session.config.map.name, scenario: session.config.scenario,
+      seed: session.config.seed, workers: session.config.workers,
+      serverPlayers: session.config.players, gatewayPlayers: session.config.gatewayPlayers },
+    space, connectionId: connection.connectionId, startedAt: new Date().toISOString(), runtimeVersion: connection.engineVersion,
+    profile: connection.profile, profileVersion: connection.profileVersion, apiVersion: connection.apiVersion, entries: [],
+  }
+  const recording = { archive, playerOnly: true, includeCamera: true, bytes: utf8.encode(JSON.stringify(archive)).byteLength, started: performance.now() }
+  active = recording
+  useRecording.setState({ archive, running: true, reason: '', integrity: 'session', displayScope: replayScope(connection, space) })
+  let sequence = 0n
+  let disconnected = false
+  function capture(state: ReturnType<typeof useWorld.getState>) {
+    if (active !== recording) return
+    if (state.instanceId !== archive.instanceId || state.selected !== id || !state.playerOnly ||
+        state.spaceId && state.spaceId !== archive.space.id) {
+      finishRecording('Player recording ended when its observation scope changed.')
+      return
+    }
+    const sample = state.playerView
+    if (!sample) {
+      disconnected = true
+      return
+    }
+    const next = BigInt(sample.sequence)
+    if (sample.actor !== id || next <= sequence) return
+    append({
+      elapsedMs: Math.round(performance.now() - recording.started), receivedAt: new Date().toISOString(),
+      frame: { type: 'player-observation', sample, gap: disconnected || sequence !== 0n && next !== sequence + 1n },
+    })
+    sequence = next
+    disconnected = false
+  }
+  active.unsubscribe = useWorld.subscribe(capture)
+  capture(current)
+}
+
 export function recordObservation(frame: ObservationFrame, instanceId: string, worldId: string, spaceId: string, connectionId?: string) {
-  if (!active) return
+  if (!active || active.playerOnly) return
   const { archive, started } = active
   if (archive.connectionId !== connectionId) {
     finishRecording('Recording ended when the connection changed.')
@@ -91,7 +136,7 @@ export function recordObservation(frame: ObservationFrame, instanceId: string, w
   }
   if (archive.instanceId !== instanceId || archive.worldId !== worldId || archive.space.id !== spaceId) return
   const last = archive.entries.at(-1)?.frame
-  const prior = last?.type !== 'spatial-tiles' ? last : undefined
+  const prior = last?.type === 'snapshot' || last?.type === 'delta' ? last : undefined
   if (prior?.streamId === frame.streamId && BigInt(frame.sequence) <= BigInt(prior.sequence)) return
   if (frame.type === 'snapshot' && frame.snapshot.topologyVersion !== archive.space.topologyVersion) {
     finishRecording('Recording ended when the topology changed.')
@@ -107,7 +152,7 @@ export function recordObservation(frame: ObservationFrame, instanceId: string, w
 }
 
 export function recordSpatialTiles(window: TileWindow, page: SpatialTilePage, frame: SpatialTileFrame | undefined, connectionId?: string) {
-  if (!active) return
+  if (!active || active.playerOnly) return
   const { archive, started } = active
   if (archive.connectionId !== connectionId) {
     finishRecording('Recording ended when the connection changed.')

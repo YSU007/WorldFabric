@@ -16,6 +16,7 @@ const minOverviewEntities = 2048
 const overviewTilePixels = 12
 const playerChangeLifetimeMs = 2200
 const maxPlayerChanges = 256
+const maxPlayerTrailSamples = 64
 const maxEntityLabels = 32
 
 // Pixi keys text measurements by style identity. Reuse the palette across map lifecycles.
@@ -57,7 +58,7 @@ export type MapCamera = {
 type CameraReadout = (view: CameraView, cursor?: Vec) => void
 
 export async function startRenderer(host: HTMLDivElement, space: Space, actor: string | undefined,
-  signal: AbortSignal, onReadout: CameraReadout, onDraw: () => void): Promise<MapCamera | undefined> {
+  signal: AbortSignal, onReadout: CameraReadout, onDraw: () => void, liveWorld = false): Promise<MapCamera | undefined> {
   const app = new Application()
   await app.init({
     background: '#101b24', antialias: true, preference: 'webgl', autoStart: false,
@@ -100,6 +101,15 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   let camera: Camera = fitCamera(bounds, app.screen)
   let fitScale = camera.scale
   let zoomLimits = cameraScaleLimits(bounds, fitScale)
+  const storedView = liveWorld ? useWorld.getState().viewCamera : null
+  if (storedView?.spaceId === space.id && storedView.topologyVersion === space.topologyVersion) {
+    const { Min, Max } = storedView.bounds
+    const scale = Math.min(app.screen.width / (Max.X - Min.X), app.screen.height / (Max.Y - Min.Y))
+    camera = {
+      center: { X: Min.X + (Max.X - Min.X) / 2, Y: Min.Y + (Max.Y - Min.Y) / 2 },
+      scale: Math.max(zoomLimits[0], Math.min(zoomLimits[1], scale)),
+    }
+  }
   const capture = (): CameraView => ({ center: { ...camera.center }, zoom: camera.scale / fitScale })
   const history = new CameraHistory(capture())
   let pendingHistory: ReturnType<typeof setTimeout> | undefined
@@ -124,6 +134,46 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   let measureInteractions: ReturnType<typeof operationObserver>
   const playerChanges = new Map<string, { position: Vec; entered: boolean; until: number }>()
   let playerChangeTimer: ReturnType<typeof setTimeout> | undefined
+  const playerTrail: { position: Vec; worker?: string; epoch: string; disconnected: boolean }[] = []
+  let playerTrailGap = false
+
+  function trackPlayer(state: ReturnType<typeof useWorld.getState>, previous: ReturnType<typeof useWorld.getState>) {
+    if (state.selected !== previous.selected || !state.livePlayerTrail) {
+      playerTrail.length = 0
+      playerTrailGap = false
+    }
+    if (!state.livePlayerTrail || state.playerOnly || !state.detailLive) {
+      if (playerTrail.length) playerTrailGap = true
+      return
+    }
+    const detail = state.detail
+    if (detail?.kind !== 'player' || detail.id !== state.selected ||
+        (detail === previous.detail && previous.livePlayerTrail && previous.detailLive)) return
+    const last = playerTrail.at(-1)
+    if (last && last.position.X === detail.position.X && last.position.Y === detail.position.Y &&
+        last.epoch === detail.epoch && last.worker === detail.authorityWorker && !playerTrailGap) return
+    playerTrail.push({ position: detail.position, worker: detail.authorityWorker, epoch: detail.epoch, disconnected: playerTrailGap })
+    playerTrailGap = false
+    if (playerTrail.length > maxPlayerTrailSamples) playerTrail.shift()
+  }
+
+  function paintPlayerTrail() {
+    let path = false
+    for (const sample of playerTrail) {
+      const point = screen(sample.position)
+      if (!path || sample.disconnected) annotations.moveTo(point.x, point.y)
+      else annotations.lineTo(point.x, point.y)
+      path = true
+    }
+    if (path) annotations.stroke({ color: 0x61dfcb, alpha: .7, width: 1.5 })
+    for (let i = 1; i < playerTrail.length; i++) {
+      const prior = playerTrail[i - 1], sample = playerTrail[i]
+      if (sample.worker === prior.worker && sample.epoch === prior.epoch) continue
+      const point = screen(sample.position)
+      annotations.rect(point.x - 3, point.y - 3, 6, 6).stroke({ color: 0xffcf80, width: 1.5 })
+    }
+  }
+
 
   function screen(v: Vec): Point {
     return worldToScreen(v, camera, app.screen)
@@ -184,9 +234,10 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   }
 
   function invalidate() {
-    if (!frame && !disposed) {
+    if (!frame && !disposed && (!liveWorld || !useWorld.getState().mapPaused)) {
       frame = requestAnimationFrame((timestamp) => {
         frame = 0
+        if (liveWorld && useWorld.getState().mapPaused) return
         if (animatedZoom) {
           const { point, start, from, target } = animatedZoom
           const progress = reduceMotion?.matches ? 1 : Math.max(0, Math.min(1, (timestamp - start) / 150))
@@ -252,26 +303,26 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
     if (useWorld.getState().follow) useWorld.setState({ follow: false })
   }
 
-  function moveTo(restore: CameraView) {
+  function moveTo(restore: CameraView, keepFollow = false) {
     animatedZoom = undefined
     const scale = restore.zoom * fitScale
     camera = { center: { ...restore.center }, scale: Math.max(zoomLimits[0], Math.min(zoomLimits[1], scale)) }
-    stopFollow()
+    if (!keepFollow) stopFollow()
     publishViewport()
   }
 
-  function navigate(view: CameraView) {
+  function navigate(view: CameraView, keepFollow = false) {
     commitMotion()
-    moveTo(view)
+    moveTo(view, keepFollow)
     history.record(capture())
     historyStatus()
   }
 
-  function fitRegion(region: Bounds) {
+  function fitRegion(region: Bounds, keepFollow = false) {
     const clipped = intersectBounds(region, bounds)
     if (!clipped) return false
     const fitted = fitCamera(clipped, app.screen)
-    navigate({ center: fitted.center, zoom: fitted.scale / fitScale })
+    navigate({ center: fitted.center, zoom: fitted.scale / fitScale }, keepFollow)
     return true
   }
 
@@ -288,8 +339,10 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   function zoomAt(point: Point, scale: number) {
     const next = zoomCamera(camera, point, app.screen, scale, zoomLimits)
     if (next.scale === camera.scale) return
-    camera = next
-    stopFollow()
+    const following = liveWorld && useWorld.getState().follow
+    const center = following ? selectedPosition() : undefined
+    camera = center ? { ...next, center } : next
+    if (!following) stopFollow()
     trackMotion()
     publishViewport()
   }
@@ -414,7 +467,7 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   }
 
   function observePlayerChanges(current: PlayerView | null, previous: PlayerView | null) {
-    if (!current?.aoi || !previous?.aoi || previous.actor !== current.actor ||
+    if (!current?.aoi || !previous?.aoi || current.resync || previous.actor !== current.actor ||
         BigInt(current.sequence) !== BigInt(previous.sequence) + 1n) {
       playerChanges.clear()
       expirePlayerChanges()
@@ -617,6 +670,13 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
         rectangle(geometry, { Min: { X: x * size, Y: y * size }, Max: { X: (x + 1) * size, Y: (y + 1) * size } })
           .fill({ color: 0x68d7bb, alpha })
       }
+    }
+
+    if (liveWorld && state.livePlayerTrail && !state.playerOnly) {
+      paintPlayerTrail()
+      app.canvas.dataset.livePlayerTrailSamples = String(playerTrail.length)
+    } else {
+      delete app.canvas.dataset.livePlayerTrailSamples
     }
 
     const comparison = !state.playerOnly && layers.aoi && !state.observerDraft && !state.playerAOIDraft ? state.observerComparison : null
@@ -1147,10 +1207,13 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
     down: pointerDown, move: pointerMove, up: pointerUp, cancel: cancelPointer, leave: clearCursor, doubleClick, wheel,
     deactivate: () => { animatedZoom = undefined; clearCursor(); cancelPointer() },
   }, input.signal)
-  const selectedPosition = () => {
-    const state = useWorld.getState()
-    if (state.playerOnly || !state.selected) return
-    return (state.entities.get(state.selected) ?? state.detail)?.position
+  const selectedPosition = (state = useWorld.getState()) => {
+    if (!state.selected) return
+    if (state.playerOnly) {
+      return state.playerView?.actor === state.selected ? state.playerView.geometry?.center : undefined
+    }
+    if (state.detailLive && state.detail?.id === state.selected) return state.detail.position
+    return state.entities.get(state.selected)?.position
   }
   const canNavigate = () => {
     const state = useWorld.getState()
@@ -1253,7 +1316,9 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   }
   registerWorldActions(app.canvas, commands, input.signal)
 
+  let framedActor: string | undefined
   const unsubscribe = useWorld.subscribe((state, previous) => {
+    if (liveWorld) trackPlayer(state, previous)
     if (state.playerOnly !== previous.playerOnly || state.instanceId !== previous.instanceId) {
       playerChanges.clear()
       expirePlayerChanges()
@@ -1267,7 +1332,17 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
       navigate({ ...capture(), center: state.locate })
       return
     }
-    const point = state.follow && state.selected && (state.entities.get(state.selected) ?? state.detail)?.position
+    if (!state.playerOnly) framedActor = undefined
+    const frame = state.playerOnly ? state.playerView : null
+    if (liveWorld && frame?.geometry && frame.actor !== framedActor) {
+      framedActor = frame.actor
+      const { center, exitRadius } = frame.geometry
+      if (exitRadius * camera.scale < 65) {
+        const margin = exitRadius * 1.4
+        if (fitRegion({ Min: { X: center.X - margin, Y: center.Y - margin }, Max: { X: center.X + margin, Y: center.Y + margin } }, true)) return
+      }
+    }
+    const point = state.follow && selectedPosition(state)
     if (point && (camera.center.X !== point.X || camera.center.Y !== point.Y)) {
       camera.center = point
       const current = state.viewport
@@ -1278,7 +1353,7 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
       } else {
         invalidate()
       }
-    } else if (state.entities !== previous.entities || state.layers !== previous.layers || state.selection !== previous.selection ||
+    } else if (state.mapPaused !== previous.mapPaused || state.livePlayerTrail !== previous.livePlayerTrail || state.entities !== previous.entities || state.layers !== previous.layers || state.selection !== previous.selection ||
       state.detail !== previous.detail || state.detailLive !== previous.detailLive || state.playerView !== previous.playerView || state.troop !== previous.troop ||
       state.playerOnly !== previous.playerOnly || state.spatialOverview !== previous.spatialOverview ||
       state.spatialTiles !== previous.spatialTiles || state.spatialStatus !== previous.spatialStatus ||

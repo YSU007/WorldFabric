@@ -132,6 +132,7 @@ type PlayerView struct {
 	Visible           []PlayerEntity                     `json:"visible"`
 	Entered           []string                           `json:"entered"`
 	Left              []string                           `json:"left"`
+	Resync            bool                               `json:"resync,omitempty"`
 	Sequence          uint64                             `json:"sequence,string"`
 	SampledAt         time.Time                          `json:"sampledAt"`
 	AOI               *profile.PlayerAOIConfiguration    `json:"aoi,omitempty"`
@@ -330,17 +331,26 @@ func (r *Runner) PlayerView(ctx context.Context, instance string) (PlayerView, e
 		}
 		return PlayerView{}, err
 	}
-	out := projectPlayerView(s.Actor, frame.Visible)
+	return ProjectMMOPlayerFrame(s.Actor, frame), nil
+}
+
+// ProjectMMOPlayerFrame applies the Studio wire format to an actual Profile
+// frame. It never queries the Runtime and is reusable for hosted worlds.
+func ProjectMMOPlayerFrame(actor foundation.EntityID, frame mmo.PlayerObservationFrame) PlayerView {
+	out := projectPlayerView(actor, frame.Visible)
+	out.Resync = frame.Reset
 	out.Radius, out.Sequence, out.SampledAt, out.AOI = frame.Configuration.Effective.Radius, frame.Sequence, frame.SampledAt, &frame.Configuration
 	out.CaptureDurationNS, out.Geometry = uint64(frame.Duration), &frame.Geometry
-	for _, id := range frame.Entered {
-		out.Entered = append(out.Entered, strconv.FormatUint(uint64(id), 10))
-	}
-	for _, id := range frame.Left {
-		out.Left = append(out.Left, strconv.FormatUint(uint64(id), 10))
+	if !frame.Reset {
+		for _, id := range frame.Entered {
+			out.Entered = append(out.Entered, strconv.FormatUint(uint64(id), 10))
+		}
+		for _, id := range frame.Left {
+			out.Left = append(out.Left, strconv.FormatUint(uint64(id), 10))
+		}
 	}
 	sort.Strings(out.Left)
-	return out, nil
+	return out
 }
 
 func projectPlayerView(actor foundation.EntityID, entities []entity.View) PlayerView {

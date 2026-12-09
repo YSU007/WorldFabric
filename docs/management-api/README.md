@@ -734,3 +734,24 @@ A local Space advertising `positioned-timer-population` can report decimal `posi
 A committed sample with a complete Cell roster can include `workerId` on each Cell and `workerPopulations` on the Space. The Worker rows sum the two count columns for the owning Cells from that same sample. Each column sums to `logicalCount`. The rows express placements at a stored revision, and connection health stays separate.
 
 单进程 World 可以通过此正式接口与 `wfctl worlds overview -all-spaces` 读取最多 64 个 Space。默认 CLI overview 保持原有 Space 根瓦片语义。全 World 成功样本不依赖瓦片配置，诊断角色和 World 实例校验适用于该路由。
+
+## Live World Sandbox
+
+环回 Sandbox 接口 `/studio/v1/live-world` 编排会话。各持久化 Worker 通过标准 Management v1 提供世界聚合、实体、原生事件及 Trace。玩家观察诊断样本来自该会话的实际 MMO Observer 或真实 Gateway 观察流。 [Live World 会话说明](../studio/live-world-sandbox/world-session.md)
+
+Live World 的本机控制面沿用 Studio 的受管 Sandbox 授权。下表使用 `/studio/v1/live-world` 作为前缀。
+
+| 调用 | 契约 |
+| --- | --- |
+| `GET /` | 返回地图、场景注册表及当前受管会话。会话分别报告成功加入的 Player、打开的观察者、已采样数和最近五秒采样数。 |
+| `POST /` | 校验配置并异步创建、启动隔离世界。较高 Player、Worker 或 Observer 预算需要明确确认。 |
+| `POST /{id}/bots` | 暂停或恢复自动输入。Runtime Tick 继续。 |
+| `POST /{id}/reset` | `confirm: true` 后异步重新建立相同配置的新会话。轮询列表查询新 ID。 |
+| `DELETE /{id}` | 异步停止当前受管会话。 |
+| `DELETE /{id}/record` | 仅移除已停止且资源已回收的记录，保留审计历史。 |
+| `GET /{id}/players` | 以 `offset`、`limit` 分页读取实际加入的 Player，最多 128 条，返回连接模式与后续偏移。 |
+| `GET /{id}/players/{entity}` | 读取标准 Management 实体详情，限定当前正在运行的同一沙盘与 Player 类型。 |
+| `GET /player-view` | 按 instance、world、space、entity 读取最近一次真实 Player 观察。每一帧都包含该序号的完整实际成员。 |
+| `POST /player-view`、`DELETE /player-view` | 创建或释放有界的 Player 观察预留。客户端使用 16 字节十六进制 consumer ID 共享实际观察投影。 |
+
+以上 GET 根路径使用去掉末尾斜杠的完整前缀。外部 Runtime 使用现有连接及读权限，不具有沙盘控制能力。 [运行和 CLI 示例](../studio/live-world-sandbox/world-session.md)

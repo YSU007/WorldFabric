@@ -1,0 +1,254 @@
+{
+  "source": "native Chromium + WorldFabric Studio + 2 persisted Workers + real etcd",
+  "elapsed_ms": 3636124,
+  "samples": 64,
+  "players": 100,
+  "actualPlayerObservers": 100,
+  "behavior_input_accepted": 146500,
+  "behavior_input_rejected": 0,
+  "browser": {
+    "Documents": {
+      "samples": 64,
+      "first": 1,
+      "last": 1,
+      "min": 1,
+      "max": 1,
+      "first_quarter_median": 1.0,
+      "last_quarter_median": 1.0
+    },
+    "Frames": {
+      "samples": 64,
+      "first": 1,
+      "last": 1,
+      "min": 1,
+      "max": 1,
+      "first_quarter_median": 1.0,
+      "last_quarter_median": 1.0
+    },
+    "JSEventListeners": {
+      "samples": 64,
+      "first": 24723,
+      "last": 19851,
+      "min": 2862,
+      "max": 39238,
+      "first_quarter_median": 15582.5,
+      "last_quarter_median": 15103.5
+    },
+    "JSHeapUsedSize": {
+      "samples": 64,
+      "first": 57733292,
+      "last": 55005272,
+      "min": 27817472,
+      "max": 71885232,
+      "first_quarter_median": 49371470.0,
+      "last_quarter_median": 46523230.0
+    }
+  },
+  "runtime": {
+    "node-0": {
+      "runtime.go.goroutines": {
+        "samples": 64,
+        "first": 74.0,
+        "last": 77.0,
+        "min": 73.0,
+        "max": 101.0,
+        "first_quarter_median": 75.0,
+        "last_quarter_median": 76.0
+      },
+      "runtime.process.memory.peak_rss": {
+        "samples": 64,
+        "first": 40140800.0,
+        "last": 40337408.0,
+        "min": 40140800.0,
+        "max": 40337408.0,
+        "first_quarter_median": 40255488.0,
+        "last_quarter_median": 40304640.0
+      },
+      "runtime.process.memory.rss": {
+        "samples": 64,
+        "first": 40140800.0,
+        "last": 40337408.0,
+        "min": 38305792.0,
+        "max": 40337408.0,
+        "first_quarter_median": 39411712.0,
+        "last_quarter_median": 39297024.0
+      },
+      "spatial.tiles.active": {
+        "samples": 64,
+        "first": 187.0,
+        "last": 185.0,
+        "min": 182.0,
+        "max": 194.0,
+        "first_quarter_median": 190.0,
+        "last_quarter_median": 187.0
+      },
+      "tick.attempts": {
+        "samples": 64,
+        "first": 492.0,
+        "last": 69514.0,
+        "min": 492.0,
+        "max": 69514.0,
+        "first_quarter_median": 8735.0,
+        "last_quarter_median": 61069.0
+      },
+      "tick.failures": {
+        "samples": 64,
+        "first": 0.0,
+        "last": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "first_quarter_median": 0.0,
+        "last_quarter_median": 0.0
+      },
+      "tick.latest.duration": {
+        "samples": 64,
+        "first": 0.0108205,
+        "last": 0.00972475,
+        "min": 0.008188917,
+        "max": 0.217717875,
+        "first_quarter_median": 0.024620875,
+        "last_quarter_median": 0.023069875
+      },
+      "tick.latest.lag": {
+        "samples": 64,
+        "first": 0.001043459,
+        "last": 0.001110125,
+        "min": 2.667e-06,
+        "max": 0.111420209,
+        "first_quarter_median": 0.001175417,
+        "last_quarter_median": 0.001301584
+      }
+    },
+    "node-1": {
+      "runtime.go.goroutines": {
+        "samples": 64,
+        "first": 56.0,
+        "last": 60.0,
+        "min": 55.0,
+        "max": 78.0,
+        "first_quarter_median": 59.0,
+        "last_quarter_median": 60.5
+      },
+      "runtime.process.memory.peak_rss": {
+        "samples": 64,
+        "first": 35454976.0,
+        "last": 36847616.0,
+        "min": 35454976.0,
+        "max": 36847616.0,
+        "first_quarter_median": 35684352.0,
+        "last_quarter_median": 36847616.0
+      },
+      "runtime.process.memory.rss": {
+        "samples": 64,
+        "first": 35454976.0,
+        "last": 35667968.0,
+        "min": 33685504.0,
+        "max": 36175872.0,
+        "first_quarter_median": 34988032.0,
+        "last_quarter_median": 35045376.0
+      },
+      "spatial.tiles.active": {
+        "samples": 64,
+        "first": 166.0,
+        "last": 170.0,
+        "min": 161.0,
+        "max": 176.0,
+        "first_quarter_median": 165.5,
+        "last_quarter_median": 172.0
+      },
+      "tick.attempts": {
+        "samples": 64,
+        "first": 493.0,
+        "last": 69664.0,
+        "min": 493.0,
+        "max": 69664.0,
+        "first_quarter_median": 8746.0,
+        "last_quarter_median": 61206.5
+      },
+      "tick.failures": {
+        "samples": 64,
+        "first": 0.0,
+        "last": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "first_quarter_median": 0.0,
+        "last_quarter_median": 0.0
+      },
+      "tick.latest.duration": {
+        "samples": 64,
+        "first": 0.015437667,
+        "last": 0.012700834,
+        "min": 0.010247292,
+        "max": 0.213722667,
+        "first_quarter_median": 0.019828937499999998,
+        "last_quarter_median": 0.0219936455
+      },
+      "tick.latest.lag": {
+        "samples": 64,
+        "first": 0.000413333,
+        "last": 4.1875e-05,
+        "min": 1.9625e-05,
+        "max": 0.211565583,
+        "first_quarter_median": 0.0008562085,
+        "last_quarter_median": 0.0011445625
+      }
+    },
+    "overworld": {
+      "studio.observation.detail.open": {
+        "samples": 64,
+        "first": 0.0,
+        "last": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "first_quarter_median": 0.0,
+        "last_quarter_median": 0.0
+      },
+      "studio.observation.tiles.open": {
+        "samples": 64,
+        "first": 1.0,
+        "last": 1.0,
+        "min": 0.0,
+        "max": 1.0,
+        "first_quarter_median": 1.0,
+        "last_quarter_median": 1.0
+      }
+    }
+  },
+  "cleanup": {
+    "state": "stopped",
+    "events": [
+      {
+        "role": "storage",
+        "state": "started"
+      },
+      {
+        "role": "directory",
+        "state": "started"
+      },
+      {
+        "role": "node-0",
+        "state": "started"
+      },
+      {
+        "role": "node-1",
+        "state": "started"
+      },
+      {
+        "role": "node-0",
+        "state": "exited"
+      },
+      {
+        "role": "directory",
+        "state": "exited"
+      },
+      {
+        "role": "node-1",
+        "state": "exited"
+      },
+      {
+        "role": "storage",
+        "state": "exited"
+      }
+    ]
+  }
+}

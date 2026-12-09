@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { z } from 'zod'
 import { APIError, experimentProcessSchema, isPermissionDenied, recoveryReportSchema, request, sandboxAuditSchema } from './protocol'
 import type { ExperimentProcessEvent, RecoveryReport, SandboxAudit } from './protocol'
 import { StepResults } from './TestLab'
@@ -14,7 +15,7 @@ const experimentsByID: Record<string, { label: string; confirmation: string }> =
   'migration-source-failure': { label: 'Source failure after destination Ready', confirmation: 'Confirm crash of the West Worker while its migration reply is held' },
 }
 
-const sandboxEntryLabel = { 'chaos-lab': 'Chaos Lab', 'test-lab': 'Test Lab', 'load-lab': 'Load Lab' }
+const sandboxEntryLabel = { 'live-world-sandbox': 'Live World Sandbox', 'chaos-lab': 'Chaos Lab', 'test-lab': 'Test Lab', 'load-lab': 'Load Lab' }
 
 function milliseconds(value: string) {
   return (Number(BigInt(value)) / 1_000_000).toFixed(1) + ' ms'
@@ -312,4 +313,41 @@ function StorageTimeline({ report }: { report: RecoveryReport }) {
       <td>{storage.endpoints[0]?.memberId ?? '—'}</td><td>{storage.sampledAt}</td>
     </tr>)}</tbody>
   </table>
+}
+
+
+export function LiveWorldRecovery({ sessionID, workers }: { sessionID: string; workers: string[] }) {
+  const [target, setTarget] = useState(workers[0] ?? '')
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState('')
+  const [failure, setFailure] = useState('')
+  async function restart() {
+    if (!workers.includes(target) || busy ||
+        !window.confirm('Restart Worker ' + target + ' in this isolated Live World?')) return
+    setBusy(true)
+    setResult('')
+    setFailure('')
+    try {
+      await request('/live-world/' + encodeURIComponent(sessionID) + '/restart-worker', z.undefined(), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(35_000),
+        body: JSON.stringify({ worker: target, confirm: target }),
+      })
+      setResult('Worker ' + target + ' is ready again in this Live World.')
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Worker recovery could not be confirmed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <section className="test-lab" aria-label="Live World recovery">
+    <div className="play-controls">
+      <label>Live World Worker <select value={target} disabled={busy} onChange={(event) => setTarget(event.currentTarget.value)}>
+        {workers.map((id) => <option key={id}>{id}</option>)}
+      </select></label>
+      <button type="button" disabled={!target || busy} onClick={() => void restart()}>Restart managed Worker</button>
+    </div>
+    {busy && <p role="status">Waiting for the managed Worker to report ready…</p>}
+    {result && <p role="status">{result}</p>}
+    {failure && <p role="alert" className="warning">{failure}</p>}
+  </section>
 }

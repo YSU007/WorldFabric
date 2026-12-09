@@ -82,6 +82,20 @@ export const gameDirections = {
 export type GameDirection = keyof typeof gameDirections
 
 export const actionRegistry = {
+  'layer.livePlayerTrail.toggle': { label: 'Toggle selected Player movement trail', category: 'Layers', context: 'world', bindings: [] },
+  'player.viewport.browse': { label: 'Browse viewport Players', category: 'Selection', context: 'world', bindings: [] },
+  'player.selectRandom': { label: 'Select random Player', category: 'Selection', context: 'world', bindings: [] },
+  'observation.pauseMap': { label: 'Pause or resume map display', category: 'Observation', context: 'world', bindings: [] },
+  'observation.global': { label: 'Global observation', category: 'Observation', context: 'world', bindings: [] },
+  'observation.playerAOI': { label: 'Actual Player AOI', category: 'Observation', context: 'world', bindings: [] },
+  'session.live-world.open': { label: 'Open Live World Sandbox', category: 'Session', context: 'global', bindings: [], aliases: 'launch map session' },
+  'session.live-world.start': { label: 'Launch configured Live World', category: 'Session', context: 'global', bindings: [] },
+  'session.live-world.pause': { label: 'Pause Live World bot movement', category: 'Session', context: 'global', bindings: [] },
+  'session.live-world.resume': { label: 'Resume Live World bot movement', category: 'Session', context: 'global', bindings: [] },
+  'session.live-world.stop': { label: 'Stop Live World', category: 'Session', context: 'global', bindings: [] },
+  'session.live-world.reset': { label: 'Reset Live World', category: 'Session', context: 'global', bindings: [] },
+  'session.live-world.restart': { label: 'Restart stopped Live World', category: 'Session', context: 'global', bindings: [] },
+  'session.live-world.remove': { label: 'Remove stopped Live World record', category: 'Session', context: 'global', bindings: [] },
   'game.control.enter': { label: 'Enter Player Control', description: 'Acquire a temporary lease to send movement commands.',
     capability: 'Compatible Sandbox scenario', permission: 'Sandbox game input', category: 'Playground', context: 'global', bindings: [] },
   'game.control.exit': { label: 'Exit Player Control', category: 'Playground', context: 'game', bindings: [{ key: 'Escape' }, { key: 'Escape', shift: true }] },

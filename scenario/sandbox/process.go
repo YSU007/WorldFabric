@@ -68,6 +68,7 @@ type cluster struct {
 	gateway        *process
 	gatewayAddr    string
 	ready          *readyRelay
+	storageHistory time.Duration
 	retainTraces   bool
 	run            context.Context
 	cancel         context.CancelFunc
@@ -87,6 +88,7 @@ type cluster struct {
 }
 
 type workerNode struct {
+	committedTiles bool
 	id             foundation.NodeID
 	gameAddr       string
 	managementAddr string

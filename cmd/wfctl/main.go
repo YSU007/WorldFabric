@@ -57,7 +57,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 				}
 			}
 		case "scenarios", "tests":
+			if len(args) >= 2 && args[0] == "scenarios" && args[1] == "live-presets" {
+				return liveSessions(ctx, append([]string{"presets"}, args[2:]...), stdout, stderr)
+			}
 			return scenarios(ctx, args, stdout, stderr)
+		case "maps":
+			if len(args) >= 2 && args[1] == "list" {
+				return liveSessions(ctx, append([]string{"maps"}, args[2:]...), stdout, stderr)
+			}
+		case "players":
+			if len(args) >= 2 && (args[1] == "list" || args[1] == "inspect") {
+				return liveSessions(ctx, append([]string{"players-" + args[1]}, args[2:]...), stdout, stderr)
+			}
+		case "sessions":
+			return liveSessions(ctx, args[1:], stdout, stderr)
 		case "recordings":
 			return recordings(ctx, args[1:], stdout, stderr)
 		case "replay":
@@ -74,7 +87,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func usage(out io.Writer) {
-	fmt.Fprintln(out, "Usage: wfctl <version|capabilities|worlds|entities|observers|chunks|workers|diagnostics|events|traces|scenarios|tests|recordings|replay|benchmark|admin> [command] [options]")
+	fmt.Fprintln(out, "Usage: wfctl <version|capabilities|worlds|entities|observers|chunks|workers|diagnostics|events|traces|scenarios|tests|maps|sessions|players|recordings|replay|benchmark|admin> [command] [options]")
 }
 
 func printJSON(stdout, stderr io.Writer, value any) int {

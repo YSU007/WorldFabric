@@ -4,6 +4,8 @@ Studio is the WorldFabric workbench for inspecting live game worlds, explaining 
 
 ## Product and architecture
 
+With `etcd` on PATH, `make studio` opens the Live World Sandbox launcher. Select a map and scenario to explore a persistent multi-Worker MMO world using the existing World Explorer. [Configuration, CLI and verification](live-world-sandbox/world-session.md)
+
 Studio supports eight developer tasks that cover observation, inspection, explanation, tracing, experiments, verification, replay and operations. It combines observation, authoring and verification through a common Runtime contract. Game clients use player APIs for their own scope. The Runtime owns simulation, authority, persistence and recovery. Management serves formal inspection, observability and authorized control. Studio coordinates connections, displays source-aware data, and manages isolated tests and recordings. [Architecture and dependency boundaries](architecture.md)
 
 Open **Commands** with Ctrl/Cmd+K to find navigation, layer and workspace actions. Use **Shortcuts** to inspect or customize the keymap. [World Explorer and Keymap reference](interactive-world-observation/interaction-system.md)

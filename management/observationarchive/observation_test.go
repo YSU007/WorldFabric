@@ -162,3 +162,40 @@ func TestInspectSpatialSnapshotsAndDeltas(t *testing.T) {
 		t.Error("accepted an envelope version different from the payload")
 	}
 }
+
+func TestInspectActualPlayerObservation(t *testing.T) {
+	const payload = `{"version":"v4","type":"observation-recording","liveSessionId":"1515676dedb91827a0bd1d35bd4f68af",
+	"worldId":"live-world","instanceId":"instance","startedAt":"2026-12-09T10:00:00Z",
+	"space":{"id":"overworld","bounds":{"Min":{"X":0,"Y":0},"Max":{"X":256,"Y":256}}},
+	"entries":[
+		{"elapsedMs":0,"receivedAt":"2026-12-09T10:00:00Z","frame":{"type":"player-observation","gap":false,
+			"sample":{"actor":"7","sequence":"1","sampledAt":"2026-12-09T10:00:00Z","entered":["2"],"left":[],
+				"visible":[{"id":"2","version":"3","kind":"player","position":{"X":42,"Y":17}}]}}},
+		{"elapsedMs":500,"receivedAt":"2026-12-09T10:00:00.5Z","frame":{"type":"player-observation","gap":true,
+			"sample":{"actor":"7","sequence":"4","sampledAt":"2026-12-09T10:00:00.5Z","entered":[],"left":["2"],"visible":[]}}}
+	]}`
+	check := func(input string) (Summary, error) {
+		t.Helper()
+		hash := sha256.Sum256([]byte(input))
+		encoded, err := json.Marshal(observationEnvelope{Version: "v4", Type: archiveType, Algorithm: "SHA-256",
+			Digest: hex.EncodeToString(hash[:]), Data: input})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Inspect(strings.NewReader(string(encoded)))
+	}
+	got, err := check(payload)
+	if err != nil || got.PlayerObservations != 2 || got.DurationMS != 500 || got.WorldID != "live-world" || got.LiveSessionID == "" {
+		t.Fatalf("invalid actual Player summary: %+v, %v", got, err)
+	}
+	for name, invalid := range map[string]string{
+		"other actor":       strings.Replace(payload, `"actor":"7","sequence":"4"`, `"actor":"8","sequence":"4"`, 1),
+		"unreported gap":    strings.Replace(payload, `"gap":true`, `"gap":false`, 1),
+		"duplicate member":  strings.Replace(payload, `"entered":["2"]`, `"entered":["2","2"]`, 1),
+		"ordinary viewport": strings.Replace(payload, `"type":"player-observation"`, `"type":"snapshot"`, 1),
+	} {
+		if _, err := check(invalid); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}

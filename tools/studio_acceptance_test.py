@@ -7,7 +7,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from studio_acceptance import acceptance_report, interactive_evidence_sections, main, verify_interactive_artifacts
+from studio_acceptance import (
+    acceptance_report, interactive_evidence_sections, live_world_report, main, verify_interactive_artifacts,
+)
 
 
 class StudioAcceptanceTest(unittest.TestCase):
@@ -157,6 +159,32 @@ class InteractiveAcceptanceTest(unittest.TestCase):
         matrix.write_text("\n".join(rows) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "incomplete verification evidence"):
             acceptance_report(temporary, interactive=True)
+
+
+class LiveWorldAcceptanceTest(unittest.TestCase):
+    def test_checks_contract_and_verified_evidence(self):
+        docs = Path(__file__).resolve().parents[1] / "docs" / "studio"
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "goals").mkdir()
+        shutil.copyfile(docs / "goals/live-world-sandbox.md", root / "goals/live-world-sandbox.md")
+        target = root / "live-world-sandbox"
+        target.mkdir()
+        for name in ("acceptance-matrix.md", "verification-evidence.md"):
+            shutil.copyfile(docs / "live-world-sandbox" / name, target / name)
+
+        result = live_world_report(root)
+        self.assertEqual(result["checklistTotal"], 96)
+        self.assertGreater(result["checklist"]["Verified"], 0)
+
+        matrix = target / "acceptance-matrix.md"
+        lines = matrix.read_text(encoding="utf-8").splitlines()
+        row = next(i for i, line in enumerate(lines) if line.startswith("| LIVE-SESSION-001 |"))
+        columns = lines[row].split("|")
+        columns[8] = " LIVE-999 "
+        lines[row] = "|".join(columns)
+        matrix.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "incomplete Live World verification evidence"):
+            live_world_report(root)
 
 
 if __name__ == "__main__":

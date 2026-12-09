@@ -1,0 +1,10 @@
+{
+  "rosterTotal": 8,
+  "pageSizes": [
+    7,
+    1
+  ],
+  "lastPlayerMode": "protocol-connected",
+  "testedEntityKind": "player",
+  "removedStoppedSession": true
+}

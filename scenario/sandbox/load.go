@@ -248,25 +248,41 @@ func (c *cluster) configureLoad(config MeshLoadConfig, secret, token string) ([]
 		DurableStickyOwnership: true, ScopedWorkIndex: true, RevisionedWorkIndex: true, DurableSetupSpawnBatch: true,
 		ReplicaSpatialIndex: true, ReplicaSupplierSnapshot: true, ReplicaSupplierSnapshotDelta: true,
 	}
-	addresses, err := c.reserveAddresses(3 + config.Workers*2)
+	return c.configureWorkerGroup(config.Workers, config.CellLayout)
+}
+
+// configureWorkerGroup assigns one rectangular Cell per Worker while allowing
+// non-square worlds and origins outside the positive quadrant.
+func (c *cluster) configureWorkerGroup(workers int, layout string) ([]*workerNode, error) {
+	addresses, err := c.reserveAddresses(3 + workers*2)
 	if err != nil {
 		return nil, err
 	}
 	c.storageAddr, c.peerAddr, c.directoryAddr = addresses[0], addresses[1], addresses[2]
 	c.config.StoreEndpoints = []string{"http://" + c.storageAddr}
-	columns, rows := config.Workers, 1
-	if config.CellLayout == "grid" && config.Workers >= 4 {
-		columns, rows = config.Workers/2, 2
+	columns, rows := workers, 1
+	if layout == "grid" && workers >= 4 {
+		columns, rows = workers/2, 2
 	}
-	nodes := make([]*workerNode, 0, config.Workers)
-	for i := range config.Workers {
+	bounds := c.config.Bounds
+	point := func(column, row int) foundation.Vec2 {
+		x := bounds.Min.X + (bounds.Max.X-bounds.Min.X)*float64(column)/float64(columns)
+		y := bounds.Min.Y + (bounds.Max.Y-bounds.Min.Y)*float64(row)/float64(rows)
+		if column == columns {
+			x = bounds.Max.X
+		}
+		if row == rows {
+			y = bounds.Max.Y
+		}
+		return foundation.Vec2{X: x, Y: y}
+	}
+	nodes := make([]*workerNode, 0, workers)
+	for i := range workers {
 		x, y := i%columns, i/columns
 		node := foundation.NodeID(fmt.Sprintf("node-%d", i))
 		c.config.Assignments = append(c.config.Assignments, mesh.Assignment{
-			Cell: foundation.CellID(fmt.Sprintf("cell-%d", i)), Node: node, Bounds: foundation.Bounds{
-				Min: foundation.Vec2{X: bounds.Max.X * float64(x) / float64(columns), Y: bounds.Max.Y * float64(y) / float64(rows)},
-				Max: foundation.Vec2{X: bounds.Max.X * float64(x+1) / float64(columns), Y: bounds.Max.Y * float64(y+1) / float64(rows)},
-			},
+			Cell: foundation.CellID(fmt.Sprintf("cell-%d", i)), Node: node,
+			Bounds: foundation.Bounds{Min: point(x, y), Max: point(x+1, y+1)},
 		})
 		nodes = append(nodes, &workerNode{id: node, gameAddr: addresses[3+i*2], managementAddr: addresses[4+i*2]})
 	}

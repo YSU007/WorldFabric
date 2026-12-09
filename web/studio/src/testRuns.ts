@@ -10,7 +10,7 @@ const suiteReport = z.object({
   status: scenarioStatus, passed: z.boolean(), reports: z.array(reportSchema).max(32), details: z.string().optional(),
 })
 
-const testRun = z.union([
+export const testRun = z.union([
   z.object({ id: z.string(), scenario: reportSchema, suite: z.undefined().optional(),
     auditId: sandboxAuditID.optional(), auditRecorded: z.boolean().optional() }),
   z.object({ id: z.string(), suite: suiteReport, scenario: z.undefined().optional(),

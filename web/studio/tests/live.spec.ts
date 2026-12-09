@@ -16,6 +16,17 @@ test('attaches to a separately running WorldFabric process', async ({ page }) =>
   await expect(page.getByRole('row').filter({ hasText: 'scheduled.commands' })).toBeVisible()
 })
 
+test('explains Live World setup in a Sandbox without managed Runtime binaries', async ({ page }) => {
+  await page.goto(sandboxOrigin)
+  await page.getByRole('button', { name: 'Live World setup', exact: true }).click()
+  const setup = page.getByRole('dialog', { name: 'Live World Sandbox' })
+  await expect(setup.getByText('Managed Runtime binaries are unavailable.', { exact: false })).toBeVisible()
+  await expect(setup.getByText('make studio', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(setup).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Load scenario' })).toBeEnabled()
+})
+
 test('keeps genuine observation available while the map renderer loads', async ({ page }) => {
   let releaseRenderer: () => void = () => {}
   const held = new Promise<void>((resolve) => { releaseRenderer = resolve })

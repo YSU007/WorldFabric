@@ -38,6 +38,81 @@ INTERACTIVE_SOURCE = re.compile(
 )
 INTERACTIVE_EVIDENCE = re.compile(r"\bE[0-9]{2,}\b")
 
+LIVE_WORLD_CONTRACT = "goals/live-world-sandbox.md"
+LIVE_WORLD_GROUPS = {
+    "23.1": "SESSION", "23.2": "PLAYER", "23.3": "LOD", "23.4": "TRACK",
+    "23.5": "AOI", "23.6": "UX", "23.7": "VERIFY",
+}
+LIVE_WORLD_EVIDENCE = re.compile(r"\bLIVE-[0-9]{3}\b")
+
+
+def live_world_checklist(contract):
+    active = False
+    group = None
+    entries = {}
+    counters = Counter()
+    for number, line in enumerate(contract, 1):
+        if line.startswith("# "):
+            active = line.startswith("# 23. ")
+        if not active:
+            continue
+        if heading := SECTION.match(line):
+            group = LIVE_WORLD_GROUPS.get(heading[1])
+        if requirement := re.match(r"^- \[[xX ]\] (.+)$", line):
+            if group is None:
+                raise ValueError(f"unknown Live World requirement group at contract line {number}")
+            counters[group] += 1
+            entries[f"LIVE-{group}-{counters[group]:03d}"] = (number, requirement[1])
+    if not entries:
+        raise ValueError("contract section 23 contains no Live World checklist")
+    return entries
+
+
+def live_world_report(directory):
+    contract = (directory / LIVE_WORLD_CONTRACT).read_text(encoding="utf-8").splitlines()
+    expected = live_world_checklist(contract)
+    directory = directory / "live-world-sandbox"
+    headings = re.findall(r"^## (LIVE-[0-9]{3}\b.+)$", (directory / "verification-evidence.md").read_text(encoding="utf-8"), flags=re.M)
+    evidence = {heading.split()[0]: re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings}
+    if len(evidence) != len(headings):
+        raise ValueError("duplicate Live World evidence ID")
+    evidence_anchors = set(evidence.values())
+    anchors = set()
+    counts = Counter()
+    for number, line in enumerate((directory / "acceptance-matrix.md").read_text(encoding="utf-8").splitlines(), 1):
+        if not line.startswith("|"):
+            continue
+        values = cells(line)
+        if values == list(COLUMNS) or all(value == "---" for value in values):
+            continue
+        if len(values) != len(COLUMNS) or not all(values):
+            raise ValueError(f"invalid Live World matrix columns at line {number}")
+        req = dict(zip(COLUMNS, values))
+        ident = req["Requirement ID"]
+        state = req["Status"]
+        if ident in anchors or ident not in expected or state not in STATES or req["Priority"] != "Mandatory":
+            raise ValueError(f"invalid or duplicate Live World requirement {ident}")
+        contract_line, text = expected[ident]
+        if req["Requirement"] != f"{text} [契约](../{LIVE_WORLD_CONTRACT}?plain=1#L{contract_line})":
+            raise ValueError(f"Live World requirement text or source has drifted for {ident}")
+        refs = set(LIVE_WORLD_EVIDENCE.findall(req["Evidence"]))
+        if set(EVIDENCE_LINK.findall(req["Evidence"])) - evidence_anchors:
+            raise ValueError(f"unresolved Live World evidence anchor for {ident}")
+        if state == "Verified" and (not refs or refs - evidence.keys() or any(
+            req[key] in PLACEHOLDERS for key in ("Implementation", "Test", "Verification Command", "Runtime Mode")
+        )):
+            raise ValueError(f"incomplete Live World verification evidence for {ident}")
+        anchors.add(ident)
+        counts[state] += 1
+    missing = expected.keys() - anchors
+    if missing:
+        raise ValueError(f"missing Live World requirements: {', '.join(sorted(missing))}")
+    return {
+        "checklist": {state: counts[state] for state in STATES},
+        "checklistTotal": len(expected),
+        "verificationPercent": f"{Decimal(counts['Verified']) * 100 / len(expected):.2f}",
+    }
+
 def interactive_checklist(contract):
     active = False
     group = None
@@ -276,13 +351,15 @@ def verify_interactive_artifacts(docs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--docs", type=Path, default=Path(__file__).resolve().parents[1] / "docs" / "studio")
-    parser.add_argument("--interactive", action="store_true", help="validate the interactive world observation contract")
+    contracts = parser.add_mutually_exclusive_group()
+    contracts.add_argument("--interactive", action="store_true", help="validate the interactive world observation contract")
+    contracts.add_argument("--live-world", action="store_true", help="validate the Live World Sandbox checklist")
     parser.add_argument("--verify-artifacts", action="store_true", help="verify archived interactive evidence files")
     args = parser.parse_args()
     if args.verify_artifacts and not args.interactive:
         parser.error("--verify-artifacts requires --interactive")
     try:
-        report = acceptance_report(args.docs, interactive=args.interactive)
+        report = live_world_report(args.docs) if args.live_world else acceptance_report(args.docs, interactive=args.interactive)
         if args.verify_artifacts:
             report["verifiedArtifacts"] = verify_interactive_artifacts(args.docs)
         print(json.dumps(report, sort_keys=True))

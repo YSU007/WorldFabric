@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -40,7 +41,14 @@ func (s *Server) debugObserverControl() http.HandlerFunc {
 const playerObserverPath = Prefix + "/observers/player"
 
 func (s *Server) selectedPlayerObserver(r *http.Request) (v1.Backend, error) {
-	return s.selectedObserverSource(r, v1.PlayerObserverQuery)
+	source, err := s.selectedObserverSource(r, v1.PlayerObserverQuery)
+	if err != nil {
+		return nil, err
+	}
+	if world := s.liveWorldForBackend(source); world != nil {
+		return livePlayerObserver{Backend: source, world: world, instance: r.URL.Query().Get("instance")}, nil
+	}
+	return source, nil
 }
 
 func (s *Server) playerObserverDensity() http.HandlerFunc {
@@ -105,6 +113,16 @@ func (s *Server) selectedObserverSource(r *http.Request, query string) (v1.Backe
 
 func (s *Server) eventSource(r *http.Request) (v1.Backend, error) {
 	values := r.URL.Query()
+	if values.Has("playerObserver") && !values.Has("source") && !values.Has("sourceInstance") && s.liveWorldSource() != nil {
+		source, err := s.selected(r)
+		if err != nil {
+			return nil, err
+		}
+		if world := s.liveWorldForBackend(source); world != nil &&
+			slices.Contains(world.PlayerObserverEventSources(), foundation.NodeID(values.Get("worker"))) {
+			return livePlayerObserver{Backend: source, world: world, instance: values.Get("instance")}, nil
+		}
+	}
 	if !values.Has("source") && !values.Has("sourceInstance") {
 		return s.diagnosticSource(r)
 	}
@@ -131,6 +149,16 @@ func (s *Server) playerObserverControl() http.HandlerFunc {
 		values := r.URL.Query()
 		if values.Has("source") || values.Has("sourceInstance") {
 			return nil, v1.ErrBadQuery
+		}
+		if s.liveWorldSource() != nil {
+			source, err := s.selectedPlayerObserver(r)
+			if err != nil {
+				return nil, err
+			}
+			if controller, ok := source.(livePlayerObserver); ok {
+				return controller, nil
+			}
+			return nil, v1.ErrUnavailable
 		}
 		state, backend := s.scenarios.Active()
 		if backend == nil {

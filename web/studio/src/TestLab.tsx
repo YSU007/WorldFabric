@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { request, verificationDefinitionsSchema } from './protocol'
 import type { TestReport, VerificationDefinition } from './protocol'
-import { historySchema, runTests, suitesSchema } from './testRuns'
+import { historySchema, runTests, suitesSchema, testRun } from './testRuns'
 import type { StepUpdate, TestRun } from './testRuns'
 import type { z } from 'zod'
 import { TraceWaterfall } from './TraceExplorer'
@@ -18,7 +18,9 @@ function outcome(run: TestRun) {
   return run.scenario ?? run.suite
 }
 
-export function TestLab({ current, onReplay }: { current?: string; onReplay?: () => void }) {
+export function TestLab({ current, onReplay, liveSession, selectedPlayer }: {
+  current?: string; onReplay?: () => void; liveSession?: string; selectedPlayer?: string | null
+}) {
   const [catalog, setCatalog] = useState<VerificationDefinition[]>([])
   const [suites, setSuites] = useState<z.infer<typeof suitesSchema>>([])
   const [history, setHistory] = useState<TestRun[]>([])
@@ -102,6 +104,36 @@ export function TestLab({ current, onReplay }: { current?: string; onReplay?: ()
     }
   }
 
+  async function verifyCurrentWorld() {
+    if (!liveSession || pending) return
+    const controller = new AbortController()
+    active.current = controller
+    setPending(true)
+    setRun(undefined)
+    setSteps([])
+    setError('')
+    setCancelled(false)
+    try {
+      const result = await request('/live-world/' + encodeURIComponent(liveSession) + '/verify', testRun, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+        body: JSON.stringify({ entity: selectedPlayer || undefined }),
+      })
+      if (active.current === controller) {
+        setRun(result)
+        setHistory((recent) => [result, ...recent.filter((saved) => saved.id !== result.id)].slice(0, 12))
+      }
+    } catch (failure) {
+      if (active.current !== controller) return
+      if (controller.signal.aborted) setCancelled(true)
+      else setError(failure instanceof Error ? failure.message : 'Live World verification failed.')
+    } finally {
+      if (active.current === controller) {
+        active.current = null
+        setPending(false)
+      }
+    }
+  }
+
   function exportReport(current: TestRun) {
     const link = document.createElement('a')
     const result = outcome(current)
@@ -116,6 +148,7 @@ export function TestLab({ current, onReplay }: { current?: string; onReplay?: ()
   const result = run ? outcome(run) : undefined
   const latest = steps.at(-1)
   return <section className="test-lab" aria-label="Test Lab">
+    {liveSession && <button type="button" disabled={pending} onClick={() => void verifyCurrentWorld()}>Verify current Live World</button>}
     <div className="play-controls">
       <select aria-label="Test scenario" value={selection} disabled={loadingCatalog || !catalog.length && !suites.length} onChange={(event) => {
         setSelection(event.currentTarget.value)

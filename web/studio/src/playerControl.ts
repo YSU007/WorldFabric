@@ -9,6 +9,7 @@ const changeInterval = 60
 const center = { X: 0, Y: 0 }
 type Session = {
   instance: string
+  player?: string
   token?: string
   sequence: number
   held: Set<GameDirection>
@@ -28,22 +29,23 @@ function movement(held: Set<GameDirection>): Vec {
 }
 
 function keyboardCommand(session: Session, action: 'keyboard-enter' | 'keyboard-move' | 'keyboard-leave', vector: Vec, inputSequence = 0) {
-  return request('/command', resultSchema, {
+  const endpoint = session.player ? '/live-world/' + encodeURIComponent(session.instance) + '/command' : '/command'
+  return request(endpoint, resultSchema, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(550),
-    body: JSON.stringify({ instanceId: session.instance, id: crypto.randomUUID(), action, vector, inputSequence, inputLease: session.token }),
+    body: JSON.stringify({ instanceId: session.instance, id: crypto.randomUUID(), action, vector, inputSequence, inputLease: session.token, target: session.player }),
   })
 }
 
-export function usePlayerControl(mode: string, scenario: Scenario | undefined, busy: boolean) {
+export function usePlayerControl(mode: string, scenario: Scenario | undefined, busy: boolean, live?: { session: string; player?: string }) {
   const current = useRef<Session | null>(null)
   const [transition, setTransition] = useState<'entering' | 'leaving' | null>(null)
   const [error, setError] = useState('')
   const active = useWorld((state) => state.playerControl)
   const editing = useWorld((state) => Boolean(state.observerDraft || state.playerAOIDraft))
-  const supported = mode === 'sandbox' && Boolean(scenario?.commands.includes('keyboard-enter'))
-  const instance = supported ? scenario?.instanceId : undefined
+  const supported = mode === 'sandbox' && Boolean(live?.player || scenario?.commands.includes('keyboard-enter'))
+  const instance = supported ? live?.session ?? scenario?.instanceId : undefined
   const canEnter = Boolean(instance && !editing && !active && !transition && !busy)
   const canvas = () => document.querySelector<HTMLCanvasElement>('canvas[data-studio-map]')
 
@@ -110,7 +112,7 @@ export function usePlayerControl(mode: string, scenario: Scenario | undefined, b
     }
     setTransition('entering')
     setError('')
-    const session: Session = { instance, held: new Set(), lastSent: 0, sequence: 0, sending: true, leaving: false }
+    const session: Session = { instance, player: live?.player, held: new Set(), lastSent: 0, sequence: 0, sending: true, leaving: false }
     current.current = session
     try {
       const result = await keyboardCommand(session, 'keyboard-enter', center)
@@ -142,7 +144,7 @@ export function usePlayerControl(mode: string, scenario: Scenario | undefined, b
   }, [editing])
   useEffect(() => () => {
     if (current.current) close(current.current)
-  }, [instance])
+  }, [instance, live?.player])
 
   useActionGroup({
     focused: (element) => active && canvas() === element,

@@ -46,6 +46,8 @@ type State = {
   partial: boolean
   sampledAt: string
   viewport: Bounds | null
+  mapPaused: boolean
+  livePlayerTrail: boolean
   viewCamera: { spaceId: string; topologyVersion: string; bounds: Bounds } | null
   viewportScreen: { width: number; height: number } | null
   tileRenderLimited: boolean
@@ -85,17 +87,20 @@ type State = {
 
 export const useWorld = create<State>(() => ({
   entities: new Map(), events: [], eventDrops: '0', viewportEventDrops: 0, status: 'connecting', error: '', streamId: '', sequence: '0',
-  instanceId: '', spaceId: '', topologyVersion: '', tick: '0', simTimeNs: '', total: null, countScope: '', partial: false, sampledAt: '', viewport: null, viewCamera: null, viewportScreen: null, tileRenderLimited: false, viewportBudgetRejection: null, cameraNavigation: null, spatialOverview: false, spatialStatus: null, spatialTiles: null, chunkDensity: null, ghostRegions: null, debugObserverDensity: null, playerObserverDensity: null, timerHotspots: null, workerTickLag: null, spatialDetailBounds: null, observationLODTransitions: 0, debugObserver: null, debugObserverSource: null, observerComparison: null, observerDraft: null, observerWritePending: false, playerAOIDraft: null,
+  instanceId: '', spaceId: '', topologyVersion: '', tick: '0', simTimeNs: '', total: null, countScope: '', partial: false, sampledAt: '', viewport: null, viewCamera: null, mapPaused: false, viewportScreen: null, tileRenderLimited: false, viewportBudgetRejection: null, cameraNavigation: null, spatialOverview: false, spatialStatus: null, spatialTiles: null, chunkDensity: null, ghostRegions: null, debugObserverDensity: null, playerObserverDensity: null, timerHotspots: null, workerTickLag: null, spatialDetailBounds: null, observationLODTransitions: 0, debugObserver: null, debugObserverSource: null, observerComparison: null, observerDraft: null, observerWritePending: false, playerAOIDraft: null,
   selectedPlayerObservation: null, selected: null, selection: [], detail: null, detailLive: false, locate: null, tool: 'pan', follow: false,
   layers: { entities: true, cells: true, chunks: true, workers: false, authority: true, aoi: true, ghosts: true, routes: true, timers: true, density: false, labels: false, tileBoundaries: false },
-  playerView: null, playerOnly: false, playerControl: false, troop: null,
+  livePlayerTrail: false, playerView: null, playerOnly: false, playerControl: false, troop: null,
 }))
 
-export function resetWorld(instanceId: string) {
+export type LiveWorldNavigation = Pick<State, 'viewCamera' | 'selected' | 'selection' | 'playerOnly' | 'follow'>
+
+export function resetWorld(instanceId: string, navigation?: LiveWorldNavigation) {
   useWorld.setState({
     entities: new Map(), events: [], eventDrops: '0', viewportEventDrops: 0, instanceId, spaceId: '', streamId: '', sequence: '0', topologyVersion: '',
     status: 'connecting', error: '', tick: '0', simTimeNs: '', total: null, countScope: '', partial: false, sampledAt: '',
-    viewport: null, viewCamera: null, viewportScreen: null, tileRenderLimited: false, viewportBudgetRejection: null, cameraNavigation: null, spatialOverview: false, spatialStatus: null, spatialTiles: null, chunkDensity: null, ghostRegions: null, debugObserverDensity: null, playerObserverDensity: null, timerHotspots: null, workerTickLag: null, spatialDetailBounds: null, observationLODTransitions: 0, debugObserver: null, debugObserverSource: null, observerComparison: null, observerDraft: null, observerWritePending: false, playerAOIDraft: null, selectedPlayerObservation: null, selected: null, selection: [], detail: null, detailLive: false, locate: null, follow: false, playerView: null, playerOnly: false, playerControl: false, troop: null,
+    viewport: null, viewCamera: null, mapPaused: false, viewportScreen: null, tileRenderLimited: false, viewportBudgetRejection: null, cameraNavigation: null, spatialOverview: false, spatialStatus: null, spatialTiles: null, chunkDensity: null, ghostRegions: null, debugObserverDensity: null, playerObserverDensity: null, timerHotspots: null, workerTickLag: null, spatialDetailBounds: null, observationLODTransitions: 0, debugObserver: null, debugObserverSource: null, observerComparison: null, observerDraft: null, observerWritePending: false, playerAOIDraft: null, selectedPlayerObservation: null, selected: null, selection: [], detail: null, detailLive: false, locate: null, follow: false, playerView: null, playerOnly: false, playerControl: false, troop: null,
+    ...navigation,
   })
 }
 

@@ -1,0 +1,131 @@
+{
+  "source": "native Chromium + WorldFabric Studio + 2 persisted Workers + real etcd",
+  "elapsed_ms": 1830103,
+  "samples": 33,
+  "players": 100,
+  "actualPlayerObservers": 100,
+  "behavior_input_accepted": 67300,
+  "behavior_input_rejected": 0,
+  "browser": {
+    "Documents": {
+      "samples": 33,
+      "first": 2,
+      "last": 1,
+      "min": 1,
+      "max": 2
+    },
+    "Frames": {
+      "samples": 33,
+      "first": 2,
+      "last": 1,
+      "min": 1,
+      "max": 2
+    },
+    "JSEventListeners": {
+      "samples": 33,
+      "first": 42070,
+      "last": 4178,
+      "min": 2652,
+      "max": 42070
+    },
+    "JSHeapUsedSize": {
+      "samples": 33,
+      "first": 70173808,
+      "last": 32211452,
+      "min": 25896136,
+      "max": 70173808
+    }
+  },
+  "runtime": {
+    "node-0": {
+      "tick.failures": {
+        "samples": 33,
+        "first": 0.0,
+        "last": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "spatial.tiles.active": {
+        "samples": 33,
+        "first": 188.0,
+        "last": 186.0,
+        "min": 181.0,
+        "max": 193.0
+      },
+      "tick.latest.duration": {
+        "samples": 33,
+        "first": 0.012849125,
+        "last": 0.010982208,
+        "min": 0.009821959,
+        "max": 0.177658542
+      },
+      "runtime.go.goroutines": {
+        "samples": 33,
+        "first": 55.0,
+        "last": 51.0,
+        "min": 51.0,
+        "max": 72.0
+      },
+      "runtime.process.memory.rss": {
+        "samples": 33,
+        "first": 36552704.0,
+        "last": 40157184.0,
+        "min": 36552704.0,
+        "max": 40321024.0
+      }
+    },
+    "node-1": {
+      "tick.failures": {
+        "samples": 33,
+        "first": 0.0,
+        "last": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "spatial.tiles.active": {
+        "samples": 33,
+        "first": 166.0,
+        "last": 166.0,
+        "min": 160.0,
+        "max": 172.0
+      },
+      "tick.latest.duration": {
+        "samples": 33,
+        "first": 0.012822333,
+        "last": 0.010755167,
+        "min": 0.008951083,
+        "max": 0.1252925
+      },
+      "runtime.go.goroutines": {
+        "samples": 33,
+        "first": 43.0,
+        "last": 47.0,
+        "min": 43.0,
+        "max": 58.0
+      },
+      "runtime.process.memory.rss": {
+        "samples": 33,
+        "first": 32800768.0,
+        "last": 35143680.0,
+        "min": 32800768.0,
+        "max": 35979264.0
+      }
+    },
+    "overworld": {
+      "studio.observation.detail.open": {
+        "samples": 33,
+        "first": 0.0,
+        "last": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "studio.observation.tiles.open": {
+        "samples": 33,
+        "first": 1.0,
+        "last": 1.0,
+        "min": 0.0,
+        "max": 1.0
+      }
+    }
+  }
+}

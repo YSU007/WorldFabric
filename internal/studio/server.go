@@ -23,6 +23,7 @@ const Prefix = "/studio/v1"
 
 type Server struct {
 	root                             context.Context
+	liveWorld                        liveWorldMonitor
 	upstream                         v1.Backend
 	scenarios                        *standard.Runner
 	scenarioCatalog                  *standard.Catalog
@@ -45,6 +46,8 @@ type Server struct {
 	productionPlayerObserverControls map[int]studioObserverController
 	operationAudit                   operationAudit
 	observerWrites                   managementhttp.RequestLimiter
+	liveObserverActivations          managementhttp.RequestLimiter
+	livePlayerInputs                 managementhttp.RequestLimiter
 }
 
 type ServerOption func(*Server)
@@ -65,6 +68,21 @@ func New(root context.Context, upstream v1.Backend, runner *standard.Runner, int
 func (s *Server) Handler(static http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Prefix+"/capabilities", s.getCapabilities)
+	mux.HandleFunc("GET "+liveWorldPath, s.liveWorldState)
+	mux.HandleFunc("POST "+liveWorldPath+"/player-view", s.manageLivePlayerView)
+	mux.HandleFunc("DELETE "+liveWorldPath+"/player-view", s.manageLivePlayerView)
+	mux.HandleFunc("GET "+liveWorldPath+"/player-view", s.liveWorldPlayerView)
+	mux.HandleFunc("GET "+liveWorldPath+"/{id}/players", s.readLiveWorldPlayers)
+	mux.HandleFunc("GET "+liveWorldPath+"/{id}/players/{entity}", s.readLiveWorldPlayers)
+	mux.HandleFunc("GET "+liveWorldPath+"/player", s.findLiveWorldPlayer)
+	mux.HandleFunc("POST "+liveWorldPath, s.createLiveWorld)
+	mux.HandleFunc("DELETE "+liveWorldPath+"/{id}", s.stopLiveWorld)
+	mux.HandleFunc("POST "+liveWorldPath+"/{id}/bots", s.pauseLiveBots)
+	mux.HandleFunc("POST "+liveWorldPath+"/{id}/command", s.liveWorldCommand)
+	mux.HandleFunc("POST "+liveWorldPath+"/{id}/reset", s.resetLiveWorld)
+	mux.HandleFunc("DELETE "+liveWorldPath+"/{id}/record", s.removeLiveWorldRecord)
+	mux.HandleFunc("POST "+liveWorldPath+"/{id}/verify", s.verifyLiveWorld)
+	mux.HandleFunc("POST "+liveWorldPath+"/{id}/restart-worker", s.restartLiveWorker)
 	mux.HandleFunc("GET "+Prefix+"/connections", func(w http.ResponseWriter, r *http.Request) {
 		write(w, []connectionSummary{}, nil)
 	})
@@ -157,6 +175,9 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 }
 
 func (s *Server) active() (standard.State, v1.Backend) {
+	if source := s.liveWorldSource(); source != nil {
+		return standard.State{}, source
+	}
 	if s.scenarios != nil {
 		if run, source := s.scenarios.Active(); source != nil {
 			return run, source
@@ -172,13 +193,15 @@ type connection struct {
 	Experiments       []string                `json:"experiments,omitempty"`
 	ConnectionID      string                  `json:"connectionId,omitempty"`
 	WideMotionDelta   bool                    `json:"wideMotionDelta,omitempty"`
+	LiveSession       string                  `json:"liveSession,omitempty"`
+	LiveWorld         bool                    `json:"liveWorld,omitempty"`
 	MeshLoad          bool                    `json:"meshLoad,omitempty"`
 	WorldSpaceSources []ProductionSpaceSource `json:"worldSpaceSources,omitempty"`
 }
 
 func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
 	state, source := s.active()
-	result := connection{StudioMode: "development"}
+	result := connection{StudioMode: "development", LiveWorld: s.liveWorldEnabled(), LiveSession: s.liveSessionID(source)}
 	if s.productionConnection != "" {
 		result.StudioMode, result.ConnectionID = "production", s.productionConnection
 	}
@@ -199,6 +222,9 @@ func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
 	caps, err := source.Capabilities(r.Context())
 	if err == nil && (caps.NodeRole == "gateway" || caps.NodeRole == "coordinator") {
 		err = v1.ErrUnsupported
+	}
+	if world := s.liveWorldForBackend(source); err == nil && world != nil && world.PlayerObserverCount() > 0 {
+		caps = withLivePlayerObserverCapabilities(caps, world.ServerPlayerObserverCount() > 0, world.PlayerObserverEventSources())
 	}
 	caps = v1.WithSpatialTileRegionCapability(v1.WithSpatialTileStreamCapability(v1.WithTraceAssociationCapability(caps)))
 	caps.Queries = slices.DeleteFunc(slices.Clone(caps.Queries), func(query string) bool { return query == "native-event-watch" })

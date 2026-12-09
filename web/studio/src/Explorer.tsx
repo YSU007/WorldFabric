@@ -265,6 +265,7 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
   const [renderPending, setRenderPending] = useState(false)
   const tool = useWorld((s) => s.tool)
   const playerOnly = useWorld((s) => s.playerOnly)
+  const mapPaused = useWorld((s) => s.mapPaused)
   const densityLayer = useWorld((state) => state.layers.density)
   const density = useChunkDensity(connection, space, densityLayer && !playerOnly && !spatial.aggregate &&
     !kind && !cell && !connection.workerId && Boolean(space.chunkPopulation) && connection.queries.includes('chunk-population'))
@@ -422,8 +423,29 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
   const error = useWorld((s) => s.error)
   const count = useWorld((s) => s.entities.size)
   const partial = useWorld((s) => s.partial)
+  const playerTrail = useWorld((state) => state.livePlayerTrail)
   const selectedInViewport = useWorld((s) => s.selected ? s.entities.has(s.selected) : false)
-  const canFocus = Boolean(selected && (detail || selectedInViewport) && !playerOnly)
+  useActionGroup({ handlers: {
+    'layer.livePlayerTrail.toggle': {
+      run: () => useWorld.setState((state) => ({ livePlayerTrail: !state.livePlayerTrail })),
+      unavailable: () => connection.liveSession && !playerOnly && detail?.kind === 'player' ?
+        undefined : 'Select a Player in the Live World management view.',
+    },
+    'observation.pauseMap': {
+      run: () => useWorld.setState((state) => ({ mapPaused: !state.mapPaused })),
+      unavailable: () => connection.liveSession ? undefined : 'Requires an active Live World.',
+    },
+    'observation.global': {
+      run: () => useWorld.setState({ playerOnly: false, playerView: null, mapPaused: false }),
+      unavailable: () => connection.liveSession && playerOnly ? undefined : 'Player AOI is not active.',
+    },
+    'observation.playerAOI': {
+      run: () => useWorld.setState({ playerOnly: true, playerView: null, playerControl: false, mapPaused: false }),
+      unavailable: () => connection.liveSession && !playerOnly && !playerControl && detail?.kind === 'player' ? undefined : 'Select a live MMO Player.',
+    },
+  } })
+  const actualPlayerCenter = useWorld((state) => state.playerView?.actor === state.selected ? state.playerView?.geometry?.center : undefined)
+  const canFocus = Boolean(selected && (playerOnly ? connection.liveSession && actualPlayerCenter : detail || selectedInViewport))
   const editingAOI = useWorld((s) => Boolean(s.observerDraft || s.playerAOIDraft))
   const keymap = useKeymap()
   const playerControl = useWorld((s) => s.playerControl)
@@ -509,6 +531,7 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
     },
   })
   const actor = connection.scenario?.actor
+  const liveWorld = Boolean(connection.liveSession)
   useEffect(() => {
     const target = host.current
     if (!target) return
@@ -538,7 +561,7 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
         if (footerValue.textContent !== label) footerValue.textContent = label
         footer.hidden = !cursor
       }
-    }, () => drawListener.current()))
+    }, () => drawListener.current(), liveWorld))
       .then((next) => {
         if (abort.signal.aborted) {
           next?.dispose()
@@ -560,7 +583,35 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
       renderer?.dispose()
       if (footer) footer.hidden = true
     }
-  }, [space, actor, statusCursor])
+  }, [space, actor, statusCursor, liveWorld])
+  const aggregateDetails = <>
+  {spatial.page && <AggregateSample page={spatial.page} stale={Boolean(spatial.stale)} history={spatial.historicalTiles} />}
+  {spatial.page && spatial.page.tiles.length > 0 && !spatial.stale && !spatial.page.entityKind && !spatial.page.population && !spatial.page.authorityNode && (
+    spatial.page.consistency === 'atomic-space' && space.spatialTileKinds?.length && connection.queries.includes('spatial-tile-kind-counts') ||
+    spatial.page.consistency === 'committed-authority' && space.committedSpatialTileKinds?.length && connection.queries.includes('committed-spatial-tile-kind-counts')
+  ) ? <SpatialDistribution group="kind" connection={connection} space={space} page={spatial.page}
+    onKind={tileKinds ? onKind : undefined} /> : null}
+  {spatial.page && spatial.page.tiles.length > 0 && !spatial.stale && spatial.page.consistency === 'committed-authority' &&
+    !spatial.page.entityKind && !spatial.page.authorityNode && !spatial.page.population && connection.queries.includes('spatial-region-authority-counts') &&
+    <SpatialDistribution group="region-authority" connection={connection} space={space} page={spatial.page} />}
+  {spatial.page && spatial.page.tiles.length > 0 && !spatial.stale && spatial.page.consistency === 'committed-authority' &&
+    !spatial.page.entityKind && !spatial.page.authorityNode && !spatial.page.population && connection.queries.includes('spatial-region-timer-counts') &&
+    <SpatialDistribution group="region-timers" connection={connection} space={space} page={spatial.page} />}
+  {spatial.page?.authorityCounts !== undefined && <details className="map-aggregate-counts">
+    <summary>Committed authority distribution</summary>
+    {spatial.page.authorityCounts.length === 0 ? <p>No committed entities</p> :
+      <dl aria-label="Committed authority counts">
+        {spatial.page.authorityCounts.map(({ nodeId, count }) => <div key={nodeId}>
+          <dt>{onAuthority && !spatial.stale
+            ? <button type="button" onClick={() => showAuthority(nodeId)} title={`Show spatial density for authority ${nodeId}`}>{nodeId}</button>
+            : nodeId}</dt><dd>{BigInt(count).toLocaleString()}</dd>
+        </div>)}
+      </dl>}
+  </details>}
+  {!playerOnly && connection.queries.includes('cluster-topology') &&
+    <WorldClusterHealth key={scope(connection, space).toString()} connection={connection} space={space} />}
+  </>
+
   return <section className="explorer" aria-label="World Explorer">
     <div className="viewport-title"><div><span className="section-icon">◎</span> World Explorer</div>
       <span>{space.id} <span className="slash">/</span> <span title="Runtime tick cadence">Tick {space.cadence}</span></span></div>
@@ -589,6 +640,18 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
           onClick={() => invokeAction('camera.bookmarks.open')}>Bookmarks</button>
         <button disabled={!canNavigate || !canFocus} title={actionHint('camera.fit.selection', keymap)}
           onClick={() => invokeAction('camera.fit.selection')}>Fit selection</button>
+      </div>}
+      {connection.liveSession && <div className="segment perspective">
+        <button aria-pressed={!playerOnly} onClick={() => invokeAction('observation.global')}>Global View</button>
+        <button aria-pressed={playerOnly} disabled={!playerOnly && (detail?.kind !== 'player' || playerControl)}
+          onClick={() => invokeAction('observation.playerAOI')}>Player AOI</button>
+        {!playerOnly && detail?.kind === 'player' && <button aria-pressed={playerTrail}
+          onClick={() => invokeAction('layer.livePlayerTrail.toggle')} title={actionHint('layer.livePlayerTrail.toggle', keymap)}>
+          Player trail
+        </button>}
+        <button aria-pressed={mapPaused} onClick={() => invokeAction('observation.pauseMap')} title={actionHint('observation.pauseMap', keymap)}>
+          {mapPaused ? 'Resume map display' : 'Pause map display'}
+        </button>
       </div>}
       {(connection.scenario?.playerPerspective || connection.scenario?.commands.includes('move')) && <div className="segment perspective">
         <button aria-pressed={!playerOnly} onClick={() => useWorld.setState({ playerOnly: false })}>Admin</button>
@@ -679,7 +742,7 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
         {mapAction('selection.select.visible', 'Select loaded entities', Boolean(unavailableAction('selection.select.visible')))}
         {mapAction('selection.clear', 'Clear selection', !selected)}
       </div>}
-      {spatial.aggregate ? <div className="map-note" role="status">
+      {spatial.aggregate ? <div className={liveWorld ? "map-note live-world-map-note" : "map-note"} role="status">
         {spatial.stale && spatial.page
           ? `Stale aggregates · ${spatial.transition === 'details' ? 'Loading detailed viewport…' :
             spatial.error ?? 'Loading new tile window…'} · ${tileStatus(spatial.page)}`
@@ -693,31 +756,10 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
           {spatial.stale && spatial.page.coverage === 'partial' && ' · '}
           {spatial.page.coverage === 'partial' && 'Crossed region · Worker data unavailable'}
         </div>}
-        {spatial.page && <AggregateSample page={spatial.page} stale={Boolean(spatial.stale)} history={spatial.historicalTiles} />}
-        {spatial.page && spatial.page.tiles.length > 0 && !spatial.stale && !spatial.page.entityKind && !spatial.page.population && !spatial.page.authorityNode && (
-          spatial.page.consistency === 'atomic-space' && space.spatialTileKinds?.length && connection.queries.includes('spatial-tile-kind-counts') ||
-          spatial.page.consistency === 'committed-authority' && space.committedSpatialTileKinds?.length && connection.queries.includes('committed-spatial-tile-kind-counts')
-        ) ? <SpatialDistribution group="kind" connection={connection} space={space} page={spatial.page}
-          onKind={tileKinds ? onKind : undefined} /> : null}
-        {spatial.page && spatial.page.tiles.length > 0 && !spatial.stale && spatial.page.consistency === 'committed-authority' &&
-          !spatial.page.entityKind && !spatial.page.authorityNode && !spatial.page.population && connection.queries.includes('spatial-region-authority-counts') &&
-          <SpatialDistribution group="region-authority" connection={connection} space={space} page={spatial.page} />}
-        {spatial.page && spatial.page.tiles.length > 0 && !spatial.stale && spatial.page.consistency === 'committed-authority' &&
-          !spatial.page.entityKind && !spatial.page.authorityNode && !spatial.page.population && connection.queries.includes('spatial-region-timer-counts') &&
-          <SpatialDistribution group="region-timers" connection={connection} space={space} page={spatial.page} />}
-        {spatial.page?.authorityCounts !== undefined && <details className="map-aggregate-counts">
-          <summary>Committed authority distribution</summary>
-          {spatial.page.authorityCounts.length === 0 ? <p>No committed entities</p> :
-            <dl aria-label="Committed authority counts">
-              {spatial.page.authorityCounts.map(({ nodeId, count }) => <div key={nodeId}>
-                <dt>{onAuthority && !spatial.stale
-                  ? <button type="button" onClick={() => showAuthority(nodeId)} title={`Show spatial density for authority ${nodeId}`}>{nodeId}</button>
-                  : nodeId}</dt><dd>{BigInt(count).toLocaleString()}</dd>
-              </div>)}
-            </dl>}
-        </details>}
-        {!playerOnly && connection.queries.includes('cluster-topology') &&
-          <WorldClusterHealth key={scope(connection, space).toString()} connection={connection} space={space} />}
+        {liveWorld ? <details className="live-world-aggregate-details">
+          <summary>Observation details</summary>
+          {aggregateDetails}
+        </details> : aggregateDetails}
         {spatial.localDetail && <div>{({
           loading: 'Loading local detail…',
           live: partial ? 'Partial detail within outlined area' : 'Live detail within outlined area',

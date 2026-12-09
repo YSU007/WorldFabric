@@ -1,0 +1,2754 @@
+[
+  {
+    "elapsedMs": 1337,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "1000",
+      "rejectedInput": "0",
+      "rounds": "10"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 24723,
+      "JSHeapUsedSize": 57733292
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 492.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.0108205,
+        "tick.latest.lag": 0.001043459,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40140800.0,
+        "runtime.process.memory.rss": 40140800.0
+      },
+      "node-1": {
+        "tick.attempts": 493.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 166.0,
+        "tick.latest.duration": 0.015437667,
+        "tick.latest.lag": 0.000413333,
+        "runtime.go.goroutines": 56.0,
+        "runtime.process.memory.peak_rss": 35454976.0,
+        "runtime.process.memory.rss": 35454976.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 58895,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "3500",
+      "rejectedInput": "0",
+      "rounds": "35"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 4991,
+      "JSHeapUsedSize": 48504740
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 1634.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 192.0,
+        "tick.latest.duration": 0.031301625,
+        "tick.latest.lag": 0.000356,
+        "runtime.go.goroutines": 81.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 39485440.0
+      },
+      "node-1": {
+        "tick.attempts": 1634.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 165.0,
+        "tick.latest.duration": 0.0341565,
+        "tick.latest.lag": 0.003694625,
+        "runtime.go.goroutines": 67.0,
+        "runtime.process.memory.peak_rss": 35520512.0,
+        "runtime.process.memory.rss": 34947072.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 116688,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "6000",
+      "rejectedInput": "0",
+      "rounds": "60"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 14043,
+      "JSHeapUsedSize": 46828284
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 2774.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.025918166,
+        "tick.latest.lag": 0.000686334,
+        "runtime.go.goroutines": 85.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 39370752.0
+      },
+      "node-1": {
+        "tick.attempts": 2774.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 164.0,
+        "tick.latest.duration": 0.022346667,
+        "tick.latest.lag": 0.000634541,
+        "runtime.go.goroutines": 60.0,
+        "runtime.process.memory.peak_rss": 35684352.0,
+        "runtime.process.memory.rss": 34570240.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 174520,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "8200",
+      "rejectedInput": "0",
+      "rounds": "82"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 7207,
+      "JSHeapUsedSize": 35155292
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 3842.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 193.0,
+        "tick.latest.duration": 0.015026416,
+        "tick.latest.lag": 0.002045001,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 38371328.0
+      },
+      "node-1": {
+        "tick.attempts": 3846.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 169.0,
+        "tick.latest.duration": 0.017612667,
+        "tick.latest.lag": 0.00167,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 35684352.0,
+        "runtime.process.memory.rss": 33931264.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 231908,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "10500",
+      "rejectedInput": "0",
+      "rounds": "105"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 16371,
+      "JSHeapUsedSize": 55857376
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 4909.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.0342585,
+        "tick.latest.lag": 0.017425708,
+        "runtime.go.goroutines": 73.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 38715392.0
+      },
+      "node-1": {
+        "tick.attempts": 4910.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 167.0,
+        "tick.latest.duration": 0.062196166,
+        "tick.latest.lag": 0.00150725,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 35684352.0,
+        "runtime.process.memory.rss": 34930688.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 289776,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "12900",
+      "rejectedInput": "0",
+      "rounds": "129"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 9350,
+      "JSHeapUsedSize": 45202944
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 6043.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.024576209,
+        "tick.latest.lag": 0.000304416,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 38879232.0
+      },
+      "node-1": {
+        "tick.attempts": 6046.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 166.0,
+        "tick.latest.duration": 0.02148775,
+        "tick.latest.lag": 0.003918416,
+        "runtime.go.goroutines": 63.0,
+        "runtime.process.memory.peak_rss": 35684352.0,
+        "runtime.process.memory.rss": 34275328.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 345686,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "15400",
+      "rejectedInput": "0",
+      "rounds": "154"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 15237,
+      "JSHeapUsedSize": 58981848
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 7136.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 185.0,
+        "tick.latest.duration": 0.008218708,
+        "tick.latest.lag": 0.002047417,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 39550976.0
+      },
+      "node-1": {
+        "tick.attempts": 7139.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.010247292,
+        "tick.latest.lag": 0.000552542,
+        "runtime.go.goroutines": 61.0,
+        "runtime.process.memory.peak_rss": 35684352.0,
+        "runtime.process.memory.rss": 35586048.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 403042,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "17500",
+      "rejectedInput": "0",
+      "rounds": "175"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 2892,
+      "JSHeapUsedSize": 44892980
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 8183.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.041785666,
+        "tick.latest.lag": 0.002045417,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 39452672.0
+      },
+      "node-1": {
+        "tick.attempts": 8192.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 164.0,
+        "tick.latest.duration": 0.025338292,
+        "tick.latest.lag": 0.000653291,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 35684352.0,
+        "runtime.process.memory.rss": 35323904.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 459190,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "19900",
+      "rejectedInput": "0",
+      "rounds": "199"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 12521,
+      "JSHeapUsedSize": 45477568
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 9287.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.014396,
+        "tick.latest.lag": 0.000987,
+        "runtime.go.goroutines": 73.0,
+        "runtime.process.memory.peak_rss": 40255488.0,
+        "runtime.process.memory.rss": 39485440.0
+      },
+      "node-1": {
+        "tick.attempts": 9300.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 163.0,
+        "tick.latest.duration": 0.014379667,
+        "tick.latest.lag": 0.000626792,
+        "runtime.go.goroutines": 58.0,
+        "runtime.process.memory.peak_rss": 35684352.0,
+        "runtime.process.memory.rss": 35405824.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 515928,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "22400",
+      "rejectedInput": "0",
+      "rounds": "224"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 28203,
+      "JSHeapUsedSize": 57054352
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 10416.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 192.0,
+        "tick.latest.duration": 0.024496334,
+        "tick.latest.lag": 0.002033542,
+        "runtime.go.goroutines": 73.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39272448.0
+      },
+      "node-1": {
+        "tick.attempts": 10430.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 165.0,
+        "tick.latest.duration": 0.018170125,
+        "tick.latest.lag": 0.00101525,
+        "runtime.go.goroutines": 55.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34996224.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 572285,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "24700",
+      "rejectedInput": "0",
+      "rounds": "247"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 19320,
+      "JSHeapUsedSize": 56591132
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 11491.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.016055875,
+        "tick.latest.lag": 0.001646417,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39600128.0
+      },
+      "node-1": {
+        "tick.attempts": 11504.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 161.0,
+        "tick.latest.duration": 0.013815792,
+        "tick.latest.lag": 0.002548875,
+        "runtime.go.goroutines": 58.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35635200.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 629491,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "27000",
+      "rejectedInput": "0",
+      "rounds": "270"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 18466,
+      "JSHeapUsedSize": 61492452
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 12602.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.012936458,
+        "tick.latest.lag": 0.00115225,
+        "runtime.go.goroutines": 85.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39682048.0
+      },
+      "node-1": {
+        "tick.attempts": 12614.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 163.0,
+        "tick.latest.duration": 0.025609958,
+        "tick.latest.lag": 5.7667e-05,
+        "runtime.go.goroutines": 60.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35012608.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 688427,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "29400",
+      "rejectedInput": "0",
+      "rounds": "294"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 20848,
+      "JSHeapUsedSize": 49003752
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 13736.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.066863166,
+        "tick.latest.lag": 0.001198584,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39354368.0
+      },
+      "node-1": {
+        "tick.attempts": 13751.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 166.0,
+        "tick.latest.duration": 0.048248708,
+        "tick.latest.lag": 0.000979792,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34979840.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 746369,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "31900",
+      "rejectedInput": "0",
+      "rounds": "319"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 15928,
+      "JSHeapUsedSize": 49739188
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 14848.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 191.0,
+        "tick.latest.duration": 0.02941125,
+        "tick.latest.lag": 0.000406959,
+        "runtime.go.goroutines": 83.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39845888.0
+      },
+      "node-1": {
+        "tick.attempts": 14866.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 166.0,
+        "tick.latest.duration": 0.012604709,
+        "tick.latest.lag": 0.000516291,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35192832.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 803069,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "34500",
+      "rejectedInput": "0",
+      "rounds": "345"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 25863,
+      "JSHeapUsedSize": 63253816
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 15965.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.042943625,
+        "tick.latest.lag": 8.7751e-05,
+        "runtime.go.goroutines": 83.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38371328.0
+      },
+      "node-1": {
+        "tick.attempts": 15984.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 166.0,
+        "tick.latest.duration": 0.030961708,
+        "tick.latest.lag": 0.000732625,
+        "runtime.go.goroutines": 66.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 33751040.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 860578,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "37000",
+      "rejectedInput": "0",
+      "rounds": "370"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 12208,
+      "JSHeapUsedSize": 44141760
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 17102.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 194.0,
+        "tick.latest.duration": 0.024665541,
+        "tick.latest.lag": 0.002094334,
+        "runtime.go.goroutines": 77.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38633472.0
+      },
+      "node-1": {
+        "tick.attempts": 17122.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 165.0,
+        "tick.latest.duration": 0.016399584,
+        "tick.latest.lag": 0.002185958,
+        "runtime.go.goroutines": 61.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34127872.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 918319,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "39500",
+      "rejectedInput": "0",
+      "rounds": "395"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 17107,
+      "JSHeapUsedSize": 56563316
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 18247.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 189.0,
+        "tick.latest.duration": 0.013920833,
+        "tick.latest.lag": 0.002082043,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38666240.0
+      },
+      "node-1": {
+        "tick.attempts": 18266.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 166.0,
+        "tick.latest.duration": 0.019670041,
+        "tick.latest.lag": 0.000562501,
+        "runtime.go.goroutines": 62.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 33685504.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 975493,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "41900",
+      "rejectedInput": "0",
+      "rounds": "419"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 23689,
+      "JSHeapUsedSize": 46708800
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 19366.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.015177208,
+        "tick.latest.lag": 0.000127083,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38600704.0
+      },
+      "node-1": {
+        "tick.attempts": 19387.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 163.0,
+        "tick.latest.duration": 0.017139708,
+        "tick.latest.lag": 0.001265667,
+        "runtime.go.goroutines": 62.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34258944.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1032955,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "44100",
+      "rejectedInput": "0",
+      "rounds": "441"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 2865,
+      "JSHeapUsedSize": 34699800
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 20452.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 189.0,
+        "tick.latest.duration": 0.010443875,
+        "tick.latest.lag": 4.3793e-05,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39075840.0
+      },
+      "node-1": {
+        "tick.attempts": 20475.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 163.0,
+        "tick.latest.duration": 0.020528208,
+        "tick.latest.lag": 0.000161583,
+        "runtime.go.goroutines": 64.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34553856.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1089968,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "46300",
+      "rejectedInput": "0",
+      "rounds": "463"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 11773,
+      "JSHeapUsedSize": 46333996
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 21510.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 182.0,
+        "tick.latest.duration": 0.217717875,
+        "tick.latest.lag": 0.111420209,
+        "runtime.go.goroutines": 89.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39026688.0
+      },
+      "node-1": {
+        "tick.attempts": 21539.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 166.0,
+        "tick.latest.duration": 0.213722667,
+        "tick.latest.lag": 0.211565583,
+        "runtime.go.goroutines": 66.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34357248.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1148658,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "48300",
+      "rejectedInput": "0",
+      "rounds": "483"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 11645,
+      "JSHeapUsedSize": 38278872
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 22530.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 183.0,
+        "tick.latest.duration": 0.046328958,
+        "tick.latest.lag": 0.000500875,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38682624.0
+      },
+      "node-1": {
+        "tick.attempts": 22560.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 168.0,
+        "tick.latest.duration": 0.048503,
+        "tick.latest.lag": 0.039753375,
+        "runtime.go.goroutines": 61.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35323904.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1206411,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "50200",
+      "rejectedInput": "0",
+      "rounds": "502"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 17950,
+      "JSHeapUsedSize": 53834708
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 23479.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.150559458,
+        "tick.latest.lag": 0.00124975,
+        "runtime.go.goroutines": 91.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38305792.0
+      },
+      "node-1": {
+        "tick.attempts": 23514.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 167.0,
+        "tick.latest.duration": 0.174587042,
+        "tick.latest.lag": 0.000171542,
+        "runtime.go.goroutines": 71.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34209792.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1263740,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "52400",
+      "rejectedInput": "0",
+      "rounds": "524"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 30878,
+      "JSHeapUsedSize": 59022960
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 24532.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.039604292,
+        "tick.latest.lag": 0.004568917,
+        "runtime.go.goroutines": 85.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38666240.0
+      },
+      "node-1": {
+        "tick.attempts": 24572.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 172.0,
+        "tick.latest.duration": 0.029372958,
+        "tick.latest.lag": 0.000201917,
+        "runtime.go.goroutines": 64.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34357248.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1321049,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "54500",
+      "rejectedInput": "0",
+      "rounds": "545"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 4960,
+      "JSHeapUsedSize": 38416980
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 25563.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 191.0,
+        "tick.latest.duration": 0.010923916,
+        "tick.latest.lag": 2.667e-06,
+        "runtime.go.goroutines": 86.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38977536.0
+      },
+      "node-1": {
+        "tick.attempts": 25599.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 171.0,
+        "tick.latest.duration": 0.030994625,
+        "tick.latest.lag": 0.000300333,
+        "runtime.go.goroutines": 65.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34865152.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1377387,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "56700",
+      "rejectedInput": "0",
+      "rounds": "567"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 26111,
+      "JSHeapUsedSize": 59270392
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 26586.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.012646416,
+        "tick.latest.lag": 0.000314751,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39272448.0
+      },
+      "node-1": {
+        "tick.attempts": 26627.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 169.0,
+        "tick.latest.duration": 0.0122075,
+        "tick.latest.lag": 0.000643458,
+        "runtime.go.goroutines": 64.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34832384.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1434984,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "59100",
+      "rejectedInput": "0",
+      "rounds": "591"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 2862,
+      "JSHeapUsedSize": 34620408
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 27700.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 184.0,
+        "tick.latest.duration": 0.087020458,
+        "tick.latest.lag": 0.059023125,
+        "runtime.go.goroutines": 100.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38764544.0
+      },
+      "node-1": {
+        "tick.attempts": 27746.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 169.0,
+        "tick.latest.duration": 0.071361,
+        "tick.latest.lag": 0.055190375,
+        "runtime.go.goroutines": 63.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34799616.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1491921,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "61300",
+      "rejectedInput": "0",
+      "rounds": "613"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 26473,
+      "JSHeapUsedSize": 67079028
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 28785.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 183.0,
+        "tick.latest.duration": 0.048710167,
+        "tick.latest.lag": 0.0692285,
+        "runtime.go.goroutines": 95.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39239680.0
+      },
+      "node-1": {
+        "tick.attempts": 28833.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 169.0,
+        "tick.latest.duration": 0.042068834,
+        "tick.latest.lag": 0.060345292,
+        "runtime.go.goroutines": 62.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34881536.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1550072,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "63400",
+      "rejectedInput": "0",
+      "rounds": "634"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 11484,
+      "JSHeapUsedSize": 35165696
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 29868.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 185.0,
+        "tick.latest.duration": 0.043960333,
+        "tick.latest.lag": 0.079457625,
+        "runtime.go.goroutines": 101.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39665664.0
+      },
+      "node-1": {
+        "tick.attempts": 29917.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 167.0,
+        "tick.latest.duration": 0.039808708,
+        "tick.latest.lag": 0.072364666,
+        "runtime.go.goroutines": 65.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35356672.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1607848,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "65600",
+      "rejectedInput": "0",
+      "rounds": "656"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 14873,
+      "JSHeapUsedSize": 49368640
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 30958.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 184.0,
+        "tick.latest.duration": 0.033146875,
+        "tick.latest.lag": 0.000835958,
+        "runtime.go.goroutines": 81.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38961152.0
+      },
+      "node-1": {
+        "tick.attempts": 31013.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.038177208,
+        "tick.latest.lag": 0.000455167,
+        "runtime.go.goroutines": 64.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 33980416.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1665235,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "67900",
+      "rejectedInput": "0",
+      "rounds": "679"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 13026,
+      "JSHeapUsedSize": 52792480
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 32059.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 185.0,
+        "tick.latest.duration": 0.021760833,
+        "tick.latest.lag": 0.001475417,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39337984.0
+      },
+      "node-1": {
+        "tick.attempts": 32118.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 167.0,
+        "tick.latest.duration": 0.025277542,
+        "tick.latest.lag": 4.2625e-05,
+        "runtime.go.goroutines": 57.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34717696.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1721989,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "70300",
+      "rejectedInput": "0",
+      "rounds": "703"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 16389,
+      "JSHeapUsedSize": 58141368
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 33158.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 185.0,
+        "tick.latest.duration": 0.009588084,
+        "tick.latest.lag": 0.012083917,
+        "runtime.go.goroutines": 87.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39387136.0
+      },
+      "node-1": {
+        "tick.attempts": 33220.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.0363045,
+        "tick.latest.lag": 0.009250542,
+        "runtime.go.goroutines": 61.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34340864.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1778560,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "72800",
+      "rejectedInput": "0",
+      "rounds": "728"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 20291,
+      "JSHeapUsedSize": 56822956
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 34266.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.018565625,
+        "tick.latest.lag": 0.001228626,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39845888.0
+      },
+      "node-1": {
+        "tick.attempts": 34327.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 168.0,
+        "tick.latest.duration": 0.02056425,
+        "tick.latest.lag": 0.000572458,
+        "runtime.go.goroutines": 62.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34471936.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1837554,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "75200",
+      "rejectedInput": "0",
+      "rounds": "752"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 13617,
+      "JSHeapUsedSize": 43807084
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 35411.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.04237175,
+        "tick.latest.lag": 0.000853917,
+        "runtime.go.goroutines": 80.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39321600.0
+      },
+      "node-1": {
+        "tick.attempts": 35472.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.038819458,
+        "tick.latest.lag": 0.0010315,
+        "runtime.go.goroutines": 66.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34308096.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1896116,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "77500",
+      "rejectedInput": "0",
+      "rounds": "775"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 11197,
+      "JSHeapUsedSize": 57430828
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 36516.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 185.0,
+        "tick.latest.duration": 0.026675458,
+        "tick.latest.lag": 0.002040334,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38928384.0
+      },
+      "node-1": {
+        "tick.attempts": 36582.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 175.0,
+        "tick.latest.duration": 0.013331208,
+        "tick.latest.lag": 0.0004245,
+        "runtime.go.goroutines": 64.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34373632.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 1953643,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "79800",
+      "rejectedInput": "0",
+      "rounds": "798"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 7289,
+      "JSHeapUsedSize": 43177640
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 37627.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.022642334,
+        "tick.latest.lag": 0.000996083,
+        "runtime.go.goroutines": 92.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39108608.0
+      },
+      "node-1": {
+        "tick.attempts": 37694.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.015517292,
+        "tick.latest.lag": 0.000588583,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34324480.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2015936,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "82000",
+      "rejectedInput": "0",
+      "rounds": "820"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 26418,
+      "JSHeapUsedSize": 46334660
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 38723.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 191.0,
+        "tick.latest.duration": 0.042683584,
+        "tick.latest.lag": 0.00175525,
+        "runtime.go.goroutines": 92.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38830080.0
+      },
+      "node-1": {
+        "tick.attempts": 38798.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 172.0,
+        "tick.latest.duration": 0.0671385,
+        "tick.latest.lag": 0.012021917,
+        "runtime.go.goroutines": 63.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 33800192.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2074927,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "84100",
+      "rejectedInput": "0",
+      "rounds": "841"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 14869,
+      "JSHeapUsedSize": 42704208
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 39722.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.028576042,
+        "tick.latest.lag": 0.012356541,
+        "runtime.go.goroutines": 82.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38715392.0
+      },
+      "node-1": {
+        "tick.attempts": 39813.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 171.0,
+        "tick.latest.duration": 0.029817625,
+        "tick.latest.lag": 0.006924792,
+        "runtime.go.goroutines": 67.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34406400.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2132520,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "86300",
+      "rejectedInput": "0",
+      "rounds": "863"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 24082,
+      "JSHeapUsedSize": 54715900
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 40775.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 189.0,
+        "tick.latest.duration": 0.012458291,
+        "tick.latest.lag": 0.002054667,
+        "runtime.go.goroutines": 78.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39206912.0
+      },
+      "node-1": {
+        "tick.attempts": 40868.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 168.0,
+        "tick.latest.duration": 0.025675875,
+        "tick.latest.lag": 0.000699375,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34422784.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2190529,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "88400",
+      "rejectedInput": "0",
+      "rounds": "884"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 20534,
+      "JSHeapUsedSize": 47920820
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 41847.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 192.0,
+        "tick.latest.duration": 0.017001958,
+        "tick.latest.lag": 0.000696917,
+        "runtime.go.goroutines": 78.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39174144.0
+      },
+      "node-1": {
+        "tick.attempts": 41940.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.017869166,
+        "tick.latest.lag": 0.000489376,
+        "runtime.go.goroutines": 56.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34439168.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2248925,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "90800",
+      "rejectedInput": "0",
+      "rounds": "908"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 10434,
+      "JSHeapUsedSize": 45138104
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 42971.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.030205125,
+        "tick.latest.lag": 8.7458e-05,
+        "runtime.go.goroutines": 88.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39485440.0
+      },
+      "node-1": {
+        "tick.attempts": 43066.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 169.0,
+        "tick.latest.duration": 0.036381167,
+        "tick.latest.lag": 0.004196,
+        "runtime.go.goroutines": 61.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35340288.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2307130,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "93200",
+      "rejectedInput": "0",
+      "rounds": "932"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 8494,
+      "JSHeapUsedSize": 43536292
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 44102.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.012092875,
+        "tick.latest.lag": 0.001821084,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39665664.0
+      },
+      "node-1": {
+        "tick.attempts": 44203.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 169.0,
+        "tick.latest.duration": 0.013573542,
+        "tick.latest.lag": 0.000961791,
+        "runtime.go.goroutines": 57.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34422784.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2365534,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "95700",
+      "rejectedInput": "0",
+      "rounds": "957"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 18024,
+      "JSHeapUsedSize": 60042016
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 45250.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.010628917,
+        "tick.latest.lag": 0.000379208,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39124992.0
+      },
+      "node-1": {
+        "tick.attempts": 45355.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 167.0,
+        "tick.latest.duration": 0.015886417,
+        "tick.latest.lag": 5.0292e-05,
+        "runtime.go.goroutines": 57.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34734080.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2423449,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "98100",
+      "rejectedInput": "0",
+      "rounds": "981"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 31953,
+      "JSHeapUsedSize": 57639712
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 46369.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.015980166,
+        "tick.latest.lag": 1.1126e-05,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39010304.0
+      },
+      "node-1": {
+        "tick.attempts": 46480.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 168.0,
+        "tick.latest.duration": 0.019956959,
+        "tick.latest.lag": 3.1791e-05,
+        "runtime.go.goroutines": 60.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34635776.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2481858,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "100300",
+      "rejectedInput": "0",
+      "rounds": "1003"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 8840,
+      "JSHeapUsedSize": 48885208
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 47479.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 189.0,
+        "tick.latest.duration": 0.037778584,
+        "tick.latest.lag": 0.001095792,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38813696.0
+      },
+      "node-1": {
+        "tick.attempts": 47598.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 168.0,
+        "tick.latest.duration": 0.043609459,
+        "tick.latest.lag": 7.475e-05,
+        "runtime.go.goroutines": 78.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34586624.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2539823,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "102600",
+      "rejectedInput": "0",
+      "rounds": "1026"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 20121,
+      "JSHeapUsedSize": 51247316
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 48599.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 193.0,
+        "tick.latest.duration": 0.023858583,
+        "tick.latest.lag": 0.002631709,
+        "runtime.go.goroutines": 85.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39321600.0
+      },
+      "node-1": {
+        "tick.attempts": 48719.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 163.0,
+        "tick.latest.duration": 0.035252375,
+        "tick.latest.lag": 0.000567833,
+        "runtime.go.goroutines": 67.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34652160.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2598156,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "104900",
+      "rejectedInput": "0",
+      "rounds": "1049"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 9396,
+      "JSHeapUsedSize": 34246332
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 49722.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.035564125,
+        "tick.latest.lag": 0.00039225,
+        "runtime.go.goroutines": 81.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38780928.0
+      },
+      "node-1": {
+        "tick.attempts": 49845.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 167.0,
+        "tick.latest.duration": 0.021288417,
+        "tick.latest.lag": 0.001238208,
+        "runtime.go.goroutines": 67.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34717696.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2656154,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "107300",
+      "rejectedInput": "0",
+      "rounds": "1073"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 17991,
+      "JSHeapUsedSize": 56942308
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 50854.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.161378791,
+        "tick.latest.lag": 0.057759709,
+        "runtime.go.goroutines": 88.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39714816.0
+      },
+      "node-1": {
+        "tick.attempts": 50979.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.120920875,
+        "tick.latest.lag": 0.086393875,
+        "runtime.go.goroutines": 69.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34734080.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2713329,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "109600",
+      "rejectedInput": "0",
+      "rounds": "1096"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 27235,
+      "JSHeapUsedSize": 71469164
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 51961.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.021787709,
+        "tick.latest.lag": 0.004270167,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39452672.0
+      },
+      "node-1": {
+        "tick.attempts": 52088.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.030544709,
+        "tick.latest.lag": 0.000804208,
+        "runtime.go.goroutines": 56.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34930688.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2770705,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "111800",
+      "rejectedInput": "0",
+      "rounds": "1118"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 8575,
+      "JSHeapUsedSize": 46438804
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 53044.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 186.0,
+        "tick.latest.duration": 0.055227959,
+        "tick.latest.lag": 0.001798291,
+        "runtime.go.goroutines": 78.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38944768.0
+      },
+      "node-1": {
+        "tick.attempts": 53167.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 176.0,
+        "tick.latest.duration": 0.027639708,
+        "tick.latest.lag": 0.00173175,
+        "runtime.go.goroutines": 62.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34406400.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2827973,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "113800",
+      "rejectedInput": "0",
+      "rounds": "1138"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 11445,
+      "JSHeapUsedSize": 35930824
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 54016.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 189.0,
+        "tick.latest.duration": 0.013840917,
+        "tick.latest.lag": 0.000852125,
+        "runtime.go.goroutines": 77.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39157760.0
+      },
+      "node-1": {
+        "tick.attempts": 54147.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 172.0,
+        "tick.latest.duration": 0.021393916,
+        "tick.latest.lag": 0.000900417,
+        "runtime.go.goroutines": 60.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34684928.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2886442,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "115800",
+      "rejectedInput": "0",
+      "rounds": "1158"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 16955,
+      "JSHeapUsedSize": 55453768
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 55025.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.037022834,
+        "tick.latest.lag": 0.001220959,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38666240.0
+      },
+      "node-1": {
+        "tick.attempts": 55154.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.0345855,
+        "tick.latest.lag": 0.005033833,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 33718272.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 2943859,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "117900",
+      "rejectedInput": "0",
+      "rounds": "1179"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 32686,
+      "JSHeapUsedSize": 63704088
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 56075.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 190.0,
+        "tick.latest.duration": 0.038685625,
+        "tick.latest.lag": 0.001382209,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39092224.0
+      },
+      "node-1": {
+        "tick.attempts": 56204.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 173.0,
+        "tick.latest.duration": 0.022593375,
+        "tick.latest.lag": 0.000314458,
+        "runtime.go.goroutines": 58.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34209792.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3001901,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "120000",
+      "rejectedInput": "0",
+      "rounds": "1200"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 19655,
+      "JSHeapUsedSize": 50116928
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 57108.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 188.0,
+        "tick.latest.duration": 0.01388675,
+        "tick.latest.lag": 0.000131667,
+        "runtime.go.goroutines": 83.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39845888.0
+      },
+      "node-1": {
+        "tick.attempts": 57243.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 172.0,
+        "tick.latest.duration": 0.025520708,
+        "tick.latest.lag": 4.3084e-05,
+        "runtime.go.goroutines": 62.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35946496.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3057967,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "122600",
+      "rejectedInput": "0",
+      "rounds": "1226"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 19380,
+      "JSHeapUsedSize": 59973084
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 58219.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 194.0,
+        "tick.latest.duration": 0.008188917,
+        "tick.latest.lag": 1.75e-05,
+        "runtime.go.goroutines": 73.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 40189952.0
+      },
+      "node-1": {
+        "tick.attempts": 58352.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 171.0,
+        "tick.latest.duration": 0.01880775,
+        "tick.latest.lag": 2.3834e-05,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 36175872.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3116173,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "124900",
+      "rejectedInput": "0",
+      "rounds": "1249"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 2892,
+      "JSHeapUsedSize": 45143368
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 59365.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 189.0,
+        "tick.latest.duration": 0.021146792,
+        "tick.latest.lag": 0.003831667,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39550976.0
+      },
+      "node-1": {
+        "tick.attempts": 59497.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 169.0,
+        "tick.latest.duration": 0.016578625,
+        "tick.latest.lag": 0.001388708,
+        "runtime.go.goroutines": 64.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34914304.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3175402,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "127300",
+      "rejectedInput": "0",
+      "rounds": "1273"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 25038,
+      "JSHeapUsedSize": 71885232
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 60509.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 184.0,
+        "tick.latest.duration": 0.023213625,
+        "tick.latest.lag": 0.0018085,
+        "runtime.go.goroutines": 77.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39206912.0
+      },
+      "node-1": {
+        "tick.attempts": 60642.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.01505125,
+        "tick.latest.lag": 0.002044749,
+        "runtime.go.goroutines": 62.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34488320.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3233854,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "129600",
+      "rejectedInput": "0",
+      "rounds": "1296"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 13830,
+      "JSHeapUsedSize": 41033448
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 61629.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.019889875,
+        "tick.latest.lag": 0.002134834,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 38830080.0
+      },
+      "node-1": {
+        "tick.attempts": 61771.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.0187955,
+        "tick.latest.lag": 0.002055625,
+        "runtime.go.goroutines": 59.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34521088.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3292965,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "131800",
+      "rejectedInput": "0",
+      "rounds": "1318"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 5016,
+      "JSHeapUsedSize": 37731340
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 62769.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 186.0,
+        "tick.latest.duration": 0.022926125,
+        "tick.latest.lag": 0.002830959,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39075840.0
+      },
+      "node-1": {
+        "tick.attempts": 62915.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 173.0,
+        "tick.latest.duration": 0.027637583,
+        "tick.latest.lag": 0.000629458,
+        "runtime.go.goroutines": 63.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35274752.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3349745,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "134200",
+      "rejectedInput": "0",
+      "rounds": "1342"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 4965,
+      "JSHeapUsedSize": 32106224
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 63864.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 184.0,
+        "tick.latest.duration": 0.052462417,
+        "tick.latest.lag": 0.000288208,
+        "runtime.go.goroutines": 88.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39387136.0
+      },
+      "node-1": {
+        "tick.attempts": 64014.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 173.0,
+        "tick.latest.duration": 0.047379875,
+        "tick.latest.lag": 0.002190875,
+        "runtime.go.goroutines": 63.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35291136.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 0.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3407231,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "136500",
+      "rejectedInput": "0",
+      "rounds": "1365"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 39238,
+      "JSHeapUsedSize": 27817472
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 64983.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 187.0,
+        "tick.latest.duration": 0.191614708,
+        "tick.latest.lag": 0.007862042,
+        "runtime.go.goroutines": 92.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39206912.0
+      },
+      "node-1": {
+        "tick.attempts": 65134.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 173.0,
+        "tick.latest.duration": 0.186011125,
+        "tick.latest.lag": 0.072267208,
+        "runtime.go.goroutines": 63.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 34832384.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3465433,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "138800",
+      "rejectedInput": "0",
+      "rounds": "1388"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 9678,
+      "JSHeapUsedSize": 46607656
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 66112.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 186.0,
+        "tick.latest.duration": 0.025007291,
+        "tick.latest.lag": 4.2376e-05,
+        "runtime.go.goroutines": 75.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39583744.0
+      },
+      "node-1": {
+        "tick.attempts": 66260.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 173.0,
+        "tick.latest.duration": 0.03018025,
+        "tick.latest.lag": 1.9625e-05,
+        "runtime.go.goroutines": 60.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35389440.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3522848,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "141400",
+      "rejectedInput": "0",
+      "rounds": "1414"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 16377,
+      "JSHeapUsedSize": 45309372
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 67256.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 186.0,
+        "tick.latest.duration": 0.013903458,
+        "tick.latest.lag": 7.0917e-05,
+        "runtime.go.goroutines": 74.0,
+        "runtime.process.memory.peak_rss": 40304640.0,
+        "runtime.process.memory.rss": 39665664.0
+      },
+      "node-1": {
+        "tick.attempts": 67406.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 172.0,
+        "tick.latest.duration": 0.014623417,
+        "tick.latest.lag": 0.0001145,
+        "runtime.go.goroutines": 58.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35176448.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3580186,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "143900",
+      "rejectedInput": "0",
+      "rounds": "1439"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 7864,
+      "JSHeapUsedSize": 56470976
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 68399.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 191.0,
+        "tick.latest.duration": 0.025275125,
+        "tick.latest.lag": 0.003001584,
+        "runtime.go.goroutines": 76.0,
+        "runtime.process.memory.peak_rss": 40321024.0,
+        "runtime.process.memory.rss": 40321024.0
+      },
+      "node-1": {
+        "tick.attempts": 68548.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 168.0,
+        "tick.latest.duration": 0.016594958,
+        "tick.latest.lag": 0.001738792,
+        "runtime.go.goroutines": 61.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35586048.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  },
+  {
+    "elapsedMs": 3636124,
+    "game": {
+      "workersReady": 2,
+      "observersOpen": 100,
+      "playersJoined": 100,
+      "acceptedInput": "146500",
+      "rejectedInput": "0",
+      "rounds": "1465"
+    },
+    "browser": {
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 19851,
+      "JSHeapUsedSize": 55005272
+    },
+    "runtime": {
+      "node-0": {
+        "tick.attempts": 69514.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 185.0,
+        "tick.latest.duration": 0.00972475,
+        "tick.latest.lag": 0.001110125,
+        "runtime.go.goroutines": 77.0,
+        "runtime.process.memory.peak_rss": 40337408.0,
+        "runtime.process.memory.rss": 40337408.0
+      },
+      "node-1": {
+        "tick.attempts": 69664.0,
+        "tick.failures": 0.0,
+        "spatial.tiles.active": 170.0,
+        "tick.latest.duration": 0.012700834,
+        "tick.latest.lag": 4.1875e-05,
+        "runtime.go.goroutines": 60.0,
+        "runtime.process.memory.peak_rss": 36847616.0,
+        "runtime.process.memory.rss": 35667968.0
+      },
+      "overworld": {
+        "studio.observation.detail.open": 0.0,
+        "studio.observation.tiles.open": 1.0
+      }
+    }
+  }
+]

@@ -1,0 +1,56 @@
+{
+  "environment": "macOS arm64, Chromium 159.0.8154.6, native persistent Worker Mesh with etcd 3.7.1",
+  "goRevision": "54585ba3f2fba5479fe6be604e1530c180fdafb4 + Live World working tree",
+  "elapsed": "4.3m",
+  "test": "explores a live 10,000-Player world without downloading its population",
+  "map": {
+    "name": "Open World",
+    "chunkSize": 32
+  },
+  "workersReady": 4,
+  "playersJoined": 10000,
+  "observersOpen": 256,
+  "observersSampled": 224,
+  "observersFresh": 224,
+  "coverage": "complete",
+  "knownLogicalCount": "10000",
+  "committedMovers": "9142",
+  "workerPopulations": [
+    {
+      "workerId": "node-0",
+      "spatialCount": "2548",
+      "authorityCount": "2548"
+    },
+    {
+      "workerId": "node-1",
+      "spatialCount": "2453",
+      "authorityCount": "2453"
+    },
+    {
+      "workerId": "node-2",
+      "spatialCount": "2480",
+      "authorityCount": "2480"
+    },
+    {
+      "workerId": "node-3",
+      "spatialCount": "2519",
+      "authorityCount": "2519"
+    }
+  ],
+  "observedPlayer": "2048",
+  "actualPlayerSampleSequence": "1",
+  "actualMembership": 1,
+  "latestVisualRepeat": {
+    "elapsed": "5.2m",
+    "observedPlayer": "2048",
+    "actualPlayerSampleSequence": "1",
+    "actualMembership": 1,
+    "workersReady": 4,
+    "playersJoined": 10000,
+    "observersOpen": 256,
+    "observersFresh": 240,
+    "coverage": "complete",
+    "knownLogicalCount": "10000",
+    "committedMovers": "9005"
+  }
+}

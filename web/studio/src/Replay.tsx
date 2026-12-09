@@ -7,20 +7,25 @@ import { ObserverConfigurationChange } from './Timeline'
 import { useWorld } from './store'
 import { listRecordedEvents, sampleAt, telemetryAt, tileSampleAt, type RecordedObserver } from './recordingArchive'
 import { tileMoverLabels, scope } from './protocol'
-import type { Bounds, Connected, Snapshot, Space, SpatialTilePage } from './protocol'
+import type { Bounds, Connected, PlayerView, Snapshot, Space, SpatialTilePage } from './protocol'
 import { intersectBounds, worldToScreen } from './camera'
 import { tilePageBounds } from './spatialTileStream'
 import { cellColor } from './spatialColor'
 
-function RecordedMap({ snapshot, tiles, space, selected, camera, observer }: {
-  snapshot?: Snapshot; tiles?: SpatialTilePage; space: Space; selected: string; camera?: Bounds; observer?: RecordedObserver
+function RecordedMap({ snapshot, player, tiles, space, selected, camera, observer }: {
+  snapshot?: Snapshot; player?: PlayerView; tiles?: SpatialTilePage; space: Space; selected: string; camera?: Bounds; observer?: RecordedObserver
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
-    const bounds = camera ?? space.bounds
+    const geometry = player?.geometry
+    const mapRadius = geometry ? geometry.exitRadius * 1.3 : 0
+    const bounds = camera ?? (geometry && mapRadius > 0 ? {
+      Min: { X: geometry.center.X - mapRadius, Y: geometry.center.Y - mapRadius },
+      Max: { X: geometry.center.X + mapRadius, Y: geometry.center.Y + mapRadius },
+    } : space.bounds)
     const dx = bounds.Max.X - bounds.Min.X, dy = bounds.Max.Y - bounds.Min.Y
     const scale = Math.min((canvas.width - 16) / dx, (canvas.height - 16) / dy)
     const center = { X: bounds.Min.X + dx / 2, Y: bounds.Min.Y + dy / 2 }
@@ -95,9 +100,20 @@ function RecordedMap({ snapshot, tiles, space, selected, camera, observer }: {
       }
       ctx.setLineDash([])
     }
+    if (geometry) {
+      const center = toScreen(geometry.center.X, geometry.center.Y)
+      for (const radius of [geometry.radius, ...(geometry.exitRadius > geometry.radius ? [geometry.exitRadius] : [])]) {
+        ctx.beginPath()
+        ctx.setLineDash(radius === geometry.radius ? [] : [3, 2])
+        ctx.strokeStyle = '#72d7fa'
+        ctx.arc(center.x, center.y, radius * scale, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.setLineDash([])
+    }
     const members = observer?.members && new Set(observer.members)
     let drawnMembers = 0
-    for (const entity of snapshot?.entities ?? []) {
+    for (const entity of player?.visible ?? snapshot?.entities ?? []) {
       ctx.fillStyle = entity.id === selected ? '#ffdb81' : '#72decb'
       const size = entity.id === selected ? 8 : 4
       const point = toScreen(entity.position.X, entity.position.Y)
@@ -111,8 +127,8 @@ function RecordedMap({ snapshot, tiles, space, selected, camera, observer }: {
       }
     }
     if (members) canvas.dataset.recordedMemberMarkers = String(drawnMembers)
-  }, [snapshot, tiles, space, selected, camera, observer])
-  return <canvas ref={ref} aria-label={tiles ? "Recorded aggregate map" : "Recorded viewport map"} width={286} height={160} />
+  }, [snapshot, player, tiles, space, selected, camera, observer])
+  return <canvas ref={ref} aria-label={player ? "Recorded actual Player AOI map" : tiles ? "Recorded aggregate map" : "Recorded viewport map"} width={286} height={160} />
 }
 
 export function Replay({ connection, space, canRecord, aggregate }: { connection: Connected; space: Space; canRecord: boolean; aggregate: boolean }) {
@@ -170,6 +186,7 @@ function ObservationReplay({ connection, space, canRecord, aggregate }: { connec
   const entry = !running ? archive?.entries[bounded] : undefined
   const camera = entry?.camera
   const observer = entry?.observer
+  const player = entry?.frame.type === 'player-observation' ? entry.frame : undefined
   const tiles = useMemo(() => archive && !running ? tileSampleAt(archive, bounded) : undefined, [archive, bounded, running])
   const actor = frame?.snapshot.entities.find((entity) => entity.id === selected)
   const events = useMemo(() => archive && !running ? listRecordedEvents(archive) : [], [archive, running])
@@ -277,10 +294,15 @@ function ObservationReplay({ connection, space, canRecord, aggregate }: { connec
     {importing && <p className="module-empty" role="status">Checking recording integrity…</p>}
     {error && <p className="module-empty warning" role="alert">{error}</p>}
     {reason && <p className="module-empty">{reason}</p>}
-    {(frame || tiles) && archive && <div className="replay-frame">
-      <RecordedMap snapshot={frame?.snapshot} tiles={tiles} space={archive.space} selected={selected} camera={camera} observer={observer} />
+    {(frame || tiles || player) && archive && <div className="replay-frame">
+      <RecordedMap snapshot={frame?.snapshot} player={player?.sample} tiles={tiles} space={archive.space} selected={selected} camera={camera} observer={observer} />
       <div>
-        <b>{tiles ? 'Recorded aggregate sample' : 'Recorded sample'}</b>
+        <b>{player ? 'Recorded actual Player AOI' : tiles ? 'Recorded aggregate sample' : 'Recorded sample'}</b>
+        {player && <>
+          <p>Player #{player.sample.actor} · {player.sample.visible.length} actual members · Sample {player.sample.sequence}</p>
+          <p>Enter {player.sample.entered.length} · Leave {player.sample.left.length}{player.gap && ' · Sample gap'}</p>
+          {player.sample.aoi && <p>Configuration revision {player.sample.aoi.revision} · Entry radius {player.sample.radius}</p>}
+        </>}
         {camera && <p data-testid="recorded-camera-bounds">Recorded camera ·
           {' ['}{camera.Min.X.toPrecision(8)}, {camera.Min.Y.toPrecision(8)}] → [{camera.Max.X.toPrecision(8)}, {camera.Max.Y.toPrecision(8)}]
         </p>}
@@ -294,13 +316,13 @@ function ObservationReplay({ connection, space, canRecord, aggregate }: { connec
           <summary data-testid="recorded-observer-members">Recorded members {observer.members.length}</summary>
           <p>{observer.members.length ? observer.members.map((id) => '#' + id).join(', ') : 'No members'}</p>
         </details>}
-        <p>{archive.worldId} · {archive.space.id} · {new Date((tiles ?? frame?.snapshot)?.sampledAt ?? archive.startedAt).toLocaleTimeString()}</p>
+        <p>{archive.worldId} · {archive.space.id} · {new Date((player?.sample ?? tiles ?? frame?.snapshot)?.sampledAt ?? archive.startedAt).toLocaleTimeString()}</p>
         {tiles ? <p data-testid="recorded-tile-coverage">LOD {tiles.level} · {tiles.tiles.length} tiles · {tiles.coverage} coverage · {tiles.consistency}
           {' · '}{tiles.consistency === 'worker-publication' ? 'Worker projection: ' + (tiles.projectedCount ?? '0') + ' projected entities' :
             (tiles.authorityNode ? 'Authority ' + tiles.authorityNode + ' total: ' : tiles.population ? tileMoverLabels[tiles.population] + ': ' : tiles.entityKind ? tiles.entityKind + ' total: ' : tiles.coverage === 'complete' ? 'Space total: ' : 'Known total: ') +
             tiles.logicalCount + ' logical entities'}
           {!!tiles.missingWorkers?.length && ' · Missing Workers: ' + tiles.missingWorkers.join(', ')}</p> :
-          <p>{frame?.snapshot.entities.length} loaded entities{frame?.partial && ' · Partial viewport'}</p>}
+          frame && <p>{frame.snapshot.entities.length} loaded entities{frame.partial && ' · Partial viewport'}</p>}
         <p>{archive.runtimeVersion && 'Runtime ' + archive.runtimeVersion + ' · '}{archive.profile && <>{archive.profile}{archive.profileVersion && ' ' + archive.profileVersion} · </>}
           {state.integrity === 'legacy' ? 'Legacy recording' : state.integrity === 'verified' ? 'Integrity verified' : 'Local capture'}</p>
         {frame && <label>Recorded entity <select value={actor?.id ?? ''} onChange={(event) => select(event.currentTarget.value)}>

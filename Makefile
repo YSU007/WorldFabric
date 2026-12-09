@@ -35,7 +35,12 @@ STUDIO_LISTEN ?= 127.0.0.1:8090
 
 .PHONY: studio studio-dev studio-build studio-test studio-e2e
 studio: studio-build
-	$(STUDIO_WEB)/.build/studiod -listen "$(STUDIO_LISTEN)" -sandbox -scenario mmo-seamless
+	@if command -v etcd >/dev/null 2>&1; then \
+		$(MAKE) studio-chaos-binaries && exec $(STUDIO_WEB)/.build/studiod -listen "$(STUDIO_LISTEN)" -sandbox -chaos-binaries "$(STUDIO_CHAOS_BINS)"; \
+	else \
+		echo "Live World Sandbox needs etcd on PATH. Starting the local Playground."; \
+		exec $(STUDIO_WEB)/.build/studiod -listen "$(STUDIO_LISTEN)" -sandbox -scenario mmo-seamless; \
+	fi
 
 studio-dev:
 	GO="$(GO)" NPM="$(NPM)" sh tools/studio-dev.sh
@@ -171,3 +176,16 @@ studio-ten-million-world-benchmark: studio-hierarchical-benchmark
 studio-browser-benchmark: studio-build
 	$(GO) build -o $(STUDIO_WEB)/.build/wfctl ./cmd/wfctl
 	WF_STUDIO_BROWSER_BENCHMARK=1 WF_STUDIO_PROFILE_BROWSER=1 WF_STUDIO_BENCH_ENTITIES="$(WF_STUDIO_BENCH_ENTITIES)" WF_STUDIO_BENCH_MOVERS="$(WF_STUDIO_BENCH_MOVERS)" WF_STUDIO_BENCH_EXPANDED="$(WF_STUDIO_BENCH_EXPANDED)" WF_STUDIO_BENCH_WIDE="$(WF_STUDIO_BENCH_WIDE)" WF_STUDIO_BENCH_LAYOUT="$(WF_STUDIO_BENCH_LAYOUT)" $(NPM) --prefix $(STUDIO_WEB) run e2e
+
+.PHONY: studio-live-world-e2e
+studio-live-world-e2e: studio-build studio-chaos-binaries
+	GO="$(GO)" WF_STUDIO_LIVE_WORLD_E2E=1 WF_STUDIO_CHAOS_BINARIES="$(CURDIR)/$(STUDIO_CHAOS_BINS)" $(NPM) --prefix $(STUDIO_WEB) run e2e
+
+.PHONY: studio-live-world-test studio-live-world-benchmark
+studio-live-world-test: studio-chaos-binaries
+	WF_STUDIO_CHAOS_BINARIES="$(CURDIR)/$(STUDIO_CHAOS_BINS)" WF_LIVE_WORLD_STORAGE_E2E=1 $(GO) test -race -count=1 -timeout=5m ./scenario/sandbox -run '^Test(Managed)?LiveWorld'
+	$(GO) test -race ./internal/studio -run 'Test.*LiveWorld'
+
+WF_LIVE_WORLD_PLAYERS ?= 1000
+studio-live-world-benchmark: studio-chaos-binaries
+	WF_STUDIO_CHAOS_BINARIES="$(CURDIR)/$(STUDIO_CHAOS_BINS)" WF_LIVE_WORLD_PLAYERS="$(WF_LIVE_WORLD_PLAYERS)" $(GO) test -v -count=1 -timeout=105m ./scenario/sandbox -run '^TestManagedLiveWorldCapacity$$'

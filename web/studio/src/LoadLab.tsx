@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { diagnosticsReportSchema, request, scope, type Connected, type Space } from './protocol'
+import type { LiveWorldSession } from './LiveWorldLauncher'
 import { z } from 'zod'
 import { benchmarkIdentity, benchmarkRun, ms, saveBenchmark, stateLabel, useBenchmarkRun } from './benchmark-run'
 
@@ -155,5 +157,103 @@ export function LoadLab({ largeWorld = false }: { largeWorld?: boolean }) {
         </tr>)}</tbody>
       </table>}
     </>}
+  </section>
+}
+
+const liveDiagnosticsSample = diagnosticsReportSchema.extend({
+  collectedAt: z.iso.datetime(),
+  elapsedMs: z.number().nonnegative(),
+  queryMs: z.number().nonnegative(),
+})
+type LiveDiagnosticsSample = z.infer<typeof liveDiagnosticsSample>
+
+export function LiveWorldLoad({ connection, space, session }: {
+  connection: Connected; space: Space; session: LiveWorldSession
+}) {
+  const [samples, setSamples] = useState<LiveDiagnosticsSample[]>([])
+  const [failed, setFailed] = useState(0)
+  const [running, setRunning] = useState(false)
+  const [duration, setDuration] = useState(10)
+  const [reason, setReason] = useState('')
+  const active = useRef<AbortController | undefined>(undefined)
+  const measuredDuration = useRef(10)
+  const query = scope(connection, space).toString()
+  useEffect(() => () => {
+    active.current?.abort()
+    active.current = undefined
+  }, [query, session.id])
+
+  async function measure() {
+    if (active.current || session.state !== 'running') return
+    const run = new AbortController()
+    active.current = run
+    setSamples([])
+    setFailed(0)
+    setReason('')
+    setRunning(true)
+    const started = performance.now()
+    measuredDuration.current = duration
+    const deadline = started + measuredDuration.current * 1000
+    try {
+      do {
+        const requested = performance.now()
+        try {
+          const report = await request('/diagnostics/report?' + query, diagnosticsReportSchema, {
+            signal: AbortSignal.any([run.signal, AbortSignal.timeout(2000)]),
+          })
+          if (run.signal.aborted) break
+          const completed = performance.now()
+          setSamples((prior) => [...prior, {
+            ...report, collectedAt: new Date().toISOString(), elapsedMs: completed - started, queryMs: completed - requested,
+          }])
+        } catch {
+          if (run.signal.aborted) break
+          setFailed((count) => count + 1)
+        }
+        const delay = Math.min(deadline - performance.now(), 1000)
+        if (delay > 0) {
+          await new Promise<void>((resolve) => {
+            const end = () => {
+              clearTimeout(timer)
+              run.signal.removeEventListener('abort', end)
+              resolve()
+            }
+            const timer = setTimeout(end, delay)
+            run.signal.addEventListener('abort', end, { once: true })
+          })
+        }
+      } while (!run.signal.aborted && performance.now() < deadline)
+      if (active.current === run) setReason(run.signal.aborted ? 'Measurement ended early.' : 'Measurement complete.')
+    } finally {
+      if (active.current === run) {
+        active.current = undefined
+        setRunning(false)
+      }
+    }
+  }
+
+  function stop() {
+    active.current?.abort()
+  }
+
+  function save() {
+    saveBenchmark(JSON.stringify({
+      version: 'v1', type: 'live-world-measurement', liveSessionId: session.id, config: session.config,
+      worldId: connection.worldId, spaceId: space.id, instanceId: connection.instanceId,
+      requestedDurationSeconds: measuredDuration.current, failedSamples: failed, samples,
+    }, null, 2), 'json', 'worldfabric-live-world-measurement')
+  }
+
+  return <section className="test-lab" aria-label="Live World measurement">
+    <div className="play-controls">
+      <label>Measurement duration <select value={duration} disabled={running} onChange={(event) => setDuration(Number(event.currentTarget.value))}>
+        {[10, 30, 60].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}
+      </select></label>
+      <button type="button" disabled={running || session.state !== 'running'} onClick={() => void measure()}>Measure current Live World</button>
+      {running && <button type="button" onClick={stop}>Stop measurement</button>}
+      {!!samples.length && !running && <button type="button" onClick={save}>Export Live World measurements</button>}
+    </div>
+    <p role="status">{running ? 'Sampling Runtime diagnostics.' : reason} {samples.length} samples · {failed} unavailable</p>
+    {samples.at(-1)?.missingWorkers.length ? <p className="warning">Missing Worker samples: {samples.at(-1)?.missingWorkers.join(', ')}</p> : null}
   </section>
 }

@@ -10,6 +10,7 @@ on:
         options:
           - stability
           - million-entities
+          - live-world
 
 permissions:
   contents: read
@@ -100,3 +101,36 @@ jobs:
         with:
           name: studio-million-entities
           path: studio-million-entities.json
+
+  live-world:
+    if: inputs.experiment == 'live-world'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/studio/package-lock.json
+      - name: Supply the pinned etcd binary
+        run: |
+          image=$(awk '$1 == "image:" {print $2; exit}' deployments/authority/compose.yaml)
+          container=$(docker create "$image")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          mkdir -p "$RUNNER_TEMP/wf-etcd"
+          docker cp "$container:/usr/local/bin/etcd" "$RUNNER_TEMP/wf-etcd/etcd"
+          echo "$RUNNER_TEMP/wf-etcd" >> "$GITHUB_PATH"
+      - run: make studio-build
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+        working-directory: web/studio
+      - run: make studio-live-world-test
+      - run: make -o studio-build studio-live-world-e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-live-world
+          path: web/studio/test-results/

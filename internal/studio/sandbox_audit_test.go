@@ -137,3 +137,29 @@ func TestSandboxAuditRequiresLocalSandboxOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestSandboxAuditReopensAfterLiveWorldStop(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.json")
+	audit, err := OpenSandboxAudit(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := audit.begin(liveWorldExperiment, liveWorldEntryPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := audit.finishRun(key, "stopped", "instance", nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := audit.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenSandboxAudit(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if len(reopened.runs) != 1 || reopened.runs[0].ID != key || reopened.runs[0].State != "stopped" {
+		t.Fatalf("unexpected Live World audit record: %+v", reopened.runs)
+	}
+}

@@ -61,6 +61,11 @@ func run(ctx context.Context, args []string) error {
 	idleTTL := flags.Duration("session-idle-ttl", 0, "expire idle player sessions (0 disables)")
 	reserveTTL := flags.Duration("join-reserve-ttl", 0, "expire unclaimed durable joins (0 disables)")
 	maxVisible := flags.Int("max-visible", gateway.DefaultMaxEntities, "nearest authorized entities per session")
+	gameConfig := mmo.DefaultConfig()
+	flags.Float64Var(&gameConfig.AOIRadius, "mmo-aoi-radius", gameConfig.AOIRadius, "default Player AOI entry radius in world units")
+	flags.Float64Var(&gameConfig.AOIHysteresis, "mmo-aoi-hysteresis", gameConfig.AOIHysteresis, "default Player AOI exit margin in world units")
+	flags.IntVar(&gameConfig.AOIMaxEntities, "mmo-aoi-max-entities", gameConfig.AOIMaxEntities, "default Runtime membership budget per MMO Player")
+
 	maxObserverRadius := flags.Float64("management-player-observer-max-outer-radius", 0, "required maximum radius plus hysteresis for authorized Player Observer changes")
 	debugMaximum := flags.Float64("management-debug-observer-max-extent", 0, "required maximum half-extent including hysteresis for Mesh Debug Observers")
 	retainRegions := flags.Bool("retain-remote-regions", false, "retain shared remote regions for active mesh sessions")
@@ -97,7 +102,6 @@ func run(ctx context.Context, args []string) error {
 	} else if *debugMaximum != 0 {
 		return errors.New("the debug maximum half-extent requires -management-debug-observer-control")
 	}
-	gameConfig := mmo.DefaultConfig()
 	if managementSettings.AllowPlayerObservers {
 		required := gameConfig.AOIRadius + gameConfig.AOIHysteresis
 		if !(*maxObserverRadius >= required) || math.IsInf(*maxObserverRadius, 0) {

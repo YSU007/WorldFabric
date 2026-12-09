@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { frameSchema, runtimeEventSchema, snapshotSchema, spaceSchema, spatialTileFrameSchema, vec } from './protocol'
+import { playerViewSchema, frameSchema, runtimeEventSchema, snapshotSchema, spaceSchema, spatialTileFrameSchema, vec } from './protocol'
 import type { Frame, RuntimeEvent, Snapshot, SpatialTilePage } from './protocol'
 import { applyTileFrame, sameBounds } from './spatialTileStream'
 import { recordingTelemetrySchema } from './recordingTelemetry'
@@ -55,21 +55,40 @@ export const recordedObserver = z.discriminatedUnion('shape', [
 })
 export type RecordedObserver = z.infer<typeof recordedObserver>
 
+const recordedPlayerView = playerViewSchema.extend({
+  actor: observerIdentifier,
+  radius: z.number().positive().max(256),
+  sequence: observerIdentifier,
+  entered: z.array(observerIdentifier).max(256),
+  left: z.array(observerIdentifier).max(256),
+  visible: z.array(z.object({ id: observerIdentifier, version: observerIdentifier, kind: z.string().max(64), position: vec })).max(256),
+}).refine(({ visible, entered, left, geometry }) => (!geometry || geometry.exitRadius <= 320) && new Set(visible.map(({ id }) => id)).size === visible.length &&
+  new Set(entered).size === entered.length && new Set(left).size === left.length)
+const recordedPlayer = z.object({
+  type: z.literal('player-observation'), sample: recordedPlayerView, gap: z.boolean(),
+})
+
 const recordedEntry = z.object({
   elapsedMs: z.number().int().nonnegative().max(86_400_000),
   partial: z.boolean().optional(),
   receivedAt: dateTime,
-  frame: z.union([rawFrame, recordedTile]),
+  frame: z.union([rawFrame, recordedTile, recordedPlayer]),
   camera: recordedCamera.optional(),
   observer: recordedObserver.optional(),
   events: z.array(runtimeEventSchema).max(256).optional(),
 })
 const recording = z.object({
-  version: z.enum(['v2', 'v3']),
+  version: z.enum(['v2', 'v3', 'v4']),
   type: z.literal('observation-recording'),
   instanceId: z.string(), worldId: z.string(), space: spaceSchema, startedAt: dateTime,
   runtimeVersion: z.string().optional(), connectionId: z.string().optional(), profile: z.string().optional(), profileVersion: z.string().min(1).max(64).optional(), apiVersion: z.literal('v1').optional(),
   legacy: z.literal(true).optional(),
+  liveSessionId: z.string().regex(/^[a-f0-9]{32}$/).optional(),
+  liveWorldConfig: z.object({
+    mapId: z.string().min(1).max(64), mapName: z.string().min(1).max(128), scenario: z.string().min(1).max(64),
+    seed: z.number().int(), workers: z.union([z.literal(2), z.literal(4), z.literal(8)]),
+    serverPlayers: z.number().int().min(1).max(10_000), gatewayPlayers: z.number().int().min(0).max(16),
+  }).optional(),
   entries: z.array(recordedEntry).min(1).max(frameLimit),
   telemetry: z.array(recordingTelemetrySchema).max(telemetryLimit).optional(),
 })
@@ -78,7 +97,7 @@ const legacyRecording = z.object({
   frames: z.array(z.object({ snapshot: snapshotSchema, events: z.array(runtimeEventSchema).max(256) })).min(1).max(120),
 })
 const packageSchema = z.object({
-  type: z.literal('observation-recording'), version: z.enum(['v2', 'v3']), digest: z.string().regex(/^[0-9a-f]{64}$/),
+  type: z.literal('observation-recording'), version: z.enum(['v2', 'v3', 'v4']), digest: z.string().regex(/^[0-9a-f]{64}$/),
   algorithm: z.literal('SHA-256'), data: z.string(),
 })
 
@@ -147,6 +166,13 @@ function validateRecording(archive: Recording) {
       archive.space.bounds.Min.X >= archive.space.bounds.Max.X || archive.space.bounds.Min.Y >= archive.space.bounds.Max.Y) {
     throw new Error('Recording metadata has an invalid World, Space or time.')
   }
+  if (archive.liveWorldConfig && (archive.version !== 'v4' ||
+      archive.liveWorldConfig.serverPlayers + archive.liveWorldConfig.gatewayPlayers > 10_000)) {
+    throw new Error('Invalid recorded Live World configuration.')
+  }
+  if (archive.version === 'v4' && (!archive.liveSessionId?.match(/^[a-f0-9]{32}$/) || archive.legacy || archive.telemetry?.length)) {
+    throw new Error('Invalid Live World Player recording scope.')
+  }
   let previous: RecordedEntry | undefined
   let tileBaseline: ReturnType<typeof applyTileFrame> | undefined
   let tileWindow: string | undefined
@@ -174,6 +200,17 @@ function validateRecording(archive: Recording) {
       observerScope = source
     }
     const prior = previous?.frame
+    if (frame.type === 'player-observation') {
+      if (archive.version !== 'v4' || entry.observer || entry.events?.length || !recordedPlayer.safeParse(frame).success ||
+          (prior?.type === 'player-observation' && (frame.sample.actor !== prior.sample.actor ||
+            BigInt(frame.sample.sequence) <= BigInt(prior.sample.sequence) ||
+            !frame.gap && BigInt(frame.sample.sequence) !== BigInt(prior.sample.sequence) + 1n))) {
+        throw new Error('Invalid recorded Live World Player observation or sequence.')
+      }
+      previous = entry
+      continue
+    }
+    if (archive.version === 'v4') throw new Error('Player recordings contain only actual Player AOI samples.')
     if (frame.type === 'spatial-tiles') {
       const { tileFrame, window } = frame
       const page = tileFrame.page
@@ -194,7 +231,7 @@ function validateRecording(archive: Recording) {
       previous = entry
       continue
     }
-    const priorFrame = prior?.type !== 'spatial-tiles' ? prior : undefined
+    const priorFrame = prior?.type === 'snapshot' || prior?.type === 'delta' ? prior : undefined
     if (!frame.streamId) throw new Error('Invalid observation stream.')
     if (frame.type === 'snapshot') {
       const snapshot = frame.snapshot
@@ -284,7 +321,7 @@ function validateRecordedTilePage(page: SpatialTilePage, coversSpace: boolean) {
 
 export function sampleAt(archive: Recording, index: number): ReplaySample | undefined {
   const target = archive.entries[index]
-  if (!target || target.frame.type === 'spatial-tiles') return undefined
+  if (!target || target.frame.type !== 'snapshot' && target.frame.type !== 'delta') return undefined
   let first = index
   for (; first >= 0 && archive.entries[first].frame.type !== 'snapshot'; first--) {}
   const checkpoint = archive.entries[first]?.frame

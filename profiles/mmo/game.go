@@ -163,10 +163,20 @@ func validMeasure(v float64) bool {
 }
 
 func (g *Game) Join(ctx context.Context, request profile.JoinRequest) (foundation.EntityID, error) {
+	return g.JoinWithInitialVelocity(ctx, request, foundation.Vec2{})
+}
+
+// JoinWithInitialVelocity admits a Player with initial movement in the same
+// authoritative spawn. Gateway Join still admits stationary players.
+func (g *Game) JoinWithInitialVelocity(ctx context.Context, request profile.JoinRequest, velocity foundation.Vec2) (foundation.EntityID, error) {
+	if !velocity.Valid() || math.Hypot(velocity.X, velocity.Y) > g.config.MaxSpeed {
+		return 0, ErrInput
+	}
 	spec, err := g.spawnSpec(KindPlayer, request.Name, request.Position)
 	if err != nil {
 		return 0, err
 	}
+	spec.Velocity = velocity
 	spawn := g.runtime.Spawn
 	if admission, ok := g.runtime.(profile.PlayerSpawnRuntime); ok {
 		spawn = admission.SpawnPlayer

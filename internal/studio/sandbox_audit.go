@@ -20,6 +20,8 @@ const (
 	sandboxAuditVersion = "sandbox-audit/v1"
 	maxSandboxAuditRuns = 16
 	meshLoadExperiment  = "managed-mesh-load"
+	liveWorldExperiment = "live-world"
+	liveWorldEntryPoint = "live-world-sandbox"
 )
 
 type sandboxAuditEntry struct {
@@ -110,7 +112,10 @@ func (a *SandboxAudit) load() error {
 			if run.State == "running" {
 				run.State, interrupted = "interrupted", true
 			}
-		case scenario.Passed, scenario.Failed, scenario.Blocked, "cancelled", "deadline_exceeded":
+		case scenario.Passed, scenario.Failed, scenario.Blocked, "cancelled", "deadline_exceeded", "stopped":
+			if run.State == "stopped" && run.EntryPoint != liveWorldEntryPoint {
+				return errors.New("invalid Sandbox audit state")
+			}
 			if run.FinishedAt == nil || run.FinishedAt.IsZero() {
 				return errors.New("terminal Sandbox audit entry lacks completion")
 			}
@@ -127,6 +132,8 @@ func (a *SandboxAudit) load() error {
 
 func knownSandboxRequest(entryPoint, experiment string) bool {
 	switch entryPoint {
+	case liveWorldEntryPoint:
+		return experiment == liveWorldExperiment
 	case "load-lab":
 		return experiment == meshLoadExperiment
 	case "chaos-lab", "test-lab":

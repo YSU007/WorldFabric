@@ -17,6 +17,10 @@ func (c *cluster) startServices(ctx context.Context) error {
 }
 
 func (c *cluster) startWorkerGroup(ctx context.Context, nodes []*workerNode) error {
+	return c.startWorkerGroupWithReady(ctx, nodes, nil)
+}
+
+func (c *cluster) startWorkerGroupWithReady(ctx context.Context, nodes []*workerNode, onReady func(int)) error {
 	if !c.fixedOwnership {
 		if err := c.startStorage(ctx); err != nil {
 			return err
@@ -38,11 +42,14 @@ func (c *cluster) startWorkerGroup(ctx context.Context, nodes []*workerNode) err
 			return err
 		}
 	}
-	for _, node := range nodes {
+	for i, node := range nodes {
 		if err := c.wait(ctx, node.process, func(ctx context.Context) error {
 			return c.checkWorker(ctx, node)
 		}); err != nil {
 			return err
+		}
+		if onReady != nil {
+			onReady(i + 1)
 		}
 	}
 	return nil
@@ -59,11 +66,16 @@ func (c *cluster) startStorage(ctx context.Context) error {
 	etcdName := "studio-" + c.id
 	storage := "http://" + c.storageAddr
 	peer := "http://" + c.peerAddr
-	store, err := c.start("storage", etcd, []string{c.storageAddr, c.peerAddr},
+	args := []string{
 		"--name", etcdName, "--data-dir", filepath.Join(c.dir, "etcd"), "--log-level", "warn",
 		"--listen-client-urls", storage, "--advertise-client-urls", storage,
 		"--listen-peer-urls", peer, "--initial-advertise-peer-urls", peer,
-		"--initial-cluster", etcdName+"="+peer, "--initial-cluster-token", c.id)
+		"--initial-cluster", etcdName + "=" + peer, "--initial-cluster-token", c.id,
+	}
+	if c.storageHistory > 0 {
+		args = append(args, "--auto-compaction-mode", "periodic", "--auto-compaction-retention", c.storageHistory.String())
+	}
+	store, err := c.start("storage", etcd, []string{c.storageAddr, c.peerAddr}, args...)
 	if err != nil {
 		return err
 	}
@@ -87,7 +99,7 @@ func (c *cluster) startWorker(node *workerNode) error {
 	if c.retainTraces {
 		args = append(args, "-management-traces")
 	}
-	if !c.fixedOwnership && node == &c.west && c.config.SpatialTileDepth != 0 {
+	if !c.fixedOwnership && (node == &c.west || node.committedTiles) && c.config.SpatialTileDepth != 0 {
 		args = append(args, "-management-committed-tiles")
 	}
 	if c.ready != nil && node == &c.east {

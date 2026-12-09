@@ -1,0 +1,28 @@
+{
+  "name": "Open World 10,000 Player reference",
+  "leaseMinutes": 240,
+  "map": {
+    "id": "open-world",
+    "name": "Open World",
+    "width": 10000,
+    "height": 10000,
+    "chunkSize": 32
+  },
+  "origin": { "X": 0, "Y": 0 },
+  "scenario": "random-walk",
+  "workers": 4,
+  "cellLayout": "grid",
+  "players": 10000,
+  "movers": 10000,
+  "gatewayPlayers": 0,
+  "observers": 256,
+  "aoiRadius": 18,
+  "aoiHysteresis": 3,
+  "aoiMaxEntities": 128,
+  "seed": 42,
+  "minSpeed": 2,
+  "maxSpeed": 8,
+  "startMoving": true,
+  "tickMs": 1000,
+  "inputIntervalMs": 2000
+}

@@ -1,0 +1,23 @@
+{
+  "runtime": "Sandbox MMO",
+  "browser": "Chromium",
+  "stimulus": "trusted CDP key and physical code pair",
+  "samples": [
+    {
+      "code": "KeyA",
+      "key": "q",
+      "trusted": true,
+      "rejection": "Fit world conflicts with Pan left for this key.",
+      "initial": 0,
+      "stopped": "-14.05426, 0"
+    },
+    {
+      "code": "KeyA",
+      "key": "q",
+      "trusted": true,
+      "rejection": "Fit world conflicts with Pan left for this key.",
+      "initial": 0,
+      "stopped": "-11.982318, 0"
+    }
+  ]
+}

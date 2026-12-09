@@ -1,0 +1,509 @@
+{
+  "rates": [
+    {
+      "transition": {
+        "projectionId": "05c1da458176424e5f42d8f86431266e",
+        "sequence": "15",
+        "configurationRevision": "2",
+        "sampledAt": "2026-12-08T14:09:01.751159Z",
+        "captureDurationNs": "20917",
+        "transitionFrom": "2026-12-08T14:09:01.483488Z",
+        "geometry": {
+          "center": {
+            "X": -8,
+            "Y": 0
+          },
+          "radius": 2,
+          "exitRadius": 2
+        },
+        "visible": [
+          "1"
+        ],
+        "entered": 0,
+        "left": 2,
+        "reset": false
+      },
+      "elapsed": 268,
+      "expectedRate": "0.0 / 7.5 per s",
+      "leaves": [
+        {
+          "schemaVersion": "v1",
+          "eventId": "f6e6c438345faf4356ae2e7f40f1c16f:25",
+          "type": "aoi.leave",
+          "eventOrigin": "native.runtime",
+          "eventClass": "lifecycle",
+          "instanceId": "4d6cb0f4fe774a7dba4027b968f53669",
+          "sourceGeneration": "f6e6c438345faf4356ae2e7f40f1c16f",
+          "worldId": "mmo-seamless",
+          "spaceId": "overworld",
+          "sourceId": "local",
+          "sequence": "25",
+          "timestamp": "2026-12-08T14:09:01.751159Z",
+          "entityId": "2",
+          "payload": {
+            "configurationRevision": "2",
+            "observerEntity": "1",
+            "observerRef": "05c1da458176424e5f42d8f86431266e",
+            "observationSequence": "15",
+            "scope": "player_projection"
+          }
+        },
+        {
+          "schemaVersion": "v1",
+          "eventId": "f6e6c438345faf4356ae2e7f40f1c16f:26",
+          "type": "aoi.leave",
+          "eventOrigin": "native.runtime",
+          "eventClass": "lifecycle",
+          "instanceId": "4d6cb0f4fe774a7dba4027b968f53669",
+          "sourceGeneration": "f6e6c438345faf4356ae2e7f40f1c16f",
+          "worldId": "mmo-seamless",
+          "spaceId": "overworld",
+          "sourceId": "local",
+          "sequence": "26",
+          "timestamp": "2026-12-08T14:09:01.751159Z",
+          "entityId": "4",
+          "payload": {
+            "configurationRevision": "2",
+            "observerEntity": "1",
+            "observerRef": "05c1da458176424e5f42d8f86431266e",
+            "observationSequence": "15",
+            "scope": "player_projection"
+          }
+        }
+      ]
+    },
+    {
+      "transition": {
+        "projectionId": "cd9275ee34d69a27f1fcc5a102d55fab",
+        "sequence": "15",
+        "configurationRevision": "2",
+        "sampledAt": "2026-12-08T14:09:29.28029Z",
+        "captureDurationNs": "24167",
+        "transitionFrom": "2026-12-08T14:09:29.085432Z",
+        "geometry": {
+          "center": {
+            "X": -8,
+            "Y": 0
+          },
+          "radius": 2,
+          "exitRadius": 2
+        },
+        "visible": [
+          "1"
+        ],
+        "entered": 0,
+        "left": 2,
+        "reset": false
+      },
+      "elapsed": 195,
+      "expectedRate": "0.0 / 10.3 per s",
+      "leaves": [
+        {
+          "schemaVersion": "v1",
+          "eventId": "40c7d0b039d3bf20b1b88cb00b43dee7:25",
+          "type": "aoi.leave",
+          "eventOrigin": "native.runtime",
+          "eventClass": "lifecycle",
+          "instanceId": "5caba24da14deaa3e70304d538ded1e9",
+          "sourceGeneration": "40c7d0b039d3bf20b1b88cb00b43dee7",
+          "worldId": "mmo-seamless",
+          "spaceId": "overworld",
+          "sourceId": "local",
+          "sequence": "25",
+          "timestamp": "2026-12-08T14:09:29.28029Z",
+          "entityId": "2",
+          "payload": {
+            "configurationRevision": "2",
+            "observerEntity": "1",
+            "observerRef": "cd9275ee34d69a27f1fcc5a102d55fab",
+            "observationSequence": "15",
+            "scope": "player_projection"
+          }
+        },
+        {
+          "schemaVersion": "v1",
+          "eventId": "40c7d0b039d3bf20b1b88cb00b43dee7:26",
+          "type": "aoi.leave",
+          "eventOrigin": "native.runtime",
+          "eventClass": "lifecycle",
+          "instanceId": "5caba24da14deaa3e70304d538ded1e9",
+          "sourceGeneration": "40c7d0b039d3bf20b1b88cb00b43dee7",
+          "worldId": "mmo-seamless",
+          "spaceId": "overworld",
+          "sourceId": "local",
+          "sequence": "26",
+          "timestamp": "2026-12-08T14:09:29.28029Z",
+          "entityId": "4",
+          "payload": {
+            "configurationRevision": "2",
+            "observerEntity": "1",
+            "observerRef": "cd9275ee34d69a27f1fcc5a102d55fab",
+            "observationSequence": "15",
+            "scope": "player_projection"
+          }
+        }
+      ]
+    },
+    {
+      "transition": {
+        "projectionId": "fb3f924a20f886b893bfe6be2e2c02b3",
+        "sequence": "15",
+        "configurationRevision": "2",
+        "sampledAt": "2026-12-08T14:09:55.766292Z",
+        "captureDurationNs": "20291",
+        "transitionFrom": "2026-12-08T14:09:55.429123Z",
+        "geometry": {
+          "center": {
+            "X": -8,
+            "Y": 0
+          },
+          "radius": 2,
+          "exitRadius": 2
+        },
+        "visible": [
+          "1"
+        ],
+        "entered": 0,
+        "left": 2,
+        "reset": false
+      },
+      "elapsed": 337,
+      "expectedRate": "0.0 / 5.9 per s",
+      "leaves": [
+        {
+          "schemaVersion": "v1",
+          "eventId": "9a3a218cb5b73088066ed4991a623867:25",
+          "type": "aoi.leave",
+          "eventOrigin": "native.runtime",
+          "eventClass": "lifecycle",
+          "instanceId": "42e24e16c873a55b9a18b716127c355c",
+          "sourceGeneration": "9a3a218cb5b73088066ed4991a623867",
+          "worldId": "mmo-seamless",
+          "spaceId": "overworld",
+          "sourceId": "local",
+          "sequence": "25",
+          "timestamp": "2026-12-08T14:09:55.766292Z",
+          "entityId": "2",
+          "payload": {
+            "configurationRevision": "2",
+            "observerEntity": "1",
+            "observerRef": "fb3f924a20f886b893bfe6be2e2c02b3",
+            "observationSequence": "15",
+            "scope": "player_projection"
+          }
+        },
+        {
+          "schemaVersion": "v1",
+          "eventId": "9a3a218cb5b73088066ed4991a623867:26",
+          "type": "aoi.leave",
+          "eventOrigin": "native.runtime",
+          "eventClass": "lifecycle",
+          "instanceId": "42e24e16c873a55b9a18b716127c355c",
+          "sourceGeneration": "9a3a218cb5b73088066ed4991a623867",
+          "worldId": "mmo-seamless",
+          "spaceId": "overworld",
+          "sourceId": "local",
+          "sequence": "26",
+          "timestamp": "2026-12-08T14:09:55.766292Z",
+          "entityId": "4",
+          "payload": {
+            "configurationRevision": "2",
+            "observerEntity": "1",
+            "observerRef": "fb3f924a20f886b893bfe6be2e2c02b3",
+            "observationSequence": "15",
+            "scope": "player_projection"
+          }
+        }
+      ]
+    }
+  ],
+  "navigation": [
+    {
+      "version": "v1",
+      "elapsedMs": 5002.60000038147,
+      "liveObservationMs": 4430.700000762939,
+      "browserFrameCallbacks": 164,
+      "browserCallbacksPerSecond": 32.78295286201061,
+      "renderSubmissions": 19,
+      "renderSubmissionsPerSecond": 3.798025026696352,
+      "paintCpuP50Ms": 1.3000001907348633,
+      "paintCpuP95Ms": 2,
+      "paintCpuP99Ms": 2,
+      "maxVisibleEntities": 4,
+      "gpuSubmissions": {
+        "samples": 19,
+        "retainedSamples": 19,
+        "p50Ms": 21.686416,
+        "p95Ms": 103.568208,
+        "p99Ms": 103.568208
+      },
+      "operationDurations": {
+        "keyboardPanSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 129.80000019073486,
+          "p95Ms": 129.80000019073486,
+          "p99Ms": 129.80000019073486
+        },
+        "pointerSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 202.80000019073486,
+          "p95Ms": 202.80000019073486,
+          "p99Ms": 202.80000019073486
+        },
+        "entityUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 0.10000038146972656,
+          "p95Ms": 0.10000038146972656,
+          "p99Ms": 0.10000038146972656
+        },
+        "tileUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 0.5999994277954102,
+          "p95Ms": 0.5999994277954102,
+          "p99Ms": 0.5999994277954102
+        }
+      },
+      "observationLODTransitions": 2,
+      "jsHeapBeforeBytes": 23100000,
+      "jsHeapAfterBytes": 23100000,
+      "mainThreadLongTasks": {
+        "count": 2,
+        "totalMs": 802,
+        "maxMs": 444
+      }
+    },
+    {
+      "version": "v1",
+      "elapsedMs": 5002.300000190735,
+      "liveObservationMs": 4264.800000190735,
+      "browserFrameCallbacks": 171,
+      "browserCallbacksPerSecond": 34.18427523208921,
+      "renderSubmissions": 21,
+      "renderSubmissionsPerSecond": 4.198068888151306,
+      "paintCpuP50Ms": 1.1999998092651367,
+      "paintCpuP95Ms": 1.8999996185302734,
+      "paintCpuP99Ms": 3,
+      "maxVisibleEntities": 3,
+      "gpuSubmissions": {
+        "samples": 21,
+        "retainedSamples": 21,
+        "p50Ms": 17.358667,
+        "p95Ms": 77.609125,
+        "p99Ms": 80.992958
+      },
+      "operationDurations": {
+        "keyboardPanSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 294.8999996185303,
+          "p95Ms": 294.8999996185303,
+          "p99Ms": 294.8999996185303
+        },
+        "pointerSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 177.79999923706055,
+          "p95Ms": 177.79999923706055,
+          "p99Ms": 177.79999923706055
+        },
+        "entityUpdate": {
+          "samples": 2,
+          "retainedSamples": 2,
+          "p50Ms": 0.10000038146972656,
+          "p95Ms": 0.10000038146972656,
+          "p99Ms": 0.10000038146972656
+        },
+        "tileUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 1.8999996185302734,
+          "p95Ms": 1.8999996185302734,
+          "p99Ms": 1.8999996185302734
+        }
+      },
+      "observationLODTransitions": 2,
+      "jsHeapBeforeBytes": 21700000,
+      "jsHeapAfterBytes": 21700000,
+      "mainThreadLongTasks": {
+        "count": 3,
+        "totalMs": 805,
+        "maxMs": 350
+      }
+    },
+    {
+      "version": "v1",
+      "elapsedMs": 5001.60000038147,
+      "liveObservationMs": 4199.700001716614,
+      "browserFrameCallbacks": 153,
+      "browserCallbacksPerSecond": 30.590211130104517,
+      "renderSubmissions": 23,
+      "renderSubmissionsPerSecond": 4.598528470538588,
+      "paintCpuP50Ms": 1.0999994277954102,
+      "paintCpuP95Ms": 1.4000005722045898,
+      "paintCpuP99Ms": 1.6000003814697266,
+      "maxVisibleEntities": 2,
+      "gpuSubmissions": {
+        "samples": 23,
+        "retainedSamples": 23,
+        "p50Ms": 21.840792,
+        "p95Ms": 61.893333,
+        "p99Ms": 64.714084
+      },
+      "operationDurations": {
+        "keyboardPanSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 188.69999980926514,
+          "p95Ms": 188.69999980926514,
+          "p99Ms": 188.69999980926514
+        },
+        "pointerSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 165,
+          "p95Ms": 165,
+          "p99Ms": 165
+        },
+        "entityUpdate": {
+          "samples": 2,
+          "retainedSamples": 2,
+          "p50Ms": 0,
+          "p95Ms": 0.19999980926513672,
+          "p99Ms": 0.19999980926513672
+        },
+        "tileUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 0.9000005722045898,
+          "p95Ms": 0.9000005722045898,
+          "p99Ms": 0.9000005722045898
+        }
+      },
+      "observationLODTransitions": 2,
+      "jsHeapBeforeBytes": 24500000,
+      "jsHeapAfterBytes": 24500000,
+      "mainThreadLongTasks": {
+        "count": 5,
+        "totalMs": 1237,
+        "maxMs": 328
+      }
+    }
+  ],
+  "gizmo": [
+    {
+      "version": "v1",
+      "elapsedMs": 5001.400000572205,
+      "liveObservationMs": 5001.400000572205,
+      "browserFrameCallbacks": 268,
+      "browserCallbacksPerSecond": 53.584996194933105,
+      "renderSubmissions": 21,
+      "renderSubmissionsPerSecond": 4.1988243287074445,
+      "paintCpuP50Ms": 0.9000005722045898,
+      "paintCpuP95Ms": 1.4000005722045898,
+      "paintCpuP99Ms": 1.6999998092651367,
+      "maxVisibleEntities": 0,
+      "gpuSubmissions": {
+        "samples": 20,
+        "retainedSamples": 20,
+        "p50Ms": 13.944292,
+        "p95Ms": 19.788083,
+        "p99Ms": 21.006583
+      },
+      "operationDurations": {
+        "gizmoSubmission": {
+          "samples": 4,
+          "retainedSamples": 4,
+          "p50Ms": 47.30000019073486,
+          "p95Ms": 75.10000038146973,
+          "p99Ms": 75.10000038146973
+        }
+      },
+      "observationLODTransitions": 0,
+      "jsHeapBeforeBytes": 23100000,
+      "jsHeapAfterBytes": 23100000,
+      "mainThreadLongTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    },
+    {
+      "version": "v1",
+      "elapsedMs": 5002.200000762939,
+      "liveObservationMs": 5002.200000762939,
+      "browserFrameCallbacks": 241,
+      "browserCallbacksPerSecond": 48.17880132006767,
+      "renderSubmissions": 20,
+      "renderSubmissionsPerSecond": 3.998240773449599,
+      "paintCpuP50Ms": 0.8999996185302734,
+      "paintCpuP95Ms": 1.3999996185302734,
+      "paintCpuP99Ms": 1.5,
+      "maxVisibleEntities": 0,
+      "gpuSubmissions": {
+        "samples": 19,
+        "retainedSamples": 19,
+        "p50Ms": 16.845833,
+        "p95Ms": 25.046875,
+        "p99Ms": 25.046875
+      },
+      "operationDurations": {
+        "gizmoSubmission": {
+          "samples": 4,
+          "retainedSamples": 4,
+          "p50Ms": 78,
+          "p95Ms": 117.80000019073486,
+          "p99Ms": 117.80000019073486
+        }
+      },
+      "observationLODTransitions": 0,
+      "jsHeapBeforeBytes": 21700000,
+      "jsHeapAfterBytes": 21700000,
+      "mainThreadLongTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    },
+    {
+      "version": "v1",
+      "elapsedMs": 5000.199999809265,
+      "liveObservationMs": 5000.199999809265,
+      "browserFrameCallbacks": 277,
+      "browserCallbacksPerSecond": 55.397784090749624,
+      "renderSubmissions": 20,
+      "renderSubmissionsPerSecond": 3.99984000655232,
+      "paintCpuP50Ms": 0.8000001907348633,
+      "paintCpuP95Ms": 1,
+      "paintCpuP99Ms": 1.1000003814697266,
+      "maxVisibleEntities": 0,
+      "gpuSubmissions": {
+        "samples": 19,
+        "retainedSamples": 19,
+        "p50Ms": 12.393541,
+        "p95Ms": 21.931958,
+        "p99Ms": 21.931958
+      },
+      "operationDurations": {
+        "gizmoSubmission": {
+          "samples": 4,
+          "retainedSamples": 4,
+          "p50Ms": 50.59999942779541,
+          "p95Ms": 69.90000057220459,
+          "p99Ms": 69.90000057220459
+        }
+      },
+      "observationLODTransitions": 0,
+      "jsHeapBeforeBytes": 24500000,
+      "jsHeapAfterBytes": 24500000,
+      "mainThreadLongTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    }
+  ]
+}

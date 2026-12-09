@@ -55,6 +55,14 @@ const (
 	AOILeft               = "aoi.leave"
 )
 
+const (
+	ObserverMembershipChanged     = "observer.membership.changed"
+	ObserverConfigurationChanged  = "observer.configuration.changed"
+	ObserverConfigurationRejected = "observer.configuration.rejected"
+	ObserverEnabled               = "observer.enabled"
+	ObserverDisabled              = "observer.disabled"
+)
+
 // GeometryPublication describes the changes established by one confirmed
 // topology publication. Local geometry and staged storage writes have
 // different counts; the reader serves the fields known in that runtime.
@@ -65,6 +73,21 @@ type GeometryPublication struct {
 	SpatialChanges   uint64
 	AuthorityChanges uint64
 	RecordWrites     uint64
+}
+
+// ObserverConfigurationTransition carries only accepted Runtime configurations.
+type ObserverConfigurationTransition struct {
+	Previous, Effective              ObserverConfiguration
+	PreviouslyOverridden, Overridden bool
+}
+
+type ObserverConfiguration struct {
+	Shape                             string
+	Radius, Width, Height, Hysteresis float64
+	Offset                            foundation.Vec2
+	MaxEntities                       int
+	Enabled                           bool
+	UpdateIntervalMS                  int
 }
 
 // OperationScope distinguishes receipt namespaces that can reuse the same ID.
@@ -102,11 +125,19 @@ type Event struct {
 	CorrelationID       string
 	TopologyVersion     uint64
 	Geometry            *GeometryPublication
+	PlayerObserver      bool
+	GatewayObserver     bool
 	ObserverID          uint64
+	ObserverOperationID string
+	ObserverSequence    uint64
+	ObservationRevision uint64
 	ObserverEntity      foundation.EntityID
+	ObservationWorker   foundation.NodeID
 	ObserverRef         string
 	ReplicaRef          string
 	ObserverReset       bool
+	ObserverEntered     int
+	ObserverLeft        int
 	ViewVersion         foundation.Version
 	HasLogicalTime      bool
 	Tick                foundation.TickID
@@ -138,20 +169,25 @@ type Event struct {
 	MotionRows          uint64
 	TraceID             string
 	SpanID              string
+
+	ObserverConfiguration *ObserverConfigurationTransition
 }
 
 func (e Event) Correlation() string { return cmp.Or(e.CorrelationID, e.MigrationID) }
 
 type Filter struct {
-	Type           string
-	Entity         foundation.EntityID
-	Cell           foundation.CellID
-	MigrationID    string
-	CorrelationID  string
-	OperationID    string
-	TimerID        string
-	OperationName  string
-	OperationScope OperationScope
+	DebugObserver        uint64
+	PlayerObserver       foundation.EntityID
+	HidePlayerProjection bool
+	Type                 string
+	Entity               foundation.EntityID
+	Cell                 foundation.CellID
+	MigrationID          string
+	CorrelationID        string
+	OperationID          string
+	TimerID              string
+	OperationName        string
+	OperationScope       OperationScope
 
 	TraceID string
 }
@@ -159,6 +195,9 @@ type Filter struct {
 func (f Filter) matches(e Event) bool {
 	return (f.Type == "" || e.Type == f.Type) &&
 		(f.Entity == 0 || e.Entity == f.Entity) &&
+		(f.DebugObserver == 0 || e.ObservationRevision != 0 && e.ObserverID == f.DebugObserver) &&
+		(f.PlayerObserver == 0 || (e.PlayerObserver || e.GatewayObserver) && e.ObserverEntity == f.PlayerObserver) &&
+		(!f.HidePlayerProjection || !e.PlayerObserver || e.ObserverRef == "") &&
 		(f.Cell == "" || e.Cell == f.Cell || e.AuthorityCell == f.Cell || e.SourceCell == f.Cell || e.TargetCell == f.Cell) &&
 		(f.MigrationID == "" || e.MigrationID == f.MigrationID) &&
 		(f.OperationID == "" || e.OperationID == f.OperationID) &&

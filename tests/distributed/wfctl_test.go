@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +22,7 @@ import (
 )
 
 func TestWfctlReadsActualWorkerTopologyCommandReceiptAndTrace(t *testing.T) {
-	cluster := startAuthorityCluster(t)
+	cluster := startAuthorityCluster(t, func(config *mesh.Config) { config.SpatialTileDepth = 4 })
 	management := authorityAddresses(t, 5)
 	cluster.dirProcess.stop()
 	cluster.dirProcess = cluster.startCoordinator("coordinator-wfctl", "-management-listen", management[4])
@@ -130,6 +131,23 @@ func TestWfctlReadsActualWorkerTopologyCommandReceiptAndTrace(t *testing.T) {
 	if output, err := switched.Output(); err == nil || len(output) != 0 {
 		t.Fatalf("wfctl followed a different Runtime despite an explicit instance: %s %v", output, err)
 	}
+	var tiles v1.SpatialTilePage
+	if err := json.Unmarshal(command(management[1], "worlds", "tiles", "-worker", "east", "-level", "2", "-tiles-wide", "4", "-tiles-high", "4"), &tiles); err != nil ||
+		tiles.InstanceID != eastCaps.InstanceID || tiles.LogicalCount != 0 || tiles.ProjectedCount == 0 ||
+		tiles.Consistency != v1.TileConsistencyPublication || len(tiles.Sources) != 1 || tiles.Sources[0].WorkerID != "east" || len(tiles.Tiles) != 16 {
+		t.Fatalf("wfctl did not return a measured Worker projection: %+v %v", tiles, err)
+	}
+	var firstTile, nextTile v1.SpatialTileFrame
+	observed := command(management[1], "worlds", "observe", "-worker", "east", "-level", "2",
+		"-tiles-wide", "4", "-tiles-high", "4", "-frames", "2", "-timeout", "5s")
+	frames := json.NewDecoder(bytes.NewReader(observed))
+	firstErr, nextErr := frames.Decode(&firstTile), frames.Decode(&nextTile)
+	if firstErr != nil || nextErr != nil || !errors.Is(frames.Decode(new(v1.SpatialTileFrame)), io.EOF) || firstTile.Type != "snapshot" || firstTile.Sequence != 1 ||
+		firstTile.Page.InstanceID != eastCaps.InstanceID || firstTile.Page.ProjectedCount == 0 || len(firstTile.Page.Tiles) != 16 ||
+		nextTile.Type != "delta" || nextTile.Sequence != 2 || nextTile.Base != 1 || nextTile.StreamID != firstTile.StreamID {
+		t.Fatalf("wfctl did not stream a pinned Worker snapshot and delta: %s (%v, %v)", observed, firstErr, nextErr)
+	}
+	t.Logf("wfctl read a complete Worker publication followed by a delta at sequence %d", nextTile.Sequence)
 	var receipt v1.Receipt
 	if err := json.Unmarshal(command(management[1], "entities", "receipt", "-entity", wireID, "-command", move.ID), &receipt); err != nil ||
 		!receipt.Found || receipt.ID != move.ID || receipt.Revision == 0 || receipt.Epoch != current.Epoch ||

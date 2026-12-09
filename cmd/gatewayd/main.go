@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -60,6 +61,8 @@ func run(ctx context.Context, args []string) error {
 	idleTTL := flags.Duration("session-idle-ttl", 0, "expire idle player sessions (0 disables)")
 	reserveTTL := flags.Duration("join-reserve-ttl", 0, "expire unclaimed durable joins (0 disables)")
 	maxVisible := flags.Int("max-visible", gateway.DefaultMaxEntities, "nearest authorized entities per session")
+	maxObserverRadius := flags.Float64("management-player-observer-max-outer-radius", 0, "required maximum radius plus hysteresis for authorized Player Observer changes")
+	debugMaximum := flags.Float64("management-debug-observer-max-extent", 0, "required maximum half-extent including hysteresis for Mesh Debug Observers")
 	retainRegions := flags.Bool("retain-remote-regions", false, "retain shared remote regions for active mesh sessions")
 	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
 	requireConditioned := flags.Bool("require-conditioned-strikes", false, "require mesh Workers to fence the attacker observation during Strike")
@@ -87,6 +90,22 @@ func run(ctx context.Context, args []string) error {
 	if *retainRegions && *configPath == "" {
 		return errors.New("retained remote regions require mesh mode")
 	}
+	if managementSettings.AllowDebugObservers {
+		if *configPath == "" || !(*debugMaximum > 0 && *debugMaximum <= math.MaxFloat64/2) {
+			return errors.New("Mesh Debug Observer control requires a finite positive maximum half-extent and a Mesh Runtime")
+		}
+	} else if *debugMaximum != 0 {
+		return errors.New("the debug maximum half-extent requires -management-debug-observer-control")
+	}
+	gameConfig := mmo.DefaultConfig()
+	if managementSettings.AllowPlayerObservers {
+		required := gameConfig.AOIRadius + gameConfig.AOIHysteresis
+		if !(*maxObserverRadius >= required) || math.IsInf(*maxObserverRadius, 0) {
+			return fmt.Errorf("Player Observer control requires a finite maximum outer radius of at least %g", required)
+		}
+	} else if *maxObserverRadius != 0 {
+		return errors.New("the maximum outer radius requires -management-player-observer-control")
+	}
 	if *maxVisible == 0 {
 		*maxVisible = gateway.DefaultMaxEntities
 	}
@@ -111,8 +130,10 @@ func run(ctx context.Context, args []string) error {
 	if *managementTraces {
 		capture.EnableManagementTraces()
 	}
-	gameConfig := mmo.DefaultConfig()
 	gameConfig.AOIMaxEntities = *maxVisible
+	if managementSettings.AllowPlayerObservers {
+		gameConfig.PlayerAOILimits = &profile.PlayerAOILimits{MaxOuterRadius: *maxObserverRadius, MaxEntities: *maxVisible}
+	}
 	gameConfig.RequireConditionedStrikes = *requireConditioned
 	if *interval > 0 {
 		gameConfig.TickInterval = *interval
@@ -192,6 +213,11 @@ func run(ctx context.Context, args []string) error {
 		}
 		if ingress, ok := runtime.(*profilemesh.Runtime); ok {
 			backend.SetMeshIngress(ingress)
+		}
+		if managementSettings.AllowDebugObservers {
+			if err := backend.EnableDebugObservers(ctx, *debugMaximum); err != nil {
+				return err
+			}
 		}
 		shutdown, err := managementSettings.Open(*managementListen, backend)
 		if err != nil {

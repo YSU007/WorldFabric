@@ -19,13 +19,15 @@ import (
 )
 
 const (
-	WorkerRecovery   = "worker-crash-recovery"
-	StandbyTakeover  = "standby-authority-takeover"
-	StorageRecovery  = "storage-outage-recovery"
-	MigrationFailure = "migration-source-failure"
-	DurableHandoff   = "durable-cross-worker-handoff"
-	LinkRecovery     = "worker-link-recovery"
-	GatewayRecovery  = "gateway-session-after-worker-failure"
+	WorkerRecovery    = "worker-crash-recovery"
+	StandbyTakeover   = "standby-authority-takeover"
+	StorageRecovery   = "storage-outage-recovery"
+	MigrationFailure  = "migration-source-failure"
+	DurableHandoff    = "durable-cross-worker-handoff"
+	LinkRecovery      = "worker-link-recovery"
+	GatewayRecovery   = "gateway-session-after-worker-failure"
+	ObserverHandoff   = "debug-observer-cross-worker-handoff"
+	FixedMeshCoverage = "fixed-mesh-spatial-coverage"
 )
 
 var experimentNames = [...]struct {
@@ -39,6 +41,8 @@ var experimentNames = [...]struct {
 	{DurableHandoff, "Durable cross-Worker authority handoff"},
 	{LinkRecovery, "Worker command link delay and recovery"},
 	{GatewayRecovery, "Gateway session after Worker failure"},
+	{ObserverHandoff, "Debug Observer configuration during Worker handoff"},
+	{FixedMeshCoverage, "Spatial coverage during a fixed Mesh Worker restart"},
 }
 
 func Experiments() []string {
@@ -62,9 +66,20 @@ func Definitions() []scenario.Definition {
 			definition.Description = "Move an entity between real Workers and compare its native stages, Trace and durable receipts."
 			definition.Tags = []string{"migration"}
 		}
-		if experiment.id == GatewayRecovery {
+		if experiment.id == GatewayRecovery || experiment.id == ObserverHandoff {
 			definition.Profile = "mmo"
 			definition.Requires = append(definition.Requires, "gateway")
+		}
+		if experiment.id == ObserverHandoff {
+			definition.Description = "Reconfigure a real scoped Debug Observer during TargetReady, then verify committed membership and cleanup."
+			definition.Tags = []string{"aoi", "debug-observer", "migration"}
+			definition.Requires = append(definition.Requires, v1.DebugObserversQuery, v1.DebugObserverEventQuery, v1.DebugObserverControlAction)
+		}
+		if experiment.id == FixedMeshCoverage {
+			definition.RuntimeMode = "mesh"
+			definition.Requires = []string{"managed-runtime", v1.WorkerSpatialTilesQuery}
+			definition.Tags = []string{"spatial-tiles", "coverage"}
+			definition.Description = "Stop an isolated fixed-ownership Worker and verify partial coverage through a real restart."
 		}
 		definitions = append(definitions, definition)
 	}
@@ -73,7 +88,7 @@ func Definitions() []scenario.Definition {
 
 func (b Binaries) Definitions() []scenario.Definition {
 	return slices.DeleteFunc(Definitions(), func(entry scenario.Definition) bool {
-		return entry.ID == GatewayRecovery && !b.hasGateway
+		return (entry.ID == GatewayRecovery || entry.ID == ObserverHandoff) && !b.hasGateway
 	})
 }
 
@@ -202,10 +217,13 @@ func (b Binaries) Run(ctx context.Context, id string, notify func(scenario.StepR
 	handoff := handoffRun{recoveryRun: &recovery}
 	link := linkRun{recoveryRun: &recovery}
 	gateway := gatewayRun{recoveryRun: &recovery}
+	observer := observerHandoffRun{recoveryRun: &recovery}
+	coverage := fixedCoverageRun{recoveryRun: &recovery}
 	executions := map[string]func() scenario.Execution{
 		WorkerRecovery: recovery.execution, StandbyTakeover: recovery.execution, StorageRecovery: storage.execution,
 		MigrationFailure: migration.execution, DurableHandoff: handoff.execution,
-		LinkRecovery: link.execution, GatewayRecovery: gateway.execution,
+		LinkRecovery: link.execution, GatewayRecovery: gateway.execution, ObserverHandoff: observer.execution,
+		FixedMeshCoverage: coverage.execution,
 	}
 	definitions := Definitions()
 	entries := make([]scenario.Entry, 0, len(definitions))

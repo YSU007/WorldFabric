@@ -40,6 +40,26 @@ jobs:
         run: python3 -B -m unittest discover -s deployments/ha/multi-host -p '*_test.py'
       - run: make fuzz
 
+  studio-windows-input:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/studio/package-lock.json
+      - run: npm --prefix web/studio ci
+      - run: npm --prefix web/studio run build
+      - run: npx playwright install chromium
+        working-directory: web/studio
+      - name: Verify native Windows input against the live Runtime
+        run: npm --prefix web/studio run e2e -- --grep 'routes configurable Studio shortcuts|applies the default camera keys' --workers=1
+
   studio:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -56,6 +76,7 @@ jobs:
       - run: make studio-build
       - run: make studio-test
       - run: python3 tools/studio_acceptance.py
+      - run: python3 tools/studio_acceptance.py --interactive --verify-artifacts
       - run: go run ./cmd/wfctl tests run -suite local-regressions -junit studio-scenario-results.xml > studio-scenario-results.json
       - run: go run ./cmd/wfctl scenarios run -id performance-regression -junit studio-performance-smoke.xml > studio-performance-smoke.json
       - uses: actions/upload-artifact@v4
@@ -99,6 +120,10 @@ jobs:
         run: >-
           go run ./cmd/wfctl scenarios run -sandbox-binaries web/studio/.build/chaos
           -id gateway-session-after-worker-failure -junit studio-gateway-scenario.xml > studio-gateway-scenario.json
+      - name: Verify Observer configuration during a real Worker handoff
+        run: >-
+          go run ./cmd/wfctl scenarios run -sandbox-binaries web/studio/.build/chaos
+          -id debug-observer-cross-worker-handoff -junit studio-observer-handoff.xml > studio-observer-handoff.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -110,6 +135,8 @@ jobs:
             studio-handoff-scenario.xml
             studio-gateway-scenario.json
             studio-gateway-scenario.xml
+            studio-observer-handoff.json
+            studio-observer-handoff.xml
       - run: make studio-production-e2e
       - run: make studio-production-clusters-e2e
       - run: make studio-production-control-e2e

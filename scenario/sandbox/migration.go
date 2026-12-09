@@ -48,9 +48,9 @@ func (r *migrationRun) execution() scenario.Execution {
 	}
 }
 
-func (r *migrationRun) start(ctx context.Context) error { return r.startLinked(ctx, false) }
+func (r *migrationRun) start(ctx context.Context) error { return r.startLinked(ctx, false, 0) }
 
-func (r *recoveryRun) startLinked(ctx context.Context, retainTraces bool) error {
+func (r *recoveryRun) startLinked(ctx context.Context, retainTraces bool, tileDepth uint8) error {
 	if r.binaries.dir == "" {
 		return fmt.Errorf("%w: sandbox binaries", scenario.ErrUnsupported)
 	}
@@ -60,6 +60,12 @@ func (r *recoveryRun) startLinked(ctx context.Context, retainTraces bool) error 
 	}
 	r.cluster, r.target = c, &c.west
 	c.retainTraces = retainTraces
+	if tileDepth != 0 {
+		c.config.SpatialTileDepth = tileDepth
+		if err := c.writeMeshConfig(); err != nil {
+			return err
+		}
+	}
 	r.evidence = &scenario.RuntimeEvidence{WorldID: c.config.World, SpaceID: c.config.Space}
 	if err := c.startReadyRelay(); err != nil {
 		return err

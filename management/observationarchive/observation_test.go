@@ -37,6 +37,52 @@ func TestInspectChecksChecksumAndObservationContinuity(t *testing.T) {
 	if err != nil || valid.Integrity != "verified" || valid.Snapshots != 1 || valid.Deltas != 1 || valid.DurationMS != 250 {
 		t.Fatalf("invalid observation summary: %+v %v", valid, err)
 	}
+	if valid.CameraSamples != 0 {
+		t.Fatalf("archive without camera emitted samples: %+v", valid)
+	}
+	const camera = `"camera":{"Min":{"X":-281474976710656,"Y":-4},"Max":{"X":-281474976710640,"Y":4}}`
+	withCamera := strings.Replace(data, `"elapsedMs":0`, `"elapsedMs":0,`+camera, 1)
+	if result, err := Inspect(strings.NewReader(wrap(withCamera, withCamera))); err != nil || result.CameraSamples != 1 {
+		t.Fatalf("large-coordinate camera sample was not preserved: %+v / %v", result, err)
+	}
+	for _, invalid := range []string{
+		strings.Replace(camera, `-281474976710640`, `-281474976710656`, 1),
+		strings.Replace(camera, `,"Y":-4`, "", 1),
+		strings.Replace(strings.Replace(camera, `-281474976710656`, `-1.7e308`, 1), `-281474976710640`, `1.7e308`, 1),
+	} {
+		invalidCamera := strings.Replace(withCamera, camera, invalid, 1)
+		if _, err := Inspect(strings.NewReader(wrap(invalidCamera, invalidCamera))); err == nil || !strings.Contains(err.Error(), "camera") {
+			t.Fatalf("invalid camera sample accepted: %s / %v", invalid, err)
+		}
+	}
+	const area = `"observer":{"kind":"debug","id":"1","revision":"2","sampledAt":"2026-12-04T00:00:00Z","center":{"X":0,"Y":0},"enabled":true,"shape":"rectangle","width":3,"height":2,"hysteresis":1}`
+	withArea := strings.Replace(data, `"elapsedMs":0`, `"elapsedMs":0,`+area, 1)
+	if result, err := Inspect(strings.NewReader(wrap(withArea, withArea))); err != nil || result.ObserverSamples != 1 {
+		t.Fatalf("valid rectangular Observer area lost: %+v / %v", result, err)
+	}
+	memberArea := strings.TrimSuffix(area, "}") + `,"members":["2","9007199254740993"]}`
+	withMembers := strings.Replace(withArea, area, memberArea, 1)
+	if result, err := Inspect(strings.NewReader(wrap(withMembers, withMembers))); err != nil || result.ObserverMembershipSamples != 1 {
+		t.Fatalf("exact Observer member IDs were lost: %+v / %v", result, err)
+	}
+	for _, ids := range []string{`["2","2"]`, `["9007199254740993","2"]`, `["02"]`, `["18446744073709551616"]`} {
+		invalid := strings.Replace(withMembers, `["2","9007199254740993"]`, ids, 1)
+		if _, err := Inspect(strings.NewReader(wrap(invalid, invalid))); err == nil || !strings.Contains(err.Error(), "Observer sample") {
+			t.Fatalf("invalid member list %s accepted: %v", ids, err)
+		}
+	}
+	disabled := strings.Replace(withMembers, `"enabled":true`, `"enabled":false`, 1)
+	if _, err := Inspect(strings.NewReader(wrap(disabled, disabled))); err == nil || !strings.Contains(err.Error(), "Observer sample") {
+		t.Fatalf("disabled Observer published members: %v", err)
+	}
+	badArea := strings.Replace(withArea, `"kind":"debug"`, `"kind":"player"`, 1)
+	if _, err := Inspect(strings.NewReader(wrap(badArea, badArea))); err == nil || !strings.Contains(err.Error(), "Observer sample") {
+		t.Fatalf("accepted rectangular MMO player area: %v", err)
+	}
+	mixed := strings.Replace(withArea, `"elapsedMs":250`, `"elapsedMs":250,`+strings.Replace(area, `"id":"1"`, `"id":"2"`, 1), 1)
+	if _, err := Inspect(strings.NewReader(wrap(mixed, mixed))); err == nil || !strings.Contains(err.Error(), "Observer scope") {
+		t.Fatalf("accepted an Observer switch: %v", err)
+	}
 	if valid.ProfileVersion != "" {
 		t.Fatalf("unversioned archive acquired a version: %+v", valid)
 	}
@@ -59,5 +105,60 @@ func TestInspectChecksChecksumAndObservationContinuity(t *testing.T) {
 	invalid := strings.Replace(data, `"base":"9007199254740993"`, `"base":"42"`, 1)
 	if _, err := Inspect(strings.NewReader(wrap(invalid, invalid))); err == nil || !strings.Contains(err.Error(), "delta") {
 		t.Fatalf("broken sequence was not rejected after a correct checksum: %v", err)
+	}
+}
+
+func TestInspectSpatialSnapshotsAndDeltas(t *testing.T) {
+	const sample = "2026-12-04T00:00:00Z"
+	const bounds = `{"Min":{"X":0,"Y":0},"Max":{"X":8,"Y":8}}`
+	entry := func(kind, sequence, base, count string) string {
+		t.Helper()
+		payload, err := json.Marshal(map[string]any{
+			"elapsedMs": 0, "receivedAt": sample, "frame": map[string]any{
+				"type": "spatial-tiles", "window": map[string]int{"level": 0, "x": 0, "y": 0, "width": 1, "height": 1},
+				"tileFrame": map[string]any{
+					"type": kind, "streamId": "tile-stream", "sequence": sequence, "base": base,
+					"page": map[string]any{
+						"worldId": "world", "spaceId": "space", "instanceId": "run", "level": 0,
+						"worldBounds": json.RawMessage(bounds), "topologyVersion": "1", "revision": sequence, "sampledAt": sample,
+						"coverage": "complete", "consistency": "atomic-space", "logicalCount": count,
+						"tiles": []map[string]any{{"x": 0, "y": 0, "logicalCount": count, "bounds": json.RawMessage(bounds)}},
+					},
+				},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(payload)
+	}
+	data := `{"version":"v3","type":"observation-recording","worldId":"world","instanceId":"run",
+		"space":{"id":"space","topologyVersion":"1","bounds":` + bounds + `},"startedAt":"` + sample + `",
+		"entries":[` + entry("snapshot", "41", "0", "1") + "," + entry("delta", "42", "41", "2") + "]}"
+	check := func(version, data string) (Summary, error) {
+		t.Helper()
+		hash := sha256.Sum256([]byte(data))
+		outer, err := json.Marshal(observationEnvelope{Version: version, Type: archiveType,
+			Algorithm: "SHA-256", Digest: hex.EncodeToString(hash[:]), Data: data})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Inspect(strings.NewReader(string(outer)))
+	}
+	got, err := check("v3", data)
+	if err != nil || got.SchemaVersion != "v3" || got.TileSnapshots != 1 || got.TileDeltas != 1 || got.Snapshots != 0 {
+		t.Fatalf("unexpected spatial inspection: %+v, %v", got, err)
+	}
+	for label, invalid := range map[string]string{
+		"delta continuity": strings.Replace(data, `"base":"41"`, `"base":"40"`, 1),
+		"out of scope":     strings.Replace(data, `"spaceId":"space"`, `"spaceId":"other"`, 1),
+		"tile totals":      strings.Replace(data, `"logicalCount":"2"`, `"logicalCount":"9"`, 1),
+	} {
+		if _, err := check("v3", invalid); err == nil {
+			t.Errorf("accepted %s", label)
+		}
+	}
+	if _, err := check("v2", data); err == nil {
+		t.Error("accepted an envelope version different from the payload")
 	}
 }

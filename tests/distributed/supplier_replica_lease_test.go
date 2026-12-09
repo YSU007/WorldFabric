@@ -305,8 +305,9 @@ func verifyRegionalReplicaBrowser(c *authorityCluster, management string, entity
 }
 
 type leasedWireReply struct {
-	lease mesh.ReplicaLeaseScope
-	frame mesh.ReplicaFrame
+	lease     mesh.ReplicaLeaseScope
+	frame     mesh.ReplicaFrame
+	bodyBytes int
 }
 
 type supplierReplicaTap struct {
@@ -359,7 +360,7 @@ func startSupplierReplicaTap(t *testing.T, endpoint, secret string) *supplierRep
 				if err := json.Unmarshal(response.Body.Bytes(), &frame); err != nil {
 					t.Errorf("leased replica response could not be decoded: %v", err)
 				} else {
-					tap.leased = append(tap.leased, leasedWireReply{lease: lease, frame: frame})
+					tap.leased = append(tap.leased, leasedWireReply{lease: lease, frame: frame, bodyBytes: response.Body.Len()})
 				}
 			case mesh.ReleaseReplicaLeasePath:
 				tap.releases = append(tap.releases, lease.LeaseID)

@@ -1,0 +1,104 @@
+=== contract ===
+=== RUN   TestSpatialPlanMoverTilesFollowRealEventQueue
+--- PASS: TestSpatialPlanMoverTilesFollowRealEventQueue (0.00s)
+=== RUN   TestSpatialPlanMoverTilesFollowRealEventQueue
+--- PASS: TestSpatialPlanMoverTilesFollowRealEventQueue (0.00s)
+PASS
+ok  	distributed_world_engine/engine/world	1.225s
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/legacy_Space
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/empty_local_plan_queue
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/one_scheduled_mover
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/one_committed_planned_mover
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/one_committed_velocity_mover
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/scheduled_exceeds_logical
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/planned_exceeds_logical
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/committed_exceeds_logical
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/committed_without_revision
+--- PASS: TestWorldOverviewRequiresBoundedMoverCounts (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/legacy_Space (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/empty_local_plan_queue (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/one_scheduled_mover (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/one_committed_planned_mover (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/one_committed_velocity_mover (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/scheduled_exceeds_logical (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/planned_exceeds_logical (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/committed_exceeds_logical (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/committed_without_revision (0.00s)
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/legacy_Space
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/empty_local_plan_queue
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/one_scheduled_mover
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/one_committed_planned_mover
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/one_committed_velocity_mover
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/scheduled_exceeds_logical
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/planned_exceeds_logical
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/committed_exceeds_logical
+=== RUN   TestWorldOverviewRequiresBoundedMoverCounts/committed_without_revision
+--- PASS: TestWorldOverviewRequiresBoundedMoverCounts (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/legacy_Space (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/empty_local_plan_queue (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/one_scheduled_mover (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/one_committed_planned_mover (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/one_committed_velocity_mover (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/scheduled_exceeds_logical (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/planned_exceeds_logical (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/committed_exceeds_logical (0.00s)
+    --- PASS: TestWorldOverviewRequiresBoundedMoverCounts/committed_without_revision (0.00s)
+PASS
+ok  	distributed_world_engine/management/v1	1.523s
+
+=== local-browser ===
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep shows the live SLG timer hotspots --repeat-each=3 --workers=1 --output=/private/tmp/wf-e317-local-artifacts
+[WebServer] 2026/12/08 20:28:06 INFO WorldFabric Studio listening url=http://127.0.0.1:18561 sandbox=true
+[WebServer] 2026/12/08 20:28:13 INFO management listener ready address=127.0.0.1:18563
+[WebServer] 2026/12/08 20:28:14 INFO WorldFabric Studio listening url=http://127.0.0.1:18562 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:12317) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 20:28:17 INFO studio scenario loaded scenario=slg-sticky instance=3189309ab060112201289e31bde6057e
+[WebServer] 2026/12/08 20:28:22 INFO studio scenario command instance=3189309ab060112201289e31bde6057e action=march command_id=3bfe9b9f-3e6f-467c-8988-6328ff87dde8 accepted=true error=<nil>
+[WebServer] 2026/12/08 20:28:29 INFO studio scenario stopped instance=3189309ab060112201289e31bde6057e
+  ✓  1 tests/live.spec.ts:326:1 › shows the live SLG timer hotspots from authoritative queued work (12.9s)
+(node:12424) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 20:28:35 INFO studio scenario loaded scenario=slg-sticky instance=b2e86b8722a41edffc876157534aac30
+[WebServer] 2026/12/08 20:28:39 INFO studio scenario command instance=b2e86b8722a41edffc876157534aac30 action=march command_id=5f614345-7a0a-42b6-a9b1-1bc68a932d8b accepted=true error=<nil>
+[WebServer] 2026/12/08 20:28:46 INFO studio scenario stopped instance=b2e86b8722a41edffc876157534aac30
+  ✓  2 tests/live.spec.ts:326:1 › shows the live SLG timer hotspots from authoritative queued work (16.5s)
+(node:12667) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 20:28:48 INFO studio scenario loaded scenario=slg-sticky instance=49272562292c40af0df542f945757e73
+[WebServer] 2026/12/08 20:28:52 INFO studio scenario command instance=49272562292c40af0df542f945757e73 action=march command_id=1fde961e-bd8e-43a1-8c23-6d2247439353 accepted=true error=<nil>
+[WebServer] 2026/12/08 20:29:00 INFO studio scenario stopped instance=49272562292c40af0df542f945757e73
+  ✓  3 tests/live.spec.ts:326:1 › shows the live SLG timer hotspots from authoritative queued work (13.1s)
+
+  3 passed (1.0m)
+
+=== mesh ===
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:757: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:769: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:795: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:825: real timer settlement observed as zero in East, committed revision 272
+    committed_spatial_tiles_test.go:863: actual stop moved the committed mover population 1 to 0, streamed revision 274
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (24.88s)
+=== RUN   TestCommittedPlanMoverTilesFollowDurableSLG
+    sticky_slg_test.go:261: whole Space overview revision 11 counts one planned mover
+    sticky_slg_test.go:274: real scheduled-position population 0→1 West→1 East→0, sampled revisions 11, 12, 13; actual authority west
+    sticky_slg_test.go:305: actual committed plan navigation Chromium: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test --workers 1 --grep renders committed planned movement --output /private/tmp/wf-e317-mesh-artifacts
+
+        Running 1 test using 1 worker
+
+        (node:13618) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:575:1 › renders committed planned movement from a real SLG Worker pair (10.6s)
+
+          1 passed (11.2s)
+--- PASS: TestCommittedPlanMoverTilesFollowDurableSLG (28.00s)
+PASS
+ok  	distributed_world_engine/tests/distributed	54.620s

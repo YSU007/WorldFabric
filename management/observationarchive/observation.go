@@ -8,10 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
+	"slices"
 	"strconv"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/engine/world"
 	v1 "distributed_world_engine/management/v1"
 )
 
@@ -23,22 +27,27 @@ const (
 )
 
 type Summary struct {
-	SchemaVersion  string             `json:"schemaVersion"`
-	Kind           string             `json:"type"`
-	WorldID        foundation.WorldID `json:"worldId"`
-	SpaceID        foundation.SpaceID `json:"spaceId"`
-	InstanceID     string             `json:"instanceId"`
-	Runtime        string             `json:"runtimeVersion,omitempty"`
-	Profile        string             `json:"profile,omitempty"`
-	ProfileVersion string             `json:"profileVersion,omitempty"`
-	StartedAt      time.Time          `json:"startedAt"`
-	Integrity      string             `json:"integrity"`
-	Snapshots      int                `json:"snapshots"`
-	Deltas         int                `json:"deltas"`
-	DurationMS     int                `json:"durationMs"`
-	NativeEvents   int                `json:"nativeEvents,omitempty"`
-	MetricSamples  int                `json:"metricSamples,omitempty"`
-	TraceRefs      int                `json:"traceReferences,omitempty"`
+	SchemaVersion             string             `json:"schemaVersion"`
+	Kind                      string             `json:"type"`
+	WorldID                   foundation.WorldID `json:"worldId"`
+	SpaceID                   foundation.SpaceID `json:"spaceId"`
+	InstanceID                string             `json:"instanceId"`
+	Runtime                   string             `json:"runtimeVersion,omitempty"`
+	Profile                   string             `json:"profile,omitempty"`
+	ProfileVersion            string             `json:"profileVersion,omitempty"`
+	StartedAt                 time.Time          `json:"startedAt"`
+	Integrity                 string             `json:"integrity"`
+	Snapshots                 int                `json:"snapshots"`
+	Deltas                    int                `json:"deltas"`
+	DurationMS                int                `json:"durationMs"`
+	NativeEvents              int                `json:"nativeEvents,omitempty"`
+	MetricSamples             int                `json:"metricSamples,omitempty"`
+	TileSnapshots             int                `json:"tileSnapshots,omitempty"`
+	TileDeltas                int                `json:"tileDeltas,omitempty"`
+	CameraSamples             int                `json:"cameraSamples,omitempty"`
+	ObserverSamples           int                `json:"observerSamples,omitempty"`
+	ObserverMembershipSamples int                `json:"observerMembershipSamples,omitempty"`
+	TraceRefs                 int                `json:"traceReferences,omitempty"`
 }
 
 type observationArchive struct {
@@ -64,9 +73,98 @@ type observationArchive struct {
 }
 
 type observationEntry struct {
-	ElapsedMS  int       `json:"elapsedMs"`
-	ReceivedAt time.Time `json:"receivedAt"`
-	Frame      v1.Frame  `json:"frame"`
+	ElapsedMS  int               `json:"elapsedMs"`
+	ReceivedAt time.Time         `json:"receivedAt"`
+	Frame      archiveFrame      `json:"frame"`
+	Camera     *recordedCamera   `json:"camera,omitempty"`
+	Observer   *recordedObserver `json:"observer,omitempty"`
+}
+
+type recordedPoint struct{ X, Y *float64 }
+
+type recordedObserver struct {
+	Kind, Shape           string
+	ID, Revision          uint64 `json:",string"`
+	SampledAt             time.Time
+	Enabled               *bool
+	Center                recordedPoint
+	Radius, Width, Height float64
+	Hysteresis            *float64
+	Members               []string
+	Source                *v1.ObserverSource `json:"source,omitempty"`
+}
+
+func (observer recordedObserver) valid() bool {
+	if observer.Source != nil && (observer.Source.ID == "" ||
+		len(observer.Source.ID) > 128 || observer.Source.InstanceID == "" || len(observer.Source.InstanceID) > 128) {
+		return false
+	}
+	if (observer.Kind != "debug" && observer.Kind != "player") || observer.ID == 0 || observer.Revision == 0 ||
+		observer.SampledAt.IsZero() || observer.Enabled == nil || observer.Hysteresis == nil ||
+		*observer.Hysteresis < 0 || observer.Center.X == nil || observer.Center.Y == nil || !observer.validMembers() {
+		return false
+	}
+	var dx, dy float64
+	switch observer.Shape {
+	case "circle":
+		dx, dy = observer.Radius, observer.Radius
+	case "rectangle":
+		if observer.Kind == "player" {
+			return false
+		}
+		dx, dy = observer.Width/2, observer.Height/2
+	default:
+		return false
+	}
+	x, y, margin := *observer.Center.X, *observer.Center.Y, *observer.Hysteresis
+	return dx > 0 && dy > 0 && !math.IsInf(x+dx+margin, 0) && !math.IsInf(x-dx-margin, 0) &&
+		!math.IsInf(y+dy+margin, 0) && !math.IsInf(y-dy-margin, 0)
+}
+
+func (observer recordedObserver) validMembers() bool {
+	limit := profile.MaxPlayerObserverMembership
+	if observer.Kind == "debug" {
+		limit = world.MaxDebugMembership
+	}
+	if len(observer.Members) > limit || !*observer.Enabled && len(observer.Members) != 0 {
+		return false
+	}
+	var previous uint64
+	for _, value := range observer.Members {
+		id, err := strconv.ParseUint(value, 10, 64)
+		if err != nil || id <= previous || strconv.FormatUint(id, 10) != value {
+			return false
+		}
+		previous = id
+	}
+	return true
+}
+
+type recordedCamera struct {
+	Min, Max recordedPoint
+}
+
+func (camera recordedCamera) valid() bool {
+	if camera.Min.X == nil || camera.Min.Y == nil || camera.Max.X == nil || camera.Max.Y == nil {
+		return false
+	}
+	width, height := *camera.Max.X-*camera.Min.X, *camera.Max.Y-*camera.Min.Y
+	return width > 0 && height > 0 && !math.IsInf(width, 0) && !math.IsInf(height, 0) &&
+		!math.IsInf(1024/width, 0) && !math.IsInf(1024/height, 0)
+}
+
+type archiveFrame struct {
+	v1.Frame
+	TileFrame *v1.SpatialTileFrame `json:"tileFrame,omitempty"`
+	Window    *struct {
+		Level      uint8
+		X, Y       uint16
+		Width      uint16
+		Height     uint16
+		Kind       string            `json:"kind,omitempty"`
+		Population string            `json:"population,omitempty"`
+		Authority  foundation.NodeID `json:"authority,omitempty"`
+	} `json:"window,omitempty"`
 }
 
 type observationEnvelope struct {
@@ -95,7 +193,7 @@ func Inspect(input io.Reader) (Summary, error) {
 	if envelope.Version == "v1" {
 		return inspectLegacy(body)
 	}
-	if envelope.Version != "v2" || envelope.Algorithm != "SHA-256" || len(envelope.Data) > payloadLimit {
+	if envelope.Version != "v2" && envelope.Version != "v3" || envelope.Algorithm != "SHA-256" || len(envelope.Data) > payloadLimit {
 		return Summary{}, errors.New("unsupported recording envelope or payload size")
 	}
 	digest := sha256.Sum256([]byte(envelope.Data))
@@ -106,11 +204,14 @@ func Inspect(input io.Reader) (Summary, error) {
 	if err := json.Unmarshal([]byte(envelope.Data), &archive); err != nil {
 		return Summary{}, fmt.Errorf("invalid observation payload: %w", err)
 	}
+	if archive.Version != envelope.Version {
+		return Summary{}, errors.New("recording envelope and payload versions differ")
+	}
 	return archive.summary()
 }
 
 func (a observationArchive) summary() (Summary, error) {
-	if a.Version != "v2" || a.Type != archiveType || a.WorldID == "" || a.Space.ID == "" || a.InstanceID == "" ||
+	if a.Version != "v2" && a.Version != "v3" || a.Type != archiveType || a.WorldID == "" || a.Space.ID == "" || a.InstanceID == "" ||
 		a.StartedAt.IsZero() || !a.Space.Bounds.Valid() || len(a.Entries) == 0 || len(a.Entries) > entryLimit || len(a.Telemetry) > 480 {
 		return Summary{}, errors.New("invalid observation recording metadata")
 	}
@@ -122,12 +223,95 @@ func (a observationArchive) summary() (Summary, error) {
 		info.Integrity = "legacy"
 	}
 	var previous v1.Frame
+	var priorTile v1.SpatialTileFrame
+	var tilePage v1.SpatialTilePage
+	var window v1.TileQuery
 	seen := map[string]bool{}
+	var observerKind string
+	var observerID uint64
+	var observerSource v1.ObserverSource
 	for _, entry := range a.Entries {
 		frame := entry.Frame
-		if entry.ReceivedAt.IsZero() || entry.ElapsedMS < info.DurationMS || entry.ElapsedMS > 86_400_000 || frame.StreamID == "" {
+		if entry.ReceivedAt.IsZero() || entry.ElapsedMS < info.DurationMS || entry.ElapsedMS > 86_400_000 {
 			return Summary{}, errors.New("invalid observation frame or playback time")
 		}
+		if camera := entry.Camera; camera != nil {
+			if !camera.valid() {
+				return Summary{}, errors.New("invalid recorded camera bounds")
+			}
+			info.CameraSamples++
+		}
+		if observer := entry.Observer; observer != nil {
+			if !observer.valid() {
+				return Summary{}, errors.New("invalid recorded Observer sample")
+			}
+			var source v1.ObserverSource
+			if observer.Source != nil {
+				source = *observer.Source
+				allowedSources := a.Space.DebugObserverSources
+				if observer.Kind == "player" {
+					allowedSources = a.Space.PlayerObserverSources
+				}
+				if !slices.ContainsFunc(allowedSources, func(candidate v1.ObserverSource) bool {
+					return candidate.ID == source.ID && candidate.InstanceID == source.InstanceID
+				}) {
+					return Summary{}, errors.New("recording contains an Observer source outside its Space")
+				}
+			}
+			if observerID != 0 && (observer.Kind != observerKind || observer.ID != observerID || source != observerSource) {
+				return Summary{}, errors.New("recording changes its Observer scope")
+			}
+			observerKind, observerID, observerSource = observer.Kind, observer.ID, source
+			info.ObserverSamples++
+			if observer.Members != nil {
+				info.ObserverMembershipSamples++
+			}
+		}
+		if frame.Type == "spatial-tiles" {
+			tile := frame.TileFrame
+			if a.Version != "v3" || tile == nil || frame.Window == nil {
+				return Summary{}, errors.New("invalid versioned aggregate frame")
+			}
+			point := frame.Window
+			query := v1.TileQuery{World: a.WorldID, Space: a.Space.ID, Kind: point.Kind, Population: point.Population, AuthorityNode: point.Authority,
+				GroupAuthority: tile.Page.AuthorityCounts != nil, Level: point.Level, X: point.X,
+				Y: point.Y, Width: point.Width, Height: point.Height, Committed: tile.Page.Consistency == v1.TileConsistencyCommitted}
+			if err := query.Validate(); err != nil {
+				return Summary{}, errors.New("invalid recorded tile query")
+			}
+			if tile.Page.Coverage == v1.TileCoverageWorker && len(tile.Page.Sources) == 1 {
+				query.Worker = tile.Page.Sources[0].WorkerID
+			}
+			if priorTile.StreamID != tile.StreamID {
+				if seen[tile.StreamID] {
+					return Summary{}, errors.New("recording reuses a closed aggregate stream")
+				}
+				priorTile, tilePage = v1.SpatialTileFrame{}, v1.SpatialTilePage{}
+			} else if window != query {
+				return Summary{}, errors.New("aggregate recording changes its active window")
+			}
+			if tile.Page.TopologyVersion != a.Space.TopologyVersion || tile.Page.WorldBounds != a.Space.Bounds {
+				return Summary{}, errors.New("recorded aggregate scope differs from the archive")
+			}
+			next, ok := v1.ApplySpatialTileFrame(query, a.InstanceID, priorTile, tilePage, *tile)
+			if !ok {
+				return Summary{}, errors.New("invalid or discontinuous aggregate recording")
+			}
+			seen[tile.StreamID] = true
+			priorTile, tilePage, window = *tile, next, query
+			previous, info.DurationMS = v1.Frame{}, entry.ElapsedMS
+			if tile.Type == "snapshot" {
+				info.TileSnapshots++
+			} else {
+				info.TileDeltas++
+			}
+			continue
+		}
+		if frame.StreamID == "" || frame.TileFrame != nil || frame.Window != nil {
+			return Summary{}, errors.New("invalid observation stream")
+		}
+		// Changing presentation closes the previous recorded stream.
+		priorTile, tilePage = v1.SpatialTileFrame{}, v1.SpatialTilePage{}
 		if frame.StreamID == previous.StreamID &&
 			(frame.Sequence <= previous.Sequence || frame.Sequence-previous.Sequence != 1) {
 			return Summary{}, errors.New("discontinuous observation frame")
@@ -149,10 +333,14 @@ func (a observationArchive) summary() (Summary, error) {
 		default:
 			return Summary{}, errors.New("unsupported observation frame")
 		}
-		info.DurationMS, previous = entry.ElapsedMS, frame
+		info.DurationMS, previous = entry.ElapsedMS, frame.Frame
 	}
 	traces := map[string]bool{}
 	var last int
+	eventScope, eventIDKey, observerLabel := "debug", "observerId", "Debug"
+	if observerKind == "player" {
+		eventScope, eventIDKey, observerLabel = "player_projection", "observerEntity", "Player"
+	}
 	for _, point := range a.Telemetry {
 		if point.ElapsedMS < last || point.ElapsedMS > 86_400_000 || point.ReceivedAt.IsZero() {
 			return Summary{}, errors.New("invalid observation telemetry time")
@@ -166,6 +354,13 @@ func (a observationArchive) summary() (Summary, error) {
 				if event.WorldID != a.WorldID || event.SpaceID != a.Space.ID || event.SourceID != point.Page.SourceID ||
 					event.SourceGeneration != point.Page.Next.Generation || event.EventOrigin != v1.NativeRuntimeEvent {
 					return Summary{}, errors.New("native event differs from the archived source scope")
+				}
+				payload, _ := event.Payload.(map[string]any)
+				if observerSource.ID != "" && payload["scope"] == eventScope &&
+					(observerKind == "player" || event.SourceID == string(observerSource.ID)) &&
+					(event.SourceID != string(observerSource.ID) || event.InstanceID != observerSource.InstanceID ||
+						payload[eventIDKey] != strconv.FormatUint(observerID, 10)) {
+					return Summary{}, fmt.Errorf("recording mixes %s Observer source instances or IDs", observerLabel)
 				}
 				if event.TraceID != "" {
 					traces[event.TraceID] = true

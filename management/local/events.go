@@ -15,8 +15,14 @@ func (b *Backend) Events(ctx context.Context, query v1.EventQuery) (v1.EventPage
 	if err != nil {
 		return v1.EventPage{}, err
 	}
+	if query.DebugObserverID != 0 && query.PlayerObserverEntity != 0 {
+		return v1.EventPage{}, v1.ErrBadQuery
+	}
+	if query.PlayerObserverEntity != 0 && !b.playerObserverEventsEnabled(query.Space) {
+		return v1.EventPage{}, v1.ErrUnsupported
+	}
 	generation := space.LifecycleGeneration()
-	if generation == "" {
+	if generation == "" || query.DebugObserverID != 0 && !space.DebugObserversEnabled() {
 		return v1.EventPage{}, v1.ErrUnsupported
 	}
 	source := eventread.Source{World: query.World, Space: query.Space, ID: localEventSource,

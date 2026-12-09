@@ -27,8 +27,8 @@ func TestDiagnosticGroupBindsSameWorldSpaceAndDisjointIDs(t *testing.T) {
 	}}
 	source := func(id foundation.NodeID, world foundation.WorldID, space foundation.SpaceID) DiagnosticSource {
 		return DiagnosticSource{Role: "gateway", Backend: gatewayDiscoveryFixture{capabilities: v1.Capabilities{
-			WorldID: world, NodeID: id, NodeRole: "gateway", Spaces: []v1.Space{{ID: space}},
-			EventSources: []foundation.NodeID{id}, EventTypes: []string{"aoi.enter"},
+			WorldID: world, NodeID: id, NodeRole: "gateway", InstanceID: string(id) + "-first", Spaces: []v1.Space{{ID: space, PlayerObservers: true}},
+			EventSources: []foundation.NodeID{id}, EventTypes: []string{"aoi.enter"}, Queries: []string{v1.PlayerObserverEventQuery, v1.PlayerObserverQuery},
 		}}}
 	}
 	gateways, err := NewDiagnosticGroup(base, []DiagnosticSource{
@@ -39,7 +39,10 @@ func TestDiagnosticGroupBindsSameWorldSpaceAndDisjointIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	caps, err := gateways.Capabilities(context.Background())
-	if err != nil || !slices.Equal(caps.EventSources, []foundation.NodeID{"east", "local-gateway"}) {
+	if err != nil || !slices.Equal(caps.EventSources, []foundation.NodeID{"east", "local-gateway"}) ||
+		!slices.Equal(caps.Spaces[0].PlayerObserverEventSources, []foundation.NodeID{"local-gateway"}) ||
+		!slices.Equal(caps.Spaces[0].PlayerObserverSources, []v1.PlayerObserverSource{{ID: "local-gateway", InstanceID: "local-gateway-first", History: true}}) ||
+		!slices.Contains(caps.Queries, v1.PlayerObserverEventQuery) || len(base.capabilities.Spaces[0].PlayerObserverEventSources) != 0 || len(base.capabilities.Spaces[0].PlayerObserverSources) != 0 {
 		t.Fatalf("incorrectly merged Gateway sources: %+v %v", caps, err)
 	}
 	_, err = gateways.Events(context.Background(), v1.EventQuery{World: "other", Space: "space", Worker: "foreign-world"})

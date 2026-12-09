@@ -1,0 +1,37 @@
+ok  	distributed_world_engine/scenario/standard	19.695s
+ok  	distributed_world_engine/internal/studio	68.791s
+
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 2 --output /private/tmp/wf-e293-slg-tile-artifacts --grep shows the live SLG timer hotspots|shows SLG routing and independent sticky authority
+[WebServer] 2026/12/08 17:59:33 INFO WorldFabric Studio listening url=http://127.0.0.1:62380 sandbox=true
+[WebServer] 2026/12/08 17:59:34 INFO management listener ready address=127.0.0.1:62382
+[WebServer] 2026/12/08 17:59:35 INFO WorldFabric Studio listening url=http://127.0.0.1:62381 sandbox=false
+
+Running 4 tests using 1 worker
+
+(node:81970) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 17:59:37 INFO studio scenario loaded scenario=slg-sticky instance=1866c4c5987aa345c0d415f188c59327
+[WebServer] 2026/12/08 17:59:39 INFO studio sandbox observer control instance=1866c4c5987aa345c0d415f188c59327 world=slg-sticky space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 17:59:39 INFO studio sandbox observer control instance=1866c4c5987aa345c0d415f188c59327 world=slg-sticky space=overworld observer=1 expected_revision=1 action=remove accepted=true
+[WebServer] 2026/12/08 17:59:39 INFO studio scenario command instance=1866c4c5987aa345c0d415f188c59327 action=march command_id=3ecf5d2a-0689-4cb3-867f-a80d6a9d4fd5 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:59:44 INFO studio scenario stopped instance=1866c4c5987aa345c0d415f188c59327
+  ✓  1 tests/live.spec.ts:188:1 › shows SLG routing and independent sticky authority (8.0s)
+[WebServer] 2026/12/08 17:59:44 INFO studio scenario loaded scenario=slg-sticky instance=d815b414b1884e0d669f6756c7af2063
+[WebServer] 2026/12/08 17:59:46 INFO studio scenario command instance=d815b414b1884e0d669f6756c7af2063 action=march command_id=d1b11c0e-0805-44f5-8d75-7d120ce8fdbd accepted=true error=<nil>
+[WebServer] 2026/12/08 17:59:50 INFO studio scenario stopped instance=d815b414b1884e0d669f6756c7af2063
+  ✓  2 tests/live.spec.ts:249:1 › shows the live SLG timer hotspots from authoritative queued work (5.9s)
+(node:82253) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 17:59:51 INFO studio scenario loaded scenario=slg-sticky instance=339025af51fc5d127eb44e07058ecff6
+[WebServer] 2026/12/08 17:59:53 INFO studio sandbox observer control instance=339025af51fc5d127eb44e07058ecff6 world=slg-sticky space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 17:59:53 INFO studio sandbox observer control instance=339025af51fc5d127eb44e07058ecff6 world=slg-sticky space=overworld observer=1 expected_revision=1 action=remove accepted=true
+[WebServer] 2026/12/08 17:59:53 INFO studio scenario command instance=339025af51fc5d127eb44e07058ecff6 action=march command_id=f21567d0-7a87-40b5-a7d7-f91f4c365695 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:59:58 INFO studio scenario stopped instance=339025af51fc5d127eb44e07058ecff6
+  ✓  3 tests/live.spec.ts:188:1 › shows SLG routing and independent sticky authority (7.6s)
+[WebServer] 2026/12/08 17:59:58 INFO studio scenario loaded scenario=slg-sticky instance=59288f51e3e593e4978dddd6f334e75c
+[WebServer] 2026/12/08 17:59:59 INFO studio scenario command instance=59288f51e3e593e4978dddd6f334e75c action=march command_id=de59451d-475d-4093-ad4e-da1d157b9152 accepted=true error=<nil>
+[WebServer] 2026/12/08 18:00:04 INFO studio scenario stopped instance=59288f51e3e593e4978dddd6f334e75c
+  ✓  4 tests/live.spec.ts:249:1 › shows the live SLG timer hotspots from authoritative queued work (5.7s)
+
+  4 passed (33.2s)

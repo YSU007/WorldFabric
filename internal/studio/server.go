@@ -22,25 +22,29 @@ import (
 const Prefix = "/studio/v1"
 
 type Server struct {
-	root                 context.Context
-	upstream             v1.Backend
-	scenarios            *standard.Runner
-	scenarioCatalog      *standard.Catalog
-	interval             time.Duration
-	streams              chan struct{}
-	wideReads            chan struct{}
-	tests                chan struct{}
-	telemetry            telemetry
-	history              testHistory
-	loadArchive          loadArchive
-	meshLoadArchive      meshLoadArchive
-	chaos                *sandbox.Binaries
-	chaosRun             experimentMonitor
-	sandboxAudit         *SandboxAudit
-	productionConnection string
-	productionSampling   *productionStreamPacer
-	productionControl    *v1.Client
-	operationAudit       operationAudit
+	root                             context.Context
+	upstream                         v1.Backend
+	scenarios                        *standard.Runner
+	scenarioCatalog                  *standard.Catalog
+	interval                         time.Duration
+	streams                          chan struct{}
+	wideReads                        chan struct{}
+	tests                            chan struct{}
+	telemetry                        telemetry
+	history                          testHistory
+	loadArchive                      loadArchive
+	meshLoadArchive                  meshLoadArchive
+	chaos                            *sandbox.Binaries
+	chaosRun                         experimentMonitor
+	sandboxAudit                     *SandboxAudit
+	productionConnection             string
+	productionSampling               *productionStreamPacer
+	productionControl                *v1.Client
+	productionObserverSources        *DiagnosticGroup
+	productionObserverControls       map[int]studioObserverController
+	productionPlayerObserverControls map[int]studioObserverController
+	operationAudit                   operationAudit
+	observerWrites                   managementhttp.RequestLimiter
 }
 
 type ServerOption func(*Server)
@@ -65,10 +69,28 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 		write(w, []connectionSummary{}, nil)
 	})
 	mux.HandleFunc("GET "+Prefix+"/entity/{id}", s.getEntity)
+	chunkSource := func(r *http.Request) (v1.Backend, error) {
+		source, err := s.selectedSpatialTiles(r)
+		if group, ok := source.(*DiagnosticGroup); ok {
+			source = group.Backend
+		}
+		return source, err
+	}
+	mux.HandleFunc("GET "+Prefix+"/spatial/chunks/{x}/{y}", v1.ChunkPopulationHandler(chunkSource))
+	mux.HandleFunc("GET "+Prefix+"/spatial/chunks", v1.ChunkPopulationWindowHandler(chunkSource))
+	mux.HandleFunc("GET "+Prefix+"/spatial/boundary-ghosts", v1.BoundaryGhostRegionsHandler(s.selectedSpatialTiles))
+	mux.HandleFunc("GET "+worldOverviewPath, v1.WorldOverviewHandler(s.selectedWorldOverview))
+	mux.HandleFunc("GET "+Prefix+"/spatial/tiles", s.instrumentTileQuery(v1.SpatialTilesHandler(s.selectedSpatialTiles)))
+	mux.HandleFunc("GET "+Prefix+"/spatial/tiles/watch", s.spatialTileWatch())
+	mux.HandleFunc("GET "+playerObserverPath, v1.PlayerObserverHandler(s.selectedPlayerObserver))
+	mux.HandleFunc("GET "+playerObserverPath+"/density", s.playerObserverDensity())
+	mux.HandleFunc("POST "+playerObserverPath+"/control", s.playerObserverControl())
+	mux.HandleFunc("GET "+debugObserversPath, v1.DebugObserversHandler(s.selectedDebugObserver))
+	mux.HandleFunc("POST "+debugObserversPath+"/control", s.debugObserverControl())
 	mux.HandleFunc("GET "+Prefix+"/entity/{id}/receipt", v1.ReceiptHandler(s.selected))
 	mux.HandleFunc("GET "+Prefix+"/entity/{id}/ghosts", v1.BoundaryGhostHandler(s.selected))
 	mux.HandleFunc("GET "+Prefix+"/events", v1.EventHandler(func(r *http.Request) (v1.EventReader, error) {
-		source, err := s.diagnosticSource(r)
+		source, err := s.eventSource(r)
 		if err != nil {
 			return nil, err
 		}
@@ -79,7 +101,7 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 		return events, nil
 	}))
 	mux.HandleFunc("GET "+Prefix+"/traces/associations", v1.TraceAssociationHandler(s.diagnosticSource))
-	mux.HandleFunc("GET "+Prefix+"/traces/{trace}", v1.TraceHandler(s.diagnosticSource))
+	mux.HandleFunc("GET "+Prefix+"/traces/{trace}", v1.TraceHandler(s.traceSource))
 	mux.HandleFunc("GET "+Prefix+"/topology", s.getTopology)
 	mux.HandleFunc("GET "+Prefix+"/admin/topology", v1.TopologyProgressHandler(s.selected))
 	mux.HandleFunc("GET "+Prefix+"/storage", s.getStorage)
@@ -114,7 +136,7 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 	mux.Handle("/", static)
 	eventReads := make(chan struct{}, MaxWorkerSources+MaxDiagnosticSources)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == Prefix+"/events" || r.URL.Path == Prefix+"/diagnostics/report" || r.URL.Path == Prefix+"/topology" || r.URL.Path == Prefix+"/storage" || strings.HasPrefix(r.URL.Path, Prefix+"/traces/") {
+		if r.URL.Path == worldOverviewPath || r.URL.Path == Prefix+"/events" || r.URL.Path == Prefix+"/diagnostics/report" || r.URL.Path == Prefix+"/spatial/tiles" || r.URL.Path == Prefix+"/spatial/boundary-ghosts" || strings.HasPrefix(r.URL.Path, debugObserversPath) || strings.HasPrefix(r.URL.Path, playerObserverPath) || r.URL.Path == Prefix+"/topology" || r.URL.Path == Prefix+"/storage" || strings.HasPrefix(r.URL.Path, Prefix+"/traces/") {
 			select {
 			case eventReads <- struct{}{}:
 				defer func() { <-eventReads }()
@@ -145,12 +167,13 @@ func (s *Server) active() (standard.State, v1.Backend) {
 
 type connection struct {
 	*v1.Capabilities
-	StudioMode      string          `json:"studioMode"`
-	Scenario        *standard.State `json:"scenario,omitempty"`
-	Experiments     []string        `json:"experiments,omitempty"`
-	ConnectionID    string          `json:"connectionId,omitempty"`
-	WideMotionDelta bool            `json:"wideMotionDelta,omitempty"`
-	MeshLoad        bool            `json:"meshLoad,omitempty"`
+	StudioMode        string                  `json:"studioMode"`
+	Scenario          *standard.State         `json:"scenario,omitempty"`
+	Experiments       []string                `json:"experiments,omitempty"`
+	ConnectionID      string                  `json:"connectionId,omitempty"`
+	WideMotionDelta   bool                    `json:"wideMotionDelta,omitempty"`
+	MeshLoad          bool                    `json:"meshLoad,omitempty"`
+	WorldSpaceSources []ProductionSpaceSource `json:"worldSpaceSources,omitempty"`
 }
 
 func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
@@ -177,12 +200,71 @@ func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
 	if err == nil && (caps.NodeRole == "gateway" || caps.NodeRole == "coordinator") {
 		err = v1.ErrUnsupported
 	}
-	caps = v1.WithTraceAssociationCapability(caps)
+	caps = v1.WithSpatialTileRegionCapability(v1.WithSpatialTileStreamCapability(v1.WithTraceAssociationCapability(caps)))
 	caps.Queries = slices.DeleteFunc(slices.Clone(caps.Queries), func(query string) bool { return query == "native-event-watch" })
+	if len(caps.Diagnostics) > 0 {
+		caps.Diagnostics = append(slices.Clone(caps.Diagnostics), detailTrafficBytes, detailActiveStreams, detailCancelledReads)
+		if slices.Contains(caps.Queries, v1.SpatialTileStreamQuery) {
+			caps.Diagnostics = append(caps.Diagnostics, tileQueryDuration)
+			caps.Diagnostics = append(caps.Diagnostics, tileTrafficBytes, tileActiveStreams, tileCancelledReads)
+		}
+	}
 	if s.productionConnection != "" {
 		access, _ := r.Context().Value(accessRoleKey{}).(productionAccess)
+		if err == nil && access.worldRoster != nil {
+			for _, member := range access.worldRoster.Sources {
+				if member.Connection == s.productionConnection && worldRosterSpace(caps, access.worldRoster.World, member.Space) {
+					result.WorldSpaceSources = access.worldRoster.Sources
+				}
+			}
+		}
+		if err == nil && s.productionObserverSources != nil && managementhttp.AllowsRead(access.role, "diagnostics") {
+			caps.Spaces = slices.Clone(caps.Spaces)
+			caps.Queries = slices.Clone(caps.Queries)
+			observerProbe, finish := context.WithTimeout(r.Context(), 750*time.Millisecond)
+			defer finish()
+			for _, source := range s.productionObserverSources.sources(r.Context(), caps.WorldID, caps.Spaces, worldNodeIDs(caps)) {
+				writable := false
+				if access.debugObserver && len(s.productionObserverControls) != 0 {
+					_, probeErr := s.debugController(observerProbe, source)
+					writable = probeErr == nil
+				}
+				playerWritable := false
+				if access.playerObserver && len(s.productionPlayerObserverControls) != 0 {
+					_, probeErr := s.playerController(observerProbe, source)
+					playerWritable = probeErr == nil
+				}
+				addObserverSource(&caps, source.cap, writable, playerWritable)
+				for _, name := range source.cap.Diagnostics {
+					if isDebugObserverMetric(name) && !slices.Contains(caps.Diagnostics, name) {
+						caps.Diagnostics = append(caps.Diagnostics, name)
+					}
+				}
+				if managementhttp.AllowsRead(access.role, "trace") && slices.Contains(source.cap.Queries, "trace-query") &&
+					!slices.Contains(caps.Queries, "trace-query") {
+					caps.Queries = append(caps.Queries, "trace-query")
+				}
+			}
+		}
 		if !managementhttp.AllowsRead(access.role, "diagnostics") {
 			caps.Diagnostics = []string{}
+			caps.Queries = slices.DeleteFunc(caps.Queries, func(query string) bool {
+				return query == v1.WorldOverviewQuery || query == v1.ChunkPopulationQuery || query == v1.PositionedTimerPopulationQuery || query == v1.SpatialTilesQuery || query == v1.BoundaryGhostRegionsQuery || query == v1.SpatialTileMoversQuery || query == v1.SpatialTilePlanMoversQuery || query == v1.SpatialTileKindsQuery || query == v1.SpatialTileKindCountsQuery || query == v1.CommittedSpatialTileKindsQuery || query == v1.CommittedSpatialTileKindCountsQuery || query == v1.WorkerSpatialTilesQuery || query == v1.CommittedSpatialTilesQuery || query == v1.AuthoritySpatialTilesQuery || query == v1.SpatialAuthorityCountsQuery || query == v1.SpatialRegionAuthorityCountsQuery || query == v1.SpatialRegionTimerCountsQuery || query == v1.CommittedSpatialTileMoversQuery || query == v1.CommittedSpatialTilePlanMoversQuery || query == v1.SpatialCellCountsQuery || query == v1.SpatialTileStreamQuery || query == v1.SpatialTileRegionQuery || query == v1.SpatialTileZoomQuery || query == v1.DebugObserversQuery || query == v1.DebugObserverDensityQuery || query == v1.DebugObserverPeriodicQuery || query == v1.DebugObserverTargetQuery || query == v1.DebugObserverComparisonQuery || query == v1.DebugObserverEventQuery || query == v1.PlayerObserverQuery || query == v1.PlayerObserverEventQuery || query == v1.PlayerObserverMembershipQuery || query == v1.PlayerObserverDensityQuery || query == v1.ObserverDensityRegionQuery
+			})
+			caps.Spaces = slices.Clone(caps.Spaces)
+			for i := range caps.Spaces {
+				caps.Spaces[i].SpatialTileDepth = 0
+				caps.Spaces[i].ChunkPopulation = false
+				caps.Spaces[i].SpatialTileKinds = nil
+				caps.Spaces[i].SpatialTileMovers = false
+				caps.Spaces[i].SpatialTilePlanMovers = false
+				caps.Spaces[i].CommittedSpatialTileKinds = nil
+				caps.Spaces[i].DebugObservers = false
+				caps.Spaces[i].DebugObserverSources = nil
+				caps.Spaces[i].PlayerObservers = false
+				caps.Spaces[i].PlayerObserverEventSources = nil
+				caps.Spaces[i].PlayerObserverSources = nil
+			}
 		}
 		caps.Control = []string{}
 		caps.Permissions = slices.DeleteFunc(slices.Clone(caps.Permissions), func(p string) bool {
@@ -229,6 +311,8 @@ func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
 					caps.Permissions = append(caps.Permissions, "control")
 				}
 			}
+		}
+		if err == nil && (access.canAudit() || access.debugObserver || access.playerObserver) {
 			caps.Permissions = append(caps.Permissions, "audit")
 		}
 		caps.Queries = slices.DeleteFunc(caps.Queries, func(query string) bool {
@@ -270,12 +354,25 @@ func (s *Server) selected(r *http.Request) (v1.Backend, error) {
 		return nil, v1.ErrNotFound
 	}
 	if s.productionConnection != "" {
-		worldID, spaceID, err := v1.ParseScope(query)
-		if err != nil || len(query["instance"]) != 1 || len(query["world"]) != 1 || len(query["space"]) != 1 {
+		if len(query["instance"]) != 1 {
 			return nil, v1.ErrBadQuery
 		}
-		if caps.WorldID != worldID || !slices.ContainsFunc(caps.Spaces, func(space v1.Space) bool { return space.ID == spaceID }) {
-			return nil, v1.ErrForbidden
+		if r.URL.Path == worldOverviewPath {
+			worldID, err := v1.ParseWorldScope(query)
+			if err != nil || query.Has("space") {
+				return nil, v1.ErrBadQuery
+			}
+			if worldID != caps.WorldID {
+				return nil, v1.ErrForbidden
+			}
+		} else {
+			worldID, spaceID, err := v1.ParseScope(query)
+			if err != nil {
+				return nil, v1.ErrBadQuery
+			}
+			if caps.WorldID != worldID || !slices.ContainsFunc(caps.Spaces, func(space v1.Space) bool { return space.ID == spaceID }) {
+				return nil, v1.ErrForbidden
+			}
 		}
 		switch scoped := source.(type) {
 		case *v1.Client:
@@ -287,6 +384,27 @@ func (s *Server) selected(r *http.Request) (v1.Backend, error) {
 		}
 	}
 	return source, nil
+}
+
+const worldOverviewPath = Prefix + "/worlds/overview"
+
+func (s *Server) selectedWorldOverview(r *http.Request) (v1.Backend, error) {
+	_, upstream := s.active()
+	if cluster, ok := upstream.(*Cluster); ok {
+		instances := r.URL.Query()["instance"]
+		if len(instances) != 1 || instances[0] == "" || len(instances[0]) > 128 {
+			return nil, v1.ErrBadQuery
+		}
+		return productionClusterScope{Cluster: cluster, instance: instances[0]}, nil
+	}
+	source, err := s.selected(r)
+	if group, ok := source.(*DiagnosticGroup); ok {
+		source = group.Backend
+	}
+	if remote, ok := source.(*v1.Client); ok {
+		source = remote.WithInstance(r.URL.Query().Get("instance"))
+	}
+	return source, err
 }
 
 func (s *Server) getEntity(w http.ResponseWriter, r *http.Request) {

@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/coder/websocket"
@@ -78,6 +80,50 @@ func (c *loadStreamClient) Capabilities(ctx context.Context) (v1.Capabilities, e
 		return v1.Capabilities{}, errors.New("Studio returned incompatible capabilities")
 	}
 	return out, nil
+}
+
+func (c *loadStreamClient) spatialTileURL(caps v1.Capabilities, q v1.TileQuery, suffix string) string {
+	params := url.Values{"instance": {caps.InstanceID}, "world": {string(q.World)}, "space": {string(q.Space)},
+		"level": {strconv.Itoa(int(q.Level))}, "x": {strconv.Itoa(int(q.X))}, "y": {strconv.Itoa(int(q.Y))},
+		"width": {strconv.Itoa(int(q.Width))}, "height": {strconv.Itoa(int(q.Height))}}
+	return c.origin + Prefix + "/spatial/tiles" + suffix + "?" + params.Encode()
+}
+
+func (c *loadStreamClient) SpatialTiles(ctx context.Context, caps v1.Capabilities, q v1.TileQuery) (v1.SpatialTilePage, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.spatialTileURL(caps, q, ""), nil)
+	if err != nil {
+		return v1.SpatialTilePage{}, err
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return v1.SpatialTilePage{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return v1.SpatialTilePage{}, fmt.Errorf("Studio spatial tiles returned HTTP %d", resp.StatusCode)
+	}
+	var page v1.SpatialTilePage
+	err = json.NewDecoder(io.LimitReader(resp.Body, v1.MaxPayload)).Decode(&page)
+	return page, err
+}
+
+func (c *loadStreamClient) WatchSpatialTiles(ctx context.Context, caps v1.Capabilities, q v1.TileQuery,
+	consume func(v1.SpatialTileFrame, v1.SpatialTilePage, int) error,
+) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.spatialTileURL(caps, q, "/watch"), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if resp.StatusCode != http.StatusOK || err != nil || media != "application/x-ndjson" {
+		return fmt.Errorf("Studio did not return an aggregate stream (HTTP %d)", resp.StatusCode)
+	}
+	return v1.ReadSpatialTileStream(ctx, resp.Body, q, caps.InstanceID, consume)
 }
 
 func (c *loadStreamClient) Stream(ctx context.Context, caps v1.Capabilities, bounds foundation.Bounds, visible int, consume func(v1.Frame, int) error) error {

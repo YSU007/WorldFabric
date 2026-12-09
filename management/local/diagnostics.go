@@ -18,11 +18,12 @@ var (
 	metricDecimal        = regexp.MustCompile("^-?[0-9]+([.][0-9]+)?$")
 )
 
-// ProfileOptions configures a Profile's public, read-only Management contract.
+// ProfileOptions configures a Profile's Management capabilities.
 type ProfileOptions struct {
-	Name    string
-	Version string
-	Metrics []ProfileMetric
+	Name           string
+	Version        string
+	Metrics        []ProfileMetric
+	PlayerObserver PlayerObserverBinding
 }
 
 // ProfileMetric declares a gauge or counter read from the selected Space.

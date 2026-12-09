@@ -1,0 +1,92 @@
+{
+  "execute": {
+    "mode": "input-reexecution",
+    "runtime": "fixed-tick-local",
+    "executedSteps": 6,
+    "finalDigest": "182b0439f26308ee870f3eb3ce426942c7ed4e8dca9e250c1a55263a732a7ac9"
+  },
+  "verify": {
+    "matched": true,
+    "executedSteps": 6,
+    "finalDigest": "182b0439f26308ee870f3eb3ce426942c7ed4e8dca9e250c1a55263a732a7ac9"
+  },
+  "altered-execute": {
+    "mode": "input-reexecution",
+    "runtime": "fixed-tick-local",
+    "executedSteps": 6,
+    "finalDigest": "88544906f2dcbd64e8cbb5462915fe283992720e9f4484c0c3c4991ae8256ab7"
+  },
+  "altered-verify": {
+    "matched": false,
+    "executedSteps": 3,
+    "finalDigest": "cf24fe5724d360f3c346db4347a45b323ca8f82941781a8d05bbedc167532f62",
+    "divergence": {
+      "step": 3,
+      "reason": "state_digest",
+      "expected": {
+        "digest": "96c1368ab45fb9ab1567b4d44f987ce8ec49de9b06df45eb2dfc92591b7433d1",
+        "events": [
+          {
+            "type": "spatial.cell.changed",
+            "sequence": "5",
+            "entityId": "1",
+            "cell": "east",
+            "epoch": "2",
+            "tick": "0",
+            "timeNs": "0"
+          },
+          {
+            "type": "authority.local.changed",
+            "sequence": "6",
+            "entityId": "1",
+            "cell": "east",
+            "epoch": "2",
+            "tick": "0",
+            "timeNs": "0"
+          },
+          {
+            "type": "entity.state.changed",
+            "sequence": "7",
+            "entityId": "1",
+            "cell": "east",
+            "epoch": "2",
+            "tick": "0",
+            "timeNs": "0"
+          }
+        ]
+      },
+      "actual": {
+        "digest": "cf24fe5724d360f3c346db4347a45b323ca8f82941781a8d05bbedc167532f62",
+        "events": [
+          {
+            "type": "spatial.cell.changed",
+            "sequence": "5",
+            "entityId": "1",
+            "cell": "east",
+            "epoch": "2",
+            "tick": "0",
+            "timeNs": "0"
+          },
+          {
+            "type": "authority.local.changed",
+            "sequence": "6",
+            "entityId": "1",
+            "cell": "east",
+            "epoch": "2",
+            "tick": "0",
+            "timeNs": "0"
+          },
+          {
+            "type": "entity.state.changed",
+            "sequence": "7",
+            "entityId": "1",
+            "cell": "east",
+            "epoch": "2",
+            "tick": "0",
+            "timeNs": "0"
+          }
+        ]
+      }
+    }
+  }
+}

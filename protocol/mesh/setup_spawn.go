@@ -27,7 +27,7 @@ func AuthorizedSetup(r *http.Request, peer, admin string) bool {
 
 func CallSetup(ctx context.Context, client *http.Client, endpoint, path, peer, admin string, input, output any) error {
 	headers := http.Header{setupAdminHeader: []string{admin}}
-	_, err := callHTTP(ctx, client, endpoint, path, peer, input, output, headers, "", nil)
+	_, err := callHTTP(ctx, client, endpoint, path, peer, input, output, headers)
 	return err
 }
 

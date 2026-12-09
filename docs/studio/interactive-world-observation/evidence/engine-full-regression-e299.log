@@ -1,0 +1,127 @@
+go test -timeout=35m ./...
+ok  	distributed_world_engine/cmd/bot	0.829s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	0.445s
+?   	distributed_world_engine/cmd/studiod	[no test files]
+ok  	distributed_world_engine/cmd/wfctl	8.183s
+ok  	distributed_world_engine/cmd/worldctl	1.179s
+ok  	distributed_world_engine/cmd/worldd	1.611s
+ok  	distributed_world_engine/engine/balance	1.935s
+ok  	distributed_world_engine/engine/entity	2.305s
+ok  	distributed_world_engine/engine/foundation	2.629s
+ok  	distributed_world_engine/engine/ghost	2.837s
+ok  	distributed_world_engine/engine/interest	3.095s
+ok  	distributed_world_engine/engine/movement	2.690s
+ok  	distributed_world_engine/engine/partition	2.910s
+ok  	distributed_world_engine/engine/profile	3.073s
+ok  	distributed_world_engine/engine/simulation	3.092s
+ok  	distributed_world_engine/engine/spatial	3.450s
+ok  	distributed_world_engine/engine/world	3.581s
+?   	distributed_world_engine/examples/beacon_profile	[no test files]
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	3.442s
+ok  	distributed_world_engine/internal/authority	23.216s
+ok  	distributed_world_engine/internal/authoritykv	29.769s
+?   	distributed_world_engine/internal/ctxlock	[no test files]
+ok  	distributed_world_engine/internal/gateway	3.712s
+?   	distributed_world_engine/internal/localhttp	[no test files]
+ok  	distributed_world_engine/internal/managementhttp	10.391s
+ok  	distributed_world_engine/internal/meshdir	3.626s
+ok  	distributed_world_engine/internal/meshnode	7.526s
+ok  	distributed_world_engine/internal/meshreplica	3.585s
+ok  	distributed_world_engine/internal/ops	3.399s
+?   	distributed_world_engine/internal/processusage	[no test files]
+ok  	distributed_world_engine/internal/profilemesh	4.017s
+ok  	distributed_world_engine/internal/runtimeevents	2.504s
+ok  	distributed_world_engine/internal/studio	68.551s
+ok  	distributed_world_engine/internal/telemetry	2.065s
+?   	distributed_world_engine/internal/testtls	[no test files]
+ok  	distributed_world_engine/internal/transporttls	2.208s
+ok  	distributed_world_engine/internal/workload	3.143s
+?   	distributed_world_engine/management/coordinator	[no test files]
+?   	distributed_world_engine/management/gateway	[no test files]
+ok  	distributed_world_engine/management/internal/debugobs	3.337s
+?   	distributed_world_engine/management/internal/eventread	[no test files]
+ok  	distributed_world_engine/management/internal/processmetrics	2.462s
+?   	distributed_world_engine/management/internal/traceread	[no test files]
+ok  	distributed_world_engine/management/local	20.324s
+ok  	distributed_world_engine/management/observationarchive	2.633s
+ok  	distributed_world_engine/management/v1	4.035s
+?   	distributed_world_engine/management/worker	[no test files]
+ok  	distributed_world_engine/profiles/mmo	1.811s
+ok  	distributed_world_engine/profiles/slg	2.218s
+ok  	distributed_world_engine/protocol/mesh	2.001s
+ok  	distributed_world_engine/recording	1.215s
+ok  	distributed_world_engine/scenario	1.583s
+ok  	distributed_world_engine/scenario/load	15.516s
+ok  	distributed_world_engine/scenario/sandbox	1.887s
+ok  	distributed_world_engine/scenario/standard	19.914s
+ok  	distributed_world_engine/tests/chaos	2.987s
+ok  	distributed_world_engine/tests/distributed	1035.227s
+ok  	distributed_world_engine/tests/integration	1.611s
+ok  	distributed_world_engine/tools/loadedrecovery	0.457s
+go test -timeout=35m -race ./...
+ok  	distributed_world_engine/cmd/bot	1.714s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	1.666s
+?   	distributed_world_engine/cmd/studiod	[no test files]
+ok  	distributed_world_engine/cmd/wfctl	9.621s
+ok  	distributed_world_engine/cmd/worldctl	2.522s
+ok  	distributed_world_engine/cmd/worldd	3.399s
+ok  	distributed_world_engine/engine/balance	2.863s
+ok  	distributed_world_engine/engine/entity	1.462s
+ok  	distributed_world_engine/engine/foundation	3.832s
+ok  	distributed_world_engine/engine/ghost	4.031s
+ok  	distributed_world_engine/engine/interest	3.197s
+ok  	distributed_world_engine/engine/movement	3.286s
+ok  	distributed_world_engine/engine/partition	2.936s
+ok  	distributed_world_engine/engine/profile	3.026s
+ok  	distributed_world_engine/engine/simulation	3.361s
+ok  	distributed_world_engine/engine/spatial	3.610s
+ok  	distributed_world_engine/engine/world	3.870s
+?   	distributed_world_engine/examples/beacon_profile	[no test files]
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	3.731s
+ok  	distributed_world_engine/internal/authority	42.799s
+ok  	distributed_world_engine/internal/authoritykv	32.904s
+?   	distributed_world_engine/internal/ctxlock	[no test files]
+ok  	distributed_world_engine/internal/gateway	3.965s
+?   	distributed_world_engine/internal/localhttp	[no test files]
+ok  	distributed_world_engine/internal/managementhttp	9.041s
+ok  	distributed_world_engine/internal/meshdir	4.057s
+ok  	distributed_world_engine/internal/meshnode	23.146s
+ok  	distributed_world_engine/internal/meshreplica	3.752s
+ok  	distributed_world_engine/internal/ops	3.860s
+?   	distributed_world_engine/internal/processusage	[no test files]
+ok  	distributed_world_engine/internal/profilemesh	8.741s
+ok  	distributed_world_engine/internal/runtimeevents	2.942s
+ok  	distributed_world_engine/internal/studio	69.266s
+ok  	distributed_world_engine/internal/telemetry	2.676s
+?   	distributed_world_engine/internal/testtls	[no test files]
+ok  	distributed_world_engine/internal/transporttls	3.058s
+ok  	distributed_world_engine/internal/workload	3.935s
+?   	distributed_world_engine/management/coordinator	[no test files]
+?   	distributed_world_engine/management/gateway	[no test files]
+ok  	distributed_world_engine/management/internal/debugobs	3.867s
+?   	distributed_world_engine/management/internal/eventread	[no test files]
+ok  	distributed_world_engine/management/internal/processmetrics	2.130s
+?   	distributed_world_engine/management/internal/traceread	[no test files]
+ok  	distributed_world_engine/management/local	20.909s
+ok  	distributed_world_engine/management/observationarchive	2.431s
+ok  	distributed_world_engine/management/v1	4.133s
+?   	distributed_world_engine/management/worker	[no test files]
+ok  	distributed_world_engine/profiles/mmo	2.135s
+ok  	distributed_world_engine/profiles/slg	2.531s
+ok  	distributed_world_engine/protocol/mesh	2.358s
+ok  	distributed_world_engine/recording	2.210s
+ok  	distributed_world_engine/scenario	2.014s
+ok  	distributed_world_engine/scenario/load	15.599s
+ok  	distributed_world_engine/scenario/sandbox	2.107s
+ok  	distributed_world_engine/scenario/standard	20.230s
+ok  	distributed_world_engine/tests/chaos	3.840s
+ok  	distributed_world_engine/tests/distributed	1200.970s
+ok  	distributed_world_engine/tests/integration	2.843s
+ok  	distributed_world_engine/tools/loadedrecovery	1.524s
+go vet ./...

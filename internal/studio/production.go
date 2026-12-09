@@ -24,47 +24,54 @@ import (
 )
 
 type ProductionConfig struct {
-	CertFile    string                 `json:"certFile"`
-	KeyFile     string                 `json:"keyFile"`
-	ClientCA    string                 `json:"clientCaFile"`
-	Connections []ProductionConnection `json:"connections"`
-	Principals  []ProductionPrincipal  `json:"principals"`
+	CertFile     string                  `json:"certFile"`
+	KeyFile      string                  `json:"keyFile"`
+	ClientCA     string                  `json:"clientCaFile"`
+	Connections  []ProductionConnection  `json:"connections"`
+	Principals   []ProductionPrincipal   `json:"principals"`
+	WorldRosters []ProductionWorldRoster `json:"worldRosters,omitempty"`
 }
 
 type ProductionConnection struct {
-	ID               string                          `json:"id"`
-	Label            string                          `json:"label"`
-	ControlTokenFile string                          `json:"controlTokenFile,omitempty"`
-	AuditFile        string                          `json:"auditFile,omitempty"`
-	Workers          []managementhttp.ClientSettings `json:"workers,omitempty"`
-	StorageCluster   uint64                          `json:"storageClusterId,string,omitempty"`
+	ID                     string                          `json:"id"`
+	Label                  string                          `json:"label"`
+	ControlTokenFile       string                          `json:"controlTokenFile,omitempty"`
+	AuditFile              string                          `json:"auditFile,omitempty"`
+	Workers                []managementhttp.ClientSettings `json:"workers,omitempty"`
+	ObserverGateways       []managementhttp.ClientSettings `json:"observerGateways,omitempty"`
+	ObserverControls       []ProductionObserverControl     `json:"observerControls,omitempty"`
+	PlayerObserverControls []ProductionObserverControl     `json:"playerObserverControls,omitempty"`
+	StorageCluster         uint64                          `json:"storageClusterId,string,omitempty"`
 	managementhttp.ClientSettings
 }
 
 type ProductionPrincipal struct {
-	ID                       string   `json:"id"`
-	Role                     string   `json:"role"`
-	CertificateSHA256        string   `json:"certificateSha256"`
-	Connections              []string `json:"connections"`
-	ControlConnections       []string `json:"controlConnections,omitempty"`
-	TopologyApplyConnections []string `json:"topologyApplyConnections,omitempty"`
-	RetargetConnections      []string `json:"retargetConnections,omitempty"`
-	OffloadConnections       []string `json:"offloadConnections,omitempty"`
-	AdmissionConnections     []string `json:"admissionConnections,omitempty"`
-	RetirementConnections    []string `json:"retirementConnections,omitempty"`
-	DrainConnections         []string `json:"drainConnections,omitempty"`
-	DespawnConnections       []string `json:"despawnConnections,omitempty"`
-	TraceCaptureConnections  []string `json:"traceCaptureConnections,omitempty"`
-	RecordingConnections     []string `json:"recordingConnections,omitempty"`
+	ID                        string   `json:"id"`
+	Role                      string   `json:"role"`
+	CertificateSHA256         string   `json:"certificateSha256"`
+	Connections               []string `json:"connections"`
+	ControlConnections        []string `json:"controlConnections,omitempty"`
+	TopologyApplyConnections  []string `json:"topologyApplyConnections,omitempty"`
+	RetargetConnections       []string `json:"retargetConnections,omitempty"`
+	OffloadConnections        []string `json:"offloadConnections,omitempty"`
+	AdmissionConnections      []string `json:"admissionConnections,omitempty"`
+	RetirementConnections     []string `json:"retirementConnections,omitempty"`
+	DrainConnections          []string `json:"drainConnections,omitempty"`
+	DespawnConnections        []string `json:"despawnConnections,omitempty"`
+	TraceCaptureConnections   []string `json:"traceCaptureConnections,omitempty"`
+	RecordingConnections      []string `json:"recordingConnections,omitempty"`
+	DebugObserverConnections  []string `json:"debugObserverConnections,omitempty"`
+	PlayerObserverConnections []string `json:"playerObserverConnections,omitempty"`
 }
 
 type Production struct {
-	TLSConfig   *tls.Config
-	connections []connectionSummary
-	endpoints   map[string]*Server
-	principals  map[[sha256.Size]byte]*productionIdentity
-	idle        []func()
-	requests    chan struct{}
+	TLSConfig    *tls.Config
+	connections  []connectionSummary
+	endpoints    map[string]*Server
+	principals   map[[sha256.Size]byte]*productionIdentity
+	worldRosters map[string]*ProductionWorldRoster
+	idle         []func()
+	requests     chan struct{}
 }
 
 type connectionSummary struct {
@@ -74,8 +81,9 @@ type connectionSummary struct {
 
 type productionIdentity struct {
 	ProductionPrincipal
-	limiter managementhttp.RequestLimiter
-	slots   chan struct{}
+	limiter   managementhttp.RequestLimiter
+	slots     chan struct{}
+	tileSlots chan struct{}
 }
 
 func LoadProduction(path string) (ProductionConfig, error) {
@@ -131,6 +139,38 @@ func NewProduction(root context.Context, config ProductionConfig, interval time.
 		}
 		server := New(root, reader, nil, interval)
 		server.productionConnection = connection.ID
+		if len(connection.ObserverGateways) != 0 {
+			gateways, err := production.connectObserverGateways(reader, connection.ObserverGateways)
+			if err != nil {
+				return nil, fmt.Errorf("configure Studio Observer sources for %q: %w", connection.ID, err)
+			}
+			server.productionObserverSources = gateways
+		}
+		if len(connection.ObserverControls) != 0 {
+			if connection.AuditFile == "" {
+				return nil, errors.New("Debug Observer control requires private operation audit storage")
+			}
+			controls, err := production.connectObserverControls(connection.ObserverGateways, connection.ObserverControls)
+			if err != nil {
+				return nil, fmt.Errorf("configure Studio Debug Observer control for %q: %w", connection.ID, err)
+			}
+			server.productionObserverControls = controls
+		}
+		if len(connection.PlayerObserverControls) != 0 {
+			if connection.AuditFile == "" {
+				return nil, errors.New("Player Observer control requires private operation audit storage")
+			}
+			for _, player := range connection.PlayerObserverControls {
+				if slices.ContainsFunc(connection.ObserverControls, func(debug ProductionObserverControl) bool { return player.TokenFile == debug.TokenFile }) {
+					return nil, errors.New("Player and Debug Observer control require separate credentials")
+				}
+			}
+			controls, err := production.connectObserverControls(connection.ObserverGateways, connection.PlayerObserverControls)
+			if err != nil {
+				return nil, fmt.Errorf("configure Studio Player Observer control for %q: %w", connection.ID, err)
+			}
+			server.productionPlayerObserverControls = controls
+		}
 		server.productionSampling = &productionStreamPacer{gate: make(chan struct{}, 1)}
 		if connection.ControlTokenFile != "" {
 			if connection.ControlTokenFile == connection.TokenFile {
@@ -146,7 +186,7 @@ func NewProduction(root context.Context, config ProductionConfig, interval time.
 			production.idle = append(production.idle, closeController)
 		}
 		if connection.AuditFile != "" {
-			if server.productionControl == nil {
+			if server.productionControl == nil && len(server.productionObserverControls) == 0 && len(server.productionPlayerObserverControls) == 0 {
 				return nil, errors.New("operation audit storage requires a control connection")
 			}
 			closeAudit, err := server.operationAudit.open(connection.AuditFile, connection.ID)
@@ -157,6 +197,9 @@ func NewProduction(root context.Context, config ProductionConfig, interval time.
 		}
 		production.endpoints[connection.ID] = server
 		production.connections = append(production.connections, connectionSummary{ID: connection.ID, Label: connection.Label})
+	}
+	if err := production.configureWorldRosters(config.WorldRosters); err != nil {
+		return nil, err
 	}
 	principalIDs := map[string]bool{}
 	for _, principal := range config.Principals {
@@ -181,6 +224,20 @@ func NewProduction(root context.Context, config ProductionConfig, interval time.
 				}
 			}
 		}
+		for i, id := range principal.DebugObserverConnections {
+			if !managementhttp.AllowsControl(principal.Role) || !allowed[id] ||
+				len(production.endpoints[id].productionObserverControls) == 0 || slices.Index(principal.DebugObserverConnections, id) != i {
+				return nil, errors.New("invalid Studio Debug Observer control grant")
+			}
+		}
+		for i, id := range principal.PlayerObserverConnections {
+			if !managementhttp.AllowsControl(principal.Role) || !allowed[id] ||
+				len(production.endpoints[id].productionPlayerObserverControls) == 0 || slices.Index(principal.PlayerObserverConnections, id) != i {
+				return nil, errors.New("invalid Studio Player Observer control grant")
+			}
+		}
+		principal.PlayerObserverConnections = slices.Clone(principal.PlayerObserverConnections)
+		principal.DebugObserverConnections = slices.Clone(principal.DebugObserverConnections)
 		principal.ControlConnections = slices.Clone(principal.ControlConnections)
 		principal.TopologyApplyConnections = slices.Clone(principal.TopologyApplyConnections)
 		principal.RetargetConnections = slices.Clone(principal.RetargetConnections)
@@ -197,7 +254,7 @@ func NewProduction(root context.Context, config ProductionConfig, interval time.
 			return nil, errors.New("Studio client certificates must be distinct")
 		}
 		principal.Connections = slices.Clone(principal.Connections)
-		production.principals[fingerprint] = &productionIdentity{ProductionPrincipal: principal, slots: make(chan struct{}, 6)}
+		production.principals[fingerprint] = &productionIdentity{ProductionPrincipal: principal, slots: make(chan struct{}, 6), tileSlots: make(chan struct{}, 2)}
 		principalIDs[principal.ID] = true
 	}
 	failed = false
@@ -240,6 +297,28 @@ func (p *Production) connectReader(connection ProductionConnection) (v1.Backend,
 	}
 	cluster.requiredStorage = connection.StorageCluster
 	return cluster, nil
+}
+
+func (p *Production) connectObserverGateways(world v1.Backend, gateways []managementhttp.ClientSettings) (*DiagnosticGroup, error) {
+	if len(gateways) > MaxDiagnosticSources {
+		return nil, errors.New("too many Studio Observer sources")
+	}
+	sources := make([]DiagnosticSource, 0, len(gateways))
+	seen := make(map[string]bool, len(gateways))
+	for _, settings := range gateways {
+		origin := strings.TrimSuffix(settings.Origin, "/")
+		if seen[origin] || settings.TokenFile == "" {
+			return nil, errors.New("Observer Gateway origins require distinct authenticated connections")
+		}
+		client, closeIdle, err := settings.Connect()
+		if err != nil {
+			return nil, err
+		}
+		p.idle = append(p.idle, closeIdle)
+		seen[origin] = true
+		sources = append(sources, DiagnosticSource{Backend: client, Role: "gateway"})
+	}
+	return NewDiagnosticGroup(world, sources)
 }
 
 func validConnectionID(input string) bool {
@@ -305,6 +384,15 @@ func (p *Production) Handler(static http.Handler) http.Handler {
 			v1.WriteError(w, v1.ErrRateLimited)
 			return
 		}
+		if operation == v1.SpatialTileStreamQuery || operation == v1.WorldOverviewQuery || operation == v1.ChunkPopulationQuery {
+			select {
+			case principal.tileSlots <- struct{}{}:
+				defer func() { <-principal.tileSlots }()
+			default:
+				v1.WriteError(w, v1.ErrRateLimited)
+				return
+			}
+		}
 		if operation == "connections" {
 			rows := make([]connectionSummary, 0, len(principal.Connections))
 			for _, source := range p.connections {
@@ -327,23 +415,28 @@ func (p *Production) Handler(static http.Handler) http.Handler {
 		}
 		endpoint := p.endpoints[target]
 		access := productionAccess{
-			role:          principal.Role,
-			cancel:        slices.Contains(principal.ControlConnections, target),
-			topologyApply: slices.Contains(principal.TopologyApplyConnections, target),
-			retarget:      slices.Contains(principal.RetargetConnections, target),
-			offload:       slices.Contains(principal.OffloadConnections, target),
-			admission:     slices.Contains(principal.AdmissionConnections, target),
-			retirement:    slices.Contains(principal.RetirementConnections, target),
-			drain:         slices.Contains(principal.DrainConnections, target),
-			despawn:       slices.Contains(principal.DespawnConnections, target),
-			traceCapture:  slices.Contains(principal.TraceCaptureConnections, target),
-			recording:     slices.Contains(principal.RecordingConnections, target),
+			role:           principal.Role,
+			cancel:         slices.Contains(principal.ControlConnections, target),
+			topologyApply:  slices.Contains(principal.TopologyApplyConnections, target),
+			retarget:       slices.Contains(principal.RetargetConnections, target),
+			offload:        slices.Contains(principal.OffloadConnections, target),
+			admission:      slices.Contains(principal.AdmissionConnections, target),
+			retirement:     slices.Contains(principal.RetirementConnections, target),
+			drain:          slices.Contains(principal.DrainConnections, target),
+			despawn:        slices.Contains(principal.DespawnConnections, target),
+			traceCapture:   slices.Contains(principal.TraceCaptureConnections, target),
+			recording:      slices.Contains(principal.RecordingConnections, target),
+			debugObserver:  slices.Contains(principal.DebugObserverConnections, target),
+			playerObserver: slices.Contains(principal.PlayerObserverConnections, target),
+			worldRoster:    p.authorizedWorldRoster(target, principal),
 		}
 		if (operation == "control" && !access.cancel) || (operation == v1.TopologyApplyAction && !access.topologyApply) || (operation == v1.TopologyRetargetAction && !access.retarget) || (operation == v1.AuthorityOffloadAction && !access.offload) ||
 			(operation == v1.NodeAdmissionAction && !access.admission) || (operation == v1.NodeRetirementAction && !access.retirement) ||
 			(operation == v1.NodeDrainAction && !access.drain) || (operation == v1.EntityDespawnAction && !access.despawn) ||
 			(operation == v1.TraceCaptureAction && !access.traceCapture) || (operation == v1.RecordingCaptureAction && !access.recording) ||
-			(permission == "audit" && !access.canAudit()) {
+			(operation == v1.DebugObserverControlAction && !access.debugObserver) ||
+			(operation == v1.PlayerObserverControlAction && !access.playerObserver) ||
+			(permission == "audit" && !access.canAudit() && !access.debugObserver && !access.playerObserver) {
 			slog.Info("studio production denied", "principal", principal.ID, "connection", target, "operation", operation)
 			v1.WriteError(w, v1.ErrForbidden)
 			return
@@ -352,8 +445,18 @@ func (p *Production) Handler(static http.Handler) http.Handler {
 		switch operation {
 		case "control", v1.TopologyApplyAction, v1.TopologyRetargetAction, v1.AuthorityOffloadAction, v1.NodeAdmissionAction, v1.NodeRetirementAction, v1.NodeDrainAction, v1.EntityDespawnAction, v1.TraceCaptureAction, v1.RecordingCaptureAction:
 			endpoint.productionMutation(audit, r, principal.ID, operation)
+		case v1.DebugObserverControlAction:
+			endpoint.productionDebugObserverMutation(audit, r, principal.ID)
+		case v1.PlayerObserverControlAction:
+			endpoint.productionPlayerObserverMutation(audit, r, principal.ID)
+		case v1.WorldOverviewQuery:
+			if access.worldRoster != nil {
+				p.serveWorldRoster(audit, r, target, access.worldRoster)
+			} else {
+				handlers[target].ServeHTTP(audit, r.WithContext(context.WithValue(r.Context(), accessRoleKey{}, access)))
+			}
 		case "audit":
-			endpoint.productionAuditHistory(audit, r)
+			endpoint.productionAuditHistory(audit, r, access)
 		default:
 			handlers[target].ServeHTTP(audit, r.WithContext(context.WithValue(r.Context(), accessRoleKey{}, access)))
 		}
@@ -380,17 +483,20 @@ func (w *productionResponse) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 type accessRoleKey struct{}
 
 type productionAccess struct {
-	role          string
-	cancel        bool
-	topologyApply bool
-	retarget      bool
-	offload       bool
-	admission     bool
-	retirement    bool
-	drain         bool
-	despawn       bool
-	traceCapture  bool
-	recording     bool
+	role           string
+	cancel         bool
+	topologyApply  bool
+	retarget       bool
+	offload        bool
+	admission      bool
+	retirement     bool
+	drain          bool
+	despawn        bool
+	traceCapture   bool
+	recording      bool
+	debugObserver  bool
+	playerObserver bool
+	worldRoster    *ProductionWorldRoster
 }
 
 func (a productionAccess) canAudit() bool {
@@ -400,6 +506,9 @@ func (a productionAccess) canAudit() bool {
 func permitsProductionRequest(r *http.Request, role, operation, permission string) bool {
 	if len(r.TransferEncoding) != 0 || len(r.URL.RawQuery) > 4096 {
 		return false
+	}
+	if operation == "events" && (r.URL.Query().Has("debugObserver") || r.URL.Query().Has("playerObserver")) {
+		permission = "diagnostics"
 	}
 	switch permission {
 	case "control":
@@ -436,6 +545,10 @@ func studioProductionRoute(path string) (operation, permission string) {
 		return v1.RecordingCaptureAction, "control"
 	case Prefix + "/admin/audit":
 		return "audit", "audit"
+	case debugObserversPath + "/control":
+		return v1.DebugObserverControlAction, "control"
+	case playerObserverPath + "/control":
+		return v1.PlayerObserverControlAction, "control"
 	case Prefix + "/admin/topology":
 		return "topology_progress", "diagnostics"
 	case Prefix + "/connections":
@@ -446,8 +559,17 @@ func studioProductionRoute(path string) (operation, permission string) {
 		return "stream", "inspect"
 	case Prefix + "/events":
 		return "events", "inspect"
-	case Prefix + "/diagnostics", Prefix + "/diagnostics/history", Prefix + "/diagnostics/report", Prefix + "/topology", Prefix + "/storage":
+	case Prefix + "/spatial/tiles/watch":
+		return v1.SpatialTileStreamQuery, "diagnostics"
+	case worldOverviewPath:
+		return v1.WorldOverviewQuery, "diagnostics"
+	case Prefix + "/spatial/chunks":
+		return v1.ChunkPopulationQuery, "diagnostics"
+	case Prefix + "/diagnostics", Prefix + "/diagnostics/history", Prefix + "/diagnostics/report", Prefix + "/topology", Prefix + "/storage", Prefix + "/spatial/tiles", debugObserversPath, playerObserverPath, playerObserverPath + "/density":
 		return "diagnostics", "diagnostics"
+	}
+	if strings.HasPrefix(path, Prefix+"/spatial/chunks/") {
+		return v1.ChunkPopulationQuery, "diagnostics"
 	}
 	if strings.HasPrefix(path, Prefix+"/entity/") {
 		return "entity", "inspect"

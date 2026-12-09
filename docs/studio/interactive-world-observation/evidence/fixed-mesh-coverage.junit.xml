@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="fixed-mesh-spatial-coverage" tests="7" failures="0" skipped="0" time="0.382069">
+  <testsuite name="fixed-mesh-spatial-coverage" tests="7" failures="0" skipped="0" time="0.382069" timestamp="2026-12-08T05:38:24.415057Z">
+    <testcase classname="fixed-mesh-spatial-coverage" name="environment" time="0.251175"></testcase>
+    <testcase classname="fixed-mesh-spatial-coverage" name="complete" time="0.001578"></testcase>
+    <testcase classname="fixed-mesh-spatial-coverage" name="stop-east" time="0.003184"></testcase>
+    <testcase classname="fixed-mesh-spatial-coverage" name="partial" time="0.000629"></testcase>
+    <testcase classname="fixed-mesh-spatial-coverage" name="restore-east" time="0.120259"></testcase>
+    <testcase classname="fixed-mesh-spatial-coverage" name="restored" time="0.001058"></testcase>
+    <testcase classname="fixed-mesh-spatial-coverage" name="cleanup" time="0.004072"></testcase>
+  </testsuite>
+</testsuites>

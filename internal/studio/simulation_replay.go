@@ -33,16 +33,26 @@ func (s *Server) simulationReplay(w http.ResponseWriter, r *http.Request) {
 		write(w, archive, err)
 		return
 	}
-	if r.PathValue("action") != "verify" {
+	input := http.MaxBytesReader(w, r.Body, recording.MaxSimulationArchive)
+	var result any
+	var err error
+	switch r.PathValue("action") {
+	case "execute":
+		var plan recording.SimulationPlan
+		plan, err = recording.ReadSimulationPlan(input)
+		if err == nil {
+			result, err = recording.ExecuteSimulationInputs(ctx, plan)
+		}
+	case "verify":
+		var archive recording.SimulationArchive
+		archive, err = recording.ReadSimulation(input)
+		if err == nil {
+			result, err = recording.VerifySimulation(ctx, archive)
+		}
+	default:
 		v1.WriteError(w, v1.ErrUnsupported)
 		return
 	}
-	archive, err := recording.ReadSimulation(http.MaxBytesReader(w, r.Body, recording.MaxSimulationArchive))
-	if err != nil {
-		v1.WriteError(w, v1.ErrBadQuery)
-		return
-	}
-	result, err := recording.VerifySimulation(ctx, archive)
 	if err != nil {
 		if ctx.Err() != nil {
 			v1.WriteError(w, ctx.Err())

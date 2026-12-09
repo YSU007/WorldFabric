@@ -1,0 +1,91 @@
+=== go2 ===
+=== RUN   TestChunkMetadataMatchesWorldMapVersionAndScope
+--- PASS: TestChunkMetadataMatchesWorldMapVersionAndScope (0.01s)
+=== RUN   TestChunkPopulationUsesLivePlacementsWithoutMapRecords
+--- PASS: TestChunkPopulationUsesLivePlacementsWithoutMapRecords (0.01s)
+=== RUN   TestChunkMetadataMatchesWorldMapVersionAndScope
+--- PASS: TestChunkMetadataMatchesWorldMapVersionAndScope (0.00s)
+=== RUN   TestChunkPopulationUsesLivePlacementsWithoutMapRecords
+--- PASS: TestChunkPopulationUsesLivePlacementsWithoutMapRecords (0.01s)
+PASS
+ok  	distributed_world_engine/management/local	1.410s
+=== RUN   TestProtectedManagementUsesTLSRolesScopesAndAudit
+2026/12/08 21:20:50 http: TLS handshake error from 127.0.0.1:53438: tls: client didn't provide a certificate
+--- PASS: TestProtectedManagementUsesTLSRolesScopesAndAudit (0.06s)
+=== RUN   TestProtectedManagementUsesTLSRolesScopesAndAudit
+2026/12/08 21:20:50 http: TLS handshake error from 127.0.0.1:53446: tls: client didn't provide a certificate
+--- PASS: TestProtectedManagementUsesTLSRolesScopesAndAudit (0.04s)
+PASS
+ok  	distributed_world_engine/internal/managementhttp	1.603s
+=== RUN   TestProductionSpatialTilesRequireDiagnosticsScope
+--- PASS: TestProductionSpatialTilesRequireDiagnosticsScope (0.00s)
+=== RUN   TestProductionSpatialTilesRequireDiagnosticsScope
+--- PASS: TestProductionSpatialTilesRequireDiagnosticsScope (0.00s)
+PASS
+ok  	distributed_world_engine/internal/studio	1.458s
+
+=== browser ===
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep paints bounded Runtime Chunk density|navigates real camera destinations --repeat-each=2 --workers=1 --output=/private/tmp/wf-e326-browser-artifacts
+[WebServer] 2026/12/08 21:19:22 INFO WorldFabric Studio listening url=http://127.0.0.1:18591 sandbox=true
+[WebServer] 2026/12/08 21:19:27 INFO management listener ready address=127.0.0.1:18593
+[WebServer] 2026/12/08 21:19:29 INFO WorldFabric Studio listening url=http://127.0.0.1:18592 sandbox=false
+
+Running 4 tests using 1 worker
+
+(node:42243) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 21:19:39 INFO studio scenario loaded scenario=mmo-seamless instance=6953334465c71e9fa92739c283b28446
+[WebServer] 2026/12/08 21:19:47 INFO studio scenario stopped instance=6953334465c71e9fa92739c283b28446
+  ✓  1 tests/live.spec.ts:3324:1 › paints bounded Runtime Chunk density at a detailed camera scale (11.1s)
+[WebServer] 2026/12/08 21:19:47 INFO studio scenario loaded scenario=mmo-seamless instance=392e81a2929d3d7cc4a5e7f333691250
+[WebServer] 2026/12/08 21:19:59 INFO studio scenario stopped instance=392e81a2929d3d7cc4a5e7f333691250
+[WebServer] 2026/12/08 21:19:59 INFO studio scenario loaded scenario=mmo-seamless instance=58a075d1284cf43487be32181be49a7c
+[WebServer] 2026/12/08 21:20:02 INFO studio scenario stopped instance=58a075d1284cf43487be32181be49a7c
+  ✓  2 tests/live.spec.ts:3365:1 › navigates real camera destinations, history, and scoped bookmarks (14.8s)
+(node:42655) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 21:20:05 INFO studio scenario loaded scenario=mmo-seamless instance=7de59f80f670843782c98c3d0cfdf462
+[WebServer] 2026/12/08 21:20:10 INFO studio scenario stopped instance=7de59f80f670843782c98c3d0cfdf462
+  ✓  3 tests/live.spec.ts:3324:1 › paints bounded Runtime Chunk density at a detailed camera scale (7.3s)
+[WebServer] 2026/12/08 21:20:10 INFO studio scenario loaded scenario=mmo-seamless instance=fa04b738ce35ed4a7bfc50767ba17251
+[WebServer] 2026/12/08 21:20:21 INFO studio scenario stopped instance=fa04b738ce35ed4a7bfc50767ba17251
+[WebServer] 2026/12/08 21:20:21 INFO studio scenario loaded scenario=mmo-seamless instance=2806cc4921f74951b9db5dc8d2d89fdd
+[WebServer] 2026/12/08 21:20:24 INFO studio scenario stopped instance=2806cc4921f74951b9db5dc8d2d89fdd
+  ✓  4 tests/live.spec.ts:3365:1 › navigates real camera destinations, history, and scoped bookmarks (14.0s)
+
+  4 passed (1.1m)
+
+=== browser-legend ===
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep paints bounded Runtime Chunk density --repeat-each=2 --workers=1 --output=/private/tmp/wf-e326-legend-artifacts
+[WebServer] 2026/12/08 21:23:47 INFO WorldFabric Studio listening url=http://127.0.0.1:18601 sandbox=true
+[WebServer] 2026/12/08 21:23:47 INFO management listener ready address=127.0.0.1:18603
+[WebServer] 2026/12/08 21:23:48 INFO WorldFabric Studio listening url=http://127.0.0.1:18602 sandbox=false
+
+Running 2 tests using 1 worker
+
+(node:44952) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 21:23:50 INFO studio scenario loaded scenario=mmo-seamless instance=5338cad89badfe183cb5130c23e8bca6
+[WebServer] 2026/12/08 21:23:53 INFO studio scenario stopped instance=5338cad89badfe183cb5130c23e8bca6
+  ✓  1 tests/live.spec.ts:3324:1 › paints bounded Runtime Chunk density at a detailed camera scale (4.1s)
+(node:44986) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 21:23:54 INFO studio scenario loaded scenario=mmo-seamless instance=09f9b3b5064858bd7ac9cbffa50dc9c1
+[WebServer] 2026/12/08 21:23:56 INFO studio scenario stopped instance=09f9b3b5064858bd7ac9cbffa50dc9c1
+  ✓  2 tests/live.spec.ts:3324:1 › paints bounded Runtime Chunk density at a detailed camera scale (2.9s)
+
+  2 passed (10.0s)
+
+=== vitest ===
+npm notice run worldfabric-studio@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /private/tmp/worldfabric-e326.qxsdqqwH/web/studio
+
+
+ Test Files  10 passed (10)
+      Tests  55 passed (55)
+   Start at  21:21:32
+   Duration  388ms (transform 57%, import 28%, tests 13%, worker 2%)

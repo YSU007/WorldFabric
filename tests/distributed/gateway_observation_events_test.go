@@ -3,9 +3,11 @@ package distributed_test
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -61,7 +63,11 @@ func TestGatewayProducesNativeAuthorizedAOIEvents(t *testing.T) {
 	}
 	caps, err := management.Capabilities(cluster.ctx)
 	if err != nil || caps.NodeID != gatewayID || caps.NodeRole != "gateway" || caps.WorkerID != "" ||
-		!slices.Contains(caps.Queries, "trace-query") || !slices.Contains(caps.EventTypes, "aoi.enter") || !slices.Contains(caps.EventTypes, "aoi.leave") ||
+		!slices.Contains(caps.Queries, "trace-query") || !slices.Contains(caps.Queries, v1.PlayerObserverEventQuery) ||
+		!slices.Contains(caps.Queries, v1.PlayerObserverQuery) || !caps.Spaces[0].PlayerObservers ||
+		!slices.Contains(caps.Queries, v1.PlayerObserverMembershipQuery) ||
+		slices.Contains(caps.Control, v1.PlayerObserverControlAction) ||
+		!slices.Contains(caps.EventTypes, "aoi.enter") || !slices.Contains(caps.EventTypes, "aoi.leave") ||
 		!slices.Contains(caps.EventTypes, "observer.created") || !slices.Contains(caps.EventTypes, "observer.closed") {
 		t.Fatalf("wrong Gateway capabilities: %+v %v", caps, err)
 	}
@@ -74,23 +80,69 @@ func TestGatewayProducesNativeAuthorizedAOIEvents(t *testing.T) {
 		profile.JoinRequest{Name: "observer", Position: foundation.Vec2{X: -1}}, &player); err != nil {
 		t.Fatal(err)
 	}
+	management = management.WithInstance(caps.InstanceID)
+	observer, err := management.PlayerObserver(cluster.ctx, q.World, q.Space, player.Entity)
+	defaults := mmo.DefaultConfig()
+	if err != nil || observer.Configuration.Revision != 1 || observer.Configuration.VisibilityPolicy == "" ||
+		observer.Configuration.Effective != observer.Configuration.Defaults || observer.Membership != nil ||
+		observer.Configuration.Effective.Radius != defaults.AOIRadius {
+		t.Fatalf("Gateway did not report its actual MMO observer configuration: %+v (%v)", observer, err)
+	}
+	command := exec.CommandContext(cluster.ctx, "go", "run", "./cmd/wfctl", "observers", "player",
+		"-runtime", "http://"+addr[1], "-world", string(q.World), "-space", string(q.Space), "-entity", fmt.Sprint(player.Entity))
+	command.Dir = "../.."
+	output, err := command.CombinedOutput()
+	var cli v1.PlayerObserver
+	if err != nil || json.Unmarshal(output, &cli) != nil || cli.InstanceID != observer.InstanceID ||
+		cli.Configuration.Revision != observer.Configuration.Revision ||
+		cli.Configuration.Effective != observer.Configuration.Effective {
+		t.Fatalf("wfctl did not return exactly the Gateway configuration: %v / %s", err, output)
+	}
+	if _, err := management.PlayerObserver(cluster.ctx, q.World, "another-space", player.Entity); !errors.Is(err, v1.ErrNotFound) {
+		t.Fatalf("Gateway exposed observer inspection across spaces: %v", err)
+	}
 	npc := cluster.spawn(cluster.east, mmo.KindNPC, 1)
+	if _, err := management.PlayerObserver(cluster.ctx, q.World, q.Space, npc.Entity); !errors.Is(err, v1.ErrNotFound) {
+		t.Fatalf("nonplayer unexpectedly returned an Observer configuration: %v", err)
+	}
 	q.Entity = npc.Entity
-	observe := func(visible, resync bool) {
+	observe := func(visible, resync bool) uint64 {
 		t.Helper()
+		var payloadBytes uint64
 		waitFor(t, cluster.ctx, "real Gateway player's authorized view", func(ctx context.Context) error {
-			var frame gateway.ObserveResponse
-			if err := mesh.Call(ctx, cluster.client, gatewayURL, "/v1/observe", player.Token, gateway.ObserveRequest{Resync: resync}, &frame); err != nil {
+			var raw json.RawMessage
+			if err := mesh.Call(ctx, cluster.client, gatewayURL, "/v1/observe", player.Token, gateway.ObserveRequest{Resync: resync}, &raw); err != nil {
 				return err
 			}
+			var frame gateway.ObserveResponse
+			if err := json.Unmarshal(raw, &frame); err != nil {
+				return err
+			}
+			payloadBytes = uint64(len(raw))
 			found := slices.ContainsFunc(frame.Positions, func(item gateway.PositionUpdate) bool { return item.Entity == npc.Entity })
 			if found != visible {
 				return fmt.Errorf("entity %d visible=%t, wanted %t", npc.Entity, found, visible)
 			}
 			return nil
 		})
+		return payloadBytes
 	}
-	observe(true, false)
+	firstBodyBytes := observe(true, false)
+	firstSample, err := management.PlayerObserver(cluster.ctx, q.World, q.Space, player.Entity)
+	if err != nil || firstSample.Membership == nil || firstSample.Membership.Reset ||
+		firstSample.Membership.Revision != observer.Configuration.Revision || firstBodyBytes == 0 ||
+		firstSample.Membership.PayloadBytes != firstBodyBytes ||
+		firstSample.Membership.WorkerRead == nil || firstSample.Membership.WorkerRead.WorkerID != "west" ||
+		firstSample.Membership.WorkerRead.ReplicaResponseBytes == nil || *firstSample.Membership.WorkerRead.ReplicaResponseBytes == 0 ||
+		!slices.Contains(firstSample.Membership.Visible, fmt.Sprint(npc.Entity)) {
+		t.Fatalf("actual committed cross-Worker projection: %+v (%v)", firstSample, err)
+	}
+	t.Logf("Direct peer-backed AOI read used %d actual foreground replica response bytes", *firstSample.Membership.WorkerRead.ReplicaResponseBytes)
+	repeated, err := management.PlayerObserver(cluster.ctx, q.World, q.Space, player.Entity)
+	if err != nil || repeated.Membership == nil || repeated.Membership.Sequence != firstSample.Membership.Sequence ||
+		!repeated.Membership.SampledAt.Equal(firstSample.Membership.SampledAt) || repeated.Membership.PayloadBytes != firstBodyBytes {
+		t.Fatalf("reading Management unexpectedly changed the player projection: %+v (%v)", repeated, err)
+	}
 	q.Type = "aoi.enter"
 	read := func(query v1.EventQuery) v1.Event {
 		t.Helper()
@@ -115,7 +167,8 @@ func TestGatewayProducesNativeAuthorizedAOIEvents(t *testing.T) {
 	details := entered.Payload.(map[string]any)
 	ref, _ := details["observerRef"].(string)
 	if len(ref) != 32 || ref == player.Token || details["scope"] != "player_projection" ||
-		details["observerEntity"] != fmt.Sprint(player.Entity) || created.Payload.(map[string]any)["observerRef"] != ref {
+		details["observerEntity"] != fmt.Sprint(player.Entity) || created.Payload.(map[string]any)["observerRef"] != ref ||
+		details["observationWorkerId"] != nil {
 		t.Fatalf("incorrect session-safe AOI attribution: %+v", details)
 	}
 	worker, err := v1.NewClient("http://"+addr[2], cluster.client)
@@ -167,9 +220,17 @@ func TestGatewayProducesNativeAuthorizedAOIEvents(t *testing.T) {
 		t.Fatal("unchanged projection unexpectedly emitted another enter event")
 	}
 	q.After = v1.EventCursor{Generation: entered.SourceGeneration, Sequence: entered.Sequence}
-	observe(true, true)
+	resetBodyBytes := observe(true, true)
 	q.Type, q.Entity = "observer.resynced", 0
 	reset := read(q)
+	resetSample, err := management.PlayerObserver(cluster.ctx, q.World, q.Space, player.Entity)
+	if err != nil || resetSample.Membership == nil || !resetSample.Membership.Reset ||
+		resetSample.Membership.Entered != 0 || resetSample.Membership.Left != 0 || resetBodyBytes == 0 ||
+		resetSample.Membership.PayloadBytes != resetBodyBytes ||
+		resetSample.Membership.Sequence <= firstSample.Membership.Sequence ||
+		!slices.Contains(resetSample.Membership.Visible, fmt.Sprint(npc.Entity)) {
+		t.Fatalf("actual committed resync: %+v (%v)", resetSample, err)
+	}
 	if payload := reset.Payload.(map[string]any); payload["observerRef"] != ref || payload["reset"] != true {
 		t.Fatalf("Gateway acknowledged a resync but published the wrong event: %+v", reset)
 	}
@@ -179,6 +240,43 @@ func TestGatewayProducesNativeAuthorizedAOIEvents(t *testing.T) {
 	left := read(q)
 	if left.Sequence <= reset.Sequence || left.Payload.(map[string]any)["observerRef"] != ref {
 		t.Fatalf("leave did not refer to the same committed player projection: %+v", left)
+	}
+	departed, err := management.PlayerObserver(cluster.ctx, q.World, q.Space, player.Entity)
+	if err != nil || departed.Membership == nil || departed.Membership.Reset || departed.Membership.Left != 1 ||
+		slices.Contains(departed.Membership.Visible, fmt.Sprint(npc.Entity)) ||
+		departed.Membership.ProjectionID != firstSample.Membership.ProjectionID {
+		t.Fatalf("actual committed cross-Worker membership departure: %+v (%v)", departed, err)
+	}
+	scoped := v1.EventQuery{World: q.World, Space: q.Space, Worker: gatewayID, PlayerObserverEntity: player.Entity}
+	page, err := management.Events(cluster.ctx, scoped)
+	if err != nil || len(page.Events) < 4 || len(page.Gap) != 0 {
+		t.Fatalf("formal Gateway player history: %+v / %v", page, err)
+	}
+	for _, event := range []v1.Event{created, entered, reset, left} {
+		index := slices.IndexFunc(page.Events, func(row v1.Event) bool { return row.ID == event.ID })
+		if index < 0 {
+			t.Fatalf("scoped history lost actual Gateway event %s: %+v", event.ID, page)
+		}
+		row := page.Events[index]
+		payload := row.Payload.(map[string]any)
+		if row.SourceID != gatewayID || row.WorkerID != "" || payload["observationWorkerId"] != "west" {
+			t.Fatalf("Gateway source and the Worker that served its AOI sample were not independently identified: %+v", row)
+		}
+		if payload["scope"] != "player_projection" || payload["observerRef"] != ref ||
+			payload["observerEntity"] != fmt.Sprint(player.Entity) || payload["observationSequence"] == nil ||
+			payload["configurationRevision"] != "1" {
+			t.Fatalf("invalid scoped Gateway projection identity: %+v", event)
+		}
+	}
+	t.Log("Gateway source remained gateway-aoi; scoped cross-Worker player observations identified West as the request-serving Worker")
+	other := scoped
+	other.PlayerObserverEntity = npc.Entity
+	if response, err := management.Events(cluster.ctx, other); err != nil || len(response.Events) != 0 {
+		t.Fatalf("observer selector disclosed another player's history: %+v / %v", response, err)
+	}
+	scoped.After = page.Next
+	if response, err := management.Events(cluster.ctx, scoped); err != nil || len(response.Events) != 0 || len(response.Gap) != 0 {
+		t.Fatalf("scoped Gateway cursor did not resume: %+v / %v", response, err)
 	}
 	const inputID = "gateway-traced-input"
 	input := profile.InputRequest{ID: inputID, Velocity: foundation.Vec2{X: 1}}
@@ -223,6 +321,9 @@ func TestGatewayProducesNativeAuthorizedAOIEvents(t *testing.T) {
 	}
 	if err := mesh.Call(cluster.ctx, cluster.client, gatewayURL, "/v1/leave", player.Token, mesh.Empty{}, nil); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := management.PlayerObserver(cluster.ctx, q.World, q.Space, player.Entity); !errors.Is(err, v1.ErrNotFound) {
+		t.Fatalf("closed session remained inspectable: %v", err)
 	}
 	lifecycle.Type = "observer.closed"
 	closed := read(lifecycle)

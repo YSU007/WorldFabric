@@ -1,0 +1,11 @@
+=== Local short race ===
+ok  	distributed_world_engine/internal/meshnode	25.706s
+ok  	distributed_world_engine/internal/meshreplica	2.613s
+?   	distributed_world_engine/management/worker	[no test files]
+ok  	distributed_world_engine/management/v1	4.342s
+=== Real durable wide viewport ===
+=== RUN   TestPersistentWorkerProvidesOneWideProjectionSample
+    studio_wide_worker_test.go:67: West's projection sequence 51 returned 10000 of 10001 real persistent entities at topology 1
+--- PASS: TestPersistentWorkerProvidesOneWideProjectionSample (9.17s)
+PASS
+ok  	distributed_world_engine/tests/distributed	9.752s

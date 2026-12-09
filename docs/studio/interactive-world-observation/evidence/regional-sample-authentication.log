@@ -1,0 +1,7 @@
+Apple M4 • Darwin arm64 • Go 1.27.1 • Native integration fixtures
+committed_spatial_tile_security_test.go:163: Both regional population distributions required scoped diagnostics; Viewer and other-World Developer returned forbidden
+--- PASS: TestProductionCommittedKindTilesRequireScopedDiagnostics (6.79s)
+committed_spatial_tile_security_test.go:163: Both regional population distributions required scoped diagnostics; Viewer and other-World Developer returned forbidden
+--- PASS: TestProductionCommittedKindTilesRequireScopedDiagnostics (6.21s)
+ok  	distributed_world_engine/tests/distributed	14.665s
+exit 0

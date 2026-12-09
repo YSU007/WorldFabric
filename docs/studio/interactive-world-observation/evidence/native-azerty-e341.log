@@ -1,0 +1,26 @@
+rules:      evdev
+model:      pc105
+layout:     fr
+Linux 7.2.12-orbstack-00394-gbecdd6130068 aarch64
+Chromium 156.0.8078.129 built on Debian GNU/Linux 12 (bookworm)
+v22.22.1
+
+[WebServer] 2026/12/08 15:11:34 INFO studio scenario loaded scenario=mmo-seamless instance=9b07a1dd40618a0b26fafc85ad4802b8
+
+[WebServer] 2026/12/08 15:11:34 INFO WorldFabric Studio listening url=http://127.0.0.1:8097 sandbox=true
+
+Running 3 tests using 1 worker
+
+[1/3] tests/native-keyboard-layout.spec.ts:17:1 › uses the operating system layout for physical and character bindings
+tests/native-keyboard-layout.spec.ts:17:1 › uses the operating system layout for physical and character bindings
+
+[2/3] tests/native-keyboard-layout.spec.ts:17:1 › uses the operating system layout for physical and character bindings
+tests/native-keyboard-layout.spec.ts:17:1 › uses the operating system layout for physical and character bindings
+
+[3/3] tests/native-keyboard-layout.spec.ts:17:1 › uses the operating system layout for physical and character bindings
+
+tests/native-keyboard-layout.spec.ts:17:1 › uses the operating system layout for physical and character bindings
+
+[WebServer] 2026/12/08 15:11:47 INFO studio scenario stopped instance=9b07a1dd40618a0b26fafc85ad4802b8
+
+  3 passed (13.2s)

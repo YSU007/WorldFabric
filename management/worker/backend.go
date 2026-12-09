@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"strconv"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
@@ -21,10 +23,11 @@ import (
 )
 
 type Backend struct {
-	node         *meshnode.Node
-	id           meshnode.InspectionIdentity
-	telemetry    *telemetry.Telemetry
-	traceCapture traceCaptureControl
+	node           *meshnode.Node
+	id             meshnode.InspectionIdentity
+	telemetry      *telemetry.Telemetry
+	traceCapture   traceCaptureControl
+	committedTiles *authority.CommittedTileObserver
 }
 
 func New(node *meshnode.Node) *Backend {
@@ -81,9 +84,9 @@ func (b *Backend) Capabilities(ctx context.Context) (v1.Capabilities, error) {
 			"handoff.outcome.committed", "handoff.outcome.aborted", "worker.active", "worker.pending.timers")
 	}
 	if b.node.HasBoundaryGhostDiagnostics() {
-		out.Queries = append(out.Queries, v1.BoundaryGhostQuery)
+		out.Queries = append(out.Queries, v1.BoundaryGhostQuery, v1.BoundaryGhostRegionsQuery)
 		out.Diagnostics = append(out.Diagnostics, "ghost.boundary.replicas", "ghost.boundary.strips",
-			"ghost.boundary.aoi_hits", "ghost.boundary.refresh_errors")
+			"ghost.boundary.aoi_hits", "ghost.boundary.refresh_errors", "ghost.boundary.payload_bytes", "ghost.boundary.payload_responses")
 	}
 	if b.ControlEnabled() {
 		out.Queries = append(out.Queries, v1.TopologyProgressQuery)
@@ -151,6 +154,45 @@ func (b *Backend) Capabilities(ctx context.Context) (v1.Capabilities, error) {
 	}
 	if b.id.Durable {
 		space.Layers = append(space.Layers, "timers")
+	}
+	if depth := b.node.SpatialTileDepth(); depth > 0 {
+		space.SpatialTileDepth = depth
+		out.Queries = append(out.Queries, v1.WorkerSpatialTilesQuery)
+		out.Diagnostics = append(out.Diagnostics, v1.ActiveSpatialTilesMetric)
+	}
+	if b.committedTiles != nil && spatial.ValidTileGrid(top.Bounds, b.committedTiles.Depth()) {
+		space.SpatialTileDepth = max(space.SpatialTileDepth, b.committedTiles.Depth())
+		out.Queries = append(out.Queries, v1.CommittedSpatialTilesQuery, v1.AuthoritySpatialTilesQuery, v1.WorldOverviewQuery)
+		if v1.SupportsCommittedChunkPopulation(space.Bounds, space.ChunkSize, b.committedTiles.Depth()) {
+			space.ChunkPopulation = true
+			out.Queries = append(out.Queries, v1.ChunkPopulationQuery)
+		}
+		if v1.SupportsWorldCellCounts(space.Cells) {
+			out.Queries = append(out.Queries, v1.SpatialCellCountsQuery, v1.PositionedTimerPopulationQuery)
+		}
+		out.Diagnostics = append(out.Diagnostics, v1.ActiveCommittedTilesMetric, v1.CommittedTileCacheHitsMetric,
+			v1.CommittedTileCacheMissesMetric, v1.CommittedTileMaterializationDelayMetric, v1.CommittedTileRevisionLagMetric)
+		if b.committedTiles.TracksPlannedMoves() {
+			out.Queries = append(out.Queries, v1.CommittedSpatialTilePlanMoversQuery)
+		}
+		if b.committedTiles.TracksDirtyLeaves() {
+			out.Diagnostics = append(out.Diagnostics, v1.CommittedTileLastChangedLeavesMetric)
+		}
+		space.CommittedSpatialTileKinds = b.committedTiles.Kinds()
+		if len(space.CommittedSpatialTileKinds) != 0 {
+			out.Queries = append(out.Queries, v1.CommittedSpatialTileKindsQuery, v1.CommittedSpatialTileKindCountsQuery)
+		}
+		nodes := make(map[foundation.NodeID]struct{})
+		for _, cell := range space.Cells {
+			nodes[cell.Worker] = struct{}{}
+			if len(nodes) > v1.MaxSpatialAuthorityCounts {
+				break
+			}
+		}
+		if len(nodes) <= v1.MaxSpatialAuthorityCounts {
+			out.Queries = append(out.Queries, v1.SpatialAuthorityCountsQuery, v1.SpatialRegionAuthorityCountsQuery, v1.SpatialRegionTimerCountsQuery, v1.CommittedSpatialTileMoversQuery)
+		}
+		out.Limits = append(out.Limits, "Committed tiles represent one durable storage snapshot. Worker simulation and connectivity are reported separately.")
 	}
 	out.Spaces = []v1.Space{space}
 	return out, nil
@@ -245,6 +287,31 @@ func (b *Backend) Diagnostics(ctx context.Context, worldID foundation.WorldID, s
 		}
 		out = append(out, v1.Metric{Name: m.Name, Scope: string(b.id.Worker), Unit: m.Unit, Type: m.Type,
 			Value: m.Value, Source: "meshnode.worker", SampledAt: at})
+	}
+	if b.committedTiles != nil {
+		stats, err := b.committedTiles.Diagnostics(ctx)
+		if err != nil {
+			return nil, err
+		}
+		at := time.Now().UTC()
+		metric := func(name, unit, kind, value string, sampledAt time.Time) v1.Metric {
+			return v1.Metric{Name: name, Scope: string(b.id.Worker), Unit: unit, Type: kind,
+				Value: value, Source: "authority.committed_tiles", SampledAt: sampledAt}
+		}
+		out = append(out,
+			metric(v1.CommittedTileCacheHitsMetric, "query", "counter", strconv.FormatUint(stats.CacheHits, 10), at),
+			metric(v1.CommittedTileCacheMissesMetric, "query", "counter", strconv.FormatUint(stats.CacheMisses, 10), at))
+		if !stats.SampledAt.IsZero() {
+			out = append(out,
+				metric(v1.ActiveCommittedTilesMetric, "tile", "gauge", strconv.Itoa(stats.ActiveTiles), stats.SampledAt),
+				metric(v1.CommittedTileMaterializationDelayMetric, "nanosecond", "gauge",
+					strconv.FormatInt(stats.MaterializationDelay.Nanoseconds(), 10), stats.PublishedAt),
+				metric(v1.CommittedTileRevisionLagMetric, "revision", "gauge", strconv.FormatInt(stats.RevisionLag, 10), at))
+		}
+		if !stats.LastTileChangeAt.IsZero() {
+			out = append(out, metric(v1.CommittedTileLastChangedLeavesMetric, "tile", "gauge",
+				strconv.Itoa(stats.LastChangedLeaves), stats.LastTileChangeAt))
+		}
 	}
 	out = processmetrics.Append(out, string(b.id.Worker))
 	out = processmetrics.AppendNetwork(out, string(b.id.Worker), b.telemetry)

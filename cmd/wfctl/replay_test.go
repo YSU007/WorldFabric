@@ -50,6 +50,7 @@ func TestWfctlReplayRecordsExplicitInputsInRuntimeOrder(t *testing.T) {
 	if err := json.NewDecoder(&out).Decode(&result); err != nil || !result.Matched {
 		t.Fatalf("expected real matching execution: %+v, %v", result, err)
 	}
+	verifiedDigest := result.FinalDigest
 	archive.Plan.Inputs[1].Value = "changed recorded external input"
 	save(archivePath, archive)
 	out.Reset()
@@ -60,6 +61,19 @@ func TestWfctlReplayRecordsExplicitInputsInRuntimeOrder(t *testing.T) {
 	if err := json.NewDecoder(&out).Decode(&result); err != nil || result.Matched ||
 		result.Divergence == nil || result.Divergence.Step != 5 {
 		t.Fatalf("expected the changed timer to diverge on execution: %+v, %v", result, err)
+	}
+	save(planPath, archive.Plan)
+	out.Reset()
+	if code := run(ctx, []string{"replay", "execute", "-plan", planPath}, &out, &diagnostics); code != 0 {
+		t.Fatalf("input execution exit %d: %s", code, &diagnostics)
+	}
+	var execution recording.InputExecutionResult
+	if err := json.Unmarshal(out.Bytes(), &execution); err != nil || execution.Mode != "input-reexecution" ||
+		execution.ExecutedSteps != len(archive.Plan.Inputs) || execution.FinalDigest == verifiedDigest {
+		t.Fatalf("expected new actual execution of the changed plan: %+v, %v", execution, err)
+	}
+	if bytes.Contains(out.Bytes(), []byte(`"matched"`)) {
+		t.Fatal("input-only execution reported a deterministic comparison")
 	}
 	if code := run(ctx, []string{"replay", "record", "-plan", planPath, "-seed", "1"}, &out, &diagnostics); code != 2 {
 		t.Fatalf("expected conflicting options to exit 2, got %d", code)

@@ -135,6 +135,55 @@ func (e *nativeEtcdKV) txn(ctx context.Context, endpoint string, request txnRequ
 	return nativeEtcdResponse(reply, request, write)
 }
 
+func (e *nativeEtcdKV) snapshotRange(ctx context.Context, endpoint string, request rangeRequest) (rangeResponse, error) {
+	member, found := e.endpoints[endpoint]
+	if !found {
+		return rangeResponse{}, ErrInvalid
+	}
+	if e.timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, e.timeout)
+		defer cancel()
+	}
+	query := &pb.RangeRequest{
+		Key: request.Key, RangeEnd: request.End, Limit: int64(request.Limit), Revision: request.Revision,
+		Serializable: request.Revision > 0,
+	}
+	reply, err := member.kv.Range(ctx, query, grpc.MaxRetryRPCBufferSize(0))
+	if query.Serializable && errors.Is(err, rpctypes.ErrGRPCFutureRev) {
+		// A member may have yet to apply the selected revision. Use a
+		// linearizable read before reporting that this revision is in the future.
+		query.Serializable = false
+		reply, err = member.kv.Range(ctx, query, grpc.MaxRetryRPCBufferSize(0))
+	}
+	if err != nil {
+		if errors.Is(err, rpctypes.ErrGRPCCompacted) {
+			return rangeResponse{}, errors.Join(ErrSnapshotCompacted, err)
+		}
+		if errors.Is(err, rpctypes.ErrGRPCFutureRev) || status.Code(err) == codes.InvalidArgument {
+			return rangeResponse{}, errors.Join(ErrRejected, err)
+		}
+		mapped := nativeEtcdTxnError(err, false)
+		if errors.Is(mapped, ErrReadLimit) {
+			return rangeResponse{}, errors.Join(ErrUnavailable, errResponseLimit, mapped)
+		}
+		return rangeResponse{}, errors.Join(mapped, ctx.Err())
+	}
+	if reply == nil || reply.Header == nil || reply.Header.ClusterId == 0 || len(reply.Kvs) > request.Limit {
+		return rangeResponse{}, ErrUnavailable
+	}
+	page := rangeResponse{Header: responseHeader{
+		Revision: reply.Header.Revision, ClusterID: json.Number(strconv.FormatUint(reply.Header.ClusterId, 10)),
+	}, More: reply.More, Count: reply.Count, Values: make([]wireValue, 0, len(reply.Kvs))}
+	for _, kv := range reply.Kvs {
+		if kv == nil {
+			return rangeResponse{}, ErrUnavailable
+		}
+		page.Values = append(page.Values, wireValue{Key: kv.Key, Data: kv.Value, Revision: kv.ModRevision, LeaseID: kv.Lease})
+	}
+	return page, nil
+}
+
 func awaitNativeEtcdConnection(ctx context.Context, endpoint string, conn *grpc.ClientConn) error {
 	for {
 		state := conn.GetState()

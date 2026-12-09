@@ -1,0 +1,46 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep measures actual map updates and trusted input --workers=1 --repeat-each=3 --output=/private/tmp/wf-e343-preview-artifacts
+[WebServer] 2026/12/08 23:15:56 INFO WorldFabric Studio listening url=http://127.0.0.1:18772 sandbox=true
+[WebServer] 2026/12/08 23:15:59 INFO management listener ready address=127.0.0.1:18774
+[WebServer] 2026/12/08 23:15:59 INFO WorldFabric Studio listening url=http://127.0.0.1:18773 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:36229) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:16:02 INFO studio scenario loaded scenario=mmo-seamless instance=7f6e6b0631f6021dc74cad6451551e8a
+[WebServer] 2026/12/08 23:16:03 INFO studio sandbox observer control instance=7f6e6b0631f6021dc74cad6451551e8a world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:16:14 INFO studio scenario stopped instance=7f6e6b0631f6021dc74cad6451551e8a
+  ✓  1 tests/live.spec.ts:4718:1 › measures actual map updates and trusted input during live rendering (13.6s)
+(node:36521) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:16:15 INFO studio scenario loaded scenario=mmo-seamless instance=c7eafb828335341ab0b3e4f95fa403eb
+[WebServer] 2026/12/08 23:16:17 INFO studio sandbox observer control instance=c7eafb828335341ab0b3e4f95fa403eb world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:16:28 INFO studio scenario stopped instance=c7eafb828335341ab0b3e4f95fa403eb
+  ✓  2 tests/live.spec.ts:4718:1 › measures actual map updates and trusted input during live rendering (13.3s)
+(node:36790) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:16:29 INFO studio scenario loaded scenario=mmo-seamless instance=dcd150e1f8c0fd47a2156649bf53ce28
+[WebServer] 2026/12/08 23:16:31 INFO studio sandbox observer control instance=dcd150e1f8c0fd47a2156649bf53ce28 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:16:41 INFO studio scenario stopped instance=dcd150e1f8c0fd47a2156649bf53ce28
+  ✓  3 tests/live.spec.ts:4718:1 › measures actual map updates and trusted input during live rendering (12.9s)
+
+  3 passed (48.3s)
+
+
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:831: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:843: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:869: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:899: real timer settlement observed as zero in East, committed revision 270
+    committed_spatial_tiles_test.go:937: actual stop moved the committed mover population 1 to 0, streamed revision 272
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (20.30s)
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:831: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:843: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:869: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:899: real timer settlement observed as zero in East, committed revision 271
+    committed_spatial_tiles_test.go:937: actual stop moved the committed mover population 1 to 0, streamed revision 273
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (19.98s)
+PASS
+ok  	distributed_world_engine/tests/distributed	40.893s

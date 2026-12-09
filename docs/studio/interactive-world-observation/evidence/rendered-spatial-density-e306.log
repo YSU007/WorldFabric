@@ -1,0 +1,29 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 2 --output /private/tmp/wf-e306-final-metal-artifacts --grep paints actual aggregate density
+[WebServer] 2026/12/08 19:14:16 INFO WorldFabric Studio listening url=http://127.0.0.1:8103 sandbox=false
+
+Running 2 tests using 1 worker
+
+(node:40724) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/spatial-benchmark.spec.ts:118:1 › paints actual aggregate density in the rendered canvas (757ms)
+(node:40740) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/spatial-benchmark.spec.ts:118:1 › paints actual aggregate density in the rendered canvas (390ms)
+
+  2 passed (2.2s)
+
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 2 --output /private/tmp/wf-e306-final-swiftshader-artifacts --grep paints actual aggregate density
+[WebServer] 2026/12/08 19:14:18 INFO WorldFabric Studio listening url=http://127.0.0.1:8103 sandbox=false
+
+Running 2 tests using 1 worker
+
+(node:40775) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/spatial-benchmark.spec.ts:118:1 › paints actual aggregate density in the rendered canvas (2.1s)
+(node:40793) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/spatial-benchmark.spec.ts:118:1 › paints actual aggregate density in the rendered canvas (2.0s)
+
+  2 passed (5.0s)

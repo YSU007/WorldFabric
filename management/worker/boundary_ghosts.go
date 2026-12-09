@@ -36,3 +36,29 @@ func (b *Backend) BoundaryGhosts(ctx context.Context, world foundation.WorldID, 
 	}
 	return out, nil
 }
+
+func (b *Backend) BoundaryGhostRegions(ctx context.Context, world foundation.WorldID, space foundation.SpaceID) (v1.BoundaryGhostRegions, error) {
+	if world != b.id.World || space != b.id.Space {
+		return v1.BoundaryGhostRegions{}, v1.ErrNotFound
+	}
+	if !b.node.HasBoundaryGhostDiagnostics() {
+		return v1.BoundaryGhostRegions{}, v1.ErrUnsupported
+	}
+	sample, err := b.node.InspectBoundaryGhostRegions(ctx)
+	if err != nil {
+		return v1.BoundaryGhostRegions{}, inspectError(err)
+	}
+	status := "partial"
+	if sample.Complete {
+		status = "complete"
+	}
+	out := v1.BoundaryGhostRegions{InstanceID: b.id.Incarnation, WorldID: world, SpaceID: space,
+		Sources: []v1.BoundaryGhostSource{{WorkerID: b.id.Worker, InstanceID: b.id.Incarnation,
+			CellID: sample.ReplicaCell, SampledAt: &sample.SampledAt, Status: status}},
+		Regions: make([]v1.BoundaryGhostRegion, 0, len(sample.Regions))}
+	for _, region := range sample.Regions {
+		out.Regions = append(out.Regions, v1.BoundaryGhostRegion{ReplicaWorker: b.id.Worker, SupplierWorker: region.Supplier,
+			SourceCell: region.SourceCell, Bounds: region.Bounds, ReplicaCount: region.Count})
+	}
+	return out, nil
+}

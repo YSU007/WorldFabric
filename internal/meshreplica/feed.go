@@ -10,6 +10,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
+	"distributed_world_engine/engine/spatial"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -28,6 +29,8 @@ type Feed struct {
 	sequence   uint64
 	views      replicaSet
 	candidates *candidateIndex
+	tiles      *spatial.TileIndex
+	tileDepth  uint8
 	history    []publication
 	start      int
 	count      int
@@ -108,6 +111,9 @@ func (f *Feed) Publish(views []ghost.Replica) error {
 	f.sequence++
 	f.views = next
 	f.updateCandidates(changes...)
+	if f.tiles != nil {
+		f.updateTiles(changes)
+	}
 	f.remember(publication{sequence: f.sequence, changes: changes})
 	return nil
 }
@@ -169,6 +175,9 @@ func (f *Feed) ApplyChanges(patch []mesh.ReplicaChange) error {
 	}
 	f.sequence++
 	f.updateCandidates(changes...)
+	if f.tiles != nil {
+		f.updateTiles(changes)
+	}
 	f.remember(publication{sequence: f.sequence, changes: changes})
 	return nil
 }
@@ -197,6 +206,9 @@ func (f *Feed) Add(view ghost.Replica) error {
 	f.sequence++
 	change := revision{id: id, after: view, hasAfter: true}
 	f.updateCandidates(change)
+	if f.tiles != nil {
+		f.updateTiles([]revision{change})
+	}
 	f.remember(publication{sequence: f.sequence, changes: []revision{change}})
 	return nil
 }

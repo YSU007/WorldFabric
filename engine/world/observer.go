@@ -17,11 +17,13 @@ var ErrObserverClosed = errors.New("observation cursor is closed")
 // Pull, Resync and Close must be serialized by its owner, which must close the
 // cursor when it is no longer in use.
 type Observer struct {
-	space   *Space
-	cell    foundation.CellID
-	tracker interest.Tracker
-	id      uint64
-	closed  *atomic.Bool
+	space               *Space
+	cell                foundation.CellID
+	tracker             interest.Tracker
+	id                  uint64
+	debugTarget         foundation.EntityID
+	observationRevision uint64
+	closed              *atomic.Bool
 }
 
 func (s *Space) NewObserver() *Observer {
@@ -60,7 +62,7 @@ func (o *Observer) observe(region interest.Region, visible interest.Visibility, 
 	}
 	if visible == nil {
 		frame := o.tracker.Diff(nil, reset)
-		o.recordFrame(frame)
+		o.recordFrame(frame, "")
 		return frame, nil
 	}
 	var views []entity.View
@@ -84,15 +86,17 @@ func (o *Observer) observe(region interest.Region, visible interest.Visibility, 
 		}
 	}
 	frame := o.tracker.Diff(authorized, reset)
-	o.recordFrame(frame)
+	o.recordFrame(frame, "")
 	return frame, nil
 }
 
 func (o *Observer) open() {
 	o.closed = new(atomic.Bool)
 	o.space.openObservers.Add(1)
+	if o.id == 0 {
+		o.id = o.space.nextObserver.Add(1)
+	}
 	if o.space.lifecycle != nil {
-		o.id = o.space.lifecycle.nextObserver.Add(1)
 		o.recordLifecycle(runtimeevents.ObserverCreated)
 	}
 }
@@ -109,11 +113,12 @@ func (o *Observer) Close() {
 
 func (o *Observer) recordLifecycle(kind string) {
 	if o.space.lifecycle != nil {
-		o.space.lifecycle.events.Publish(runtimeevents.Event{Type: kind, At: time.Now().UTC(), Cell: o.cell, ObserverID: o.id})
+		o.space.lifecycle.events.Publish(runtimeevents.Event{Type: kind, At: time.Now().UTC(), Cell: o.cell, ObserverID: o.id,
+			ObserverEntity: o.debugTarget, ObservationRevision: o.observationRevision})
 	}
 }
 
-func (o *Observer) recordFrame(frame interest.Frame) {
+func (o *Observer) recordFrame(frame interest.Frame, operationID string) {
 	logger := o.space.lifecycle
 	if logger == nil || (!frame.Reset && len(frame.Changes) == 0) {
 		return
@@ -133,7 +138,8 @@ func (o *Observer) recordFrame(frame interest.Frame) {
 			continue
 		}
 		logger.events.Publish(runtimeevents.Event{Type: kind, At: at, Entity: change.ID,
-			Cell: o.cell, ObserverID: o.id, ObserverReset: frame.Reset, ViewVersion: change.Version,
+			Cell: o.cell, ObserverID: o.id, ObserverEntity: o.debugTarget, ObservationRevision: o.observationRevision, ObserverReset: frame.Reset, ViewVersion: change.Version,
+			ObserverOperationID: operationID,
 		})
 	}
 }

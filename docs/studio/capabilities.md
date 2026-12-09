@@ -97,3 +97,11 @@
 | Load Lab | 基准和历史分别等待。第一次运行前有真实空历史。临时断线时最后进度标记过期，真实状态重新读取。已完成或取消报告有真实状态。 [V363](verification-evidence.md#v363-真实-workspace-加载与复验) · [V408](verification-evidence.md#v408-工作空间状态与来源) |
 | Recording & Replay | 无档案、录制、等待校验、坏文件、已授权的历史范围、拒绝状态下清除相关录制。回放来源显示实际采样时间和历史模式。 [V323](verification-evidence.md#v323-生产-replay-作用域与授权) · [V337](verification-evidence.md#v337-实际-录像导入等待) |
 | World Administration | 真实操作的加载、无活动方案、已拒绝的范围、读写凭据、失联时移除当前进度及审计和正式回执。 [V352](verification-evidence.md#v352-正式世界管理组合) · [V367](verification-evidence.md#v367-生产管理输入上限与持久结果) |
+
+The opt-in `spatial-tiles` Management query exposes exact Space counts and per-level tiles from supported local runtimes. With `spatial-tile-stream`, Management consumers and Studio can receive a snapshot and subsequent tile deltas in one bounded subscription. The protected listener advertises it only to principals with diagnostics permission and the configured scope. See the [specialized capability audit](interactive-world-observation/capability-audit.md) and [tile contract](interactive-world-observation/spatial-aggregation.md).
+
+Local and Mesh MMO expose the scoped `player-observer` query and advertise the supported player operation per connection. Both sample on gameplay observation requests. Sandbox accepts Profile-validated configuration. Protected production reads require diagnostics permission. An explicit Profile, listener and principal grant enables production writes. SLG supports the separate Debug Observer capability. The MMO retained projection can expose optional counts for region, policy, and capacity exclusions. Protected Management diagnostics supplies the statistics. See the [Player Observer contract](interactive-world-observation/observer-configuration.md#玩家-observer).
+
+持久化 Mesh 可在具备同一存储谱系的 Worker 上提供已提交的分层瓦片，固定归属 Mesh 则报告独立来源和部分覆盖。Studio 的输入重执行与确定性校验都在独立 Sandbox 执行。适用范围、最新证据和性能规模见[专项交付报告](interactive-world-observation/final-delivery-report.md)。
+
+Persistent Mesh can serve committed hierarchical tiles from enabled providers on the same storage lineage. Fixed-ownership Mesh reports the contributing Workers and partial coverage. See the [interactive observation delivery report](interactive-world-observation/final-delivery-report.md).

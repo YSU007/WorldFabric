@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -128,7 +129,7 @@ func (s *Server) productionMutation(w *productionResponse, r *http.Request, prin
 	}
 }
 
-func (s *Server) productionAuditHistory(w http.ResponseWriter, r *http.Request) {
+func (s *Server) productionAuditHistory(w http.ResponseWriter, r *http.Request, access productionAccess) {
 	query := r.URL.Query()
 	ctx, done := context.WithTimeout(r.Context(), 2*time.Second)
 	defer done()
@@ -138,5 +139,14 @@ func (s *Server) productionAuditHistory(w http.ResponseWriter, r *http.Request) 
 	}
 	target := v1.ControlScope{WorldID: foundation.WorldID(query.Get("world")), SpaceID: foundation.SpaceID(query.Get("space")),
 		InstanceID: query.Get("instance")}
-	write(w, s.operationAudit.recent(target), nil)
+	events := slices.DeleteFunc(s.operationAudit.recent(target), func(event operationAuditEvent) bool {
+		if event.Action == v1.DebugObserverControlAction {
+			return !access.debugObserver
+		}
+		if event.Action == v1.PlayerObserverControlAction {
+			return !access.playerObserver
+		}
+		return !access.canAudit()
+	})
+	write(w, events, nil)
 }

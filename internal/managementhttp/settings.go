@@ -18,14 +18,16 @@ import (
 )
 
 type Settings struct {
-	Mode           string
-	AccessFile     string
-	CertFile       string
-	KeyFile        string
-	ClientCA       string
-	AllowControl   bool
-	AllowRecording bool
-	Logger         *slog.Logger
+	Mode                 string
+	AccessFile           string
+	CertFile             string
+	KeyFile              string
+	ClientCA             string
+	AllowControl         bool
+	AllowRecording       bool
+	AllowDebugObservers  bool
+	AllowPlayerObservers bool
+	Logger               *slog.Logger
 }
 
 func (s *Settings) Bind(flags *flag.FlagSet) {
@@ -36,11 +38,19 @@ func (s *Settings) Bind(flags *flag.FlagSet) {
 	flags.StringVar(&s.ClientCA, "management-client-ca-file", "", "PEM client trust roots for Management mTLS")
 	flags.BoolVar(&s.AllowControl, "management-control", false, "enable explicitly authorized Runtime control actions over production mTLS")
 	flags.BoolVar(&s.AllowRecording, "management-recording", false, "enable authorized bounded Worker viewport recording over production mTLS")
+	flags.BoolVar(&s.AllowDebugObservers, "management-debug-observer-control", false, "enable explicitly granted temporary Debug Observer operations over production mTLS")
+	flags.BoolVar(&s.AllowPlayerObservers, "management-player-observer-control", false, "enable explicitly granted Player Observer configuration over production mTLS")
 }
 
 func (s Settings) ValidateListener(address string) error {
 	if s.Mode != "" && s.Mode != "development" && s.Mode != "production" {
 		return errors.New("Management mode must be development or production")
+	}
+	if s.AllowDebugObservers && !s.AllowControl {
+		return errors.New("Debug Observer control requires Management control")
+	}
+	if s.AllowPlayerObservers && !s.AllowControl {
+		return errors.New("Player Observer configuration requires Management control")
 	}
 	if s.AllowRecording && !s.AllowControl {
 		return errors.New("Management recording requires Management control")
@@ -110,6 +120,24 @@ func (s Settings) Prepare(address string, backend v1.Backend) (*http.Server, net
 			}
 			if capture, ok := backend.(v1.TraceCaptureBackend); ok && capture.TraceCaptureEnabled() {
 				mutations[v1.TraceCaptureAction] = v1.TraceCaptureHandler(capture, auditTraceCapture)
+			}
+			if s.AllowDebugObservers {
+				controller, ok := backend.(v1.DebugObserverControlBackend)
+				if !ok || !controller.DebugObserverControlEnabled() {
+					return nil, nil, errors.New("this Runtime does not support Debug Observer control")
+				}
+				mutations[v1.DebugObserverControlAction] = v1.DebugObserverControlHandler(func(*http.Request) (v1.DebugObserverControlBackend, error) {
+					return controller, nil
+				}, auditDebugObserver)
+			}
+			if s.AllowPlayerObservers {
+				controller, ok := backend.(v1.PlayerObserverControlBackend)
+				if !ok || !controller.PlayerObserverControlEnabled() {
+					return nil, nil, errors.New("this Runtime does not support Player Observer control")
+				}
+				mutations[v1.PlayerObserverControlAction] = v1.PlayerObserverControlHandler(func(*http.Request) (v1.PlayerObserverControlBackend, error) {
+					return controller, nil
+				}, auditPlayerObserver)
 			}
 			if s.AllowRecording {
 				if capture, ok := backend.(interface{ RecordingCaptureEnabled() bool }); !ok || !capture.RecordingCaptureEnabled() {

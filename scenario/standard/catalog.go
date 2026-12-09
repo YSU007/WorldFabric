@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/internal/runtimeevents"
 	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/scenario"
@@ -46,13 +47,20 @@ type projectCase struct {
 }
 
 type projectStep struct {
-	ID        string            `json:"id"`
-	Kind      string            `json:"kind"`
-	Vector    *foundation.Vec2  `json:"vector,omitempty"`
-	Cell      foundation.CellID `json:"cell,omitempty"`
-	Epoch     string            `json:"epoch,omitempty"`
-	Event     string            `json:"event,omitempty"`
-	TimeoutMS int               `json:"timeoutMs,omitempty"`
+	ID           string                     `json:"id"`
+	Kind         string                     `json:"kind"`
+	Effective    *profile.PlayerAOISettings `json:"effectiveAOI,omitempty"`
+	Override     *profile.PlayerAOIOverride `json:"playerAOI,omitempty"`
+	Members      []string                   `json:"members,omitempty"`
+	TileCount    *uint64                    `json:"entityCount,string,omitempty"`
+	TileKind     string                     `json:"entityKind,omitempty"`
+	TileBaseline string                     `json:"tileBaseline,omitempty"`
+	Vector       *foundation.Vec2           `json:"vector,omitempty"`
+	Cell         foundation.CellID          `json:"cell,omitempty"`
+	Epoch        string                     `json:"epoch,omitempty"`
+	Event        string                     `json:"event,omitempty"`
+	TimeoutMS    int                        `json:"timeoutMs,omitempty"`
+	Debug        *projectDebugObserver      `json:"debugObserver,omitempty"`
 }
 
 // OpenCatalog reads an explicitly configured local project scenario file.
@@ -113,9 +121,13 @@ func ReadCatalog(input io.Reader) (*Catalog, error) {
 			return nil, fmt.Errorf("invalid project scenario %q", definition.ID)
 		}
 		seen := make(map[string]bool)
+		observers := make(map[string]bool)
+		tileBaselines := make(map[string]string)
 		for _, step := range definition.Steps {
 			if seen[step.ID] || !validProjectStep(step) ||
-				step.Kind == "assert-march-speed" && definition.Configuration.SLGSpeed == nil {
+				step.Kind == "assert-march-speed" && definition.Configuration.SLGSpeed == nil ||
+				step.isPlayerAOIStep() && base.Profile != "mmo" || !step.trackDebugObserver(observers) ||
+				!step.trackTileBaseline(tileBaselines) {
 				return nil, fmt.Errorf("invalid step %q in project scenario %q", step.ID, definition.ID)
 			}
 			seen[step.ID] = true
@@ -142,6 +154,13 @@ func ReadCatalog(input io.Reader) (*Catalog, error) {
 			required[capability] = true
 			if !slices.Contains(custom.Requires, capability) {
 				custom.Requires = append(custom.Requires, capability)
+			}
+		}
+		for _, step := range definition.Steps {
+			for _, capability := range step.observationRequirements() {
+				if !slices.Contains(custom.Requires, capability) {
+					custom.Requires = append(custom.Requires, capability)
+				}
 			}
 		}
 		custom.Instructions, custom.Expected = "", ""
@@ -183,7 +202,22 @@ func validProjectIdentifier(id string) bool {
 
 func validProjectStep(step projectStep) bool {
 	if !validProjectIdentifier(step.ID) || step.TimeoutMS != 0 &&
-		(step.Kind != "await-spatial" || step.TimeoutMS < 100 || step.TimeoutMS > 30_000) {
+		(step.Kind != "await-spatial" && step.Kind != "await-player-membership" && step.Kind != "await-debug-membership" || step.TimeoutMS < 100 || step.TimeoutMS > 30_000) {
+		return false
+	}
+	if step.TileBaseline != "" && step.Kind != "assert-tile-revision" {
+		return false
+	}
+	if _, debug := step.debugObserverOperation(); debug {
+		return step.validDebugObserver()
+	}
+	if step.Debug != nil {
+		return false
+	}
+	if len(step.observationRequirements()) != 0 {
+		return step.validObservation()
+	}
+	if step.Effective != nil || step.Override != nil || step.Members != nil || step.TileCount != nil || step.TileKind != "" {
 		return false
 	}
 	validCell := step.Cell == "west" || step.Cell == "east"
@@ -215,7 +249,10 @@ func (c *Catalog) Definitions() []Definition {
 			definitions = append(definitions, definition)
 		}
 	}
-	return append(definitions, performanceDefinition())
+	for _, entry := range verificationOnlyEntries() {
+		definitions = append(definitions, Definition{Definition: entry.Definition, Mode: "sandbox"})
+	}
+	return definitions
 }
 
 func (c *Catalog) Verify(ctx context.Context, id string, notify func(scenario.StepResult)) scenario.Report {
@@ -356,6 +393,8 @@ func projectExecution(base Definition, setup projectSetup, configured []projectS
 			step.Execute = s.checkMetrics
 		case "assert-march-speed":
 			step.Execute = func(ctx context.Context) error { return setup.checkMarchSpeed(ctx, &s) }
+		default:
+			step = s.projectObservationStep(step, config)
 		}
 		steps = append(steps, step)
 	}

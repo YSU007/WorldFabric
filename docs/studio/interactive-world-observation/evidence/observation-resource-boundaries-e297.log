@@ -1,0 +1,40 @@
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent
+--- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline (2.08s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default (2.03s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent (0.04s)
+=== RUN   TestWideViewportAdmissionIsBoundedAndReleasesOnCancel
+--- PASS: TestWideViewportAdmissionIsBoundedAndReleasesOnCancel (0.03s)
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent
+--- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline (2.07s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default (2.02s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent (0.05s)
+=== RUN   TestWideViewportAdmissionIsBoundedAndReleasesOnCancel
+--- PASS: TestWideViewportAdmissionIsBoundedAndReleasesOnCancel (0.08s)
+PASS
+ok  	distributed_world_engine/management/v1	6.532s
+=== RUN   TestStalledManagementTileTransportKeepsRuntimeLive
+    slow_event_watch_test.go:258: tile write timed out after 2.010293375s while the live simulation advanced 99 ticks
+--- PASS: TestStalledManagementTileTransportKeepsRuntimeLive (3.10s)
+=== RUN   TestExpandedViewportUsesOneRuntimeTickAndKeepsNormalPagesBounded
+--- PASS: TestExpandedViewportUsesOneRuntimeTickAndKeepsNormalPagesBounded (0.12s)
+=== RUN   TestWideViewportCapturesOneTickAndPreservesLegacyBounds
+--- PASS: TestWideViewportCapturesOneTickAndPreservesLegacyBounds (1.42s)
+=== RUN   TestStalledManagementTileTransportKeepsRuntimeLive
+    slow_event_watch_test.go:258: tile write timed out after 2.003995875s while the live simulation advanced 100 ticks
+--- PASS: TestStalledManagementTileTransportKeepsRuntimeLive (3.07s)
+=== RUN   TestExpandedViewportUsesOneRuntimeTickAndKeepsNormalPagesBounded
+--- PASS: TestExpandedViewportUsesOneRuntimeTickAndKeepsNormalPagesBounded (0.13s)
+=== RUN   TestWideViewportCapturesOneTickAndPreservesLegacyBounds
+--- PASS: TestWideViewportCapturesOneTickAndPreservesLegacyBounds (1.56s)
+PASS
+ok  	distributed_world_engine/management/local	11.319s
+=== RUN   TestSlowConsumerWriteStopsAtDeadline
+--- PASS: TestSlowConsumerWriteStopsAtDeadline (2.00s)
+=== RUN   TestSlowConsumerWriteStopsAtDeadline
+--- PASS: TestSlowConsumerWriteStopsAtDeadline (2.00s)
+PASS
+ok  	distributed_world_engine/internal/studio	5.864s

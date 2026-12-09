@@ -138,6 +138,9 @@ func (g *Gateway) reservePendingSession(digest [sha256.Size]byte, id string) (*s
 			return nil, profile.ErrCapacity
 		}
 		player = &session{gate: make(chan struct{}, 1), pending: &pendingSession{id: id}}
+		if g.observers != nil {
+			player.observerRef = observerReference(digest)
+		}
 		g.sessions[digest] = player
 	}
 	if player.pending == nil || player.pending.id != id || player.expiring.Load() {
@@ -186,6 +189,11 @@ func (g *Gateway) confirmPending(ctx context.Context, player *session) error {
 	player.pending.claimed = true
 	player.admissionSpan = telemetry.ReferenceSpan(ctx)
 	player.lastActivity = g.now()
+	if g.observers != nil {
+		g.mu.Lock()
+		g.registerObserverLocked(player)
+		g.mu.Unlock()
+	}
 	return nil
 }
 

@@ -1,0 +1,902 @@
+{
+  "base": "7641c56a1504be6f00226e99f5b2476d0e1605cb",
+  "fixture": "E314 working tree including E312 and E313",
+  "hostLoad": [
+    "20:10  16 users, load averages: 7.96 8.28 8.07",
+    "20:11  16 users, load averages: 8.77 8.47 8.15",
+    "20:12  16 users, load averages: 9.49 8.65 8.22",
+    "20:12  16 users, load averages: 13.22 9.56 8.56",
+    "20:13  16 users, load averages: 10.35 9.23 8.48",
+    "20:13  16 users, load averages: 8.36 8.83 8.36",
+    "20:14  16 users, load averages: 10.97 9.36 8.56",
+    "20:14  16 users, load averages: 8.57 8.93 8.43"
+  ],
+  "arms": [
+    {
+      "block": "A",
+      "phase": "runtime-only",
+      "exitCode": 0,
+      "started": "2026-12-08T12:10:59Z",
+      "finished": "2026-12-08T12:11:30Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 44686625,
+          "p95": 65771500,
+          "p99": 79427916,
+          "p99_9": 114257292,
+          "max": 114317208
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 25065042,
+          "p95": 48934792,
+          "p99": 120435667,
+          "p99_9": 124447208,
+          "max": 124447208
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.9515565198,
+          "success_hz": 19.8621937916756,
+          "attempt_hz": 19.8621937916756,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.9516864656,
+          "success_hz": 19.859481754933135,
+          "attempt_hz": 19.859481754933135,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.95186193955,
+          "success_hz": 19.803292070813843,
+          "attempt_hz": 19.803292070813843,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.95191916355,
+          "success_hz": 19.802101608819953,
+          "attempt_hz": 19.802101608819953,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1506083,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "817461e5c52d934ddc8baf364ee4fda4cbc6d15212bd56a50c09f004733bbec9"
+    },
+    {
+      "block": "A",
+      "phase": "management-idle",
+      "exitCode": 0,
+      "started": "2026-12-08T12:11:30Z",
+      "finished": "2026-12-08T12:12:01Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 28758625,
+          "p95": 67924583,
+          "p99": 79391666,
+          "p99_9": 113522833,
+          "max": 120690209
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 33434167,
+          "p95": 79135792,
+          "p99": 94410458,
+          "p99_9": 96859875,
+          "max": 96859875
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.9521766875,
+          "success_hz": 19.69172344392227,
+          "attempt_hz": 19.69172344392227,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.95249865625,
+          "success_hz": 19.632573628630777,
+          "attempt_hz": 19.632573628630777,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.9528020031,
+          "success_hz": 19.62632313865672,
+          "attempt_hz": 19.62632313865672,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.9528170427,
+          "success_hz": 19.67848932137914,
+          "attempt_hz": 19.67848932137914,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1399125,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "a1b914b2497953678e29447dc9cc10749a0754a5fbd35cb753985e197cfd2b38"
+    },
+    {
+      "block": "A",
+      "phase": "management-active",
+      "exitCode": 1,
+      "started": "2026-12-08T12:12:01Z",
+      "finished": "2026-12-08T12:12:31Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 5
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 66279458,
+          "p95": 160604541,
+          "p99": 328121833,
+          "p99_9": 329654708,
+          "max": 340681000
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 85975750,
+          "p95": 214091083,
+          "p99": 518449541,
+          "p99_9": 952032625,
+          "max": 952032625
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.9573590094,
+          "success_hz": 13.42234195722815,
+          "attempt_hz": 13.42234195722815,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.95734881875,
+          "success_hz": 13.68362267068395,
+          "attempt_hz": 13.68362267068395,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.9573411833,
+          "success_hz": 13.631503822927618,
+          "attempt_hz": 13.631503822927618,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.9573358406,
+          "success_hz": 13.631579897626159,
+          "attempt_hz": 13.631579897626159,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 5,
+        "max_start_lag_ns": 696965209,
+        "max_allowed_start_lag_ms": null,
+        "failures": [
+          "5 of 40 rounds overran their assigned slots"
+        ],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "4a4bbe57ad60e68266db12a81d7792758c9d874960dde774a5ac3e829a9cd6d2",
+      "managementPoll": {
+        "workloadStartNs": 1796731931158979000,
+        "windowStartNs": 1796731931165117000,
+        "elapsedNs": 20017736625,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "workers": 4,
+        "completePolls": 80,
+        "changingPolls": 77,
+        "peakVisible": 2431,
+        "responseBytes": 37079697,
+        "p50Ns": 28781291,
+        "p95Ns": 98887417,
+        "p99Ns": 464626792
+      }
+    },
+    {
+      "block": "A",
+      "phase": "studio-live",
+      "exitCode": 0,
+      "started": "2026-12-08T12:12:31Z",
+      "finished": "2026-12-08T12:13:06Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 38796583,
+          "p95": 59235792,
+          "p99": 74486250,
+          "p99_9": 76302000,
+          "max": 78053875
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 25543792,
+          "p95": 59117709,
+          "p99": 65328958,
+          "p99_9": 66654791,
+          "max": 66654791
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.95190444895,
+          "success_hz": 19.854933991376637,
+          "attempt_hz": 19.854933991376637,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.95190975005,
+          "success_hz": 19.907349408916794,
+          "attempt_hz": 19.907349408916794,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.9519246729,
+          "success_hz": 19.907037331293864,
+          "attempt_hz": 19.907037331293864,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.9519500563,
+          "success_hz": 19.906506517426003,
+          "attempt_hz": 19.906506517426003,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1650625,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "77d9af23749e64318cec8dfffd508e089b41c59e6e053addc48cfb4e597e8b57",
+      "studioStream": {
+        "version": "v1",
+        "viewport": "wide",
+        "workloadStartNs": 1796731966582874000,
+        "windowStartNs": 1796731966599096000,
+        "elapsedNs": 20028192083,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "consumers": [
+          {
+            "snapshots": 1,
+            "deltas": 80,
+            "changedDeltas": 80,
+            "partialFrames": 0,
+            "peakVisible": 2431,
+            "payloadBytes": 569378,
+            "socketReceivedBytes": 569932,
+            "socketSentBytes": 370,
+            "compactMoves": 0,
+            "p50SampleLagNs": 7375000,
+            "p95SampleLagNs": 13219000,
+            "p99SampleLagNs": 33582000,
+            "upgradeLatencyNs": 1428208
+          }
+        ]
+      }
+    },
+    {
+      "block": "B",
+      "phase": "studio-live",
+      "exitCode": 0,
+      "started": "2026-12-08T12:13:06Z",
+      "finished": "2026-12-08T12:13:37Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 14992083,
+          "p95": 75313292,
+          "p99": 107055291,
+          "p99_9": 112133208,
+          "max": 115116250
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 23715792,
+          "p95": 94186292,
+          "p99": 117198125,
+          "p99_9": 131688875,
+          "max": 131688875
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.95252078955,
+          "success_hz": 19.107194509211958,
+          "attempt_hz": 19.107194509211958,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.9525213708,
+          "success_hz": 19.1071828495714,
+          "attempt_hz": 19.1071828495714,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.9525194646,
+          "success_hz": 19.107221087227742,
+          "attempt_hz": 19.107221087227742,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.9525131948,
+          "success_hz": 19.15983956929013,
+          "attempt_hz": 19.15983956929013,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 2481375,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "3a24c6c5b330a54076fa208b51ca1c7f297ad0e6dbfef97e0fc75aeaa9f85b1e",
+      "studioStream": {
+        "version": "v1",
+        "viewport": "wide",
+        "workloadStartNs": 1796731997473740000,
+        "windowStartNs": 1796731997485478000,
+        "elapsedNs": 20013252042,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "consumers": [
+          {
+            "snapshots": 1,
+            "deltas": 79,
+            "changedDeltas": 79,
+            "partialFrames": 0,
+            "peakVisible": 2431,
+            "payloadBytes": 568067,
+            "socketReceivedBytes": 568617,
+            "socketSentBytes": 370,
+            "compactMoves": 0,
+            "p50SampleLagNs": 8222000,
+            "p95SampleLagNs": 28054000,
+            "p99SampleLagNs": 32984000,
+            "upgradeLatencyNs": 1512791
+          }
+        ]
+      }
+    },
+    {
+      "block": "B",
+      "phase": "management-active",
+      "exitCode": 0,
+      "started": "2026-12-08T12:13:37Z",
+      "finished": "2026-12-08T12:14:10Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 34506208,
+          "p95": 54275667,
+          "p99": 73054083,
+          "p99_9": 91429167,
+          "max": 91708209
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 22050250,
+          "p95": 54083375,
+          "p99": 62371042,
+          "p99_9": 64098166,
+          "max": 64098166
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.95187291765,
+          "success_hz": 19.908119717056433,
+          "attempt_hz": 19.908119717056433,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.9518357729,
+          "success_hz": 19.96142668825302,
+          "attempt_hz": 19.96142668825302,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.95183885935,
+          "success_hz": 19.90883206107044,
+          "attempt_hz": 19.90883206107044,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.95183472605,
+          "success_hz": 19.961448642294993,
+          "attempt_hz": 19.961448642294993,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1193833,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "761a617b1fab82105ba5e4ea2c1bbf218f534b6e8e70418d6154b4d0219e63b6",
+      "managementPoll": {
+        "workloadStartNs": 1796732029881941000,
+        "windowStartNs": 1796732029902080000,
+        "elapsedNs": 20010200417,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "workers": 4,
+        "completePolls": 81,
+        "changingPolls": 80,
+        "peakVisible": 2431,
+        "responseBytes": 37543310,
+        "p50Ns": 14996000,
+        "p95Ns": 35598542,
+        "p99Ns": 41989958
+      }
+    },
+    {
+      "block": "B",
+      "phase": "management-idle",
+      "exitCode": 0,
+      "started": "2026-12-08T12:14:10Z",
+      "finished": "2026-12-08T12:14:37Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 30835291,
+          "p95": 46266750,
+          "p99": 52822584,
+          "p99_9": 56700125,
+          "max": 57030958
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 9614375,
+          "p95": 30043583,
+          "p99": 32985542,
+          "p99_9": 33410250,
+          "max": 33410250
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.9518349239,
+          "success_hz": 19.8563842589008,
+          "attempt_hz": 19.8563842589008,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.9518675427,
+          "success_hz": 19.855703816089367,
+          "attempt_hz": 19.855703816089367,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.9518728323,
+          "success_hz": 19.855593477053162,
+          "attempt_hz": 19.855593477053162,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.9518770417,
+          "success_hz": 19.855505671452732,
+          "attempt_hz": 19.855505671452732,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 3157000,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "982daacd56e1629e75cead63989b5be9191916b252a89424e7159356d528b42a"
+    },
+    {
+      "block": "B",
+      "phase": "runtime-only",
+      "exitCode": 0,
+      "started": "2026-12-08T12:14:37Z",
+      "finished": "2026-12-08T12:15:05Z",
+      "intervalNs": 500000000,
+      "rounds": 40,
+      "schedule": {
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 11975000,
+          "p95": 29436625,
+          "p99": 58993292,
+          "p99_9": 60380167,
+          "max": 60515792
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 8032916,
+          "p95": 30038917,
+          "p99": 43558083,
+          "p99_9": 44201167,
+          "max": 44201167
+        }
+      },
+      "ticks": {
+        "node-0": {
+          "coverage": 0.9516977198,
+          "success_hz": 19.96432228921686,
+          "attempt_hz": 19.96432228921686,
+          "failures": 0
+        },
+        "node-1": {
+          "coverage": 0.951703251,
+          "success_hz": 19.964206258658667,
+          "attempt_hz": 19.964206258658667,
+          "failures": 0
+        },
+        "node-2": {
+          "coverage": 0.95172255,
+          "success_hz": 19.96380142511071,
+          "attempt_hz": 19.96380142511071,
+          "failures": 0
+        },
+        "node-3": {
+          "coverage": 0.95176678025,
+          "success_hz": 19.962873672696666,
+          "attempt_hz": 19.962873672696666,
+          "failures": 0
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1084500,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "reportSha256": "3cb8c38ab6fbcf4545c5373b6c1b7967af26e3b6d7e51fae3c42088d50065f61"
+    }
+  ],
+  "smokeExitCode": 0,
+  "smoke": {
+    "version": "v1",
+    "scenario": "performance-regression",
+    "startedAt": "2026-12-08T12:15:05.937605Z",
+    "finishedAt": "2026-12-08T12:15:08.947512Z",
+    "status": "passed",
+    "passed": true,
+    "assertions": [
+      {
+        "name": "Measure fresh Runtime and Management phases",
+        "passed": true
+      },
+      {
+        "name": "Verify real Tick cadence and work budget",
+        "passed": true
+      },
+      {
+        "name": "Verify actual Management viewport and response budget",
+        "passed": true
+      }
+    ],
+    "steps": [
+      {
+        "id": "measure",
+        "kind": "setup",
+        "startedAt": "2026-12-08T12:15:05.937637Z",
+        "finishedAt": "2026-12-08T12:15:08.947496Z",
+        "status": "passed",
+        "name": "Measure fresh Runtime and Management phases",
+        "passed": true
+      },
+      {
+        "id": "tick-budget",
+        "kind": "assertion",
+        "startedAt": "2026-12-08T12:15:08.947499Z",
+        "finishedAt": "2026-12-08T12:15:08.947499Z",
+        "status": "passed",
+        "name": "Verify real Tick cadence and work budget",
+        "passed": true
+      },
+      {
+        "id": "viewport-budget",
+        "kind": "assertion",
+        "startedAt": "2026-12-08T12:15:08.947501Z",
+        "finishedAt": "2026-12-08T12:15:08.947501Z",
+        "status": "passed",
+        "name": "Verify actual Management viewport and response budget",
+        "passed": true
+      }
+    ],
+    "evidence": {
+      "worldId": "bench-world",
+      "spaceId": "bench-space",
+      "measurements": [
+        {
+          "name": "runtime-only.completed_ticks",
+          "value": "20",
+          "unit": "ticks",
+          "source": "scenario.load"
+        },
+        {
+          "name": "runtime-only.tick_execution_p95",
+          "value": "114334",
+          "unit": "ns",
+          "source": "scenario.load"
+        },
+        {
+          "name": "management-idle.completed_ticks",
+          "value": "20",
+          "unit": "ticks",
+          "source": "scenario.load"
+        },
+        {
+          "name": "management-idle.tick_execution_p95",
+          "value": "118084",
+          "unit": "ns",
+          "source": "scenario.load"
+        },
+        {
+          "name": "management-live.completed_ticks",
+          "value": "20",
+          "unit": "ticks",
+          "source": "scenario.load"
+        },
+        {
+          "name": "management-live.tick_execution_p95",
+          "value": "103667",
+          "unit": "ns",
+          "source": "scenario.load"
+        },
+        {
+          "name": "management-live.validated_viewports",
+          "value": "4",
+          "unit": "samples",
+          "source": "scenario.load"
+        },
+        {
+          "name": "management-live.management_response_p95",
+          "value": "1314000",
+          "unit": "ns",
+          "source": "scenario.load"
+        }
+      ]
+    }
+  }
+}

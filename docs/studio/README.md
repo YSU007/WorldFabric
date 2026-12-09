@@ -2,6 +2,8 @@
 
 Studio 对接 WorldFabric Management API，用于观察运行中的世界、检查实体权威和执行隔离场景。支持进程内 Runtime、独立连接、多个 Worker 和受保护的生产接入。 [English guide](README.en.md) · [最终交付与验收报告](final-delivery-report.md)
 
+使用 Ctrl/Cmd+K 或顶栏 **Commands** 搜索地图、图层及工作区操作。**Shortcuts** 可查阅和自定义键位。[地图输入与键位参考](interactive-world-observation/interaction-system.md)
+
 ## 启动
 
 各运行模式、正式部署和复现命令见 [Studio 部署](deployment.md)。
@@ -12,7 +14,7 @@ Studio 对接 WorldFabric Management API，用于观察运行中的世界、检�
 make studio
 ```
 
-浏览器访问 `http://127.0.0.1:8090`。默认加载 MMO 场景。进入 Playground，点 East 后观察实体跨越 X = 0。检查器中的 Spatial Cell、Authority Cell 和 Epoch 分别反映空间归属和权威。用 Stop movement 停止移动。Player AOI 显示 Profile 实际返回的玩家可见集合。重置或卸载会结束场景运行。
+浏览器访问 `http://127.0.0.1:8090`。默认加载 MMO 场景。进入 Playground，点 East 后观察实体跨越 X = 0。检查器中的 Spatial Cell、Authority Cell 和 Epoch 分别反映空间归属和权威。用 Stop movement 停止移动。Player AOI 显示 Profile 实际返回的玩家可见集合。 在本地 MMO Sandbox 可从检查器修改当前玩家的圆形 AOI 半径、迟滞和成员上限，提交后可核对实际生效修订及成员变化。[玩家 Observer 配置](interactive-world-observation/observer-configuration.md#玩家-observer)重置或卸载会结束场景运行。
 
 在 Playground 中可加载 Living Strategy World 或 Spatial vs Authority。以 March 向东发起服务端规划的行军。检查器分别展示运行时存储锚点和 SLG Profile 的实时位置投影。Sticky 场景中的部队跨越边界时仍由原 Cell 持有权威。可暂停、恢复、改道和变速。
 
@@ -80,7 +82,10 @@ Sandbox 中可重新执行真实固定 Tick 进程内场景。日志保存种子
 ```sh
 go run ./cmd/wfctl replay record -seed 1729 > /tmp/worldfabric-simulation.json
 go run ./cmd/wfctl replay verify -file /tmp/worldfabric-simulation.json
+jq '.plan' /tmp/worldfabric-simulation.json | go run ./cmd/wfctl replay execute -plan -
 ```
+
+`Execute` 仅接受受限输入计划，在独立本地 Runtime 执行并报告实际步数和摘要。`Verify` 用归档的检查点比较每步结果。Studio 分别提供 **Re-execute inputs** 和 **Verify determinism**。
 
 已验范围为通用 Profile v1 的跨 Cell 移动、权威切换与同截止时间定时器。真实多 Worker 测试套件的重复执行属于 Input Re-execution，会重新检查回执、权威与事件。分布式网络调度、外部输入和故障交错仍需独立的确定性证明。 [重放架构](decisions/ADR-004-deterministic-local-replay.md)
 
@@ -234,3 +239,25 @@ Test Lab 支持下载同一运行的 JSON 与 JUnit。CLI 同次执行可生成�
 go run ./cmd/wfctl tests run -suite local-regressions -junit /tmp/studio-results.xml \
   > /tmp/studio-results.json
 ```
+
+## 交互式世界观测专项
+
+[专项架构 / Architecture](interactive-world-observation/architecture.md) · [交付报告](interactive-world-observation/final-delivery-report.md)。
+
+单进程 Runtime 支持全 Space 实体计数。单进程和受支持的 Mesh 连接均可订阅有界多级瓦片，经由 Management API 或 Studio 接收快照与增量。持久化 Mesh 可在指定 Worker 上启用 `-management-committed-tiles`，以同一存储修订观察全 Space 的已提交实体。适用范围与当前验收见 [专项矩阵](interactive-world-observation/acceptance-matrix.md) 和 [空间聚合说明](interactive-world-observation/spatial-aggregation.md)。
+
+持久化 Mesh 可以配置使用同一存储谱系的备用瓦片提供者，地图标明当前来源、采样时间和连接状态。挂接支持诊断的 Gateway 时，检查器可按实际来源查看玩家的生效 AOI、真实成员和原生历史。Gateway 自身的管理入口支持显式授权配置。 [玩家 Observer 配置](interactive-world-observation/observer-configuration.md)
+
+
+打开地图工具栏的 **World population** 查看独立于滚动视口的全世界或全 Space 计数。支持双计数的 Space 同时列出实际位置的 Spatial Cell 与 Authority Cell，并按 Runtime 模式提供已调度、已计划或已提交的移动者数量。备用提供者的同谱系持久样本标明源和采样时间。
+
+Open **World population** in the map toolbar to view full-space counts independently of the current viewport. A supported Space lists the Spatial Cell determined by position and the Authority Cell determined by Runtime ownership in two columns.
+
+在内建 Sandbox 从 Inspector 或命令面板导出已生效的 AOI 配置，再用 wfctl 场景执行器复现。可选的大规模本地入口 `make studio-ten-million-world-benchmark` 使用一千万静态逻辑实体验证全 Space 的瓦片观测。[观察者配置](interactive-world-observation/observer-configuration.md) · [性能范围与证据](interactive-world-observation/performance-budget.md)
+
+In a built-in Sandbox, export accepted AOI configuration from the Inspector or Command Palette to reproduce it with wfctl. The optional `make studio-ten-million-world-benchmark` command verifies whole-Space tiles for ten million stationary entities in one local Runtime. [Implementation and verification map](interactive-world-observation/implementation-plan.md)
+
+
+在内建 MMO Sandbox 聚焦地图后按 **Home** 查看整个 Space。滚轮拉近可逐级进入详细视口。选中实体后按 **F** 聚焦，按 **T** 切换跟随。图层及工具栏标明采样来源、数据过期与部分覆盖。检查器可以创建独立 Debug Observer 或打开受支持的玩家观察者。拖动手柄及编辑数值只改变预览，Apply 才提交配置。提交后依据 Runtime 修订和实际成员验证结果。MMO 玩家按游戏请求采样，周期调试采样使用独立租约。生产读写取决于当前来源、服务端授权及操作确认。[观察者操作、权限与 CLI](interactive-world-observation/observer-configuration.md)
+
+从顶栏 **Commands** 执行动作，或经由 **Shortcuts** 打开 Keymap，修改、导入和导出绑定。玩家控制是显式 Sandbox 模式。地图与检查器提供鼠标操作入口。[键位与输入模式](interactive-world-observation/interaction-system.md) · [摄像机与坐标精度](interactive-world-observation/camera-and-coordinate-system.md) · [可复现验收](interactive-world-observation/verification-evidence.md)

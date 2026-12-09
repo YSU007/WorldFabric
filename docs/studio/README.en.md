@@ -6,6 +6,8 @@ Studio is the WorldFabric workbench for inspecting live game worlds, explaining 
 
 Studio supports eight developer tasks that cover observation, inspection, explanation, tracing, experiments, verification, replay and operations. It combines observation, authoring and verification through a common Runtime contract. Game clients use player APIs for their own scope. The Runtime owns simulation, authority, persistence and recovery. Management serves formal inspection, observability and authorized control. Studio coordinates connections, displays source-aware data, and manages isolated tests and recordings. [Architecture and dependency boundaries](architecture.md)
 
+Open **Commands** with Ctrl/Cmd+K to find navigation, layer and workspace actions. Use **Shortcuts** to inspect or customize the keymap. [World Explorer and Keymap reference](interactive-world-observation/interaction-system.md)
+
 ## Start and connect
 
 Use the Go version in `go.mod` and a supported Node version from `web/studio/package.json`. Run commands from the repository root.
@@ -60,7 +62,10 @@ go build -o /tmp/wfctl ./cmd/wfctl
 /tmp/wfctl tests run -suite local-regressions -junit /tmp/worldfabric-studio.xml
 /tmp/wfctl replay record -seed 1729 > /tmp/worldfabric-simulation.json
 /tmp/wfctl replay verify -file /tmp/worldfabric-simulation.json
+jq '.plan' /tmp/worldfabric-simulation.json | /tmp/wfctl replay execute -plan -
 ```
+
+`replay execute` runs the bounded plan in a fresh local Runtime and reports the executed steps and final digest. `replay verify` compares the archived checkpoints. Studio offers both actions separately.
 
 The simulation log records a fixed-tick local Runtime. Running a managed multi-Worker scenario again is input re-execution. Its new run verifies receipts, authority and Runtime events. A distributed execution has no determinism guarantee. [Scenario and Profile extension contracts](extension-guide.md) · [Performance methods and measured ranges](performance-budget.md)
 
@@ -93,3 +98,18 @@ wfctl returns JSON for inspection and reports, and NDJSON for event watching. Us
 The exact platform contract, requirement matrix and reproducible evidence provide the current completion state. [Architecture](architecture.md) · [Contract](COMPLETION_GOAL.md) · [Acceptance matrix](acceptance-matrix.md) · [Evidence](verification-evidence.md) · [Troubleshooting](troubleshooting.md)
 
 Use `wfctl recordings capture -runtime http://127.0.0.1:8099 -bounds 0,0,32,16 -frames 8 -interval 500ms > observation.json` to capture the authorized viewport through the Management API. Choose a rectangle inside the current World and Space. Open the checksummed archive with **Import JSON** in Recording & Replay, or inspect it with `wfctl recordings inspect -file observation.json`. CLI capture includes snapshots, deltas and viewport-derived events. It fails if the viewport is truncated, the instance changes or the request times out.
+
+## Interactive world observation
+
+Enabled single-process Spaces expose exact full-Space entity totals. Supported local and Mesh connections offer bounded hierarchical tile snapshots and deltas through the Management API or Studio. In a durable Mesh, enable `-management-committed-tiles` on the designated Worker to observe the whole committed Space at a single storage revision. See the [acceptance matrix](interactive-world-observation/acceptance-matrix.md) and [spatial aggregation guide](interactive-world-observation/spatial-aggregation.md) for verified coverage and limits.
+
+A durable Mesh can register a backup tile provider from the same storage lineage. The map identifies the current provider and its sample, independently of the connection status. Attach a diagnostic Gateway to inspect its actual Player Observer configuration, committed membership and scoped native history. Authorized Gateway changes use the protected Management API. [Player Observer configuration](interactive-world-observation/observer-configuration.md)
+
+
+In a built-in MMO Sandbox, focus the map and press **Home** to fit the Space. Use the wheel to zoom through aggregate tiles into detailed observation. Search or click a loaded entity. **F** focuses it and **T** toggles following. Open **World population** in the map toolbar for full-Space counts and coverage independent of the visible viewport. The view reports stale or partial observations with their source. A supported Space also reports its scheduled or planned movers, or the count of logical entities with nonzero committed velocity. Each count belongs to its displayed Space sample.
+
+In the Inspector, open **Debug Observers** to create a temporary debug lease, or open **Player Observer configuration** for a supported MMO player. Edit the available fields or drag the gizmo, then use **Apply** to submit the preview. The Inspector shows the accepted Runtime revision and the available actual membership. **Cancel** discards the preview. The MMO Player Observer samples on gameplay requests. Periodic debug sampling uses a separate lease. Sandbox can export the accepted configuration as a reusable scene for wfctl or Test Lab. Production reads and writes follow the selected source and server grants. [Observer grants, CLI and scenarios](interactive-world-observation/observer-configuration.md)
+
+Use **Commands** to search actions and **Shortcuts** to edit, import or export a Keymap. Use the corresponding toolbar or Inspector button for non-keyboard access. **Player Control** is a distinct Sandbox mode. [Keymap and input modes](interactive-world-observation/interaction-system.md) · [Camera and coordinate precision](interactive-world-observation/camera-and-coordinate-system.md)
+
+See the [specialized architecture](interactive-world-observation/architecture.md), [scale and resource budget](interactive-world-observation/performance-budget.md) and [reproducible evidence](interactive-world-observation/verification-evidence.md) for the supported modes. See the [delivery report](interactive-world-observation/final-delivery-report.md) for verified scale and acceptance scope. To reproduce the optional ten-million stationary-entity local aggregation run, use `make studio-ten-million-world-benchmark` after installing Chromium for Playwright.

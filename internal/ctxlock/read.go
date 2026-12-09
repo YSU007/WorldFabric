@@ -1,4 +1,4 @@
-// Package ctxlock provides cancellable read acquisition for inspection paths.
+// Package ctxlock provides cancellable lock acquisition for inspection and diagnostics.
 package ctxlock
 
 import (
@@ -10,14 +10,23 @@ import (
 // RLock acquires a read lock unless the caller's context ends. A contended
 // inspection yields between attempts and does not enqueue on the write path.
 func RLock(ctx context.Context, lock *sync.RWMutex) error {
+	return acquire(ctx, lock.RLock, lock.TryRLock)
+}
+
+// Lock acquires an exclusive lock unless the caller's context ends.
+func Lock(ctx context.Context, lock *sync.RWMutex) error {
+	return acquire(ctx, lock.Lock, lock.TryLock)
+}
+
+func acquire(ctx context.Context, lock func(), try func() bool) error {
 	if ctx.Done() == nil {
-		lock.RLock()
+		lock()
 		return nil
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if lock.TryRLock() {
+	if try() {
 		return nil
 	}
 	retry := time.NewTicker(time.Millisecond)
@@ -30,7 +39,7 @@ func RLock(ctx context.Context, lock *sync.RWMutex) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if lock.TryRLock() {
+			if try() {
 				return nil
 			}
 		}

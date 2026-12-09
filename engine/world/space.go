@@ -26,29 +26,41 @@ type Space struct {
 	chunks         chunks
 	conditionScope [32]byte
 	lifecycle      *spaceLifecycle
+	tiles          *spatial.TileIndex
+	tilesByKind    map[string]*spatial.TileIndex
+	moverTiles     *spatial.TileIndex
+	planMoverTiles *spatial.TileIndex
 
-	mu              sync.RWMutex
-	topology        topologyRevision
-	topologyChanges map[string]topologyChange
-	cells           map[foundation.CellID]*cell
-	single          *cell
-	entities        map[foundation.EntityID]*placement
-	byKind          map[string]map[foundation.EntityID]struct{}
-	moving          map[foundation.EntityID]*placement
-	events          *simulation.Queue[scheduledCommand]
-	timerGroups     map[foundation.EntityID]groupsByName
-	ghostInterest   *ghostInterest
-	now             foundation.SimTime
-	tick            foundation.TickID
-	running         atomic.Bool
-	openObservers   atomic.Int64
+	mu               sync.RWMutex
+	tileMaintenance  SpatialTileMaintenance
+	topology         topologyRevision
+	topologyChanges  map[string]topologyChange
+	cells            map[foundation.CellID]*cell
+	single           *cell
+	entities         map[foundation.EntityID]*placement
+	byKind           map[string]map[foundation.EntityID]struct{}
+	moving           map[foundation.EntityID]*placement
+	events           *simulation.Queue[scheduledCommand]
+	timerGroups      map[foundation.EntityID]groupsByName
+	positionedTimers map[foundation.EntityID]uint64
+	plannedMoves     map[foundation.EntityID]uint64
+	ghostInterest    *ghostInterest
+	now              foundation.SimTime
+	tick             foundation.TickID
+	running          atomic.Bool
+	openObservers    atomic.Int64
+	nextObserver     atomic.Uint64
+
+	debugMu        sync.Mutex
+	debugObservers map[uint64]*DebugObserver
+	debugMetrics   debugObserverCounters
 }
 
 func newSpace(w *World, c SpaceConfig) (*Space, error) {
 	if c.Mode == "" {
 		c.Mode = simulation.FixedTick
 	}
-	if c.ID == "" || !c.Mode.Valid() || c.TickInterval <= 0 || c.GhostInterestLimit < 0 || c.GhostMargin < 0 || math.IsNaN(c.GhostMargin) ||
+	if c.ID == "" || c.DebugObserverLimit > MaxDebugObservers || !c.Mode.Valid() || c.TickInterval <= 0 || c.GhostInterestLimit < 0 || c.GhostMargin < 0 || math.IsNaN(c.GhostMargin) ||
 		math.IsInf(c.GhostMargin, 0) || (c.Cell != "" && len(c.Cells) != 0) {
 		return nil, ErrConfig
 	}
@@ -82,6 +94,42 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 		size := c.IndexSize
 		c.IndexFactory = func(foundation.Bounds) (spatial.Index, error) { return spatial.NewGrid(size) }
 	}
+	tiles, err := spatial.NewTileIndex(c.Bounds, c.SpatialTileDepth)
+	if err != nil {
+		return nil, errors.Join(ErrConfig, err)
+	}
+	if c.SpatialTileTiming && tiles == nil {
+		return nil, ErrConfig
+	}
+	var tilesByKind map[string]*spatial.TileIndex
+	if len(c.SpatialTileKinds) > 0 {
+		if tiles == nil || len(c.SpatialTileKinds) > spatial.MaxTileKinds {
+			return nil, ErrConfig
+		}
+		c.SpatialTileKinds = slices.Clone(c.SpatialTileKinds)
+		slices.Sort(c.SpatialTileKinds)
+		tilesByKind = make(map[string]*spatial.TileIndex, len(c.SpatialTileKinds))
+		for _, kind := range c.SpatialTileKinds {
+			if !spatial.ValidTileKind(kind) || tilesByKind[kind] != nil {
+				return nil, ErrConfig
+			}
+			tilesByKind[kind] = tiles.EmptyCounter()
+		}
+	}
+	var moverTiles *spatial.TileIndex
+	if c.SpatialTileMovers {
+		if tiles == nil || c.Mode != simulation.FixedTick {
+			return nil, ErrConfig
+		}
+		moverTiles = tiles.EmptyCounter()
+	}
+	var planMoverTiles *spatial.TileIndex
+	if c.SpatialTilePlanMovers {
+		if tiles == nil || c.Mode != simulation.EventDriven {
+			return nil, ErrConfig
+		}
+		planMoverTiles = tiles.EmptyCounter()
+	}
 	queue, err := simulation.NewQueue[scheduledCommand](c.EventLimit)
 	if err != nil {
 		return nil, errors.Join(ErrConfig, err)
@@ -100,7 +148,8 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 		return nil, err
 	}
 	return &Space{
-		world: w, config: c, events: queue, conditionScope: scope,
+		world: w, config: c, events: queue, conditionScope: scope, tiles: tiles, tilesByKind: tilesByKind, moverTiles: moverTiles,
+		planMoverTiles:  planMoverTiles,
 		topology:        topologyRevision{version: 1, layout: topology},
 		topologyChanges: make(map[string]topologyChange),
 		chunks:          chunks{lo: chunkMin, hi: chunkMax, records: make(map[foundation.GridCoord]Chunk)},
@@ -171,12 +220,23 @@ func (s *Space) spawn(ctx context.Context, id foundation.EntityID, spec entity.S
 		return 0, err
 	}
 	s.entities[id] = p
+	p.spatialCell.spatialPopulation++
+	s.cells[p.owner].authorityPopulation++
+	if s.tiles != nil {
+		p.spatialTile = s.tiles.Leaf(spec.Position)
+		start := s.beginTileMaintenance()
+		s.tiles.Add(p.spatialTile)
+		if index := s.tilesByKind[spec.Kind]; index != nil {
+			index.Add(p.spatialTile)
+		}
+		s.recordTileMaintenanceLocked(start)
+	}
 	if s.byKind[spec.Kind] == nil {
 		s.byKind[spec.Kind] = make(map[foundation.EntityID]struct{})
 	}
 	s.byKind[spec.Kind][id] = struct{}{}
 	if spec.Velocity != (foundation.Vec2{}) {
-		s.moving[id] = p
+		s.setMoverLocked(id, p, true)
 	}
 	s.refreshHauntsLocked(id, p, p.authority())
 	if s.lifecycle != nil {
@@ -225,13 +285,29 @@ func (s *Space) applyLocked(command entity.Command) error {
 		if s.ghostInterest != nil {
 			s.ghostInterest.retire(p)
 		}
+		p.spatialCell.pendingTimers -= s.positionedTimers[command.Target]
+		delete(s.positionedTimers, command.Target)
 		delete(s.entities, command.Target)
+		p.spatialCell.spatialPopulation--
+		s.cells[p.owner].authorityPopulation--
 		kind := p.record.Kind()
+		if s.tiles != nil {
+			start := s.beginTileMaintenance()
+			s.tiles.Remove(p.spatialTile)
+			if s.plannedMoves[command.Target] != 0 {
+				s.planMoverTiles.Remove(p.spatialTile)
+				delete(s.plannedMoves, command.Target)
+			}
+			if index := s.tilesByKind[kind]; index != nil {
+				index.Remove(p.spatialTile)
+			}
+			s.recordTileMaintenanceLocked(start)
+		}
 		delete(s.byKind[kind], command.Target)
 		if len(s.byKind[kind]) == 0 {
 			delete(s.byKind, kind)
 		}
-		delete(s.moving, command.Target)
+		s.setMoverLocked(command.Target, p, false)
 		s.cancelEntityPlansLocked(command.Target)
 		if s.lifecycle != nil {
 			s.publishEntityLifecycleLocked(runtimeevents.EntityDeleted, command.Target, p, "", 0)
@@ -241,11 +317,7 @@ func (s *Space) applyLocked(command entity.Command) error {
 		if err := p.record.Apply(command); err != nil {
 			return err
 		}
-		if command.Vector == (foundation.Vec2{}) {
-			delete(s.moving, command.Target)
-		} else {
-			s.moving[command.Target] = p
-		}
+		s.setMoverLocked(command.Target, p, command.Vector != (foundation.Vec2{}))
 		if s.lifecycle != nil && p.record.Version() != beforeVersion {
 			s.publishEntityLifecycleLocked(runtimeevents.EntityChanged, command.Target, p, "", 0)
 		}
@@ -262,6 +334,27 @@ func (s *Space) applyLocked(command entity.Command) error {
 			s.publishEntityLifecycleLocked(runtimeevents.EntityChanged, command.Target, p, "", 0)
 		}
 		return nil
+	}
+}
+
+func (s *Space) setMoverLocked(id foundation.EntityID, p *placement, moving bool) {
+	if (s.moving[id] != nil) == moving {
+		return
+	}
+	if moving {
+		s.moving[id] = p
+		if s.moverTiles != nil {
+			start := s.beginTileMaintenance()
+			s.moverTiles.Add(p.spatialTile)
+			s.recordTileMaintenanceLocked(start)
+		}
+	} else {
+		delete(s.moving, id)
+		if s.moverTiles != nil {
+			start := s.beginTileMaintenance()
+			s.moverTiles.Remove(p.spatialTile)
+			s.recordTileMaintenanceLocked(start)
+		}
 	}
 }
 
@@ -379,6 +472,8 @@ func (s *Space) advanceLocked(at foundation.SimTime) TickResult {
 		}
 		s.forgetGroupEventLocked(event)
 		command := event.Value.command
+		s.removePositionedTimerLocked(command.Target)
+		s.removePlannedMoveLocked(command)
 		err := s.applyLocked(command)
 		if s.lifecycle != nil {
 			if err == nil {

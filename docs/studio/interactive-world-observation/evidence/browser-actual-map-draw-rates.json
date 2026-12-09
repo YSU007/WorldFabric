@@ -1,0 +1,19 @@
+{
+  "runtime": "Sandbox MMO",
+  "browser": "Chromium",
+  "meaning": "completed Pixi draws from renderer animation callbacks",
+  "samples": [
+    {
+      "detail": "Observation 549 B/s",
+      "aggregate": "Observation 72,141 B/s",
+      "drawRate": "Map draws 1/s",
+      "receivedTileBodySample": 23424
+    },
+    {
+      "detail": "Observation 911 B/s",
+      "aggregate": "Observation 31,128 B/s",
+      "drawRate": "Map draws 1/s",
+      "receivedTileBodySample": 23424
+    }
+  ]
+}

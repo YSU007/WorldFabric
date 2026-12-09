@@ -420,6 +420,16 @@ func (s *motionPageStore) ListRevision(ctx context.Context, prefix string) ([]au
 }
 
 func (s *motionPageStore) projectMotionBases(bases []authoritykv.Value, rawPage func(string) (authoritykv.Value, error)) error {
+	return s.visitMotionBases(bases, rawPage, func(i int, key string, row authoritykv.Value, record Record) error {
+		var err error
+		bases[i], err = virtualMotionValue(key, row, record)
+		return err
+	})
+}
+
+func (s *motionPageStore) visitMotionBases(bases []authoritykv.Value, rawPage func(string) (authoritykv.Value, error),
+	visit func(int, string, authoritykv.Value, Record) error,
+) error {
 	decoded := make(map[string]motionPageValue)
 	for i, row := range bases {
 		if !strings.HasPrefix(row.Key, s.basePrefix) {
@@ -447,8 +457,7 @@ func (s *motionPageStore) projectMotionBases(bases []authoritykv.Value, rawPage 
 		if err != nil {
 			return err
 		}
-		bases[i], err = virtualMotionValue(key, row, effective)
-		if err != nil {
+		if err := visit(i, key, row, effective); err != nil {
 			return err
 		}
 	}

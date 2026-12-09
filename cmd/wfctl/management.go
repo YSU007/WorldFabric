@@ -19,43 +19,53 @@ import (
 )
 
 type managementOptions struct {
-	connection                                                             managementhttp.ClientSettings
-	timeout                                                                time.Duration
-	maxAge                                                                 time.Duration
-	world                                                                  string
-	space                                                                  string
-	entity                                                                 uint64
-	chunkGrid                                                              string
-	receipt                                                                string
-	receiptOperation                                                       string
-	trace                                                                  string
-	eventType                                                              string
-	worker                                                                 string
-	cell                                                                   string
-	command                                                                string
-	migration                                                              string
-	correlation                                                            string
-	timer                                                                  string
-	eventOperation, eventOperationID                                       string
-	generation                                                             string
-	after                                                                  uint64
-	dropped                                                                uint64
-	pageSize                                                               int
-	pages                                                                  int
-	instance                                                               string
-	control                                                                v1.ControlRequest
-	topologyPlanFile, topologyConfirmFile                                  string
-	topologyApply                                                          v1.TopologyApplyRequest
-	retarget                                                               topologyRetargetOptions
-	offload                                                                offloadOptions
-	admission                                                              admissionOptions
-	retirementWorker, confirmRetirementWorker, retirementRequestID         string
-	drain                                                                  v1.NodeDrainRequest
-	drainConfirm                                                           string
-	drainSourceWorker, drainSourceCell, drainTargetWorker, drainTargetCell string
-	despawn                                                                despawnOptions
-	traceCapture                                                           v1.TraceCaptureRequest
-	traceCaptureWorker, traceCaptureConfirm                                string
+	connection                                                                             managementhttp.ClientSettings
+	timeout                                                                                time.Duration
+	maxAge                                                                                 time.Duration
+	world                                                                                  string
+	space                                                                                  string
+	entity                                                                                 uint64
+	observer                                                                               uint64
+	compareObservers                                                                       string
+	debugEventObserver, playerEventObserver                                                uint64
+	observerRequest                                                                        string
+	chunkGrid                                                                              string
+	committedTiles, groupTileKinds, groupRegionalAuthority, groupRegionalTimers, allSpaces bool
+	tileKind, tileAuthority, tilePopulation                                                string
+	tileRegion                                                                             string
+	tileZoom                                                                               float64
+	tileRegionLimit, tileRegionOffset, tileRegionTopology                                  uint64
+	tileLevel, tileX, tileY, tileWidth, tileHeight                                         uint
+	receipt                                                                                string
+	receiptOperation                                                                       string
+	trace                                                                                  string
+	eventType                                                                              string
+	worker                                                                                 string
+	cell                                                                                   string
+	command                                                                                string
+	migration                                                                              string
+	correlation                                                                            string
+	timer                                                                                  string
+	eventOperation, eventOperationID                                                       string
+	generation                                                                             string
+	after                                                                                  uint64
+	dropped                                                                                uint64
+	pageSize                                                                               int
+	pages, tileFrames                                                                      int
+	instance                                                                               string
+	control                                                                                v1.ControlRequest
+	topologyPlanFile, topologyConfirmFile                                                  string
+	topologyApply                                                                          v1.TopologyApplyRequest
+	retarget                                                                               topologyRetargetOptions
+	offload                                                                                offloadOptions
+	admission                                                                              admissionOptions
+	retirementWorker, confirmRetirementWorker, retirementRequestID                         string
+	drain                                                                                  v1.NodeDrainRequest
+	drainConfirm                                                                           string
+	drainSourceWorker, drainSourceCell, drainTargetWorker, drainTargetCell                 string
+	despawn                                                                                despawnOptions
+	traceCapture                                                                           v1.TraceCaptureRequest
+	traceCaptureWorker, traceCaptureConfirm                                                string
 }
 
 type topologyRetargetOptions struct {
@@ -125,10 +135,26 @@ func managementRun(ctx context.Context, args []string, stdout, stderr io.Writer)
 	name, rest := args[0], args[1:]
 	var subcommand string
 	switch name {
-	case "worlds", "workers":
+	case "worlds":
 		subcommand = "list"
-	case "entities", "traces", "chunks":
+		if len(rest) != 0 && slices.Contains([]string{"overview", "tiles", "observe"}, rest[0]) {
+			subcommand = rest[0]
+		}
+	case "observers":
+		subcommand = "list"
+		if len(rest) != 0 && (rest[0] == "inspect" || rest[0] == "compare" || rest[0] == "density" || rest[0] == "player-density" || rest[0] == "player" ||
+			observerMutation(rest[0]) || playerObserverMutation(rest[0]) != "") {
+			subcommand = rest[0]
+		}
+	case "workers":
+		subcommand = "list"
+	case "entities", "traces":
 		subcommand = "inspect"
+	case "chunks":
+		subcommand = "inspect"
+		if len(rest) != 0 && rest[0] == "population" {
+			subcommand = rest[0]
+		}
 	case "events":
 		subcommand = "watch"
 	case "admin":
@@ -164,14 +190,70 @@ func managementRun(ctx context.Context, args []string, stdout, stderr io.Writer)
 		}
 		return 2
 	}
+	var observerCommand v1.DebugObserverCommand
+	var playerObserverCommand v1.PlayerObserverCommand
+	if action := playerObserverMutation(subcommand); name == "observers" && action != "" {
+		if options.instance == "" || options.world == "" || options.space == "" || options.observerRequest == "" {
+			fmt.Fprintln(stderr, "Player Observer control requires -instance, -world, -space and -request")
+			return 2
+		}
+		command, err := readPlayerObserverCommand(options.observerRequest, action)
+		if err != nil {
+			fmt.Fprintln(stderr, "read the Player Observer command:", err)
+			return 2
+		}
+		playerObserverCommand = command
+	}
+	if name == "observers" && subcommand == "player" && options.entity == 0 {
+		fmt.Fprintln(stderr, "Player Observer inspection requires -entity with a nonzero ID")
+		return 2
+	}
+	var comparedObservers []uint64
+	if name == "observers" && observerMutation(subcommand) {
+		if options.instance == "" || options.world == "" || options.space == "" || options.observerRequest == "" {
+			fmt.Fprintln(stderr, "observer control requires -instance, -world, -space and -request")
+			return 2
+		}
+		command, err := readObserverCommand(options.observerRequest, subcommand)
+		if err != nil {
+			fmt.Fprintln(stderr, "read the Observer command:", err)
+			return 2
+		}
+		observerCommand = command
+	}
+	if name == "observers" && subcommand == "compare" {
+		var err error
+		comparedObservers, err = observerComparisonIDs(options.compareObservers)
+		if err != nil {
+			fmt.Fprintln(stderr, "observer comparison requires -ids with two to four different decimal IDs")
+			return 2
+		}
+	}
+	if name == "observers" && subcommand == "inspect" && options.observer == 0 {
+		fmt.Fprintln(stderr, "observer inspection requires -observer with a nonzero ID")
+		return 2
+	}
 	if flags.NArg() != 0 || options.timeout <= 0 || options.timeout > 2*time.Minute ||
 		subcommand == "report" && (options.maxAge < time.Millisecond || options.maxAge > 10*time.Minute) ||
 		name == "entities" && (options.entity == 0 || subcommand == "receipt" && (options.receipt == "" || !v1.ReceiptOperation(options.receiptOperation).Valid())) ||
 		name == "traces" && subcommand == "inspect" && options.trace == "" ||
 		subcommand == "search" && options.generation == "" && (options.after != 0 || options.dropped != 0) ||
+		name == "worlds" && subcommand == "observe" && (options.tileFrames < 1 || options.tileFrames > 1000) ||
 		name == "events" && (options.pages < 0 || options.pages > 1000 || options.generation == "" && (options.after != 0 || options.dropped != 0)) {
 		fmt.Fprintln(stderr, "invalid management options")
 		return 2
+	}
+	if options.allSpaces && (options.space != "" || options.worker != "" || options.committedTiles ||
+		options.tileKind != "" || options.tilePopulation != "" || options.tileAuthority != "" || options.groupTileKinds || options.groupRegionalAuthority || options.groupRegionalTimers) {
+		fmt.Fprintln(stderr, "all-space overview requires a World and uses its independent Space count samples")
+		return 2
+	}
+	if name == "worlds" && subcommand == "tiles" {
+		if (options.tileRegion == "" && (options.tileRegionLimit != v1.MaxTilePage || options.tileRegionOffset != 0 || options.tileRegionTopology != 0)) ||
+			(options.tileRegion != "" && (options.tileX != 0 || options.tileY != 0 || options.tileWidth != 1 || options.tileHeight != 1)) {
+			fmt.Fprintln(stderr, "use coordinate page options with -bounds, or select tiles by coordinate and size")
+			return 2
+		}
 	}
 	var grid foundation.GridCoord
 	if name == "chunks" {
@@ -284,8 +366,24 @@ func managementRun(ctx context.Context, args []string, stdout, stderr io.Writer)
 	case "capabilities":
 		return printJSON(stdout, stderr, caps)
 	case "worlds":
-		return printJSON(stdout, stderr, []v1.Capabilities{caps})
+		if subcommand == "list" {
+			return printJSON(stdout, stderr, []v1.Capabilities{caps})
+		}
 	}
+	if options.allSpaces {
+		if options.world != "" && foundation.WorldID(options.world) != caps.WorldID {
+			return failResult(stderr, v1.ErrNotFound)
+		}
+		if !slices.Contains(caps.Queries, v1.WorldOverviewQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		result, err := client.WorldOverview(request, caps.WorldID)
+		if err != nil {
+			return failResult(stderr, err)
+		}
+		return printJSON(stdout, stderr, result)
+	}
+
 	world, space, err := managementScope(caps, options)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -293,6 +391,181 @@ func managementRun(ctx context.Context, args []string, stdout, stderr io.Writer)
 	}
 	var result any
 	switch name {
+	case "observers":
+		var observerRegion *foundation.Bounds
+		if options.tileRegion != "" {
+			bounds, boundsErr := v1.ParseTileRegionBounds(options.tileRegion)
+			if boundsErr != nil {
+				return failResult(stderr, boundsErr)
+			}
+			if !slices.Contains(caps.Queries, v1.ObserverDensityRegionQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			observerRegion = &bounds
+		}
+		if subcommand == "player-density" {
+			if !slices.Contains(caps.Queries, v1.PlayerObserverDensityQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			if observerRegion == nil {
+				result, err = client.PlayerObserverDensity(request, world, space)
+			} else {
+				result, err = client.PlayerObserverDensityInRegion(request, world, space, *observerRegion)
+			}
+			break
+		}
+		if subcommand == "player" {
+			if !slices.Contains(caps.Queries, v1.PlayerObserverQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			result, err = client.PlayerObserver(request, world, space, foundation.EntityID(options.entity))
+			break
+		}
+		if playerObserverCommand.Action != "" {
+			if !slices.Contains(caps.Control, v1.PlayerObserverControlAction) {
+				return failResult(stderr, v1.ErrForbidden)
+			}
+			if playerObserverCommand.RequestID != "" && !caps.PlayerObserverRequestRetries {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			result, err = client.ManagePlayerObserver(request, v1.ControlScope{
+				InstanceID: caps.InstanceID, WorldID: world, SpaceID: space,
+			}, playerObserverCommand)
+			break
+		}
+		if !slices.Contains(caps.Queries, v1.DebugObserversQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		if subcommand == "list" && options.entity != 0 && !slices.Contains(caps.Queries, v1.DebugObserverTargetQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		if subcommand == "compare" && !slices.Contains(caps.Queries, v1.DebugObserverComparisonQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		if subcommand == "density" && !slices.Contains(caps.Queries, v1.DebugObserverDensityQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		if observerCommand.Action != "" {
+			if !slices.Contains(caps.Control, v1.DebugObserverControlAction) {
+				return failResult(stderr, v1.ErrForbidden)
+			}
+			result, err = client.ManageDebugObserver(request, v1.ControlScope{
+				InstanceID: caps.InstanceID, WorldID: world, SpaceID: space,
+			}, observerCommand)
+		} else {
+			result, err = client.DebugObservers(request, v1.DebugObserverQuery{
+				World: world, Space: space, Observer: options.observer, Target: foundation.EntityID(options.entity),
+				Compare: comparedObservers, Density: subcommand == "density", Region: observerRegion,
+			})
+		}
+	case "worlds":
+		if options.groupRegionalTimers {
+			if !slices.Contains(caps.Queries, v1.SpatialRegionTimerCountsQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			options.committedTiles = true
+		}
+		if options.groupRegionalAuthority {
+			if subcommand == "observe" || !slices.Contains(caps.Queries, v1.SpatialRegionAuthorityCountsQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			options.committedTiles = true
+		}
+		if options.tilePopulation != "" {
+			var capability string
+			switch options.tilePopulation {
+			case v1.TileScheduledMovers:
+				capability = v1.SpatialTileMoversQuery
+			case v1.TileScheduledPositionMovers:
+				capability = v1.SpatialTilePlanMoversQuery
+			case v1.TileCommittedPositionMovers:
+				capability = v1.CommittedSpatialTilePlanMoversQuery
+				options.committedTiles = true
+			case v1.TileCommittedMovers:
+				capability = v1.CommittedSpatialTileMoversQuery
+				options.committedTiles = true
+			default:
+				return failResult(stderr, v1.ErrBadQuery)
+			}
+			if !slices.Contains(caps.Queries, capability) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+		}
+		if options.tileAuthority != "" {
+			if options.worker != "" || options.tileKind != "" {
+				return failResult(stderr, v1.ErrBadQuery)
+			}
+			if !slices.Contains(caps.Queries, v1.AuthoritySpatialTilesQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+		}
+		if options.committedTiles && !slices.Contains(caps.Queries, v1.CommittedSpatialTilesQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		if !options.committedTiles && options.tileAuthority == "" && !slices.Contains(caps.Queries, v1.SpatialTilesQuery) && !slices.Contains(caps.Queries, v1.WorkerSpatialTilesQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		if options.tileKind != "" {
+			query := v1.SpatialTileKindsQuery
+			if options.committedTiles {
+				query = v1.CommittedSpatialTileKindsQuery
+			}
+			if !slices.Contains(caps.Queries, query) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+		}
+		if options.groupTileKinds {
+			query := v1.SpatialTileKindCountsQuery
+			if options.committedTiles {
+				query = v1.CommittedSpatialTileKindCountsQuery
+			}
+			if !slices.Contains(caps.Queries, query) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+		}
+		q := v1.TileQuery{Population: options.tilePopulation, World: world, Space: space, Worker: foundation.NodeID(options.worker), GroupKind: options.groupTileKinds,
+			GroupAuthority: options.groupRegionalAuthority, RegionalAuthority: options.groupRegionalAuthority, GroupTimers: options.groupRegionalTimers, Committed: options.committedTiles || options.tileAuthority != "", AuthorityNode: foundation.NodeID(options.tileAuthority), Kind: options.tileKind, Width: 1, Height: 1}
+		if subcommand == "tiles" || subcommand == "observe" {
+			if options.tileLevel > v1.MaxTileLevel || max(options.tileX, options.tileY, options.tileWidth, options.tileHeight) > 1<<v1.MaxTileLevel {
+				return failResult(stderr, v1.ErrBadQuery)
+			}
+			q.Level, q.X, q.Y = uint8(options.tileLevel), uint16(options.tileX), uint16(options.tileY)
+			q.Width, q.Height = uint16(options.tileWidth), uint16(options.tileHeight)
+		}
+		if subcommand == "observe" {
+			if !slices.Contains(caps.Queries, v1.SpatialTileStreamQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			if err := observeTiles(request, client, q, options.tileFrames, stdout); err != nil {
+				return failResult(stderr, err)
+			}
+			return 0
+		}
+		if options.tileZoom != 0 {
+			if options.tileRegion == "" {
+				return failResult(stderr, v1.ErrBadQuery)
+			}
+			if !slices.Contains(caps.Queries, v1.SpatialTileZoomQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+		}
+		if options.tileRegion != "" {
+			if !slices.Contains(caps.Queries, v1.SpatialTileRegionQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			if options.tileRegionLimit > v1.MaxTilePage || options.tileRegionOffset >= 1<<(2*v1.MaxTileLevel) {
+				return failResult(stderr, v1.ErrBudget)
+			}
+			bounds, boundsErr := v1.ParseTileRegionBounds(options.tileRegion)
+			if boundsErr != nil {
+				return failResult(stderr, boundsErr)
+			}
+			result, err = client.SpatialTileRegion(request, v1.TileRegionQuery{World: world, Space: space,
+				Worker: q.Worker, AuthorityNode: q.AuthorityNode, Committed: q.Committed, Kind: q.Kind, GroupKind: q.GroupKind, GroupAuthority: q.GroupAuthority, RegionalAuthority: q.RegionalAuthority, GroupTimers: q.GroupTimers, Population: q.Population, Level: q.Level, Zoom: options.tileZoom, Bounds: bounds,
+				Limit: uint16(options.tileRegionLimit), Offset: uint32(options.tileRegionOffset), Topology: options.tileRegionTopology})
+			break
+		}
+		result, err = client.SpatialTiles(request, q)
 	case "entities":
 		id := foundation.EntityID(options.entity)
 		if subcommand == "receipt" {
@@ -305,10 +578,17 @@ func managementRun(ctx context.Context, args []string, stdout, stderr io.Writer)
 			result, err = client.Entity(request, world, space, id)
 		}
 	case "chunks":
-		if !slices.Contains(caps.Queries, v1.ChunkQuery) {
-			return failResult(stderr, v1.ErrUnsupported)
+		if subcommand == "population" {
+			if !slices.Contains(caps.Queries, v1.ChunkPopulationQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			result, err = client.ChunkPopulation(request, world, space, grid)
+		} else {
+			if !slices.Contains(caps.Queries, v1.ChunkQuery) {
+				return failResult(stderr, v1.ErrUnsupported)
+			}
+			result, err = client.InspectChunk(request, world, space, grid)
 		}
-		result, err = client.InspectChunk(request, world, space, grid)
 	case "workers":
 		topology, lookupErr := client.Topology(request, world, space)
 		if lookupErr == nil && topology.Nodes[0].Role != "worker" && topology.Nodes[0].Role != "standby" {
@@ -371,6 +651,12 @@ func managementRun(ctx context.Context, args []string, stdout, stderr io.Writer)
 		}
 		return printJSON(stdout, stderr, page)
 	case "events":
+		if options.debugEventObserver != 0 && !slices.Contains(caps.Queries, v1.DebugObserverEventQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
+		if options.playerEventObserver != 0 && !slices.Contains(caps.Queries, v1.PlayerObserverEventQuery) {
+			return failResult(stderr, v1.ErrUnsupported)
+		}
 		if options.timer != "" && !slices.Contains(caps.Queries, v1.TimerEventQuery) {
 			return failResult(stderr, v1.ErrUnsupported)
 		}
@@ -409,7 +695,7 @@ func (o *managementOptions) bind(flags *flag.FlagSet, name, subcommand string) {
 		flags.DurationVar(&o.maxAge, "max-age", 30*time.Second, "maximum age of a fresh metric sample")
 	}
 	flags.StringVar(&o.instance, "instance", "", "expected Runtime instance ID")
-	if name != "capabilities" && name != "worlds" {
+	if name != "capabilities" && (name != "worlds" || subcommand != "list") {
 		flags.StringVar(&o.world, "world", "", "World ID reported by the endpoint")
 		flags.StringVar(&o.space, "space", "", "Space ID (required when multiple Spaces are advertised)")
 	}
@@ -479,6 +765,56 @@ func (o *managementOptions) bind(flags *flag.FlagSet, name, subcommand string) {
 		flags.StringVar(&o.offload.confirmWorker, "confirm-target-worker", "", "repeat the destination Worker")
 		flags.StringVar(&o.offload.confirmCell, "confirm-target-cell", "", "repeat the destination Cell")
 	}
+	if name == "observers" && subcommand == "player" {
+		flags.Uint64Var(&o.entity, "entity", 0, "player entity ID")
+	}
+	if name == "observers" && (subcommand == "density" || subcommand == "player-density") {
+		flags.StringVar(&o.tileRegion, "bounds", "", "filter retained centers to min-x,min-y,max-x,max-y in world units")
+	}
+	if name == "observers" && subcommand == "list" {
+		flags.Uint64Var(&o.entity, "entity", 0, "list debug observers anchored to this entity")
+	}
+	if name == "observers" && (observerMutation(subcommand) || playerObserverMutation(subcommand) != "") {
+		flags.StringVar(&o.observerRequest, "request", "", "JSON Observer management command for the exact selected scope")
+	}
+	if name == "observers" && subcommand == "inspect" {
+		flags.Uint64Var(&o.observer, "observer", 0, "Debug Observer ID")
+	}
+	if name == "observers" && subcommand == "compare" {
+		flags.StringVar(&o.compareObservers, "ids", "", "two to four distinct Debug Observer IDs, separated by commas")
+	}
+	if name == "worlds" && subcommand != "list" {
+		flags.StringVar(&o.worker, "worker", "", "read the named Worker projection")
+		flags.StringVar(&o.tileAuthority, "authority", "", "count durable entities with this committed authority node")
+		flags.BoolVar(&o.committedTiles, "committed", false, "read the canonical durable storage snapshot")
+		flags.StringVar(&o.tileKind, "kind", "", "read exactly one indexed entity kind")
+		flags.StringVar(&o.tilePopulation, "population", "", "read scheduled or committed velocity/position mover populations when enabled")
+		flags.BoolVar(&o.groupTileKinds, "group-kinds", false, "report the indexed kind distribution for a finite tile query")
+		if subcommand != "observe" {
+			flags.BoolVar(&o.groupRegionalAuthority, "group-region-authority", false, "report committed authority counts within the returned tile window")
+			flags.BoolVar(&o.groupRegionalTimers, "group-region-timers", false, "count pending durable timers within the returned tile window")
+		}
+	}
+	if name == "worlds" && subcommand == "overview" {
+		flags.BoolVar(&o.allSpaces, "all-spaces", false, "summarize independent authoritative samples across the selected World")
+	}
+	if name == "worlds" && subcommand == "observe" {
+		flags.IntVar(&o.tileFrames, "frames", 2, "number of tile frames to write (1–1000)")
+	}
+	if name == "worlds" && (subcommand == "tiles" || subcommand == "observe") {
+		flags.UintVar(&o.tileLevel, "level", 0, "tile hierarchy level")
+		flags.UintVar(&o.tileX, "tile-x", 0, "first tile X")
+		flags.UintVar(&o.tileY, "tile-y", 0, "first tile Y")
+		flags.UintVar(&o.tileWidth, "tiles-wide", 1, "number of tile columns")
+		flags.UintVar(&o.tileHeight, "tiles-high", 1, "number of tile rows")
+	}
+	if name == "worlds" && subcommand == "tiles" {
+		flags.StringVar(&o.tileRegion, "bounds", "", "world region as min-x,min-y,max-x,max-y")
+		flags.Float64Var(&o.tileZoom, "zoom", 0, "choose a region tile level using CSS pixels per world unit instead of -level")
+		flags.Uint64Var(&o.tileRegionLimit, "tile-limit", v1.MaxTilePage, "maximum tiles in one coordinate page")
+		flags.Uint64Var(&o.tileRegionOffset, "tile-offset", 0, "next tile ordinal returned by the previous coordinate page")
+		flags.Uint64Var(&o.tileRegionTopology, "tile-topology", 0, "topology version from the first coordinate page")
+	}
 	if name == "chunks" {
 		flags.StringVar(&o.chunkGrid, "grid", "", "signed Chunk coordinates x,y")
 	}
@@ -499,6 +835,10 @@ func (o *managementOptions) bind(flags *flag.FlagSet, name, subcommand string) {
 		flags.StringVar(&o.eventOperation, "operation", "", "native event operation namespace (schedule or plan)")
 		flags.StringVar(&o.eventOperationID, "operation-id", "", "exact native event operation ID")
 		flags.IntVar(&o.pages, "pages", 0, "stop after this many pages (zero watches until cancelled or timed out)")
+	}
+	if name == "events" {
+		flags.Uint64Var(&o.debugEventObserver, "debug-observer", 0, "restrict native events to this Debug Observer ID")
+		flags.Uint64Var(&o.playerEventObserver, "player-observer", 0, "exact Player Observer entity ID for native history")
 	}
 	if name == "events" || subcommand == "search" {
 		flags.StringVar(&o.worker, "worker", "", "native event source ID")
@@ -535,6 +875,12 @@ func (o managementOptions) eventQueryParams(world foundation.WorldID, space foun
 	}
 	if o.entity != 0 {
 		values.Set("entity", strconv.FormatUint(o.entity, 10))
+	}
+	if o.debugEventObserver != 0 {
+		values.Set("debugObserver", strconv.FormatUint(o.debugEventObserver, 10))
+	}
+	if o.playerEventObserver != 0 {
+		values.Set("playerObserver", strconv.FormatUint(o.playerEventObserver, 10))
 	}
 	if o.generation != "" {
 		values.Set("generation", o.generation)
@@ -581,4 +927,23 @@ func (o managementOptions) watch(ctx context.Context, client *v1.Client, world f
 			backoff = min(2*backoff, time.Second)
 		}
 	}
+}
+
+func observeTiles(ctx context.Context, client *v1.Client, query v1.TileQuery, count int, stdout io.Writer) error {
+	encoder := json.NewEncoder(stdout)
+	finished := errors.New("requested tile frame count reached")
+	err := client.WatchSpatialTiles(ctx, query, func(frame v1.SpatialTileFrame, _ v1.SpatialTilePage) error {
+		if err := encoder.Encode(frame); err != nil {
+			return err
+		}
+		count--
+		if count == 0 {
+			return finished
+		}
+		return nil
+	})
+	if errors.Is(err, finished) {
+		return nil
+	}
+	return err
 }

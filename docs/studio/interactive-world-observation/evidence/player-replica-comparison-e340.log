@@ -1,0 +1,77 @@
+=== RUN   TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver
+    boundary_ghosts_test.go:129: West has one actual boundary Ghost and zero published tile occupants
+    boundary_ghosts_test.go:216: actual Worker recorded 347 application bytes across 2 supplier responses
+    boundary_ghosts_test.go:335: A held boundary view served this actual player with zero foreground replica response bytes
+    boundary_ghosts_test.go:336: actual Gateway sampled 1 boundary contribution and 1 replica candidate in 231 Worker response bytes
+    boundary_ghosts_test.go:341: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:23447) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:28:1 › shows the actual player's attributed boundary Ghost
+          1 passed (3.7s)
+    boundary_ghosts_test.go:364: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:23481) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:78:1 › compares actual Player Observer replica read costs
+          1 passed (3.1s)
+    boundary_ghosts_test.go:404: Actual Gateway attributed the near visible NPC to its boundary Ghost; a second projection excluded the same candidate outside its entry radius
+    boundary_ghosts_test.go:489: witnessed automatic pre-observer hold, Gateway consumption, delta, removal, topology fencing, restart and explicit release
+--- PASS: TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver (16.86s)
+PASS
+ok  	distributed_world_engine/tests/distributed	17.415s
+
+=== RUN   TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver
+    boundary_ghosts_test.go:129: West has one actual boundary Ghost and zero published tile occupants
+    boundary_ghosts_test.go:216: actual Worker recorded 347 application bytes across 2 supplier responses
+    boundary_ghosts_test.go:335: A held boundary view served this actual player with zero foreground replica response bytes
+    boundary_ghosts_test.go:336: actual Gateway sampled 1 boundary contribution and 1 replica candidate in 231 Worker response bytes
+    boundary_ghosts_test.go:341: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:24008) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:28:1 › shows the actual player's attributed boundary Ghost
+          1 passed (3.2s)
+    boundary_ghosts_test.go:364: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:24042) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:78:1 › compares actual Player Observer replica read costs
+          1 passed (3.1s)
+    boundary_ghosts_test.go:404: Actual Gateway attributed the near visible NPC to its boundary Ghost; a second projection excluded the same candidate outside its entry radius
+    boundary_ghosts_test.go:489: witnessed automatic pre-observer hold, Gateway consumption, delta, removal, topology fencing, restart and explicit release
+--- PASS: TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver (15.60s)
+=== RUN   TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver
+    boundary_ghosts_test.go:129: West has one actual boundary Ghost and zero published tile occupants
+    boundary_ghosts_test.go:216: actual Worker recorded 347 application bytes across 2 supplier responses
+    boundary_ghosts_test.go:335: A held boundary view served this actual player with zero foreground replica response bytes
+    boundary_ghosts_test.go:336: actual Gateway sampled 1 boundary contribution and 1 replica candidate in 231 Worker response bytes
+    boundary_ghosts_test.go:341: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:24226) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:28:1 › shows the actual player's attributed boundary Ghost
+          1 passed (3.1s)
+    boundary_ghosts_test.go:364: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:24255) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:78:1 › compares actual Player Observer replica read costs
+          1 passed (3.1s)
+    boundary_ghosts_test.go:404: Actual Gateway attributed the near visible NPC to its boundary Ghost; a second projection excluded the same candidate outside its entry radius
+    boundary_ghosts_test.go:489: witnessed automatic pre-observer hold, Gateway consumption, delta, removal, topology fencing, restart and explicit release
+--- PASS: TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver (16.02s)
+PASS
+ok  	distributed_world_engine/tests/distributed	31.959s

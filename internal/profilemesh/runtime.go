@@ -138,9 +138,28 @@ func (r *Runtime) spawn(ctx context.Context, spec entity.Spec, player bool) (fou
 	return result.Entity, mapError(err)
 }
 
-func (r *Runtime) spawnMember(ctx context.Context, pos foundation.Vec2) (mesh.Member, error) {
+// discover returns the Router/Worker discovery contract for this Runtime's scope.
+func (r *Runtime) discover(ctx context.Context) (mesh.Discovery, error) {
 	var discovered mesh.Discovery
-	if err := r.call(ctx, "/internal/v3/discover", r.internal, mesh.Empty{}, &discovered); err != nil {
+	err := r.call(ctx, "/internal/v3/discover", r.internal, mesh.Empty{}, &discovered)
+	return discovered, err
+}
+
+// ObservationTopology reads the current live spatial routing layout.
+func (r *Runtime) ObservationTopology(ctx context.Context) (mesh.Topology, error) {
+	discovered, err := r.discover(ctx)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	if discovered.Topology.Version == 0 || discovered.Topology.Bounds != r.worldBounds {
+		return mesh.Topology{}, ErrUnavailable
+	}
+	return discovered.Topology, nil
+}
+
+func (r *Runtime) spawnMember(ctx context.Context, pos foundation.Vec2) (mesh.Member, error) {
+	discovered, err := r.discover(ctx)
+	if err != nil {
 		return mesh.Member{}, err
 	}
 	layout, err := discovered.Topology.Layout()

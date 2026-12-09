@@ -1,0 +1,48 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --output /private/tmp/wf-e289-serial-artifacts --repeat-each 2 --grep pans, zooms, box selects|drags and applies the real Player Observer AOI|isolates Player Control from camera keys
+[WebServer] 2026/12/08 17:38:56 INFO WorldFabric Studio listening url=http://127.0.0.1:62350 sandbox=true
+[WebServer] 2026/12/08 17:38:57 INFO management listener ready address=127.0.0.1:62352
+[WebServer] 2026/12/08 17:38:57 INFO WorldFabric Studio listening url=http://127.0.0.1:62351 sandbox=false
+
+Running 6 tests using 1 worker
+
+(node:62558) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 17:38:59 INFO studio scenario loaded scenario=mmo-seamless instance=2c857af277d8f35651adc648b4603af6
+[WebServer] 2026/12/08 17:39:09 INFO studio scenario command instance=2c857af277d8f35651adc648b4603af6 action=move command_id=cf3b0998-3c32-414c-ad7f-246a181b502d accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:13 INFO studio scenario command instance=2c857af277d8f35651adc648b4603af6 action=move command_id=adc301a4-5d78-490c-8bfc-1074a1a77ebc accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:13 INFO studio scenario stopped instance=2c857af277d8f35651adc648b4603af6
+  ✓  1 tests/live.spec.ts:1059:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (14.7s)
+[WebServer] 2026/12/08 17:39:13 INFO studio scenario loaded scenario=mmo-seamless instance=8dc08cb959733da58272be06c54e3753
+[WebServer] 2026/12/08 17:39:15 INFO studio scenario command instance=8dc08cb959733da58272be06c54e3753 action=keyboard-enter command_id=e2576d2b-fccd-4e8c-99dc-113051029542 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:16 INFO studio scenario command instance=8dc08cb959733da58272be06c54e3753 action=keyboard-leave command_id=ed6058a9-b63d-46c6-adb3-7176bfe24772 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:16 INFO studio scenario command instance=8dc08cb959733da58272be06c54e3753 action=keyboard-enter command_id=9f91d160-baef-4bf8-b62a-f1f83df98ead accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:16 INFO studio scenario command instance=8dc08cb959733da58272be06c54e3753 action=keyboard-leave command_id=15101851-bb96-4e05-ae70-a5944bc789cf accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:16 INFO studio scenario command instance=8dc08cb959733da58272be06c54e3753 action=keyboard-enter command_id=55d20f20-271e-40dd-8bbf-bf41ccf957cc accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:19 INFO studio scenario stopped instance=8dc08cb959733da58272be06c54e3753
+  ✓  2 tests/live.spec.ts:2895:1 › isolates Player Control from camera keys and stops the real actor after disconnect (6.8s)
+[WebServer] 2026/12/08 17:39:20 INFO studio scenario loaded scenario=mmo-seamless instance=9f286489b655fbc8d00b79e2e7327d1c
+[WebServer] 2026/12/08 17:39:24 INFO studio sandbox player observer control instance=9f286489b655fbc8d00b79e2e7327d1c world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 17:39:24 INFO studio scenario stopped instance=9f286489b655fbc8d00b79e2e7327d1c
+  ✓  3 tests/live.spec.ts:3516:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (5.5s)
+(node:62890) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 17:39:28 INFO studio scenario loaded scenario=mmo-seamless instance=c932dd55c9b3025ecb81c485dfd87eee
+[WebServer] 2026/12/08 17:39:38 INFO studio scenario command instance=c932dd55c9b3025ecb81c485dfd87eee action=move command_id=ced0d2a8-e36a-4022-8aca-9c631a7f4c19 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:42 INFO studio scenario command instance=c932dd55c9b3025ecb81c485dfd87eee action=move command_id=abd64c22-6c30-4f6b-9932-b77e08bf86b8 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:42 INFO studio scenario stopped instance=c932dd55c9b3025ecb81c485dfd87eee
+  ✓  4 tests/live.spec.ts:1059:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (16.7s)
+[WebServer] 2026/12/08 17:39:43 INFO studio scenario loaded scenario=mmo-seamless instance=07df8b38752abe219fb936c8ec6a4675
+[WebServer] 2026/12/08 17:39:46 INFO studio scenario command instance=07df8b38752abe219fb936c8ec6a4675 action=keyboard-enter command_id=0ec40f29-42f2-459a-9904-4eb8d60a35a4 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:48 INFO studio scenario command instance=07df8b38752abe219fb936c8ec6a4675 action=keyboard-leave command_id=d0915349-a060-4e6d-8993-51b549e26a70 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:49 INFO studio scenario command instance=07df8b38752abe219fb936c8ec6a4675 action=keyboard-enter command_id=c73edfb4-fa59-4f64-bf7e-177518870cc7 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:49 INFO studio scenario command instance=07df8b38752abe219fb936c8ec6a4675 action=keyboard-leave command_id=6c4f9b29-9aac-4e60-aa7a-733e76e50732 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:49 INFO studio scenario command instance=07df8b38752abe219fb936c8ec6a4675 action=keyboard-enter command_id=32ef95e9-9129-4f88-805e-55f75a4bd7b1 accepted=true error=<nil>
+[WebServer] 2026/12/08 17:39:52 INFO studio scenario stopped instance=07df8b38752abe219fb936c8ec6a4675
+  ✓  5 tests/live.spec.ts:2895:1 › isolates Player Control from camera keys and stops the real actor after disconnect (9.3s)
+[WebServer] 2026/12/08 17:39:52 INFO studio scenario loaded scenario=mmo-seamless instance=bc9af9ed588a0d0c8cc8a536f9fed110
+[WebServer] 2026/12/08 17:39:56 INFO studio sandbox player observer control instance=bc9af9ed588a0d0c8cc8a536f9fed110 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 17:39:57 INFO studio scenario stopped instance=bc9af9ed588a0d0c8cc8a536f9fed110
+  ✓  6 tests/live.spec.ts:3516:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (5.0s)
+
+  6 passed (1.0m)

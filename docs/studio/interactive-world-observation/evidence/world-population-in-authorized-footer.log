@@ -1,0 +1,9 @@
+Apple M4 • Darwin arm64 • Go 1.27.1 • Native integration fixtures
+✓  1 tests/world-population.spec.ts:6:1 › shows a complete World population and opens another actual Space (7.7s)
+--- PASS: TestActualWorldPopulationAcrossSpaces (11.82s)
+ok  	distributed_world_engine/tests/integration	12.356s
+exit 0
+✓  1 tests/production-world-roster.spec.ts:6:1 › shows authorized durable Space counts and switches the Runtime scope from the World overview (6.4s)
+--- PASS: TestProductionWorldRosterCombinesDistinctDurableSpaces (14.92s)
+ok  	distributed_world_engine/tests/distributed	15.285s
+exit 0

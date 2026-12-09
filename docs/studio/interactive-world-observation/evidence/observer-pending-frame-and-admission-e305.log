@@ -1,0 +1,52 @@
+=== RUN   TestPlayerObserverPolicyAndMembershipInActualMMO
+--- PASS: TestPlayerObserverPolicyAndMembershipInActualMMO (0.00s)
+=== RUN   TestPlayerObserverSampleKeepsItsRevisionDuringUpdate
+--- PASS: TestPlayerObserverSampleKeepsItsRevisionDuringUpdate (0.00s)
+=== RUN   TestPlayerObserverConcurrentWritersRequireSameRevision
+--- PASS: TestPlayerObserverConcurrentWritersRequireSameRevision (0.00s)
+=== RUN   TestPlayerObserverPolicyAndMembershipInActualMMO
+--- PASS: TestPlayerObserverPolicyAndMembershipInActualMMO (0.00s)
+=== RUN   TestPlayerObserverSampleKeepsItsRevisionDuringUpdate
+--- PASS: TestPlayerObserverSampleKeepsItsRevisionDuringUpdate (0.00s)
+=== RUN   TestPlayerObserverConcurrentWritersRequireSameRevision
+--- PASS: TestPlayerObserverConcurrentWritersRequireSameRevision (0.00s)
+PASS
+ok  	distributed_world_engine/profiles/mmo	1.770s
+=== RUN   TestSandboxObserverWritesShareBoundedAdmission
+2026/12/08 19:05:58 INFO studio scenario loaded scenario=mmo-seamless instance=6e789a36e9734da902f3d7f601d1eb75
+2026/12/08 19:05:58 INFO studio sandbox observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=configure applied_revision=3 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=3 action=configure applied_revision=4 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=4 action=configure applied_revision=5 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=5 action=configure applied_revision=6 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=6 action=configure applied_revision=7 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=7 action=configure applied_revision=8 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=8 action=configure applied_revision=9 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=9 action=configure applied_revision=10 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=10 action=configure applied_revision=11 accepted=true
+2026/12/08 19:05:58 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=11 action=configure applied_revision=12 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld player_entity=1 expected_revision=12 action=configure applied_revision=13 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox observer control instance=6e789a36e9734da902f3d7f601d1eb75 world=mmo-seamless space=overworld observer=1 expected_revision=1 action=remove accepted=true
+2026/12/08 19:05:59 INFO studio scenario stopped instance=6e789a36e9734da902f3d7f601d1eb75
+--- PASS: TestSandboxObserverWritesShareBoundedAdmission (1.10s)
+=== RUN   TestSandboxObserverWritesShareBoundedAdmission
+2026/12/08 19:05:59 INFO studio scenario loaded scenario=mmo-seamless instance=de8f2075f9bf066e1f151bfd14b866d2
+2026/12/08 19:05:59 INFO studio sandbox observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=configure applied_revision=3 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=3 action=configure applied_revision=4 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=4 action=configure applied_revision=5 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=5 action=configure applied_revision=6 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=6 action=configure applied_revision=7 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=7 action=configure applied_revision=8 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=8 action=configure applied_revision=9 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=9 action=configure applied_revision=10 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=10 action=configure applied_revision=11 accepted=true
+2026/12/08 19:05:59 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=11 action=configure applied_revision=12 accepted=true
+2026/12/08 19:06:00 INFO studio sandbox player observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld player_entity=1 expected_revision=12 action=configure applied_revision=13 accepted=true
+2026/12/08 19:06:00 INFO studio sandbox observer control instance=de8f2075f9bf066e1f151bfd14b866d2 world=mmo-seamless space=overworld observer=1 expected_revision=1 action=remove accepted=true
+2026/12/08 19:06:00 INFO studio scenario stopped instance=de8f2075f9bf066e1f151bfd14b866d2
+--- PASS: TestSandboxObserverWritesShareBoundedAdmission (1.10s)
+PASS
+ok  	distributed_world_engine/internal/studio	3.637s

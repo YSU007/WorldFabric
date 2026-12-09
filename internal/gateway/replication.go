@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
@@ -84,7 +85,7 @@ var (
 	errStreamSequence = errors.New("session sequence exhausted")
 )
 
-func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *session, sessionDigest [sha256.Size]byte) {
+func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *session, _ [sha256.Size]byte) {
 	var request ObserveRequest
 	if !readRequest(w, r, &request) {
 		return
@@ -99,7 +100,11 @@ func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *sessio
 		previous[id] = struct{}{}
 	}
 	ctx, finish := telemetry.StartLinkedSpan(r.Context(), "gateway.observe.projection", player.admissionSpan)
-	views, err := g.observeSession(ctx, player, previous)
+	var started time.Time
+	if g.observationEvents != nil {
+		started = time.Now()
+	}
+	views, metadata, err := g.observeSession(ctx, player, previous)
 	defer func() { finish(err) }()
 	if err != nil {
 		writeGameError(w, err)
@@ -124,7 +129,7 @@ func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *sessio
 	first := player.stream.positionSeq == 0
 	player.stream = stream
 	if g.observationEvents != nil {
-		g.recordObservation(ctx, player.entity, sessionDigest, previous, stream.seen, first, request.Resync)
+		g.recordObservation(ctx, player, previous, first, request.Resync, metadata, time.Since(started), uint64(len(data)))
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(data)

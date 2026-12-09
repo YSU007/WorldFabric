@@ -1,0 +1,26 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 2 --output /private/tmp/wf-e303-network-artifacts --grep uses measured aggregate frame bytes
+[WebServer] 2026/12/08 18:49:28 INFO WorldFabric Studio listening url=http://127.0.0.1:8103 sandbox=false
+
+Running 2 tests using 1 worker
+
+(node:21961) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/spatial-benchmark.spec.ts:501:1 › uses measured aggregate frame bytes to coarsen a live world (2.5s)
+(node:21988) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/spatial-benchmark.spec.ts:501:1 › uses measured aggregate frame bytes to coarsen a live world (2.1s)
+
+  2 passed (7.3s)
+
+npm notice run worldfabric-studio@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /private/tmp/worldfabric-e303.H4mJjAYS/web/studio
+
+
+ Test Files  10 passed (10)
+      Tests  54 passed (54)
+   Start at  18:50:39
+   Duration  285ms (transform 60%, import 27%, tests 11%, worker 2%)
+

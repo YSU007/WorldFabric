@@ -1,0 +1,26 @@
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent
+--- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline (2.04s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default (2.00s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent (0.04s)
+=== RUN   TestSpatialTileHandlerEnforcesFiniteResponseBudget
+=== RUN   TestSpatialTileHandlerEnforcesFiniteResponseBudget/at_byte_limit
+=== RUN   TestSpatialTileHandlerEnforcesFiniteResponseBudget/one_byte_above_limit
+--- PASS: TestSpatialTileHandlerEnforcesFiniteResponseBudget (0.08s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteResponseBudget/at_byte_limit (0.05s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteResponseBudget/one_byte_above_limit (0.03s)
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default
+=== RUN   TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent
+--- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline (2.04s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/default (2.00s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteQueryDeadline/parent (0.04s)
+=== RUN   TestSpatialTileHandlerEnforcesFiniteResponseBudget
+=== RUN   TestSpatialTileHandlerEnforcesFiniteResponseBudget/at_byte_limit
+=== RUN   TestSpatialTileHandlerEnforcesFiniteResponseBudget/one_byte_above_limit
+--- PASS: TestSpatialTileHandlerEnforcesFiniteResponseBudget (0.08s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteResponseBudget/at_byte_limit (0.05s)
+    --- PASS: TestSpatialTileHandlerEnforcesFiniteResponseBudget/one_byte_above_limit (0.03s)
+PASS
+ok  	distributed_world_engine/management/v1	6.046s

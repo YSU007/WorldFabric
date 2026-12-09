@@ -1,0 +1,5269 @@
+{
+  "total": 100000,
+  "workload": "aggregate-only",
+  "seconds": 120,
+  "idleSeconds": 120,
+  "durationMs": 121107.83854200001,
+  "cycles": 0,
+  "detailBaselines": 0,
+  "emptyDetailBaselines": 0,
+  "totalDetailConnections": 0,
+  "failedDetails": 0,
+  "streamsAfter": {
+    "tiles": 0
+  },
+  "baseline": [
+    {
+      "phase": "baseline-start",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:06:03.090Z",
+      "hostLoadAverage": [
+        8.46826171875,
+        10.75927734375,
+        10.2236328125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "168",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:03.084414Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:03.084414Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.965292375",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:02.59983Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.4419485",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:02.59983Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "23.755100",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:06:03.08447Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "168345600",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:06:03.08448Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:06:03.084453Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "baseline-start",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:06:03.092Z",
+      "hostLoadAverage": [
+        8.46826171875,
+        10.75927734375,
+        10.2236328125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "167",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:03.084495Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:03.084495Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.963174541",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:02.608733Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.471033917",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:06:02.608733Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "17.388277",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:06:03.084547Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "160776192",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:06:03.084552Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:06:03.084531Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "baseline-end",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:03.121Z",
+      "hostLoadAverage": [
+        6.7080078125,
+        9.36181640625,
+        9.7392578125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "332",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:03.106151Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:03.106151Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.937830333",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:02.694343Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.763713583",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:02.694343Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "105.230120",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:03.106175Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "161398784",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:03.106184Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "32",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:03.106163Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "baseline-end",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:03.119Z",
+      "hostLoadAverage": [
+        6.7080078125,
+        9.36181640625,
+        9.7392578125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "331",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:03.105863Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:03.105863Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.9285405",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:02.695152Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.741876541",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:02.695152Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "98.818836",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:03.105894Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "159711232",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:03.105903Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "32",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:03.105881Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "phase": "observation-start",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:13.501Z",
+      "hostLoadAverage": [
+        14.337890625,
+        10.89892578125,
+        10.27978515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "337",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.491027Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.491027Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.86195325",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.258549Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "2.2537777500000002",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.258549Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "108.706006",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:13.491049Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "160006144",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:13.491056Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:13.491037Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation-start",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:13.499Z",
+      "hostLoadAverage": [
+        14.337890625,
+        10.89892578125,
+        10.27978515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "335",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.490932Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.490932Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "2.195579",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:11.585578Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "2.715248",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:11.585578Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "102.271168",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:13.490972Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "155222016",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:13.49098Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:13.490959Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:14.388Z",
+      "hostLoadAverage": [
+        14.337890625,
+        10.89892578125,
+        10.27978515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "337",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:14.38384Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:14.38384Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.86195325",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.258549Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "2.2537777500000002",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.258549Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "108.932599",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:14.383869Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "159399936",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:14.383886Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:14.383855Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:14.388Z",
+      "hostLoadAverage": [
+        14.337890625,
+        10.89892578125,
+        10.27978515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "336",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:14.383912Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:14.383912Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.953536084",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.53912Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "2.160829584",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:13.53912Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "102.429193",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:14.383933Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "153960448",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:14.383938Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:14.383922Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:19.546Z",
+      "hostLoadAverage": [
+        14.951171875,
+        11.0830078125,
+        10.34814453125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "341",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.538711Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.538711Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.214368375",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.322627Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.565430166",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.322627Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "111.655034",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:19.538734Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "154599424",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:19.53874Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:19.538722Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:19.551Z",
+      "hostLoadAverage": [
+        14.951171875,
+        11.0830078125,
+        10.34814453125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "340",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.538837Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.538837Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.178129291",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.433948Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.481054167",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:19.433948Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "105.213423",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:19.53886Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "155418624",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:19.538865Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:19.538848Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:24.702Z",
+      "hostLoadAverage": [
+        14.314453125,
+        11.01513671875,
+        10.328125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "347",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.698312Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.698312Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.693968834",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.547005Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.860198957",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.547005Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "114.973832",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:24.698334Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "157679616",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:24.698341Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:24.698323Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:24.703Z",
+      "hostLoadAverage": [
+        14.314453125,
+        11.01513671875,
+        10.328125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "346",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.698486Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.698486Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.684127084",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.565546Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.806646125",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:24.565546Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "108.538932",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:24.698507Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "155484160",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:24.698513Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:24.698496Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:29.841Z",
+      "hostLoadAverage": [
+        13.728515625,
+        10.9482421875,
+        10.30859375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "354",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.837929Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.837929Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.884759834",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.767238Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.789631166",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.767238Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "118.445547",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:29.837952Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "161841152",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:29.837958Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:29.837941Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:29.840Z",
+      "hostLoadAverage": [
+        13.728515625,
+        10.9482421875,
+        10.30859375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "353",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.837589Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.837589Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.882883458",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.760758Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.753092584",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:29.760758Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "111.951316",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:29.837613Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "167952384",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:29.837619Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:29.837601Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:34.967Z",
+      "hostLoadAverage": [
+        13.26953125,
+        10.89892578125,
+        10.294921875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "361",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.965118Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.965118Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.74763375",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.802968Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.712478875",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.802968Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "121.843669",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:34.965146Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "161841152",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:34.965156Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:34.965132Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:34.968Z",
+      "hostLoadAverage": [
+        13.26953125,
+        10.89892578125,
+        10.294921875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "360",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.965279Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.965279Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.749071333",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.798899Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.725036792",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:34.798899Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "115.321229",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:34.965298Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "167985152",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:34.965302Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:34.965288Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:40.099Z",
+      "hostLoadAverage": [
+        12.36669921875,
+        10.7509765625,
+        10.24609375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "368",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:40.093738Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:40.093738Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.825976292",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:39.952885Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.734044333",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:39.952885Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "125.302306",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:40.09376Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "181633024",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:40.093764Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:40.093751Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:40.098Z",
+      "hostLoadAverage": [
+        12.36669921875,
+        10.7509765625,
+        10.24609375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "367",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:40.093712Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:40.093712Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.813547917",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:39.950145Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.711796834",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:39.950145Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "118.739172",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:40.093743Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "168443904",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:40.093749Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:40.093732Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:45.219Z",
+      "hostLoadAverage": [
+        11.6962890625,
+        10.638671875,
+        10.20947265625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "374",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:45.216917Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:45.216917Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.769109375",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:44.424443Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.6124615",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:44.424443Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "128.687566",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:45.216941Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "181288960",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:45.216947Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:45.216927Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:45.220Z",
+      "hostLoadAverage": [
+        11.6962890625,
+        10.638671875,
+        10.20947265625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "373",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:45.217003Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:45.217003Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.763195667",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:44.414927Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.626923542",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:44.414927Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "122.110742",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:45.21702Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "166576128",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:45.217026Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:45.21701Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:50.436Z",
+      "hostLoadAverage": [
+        11.07958984375,
+        10.5283203125,
+        10.1728515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "380",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:50.431193Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:50.431193Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.581423042",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:49.998986Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.924680791",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:49.998986Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "131.444548",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:50.431217Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "158547968",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:50.431223Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:50.431208Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:50.435Z",
+      "hostLoadAverage": [
+        11.07958984375,
+        10.5283203125,
+        10.1728515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "379",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:50.431192Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:50.431192Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.5640593329999999",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:49.984627Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.945750251",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:49.984627Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "124.824669",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:50.431216Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "159186944",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:50.431223Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:50.431204Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:08:55.544Z",
+      "hostLoadAverage": [
+        10.51220703125,
+        10.419921875,
+        10.13623046875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "386",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.541895Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.541895Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.7076475",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.522404Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.721865459",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.522404Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "134.659189",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:55.541918Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170639360",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:55.541924Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:55.541906Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:08:55.544Z",
+      "hostLoadAverage": [
+        10.51220703125,
+        10.419921875,
+        10.13623046875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "385",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.541973Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.541973Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.711840958",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.524013Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.687342418",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:08:55.524013Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "128.005928",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:08:55.541989Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "165068800",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:08:55.541992Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:08:55.54198Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:00.676Z",
+      "hostLoadAverage": [
+        10.0703125,
+        10.32958984375,
+        10.10595703125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "392",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.671804Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.671804Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.848387625",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.088525Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.697237958",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.088525Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "137.943465",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:00.671832Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170688512",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:00.671838Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:00.671819Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:00.678Z",
+      "hostLoadAverage": [
+        10.0703125,
+        10.32958984375,
+        10.10595703125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "391",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.67245Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.67245Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.850790916",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.100915Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.675289293",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:00.100915Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "131.374139",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:00.672475Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "168280064",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:00.672484Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:00.672464Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:05.815Z",
+      "hostLoadAverage": [
+        9.6640625,
+        10.24072265625,
+        10.07568359375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "399",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.812392Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.812392Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.70448725",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.380373Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.632977708",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.380373Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "141.264388",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:05.812419Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "171786240",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:05.812425Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:05.812408Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:05.816Z",
+      "hostLoadAverage": [
+        9.6640625,
+        10.24072265625,
+        10.07568359375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "398",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.813103Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.813103Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.705596917",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.381169Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.650727626",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:05.381169Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "134.674109",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:05.813123Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "168214528",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:05.813129Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:05.813112Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:10.935Z",
+      "hostLoadAverage": [
+        9.13037109375,
+        10.1201171875,
+        10.0341796875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "406",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.932514Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.932514Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.689836084",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.452258Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.669504208",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.452258Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "144.661726",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:10.932536Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "172408832",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:10.932542Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:10.932525Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:10.936Z",
+      "hostLoadAverage": [
+        9.13037109375,
+        10.1201171875,
+        10.0341796875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "405",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.932684Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.932684Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.687645625",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.451431Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.638932334",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:10.451431Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "138.079458",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:10.932703Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "162086912",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:10.932708Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:10.932693Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:16.045Z",
+      "hostLoadAverage": [
+        8.71923828125,
+        10.01806640625,
+        9.99853515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "413",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:16.042834Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:16.042834Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.676387",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:15.794921Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.675606833",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:15.794921Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "148.080648",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:16.042862Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "172408832",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:16.04287Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:16.042848Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:16.045Z",
+      "hostLoadAverage": [
+        8.71923828125,
+        10.01806640625,
+        9.99853515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "412",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:16.04284Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:16.04284Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.67218175",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:15.790721Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.693676959",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:15.790721Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "141.474090",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:16.042888Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "167723008",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:16.042896Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:16.042868Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:21.153Z",
+      "hostLoadAverage": [
+        8.50146484375,
+        9.951171875,
+        9.97509765625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "420",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:21.151409Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:21.151409Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.661785833",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:20.699958Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.695236625",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:20.699958Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "151.506431",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:21.151433Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "172359680",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:21.151442Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:21.151422Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:21.153Z",
+      "hostLoadAverage": [
+        8.50146484375,
+        9.951171875,
+        9.97509765625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "419",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:21.151416Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:21.151416Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.668675084",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:20.690748Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.697201666",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:20.690748Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "144.925753",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:21.151435Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "168411136",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:21.151442Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:21.151426Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:26.295Z",
+      "hostLoadAverage": [
+        8.30078125,
+        9.88525390625,
+        9.95166015625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "427",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.292036Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.292036Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.859712959",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.153843Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.651185208",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.153843Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "154.936604",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:26.292059Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "149487616",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:26.292063Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:26.292048Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:26.294Z",
+      "hostLoadAverage": [
+        8.30078125,
+        9.88525390625,
+        9.95166015625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "426",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.291994Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.291994Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.866962084",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.154234Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.662390625",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:26.154234Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "148.341081",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:26.292023Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "157761536",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:26.292032Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:26.292007Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:31.412Z",
+      "hostLoadAverage": [
+        7.7958984375,
+        9.75390625,
+        9.90478515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "433",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:31.410167Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:31.410167Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.705045958",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:30.769078Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.721078958",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:30.769078Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "158.289850",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:31.410183Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "162709504",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:31.410187Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:31.410175Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:31.413Z",
+      "hostLoadAverage": [
+        7.7958984375,
+        9.75390625,
+        9.90478515625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "432",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:31.410154Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:31.410154Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.69298025",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:30.757212Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.739343209",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:30.757212Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "151.672761",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:31.410175Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "163184640",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:31.410182Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:31.410163Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:36.528Z",
+      "hostLoadAverage": [
+        7.89208984375,
+        9.7412109375,
+        9.8994140625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "440",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.525601Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.525601Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.772406542",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.400415Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.685045333",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.400415Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "161.653462",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:36.525621Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "162873344",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:36.525627Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:36.52561Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:36.527Z",
+      "hostLoadAverage": [
+        7.89208984375,
+        9.7412109375,
+        9.8994140625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "439",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.525601Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.525601Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.77269075",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.396193Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.698603458",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:36.396193Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "155.004620",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:36.525621Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "180305920",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:36.525626Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:36.52561Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:41.648Z",
+      "hostLoadAverage": [
+        8.060546875,
+        9.7451171875,
+        9.89990234375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "447",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.645391Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.645391Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.709191",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.46207Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.659907",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.46207Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "165.016415",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:41.645415Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "165462016",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:41.645421Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:41.645403Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:41.648Z",
+      "hostLoadAverage": [
+        8.060546875,
+        9.7451171875,
+        9.89990234375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "446",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.645602Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.645602Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.709035",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.462024Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.678081376",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:41.462024Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "158.462005",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:41.645621Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "180371456",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:41.645626Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:41.645609Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:46.771Z",
+      "hostLoadAverage": [
+        8.1357421875,
+        9.732421875,
+        9.89453125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "453",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.769668Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.769668Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.809779292",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.141899Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.789139332",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.141899Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "168.482488",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:46.76969Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "165347328",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:46.769697Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "36",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:46.769677Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:46.772Z",
+      "hostLoadAverage": [
+        8.1357421875,
+        9.732421875,
+        9.89453125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "452",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.769801Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.769801Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.807831667",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.141782Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.809033875",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:46.141782Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "161.881614",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:46.769819Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "181026816",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:46.769823Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:46.769809Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:51.907Z",
+      "hostLoadAverage": [
+        8.36474609375,
+        9.75341796875,
+        9.90087890625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "459",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.903238Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.903238Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.811606917",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.408751Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.754154749",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.408751Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "171.503432",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:51.90328Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "163561472",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:51.903288Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:51.903268Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:51.908Z",
+      "hostLoadAverage": [
+        8.36474609375,
+        9.75341796875,
+        9.90087890625
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "458",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.903365Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.903365Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.807436125",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.400694Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.768333",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:51.400694Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "164.867378",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:51.903388Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "156286976",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:51.903396Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:51.903374Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:09:57.037Z",
+      "hostLoadAverage": [
+        8.41552734375,
+        9.74072265625,
+        9.8955078125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "465",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:57.033618Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:57.033618Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.77211425",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:56.370517Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.805404875",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:56.370517Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "174.877600",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:57.033649Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "164839424",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:57.033655Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:57.033637Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:09:57.038Z",
+      "hostLoadAverage": [
+        8.41552734375,
+        9.74072265625,
+        9.8955078125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "464",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:57.034076Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:57.034076Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.778204375",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:56.364028Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.810889042",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:09:56.364028Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "168.248742",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:09:57.034093Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "156352512",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:09:57.034109Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "35",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:09:57.034084Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:10:02.158Z",
+      "hostLoadAverage": [
+        8.1416015625,
+        9.66162109375,
+        9.86669921875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "473",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:02.152955Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:02.152955Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.69026175",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:01.970993Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.687723459",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:01.970993Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "178.254142",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:02.152976Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "164839424",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:02.152982Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:02.152965Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:10:02.159Z",
+      "hostLoadAverage": [
+        8.1416015625,
+        9.66162109375,
+        9.86669921875
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "472",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:02.153153Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:02.153153Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.694909542",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:01.972309Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.702456",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:01.972309Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "171.597290",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:02.153168Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "179257344",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:02.153171Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "33",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:02.15316Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:10:07.272Z",
+      "hostLoadAverage": [
+        8.2099609375,
+        9.650390625,
+        9.861328125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "479",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:07.269054Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:07.269054Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.858956417",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:06.967768Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.865794833",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:06.967768Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "181.594395",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:07.269076Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170622976",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:07.269082Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:07.269063Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:10:07.272Z",
+      "hostLoadAverage": [
+        8.2099609375,
+        9.650390625,
+        9.861328125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "478",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:07.269143Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:07.269143Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.866525834",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:06.972542Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.881063458",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:06.972542Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "174.888769",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:07.269158Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "179257344",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:07.269161Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "33",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:07.269149Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:10:12.385Z",
+      "hostLoadAverage": [
+        7.95263671875,
+        9.57275390625,
+        9.83251953125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "486",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:12.382205Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:12.382205Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.717984042",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:11.988273Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.727264207",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:11.988273Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "185.011294",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:12.382231Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170655744",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:12.382238Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:12.382218Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:10:12.386Z",
+      "hostLoadAverage": [
+        7.95263671875,
+        9.57275390625,
+        9.83251953125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "485",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:12.382321Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:12.382321Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.714281708",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:11.974096Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.734853208",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:11.974096Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "178.302134",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:12.382355Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "179224576",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:12.382359Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "33",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:12.382331Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:10:13.627Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "488",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.624998Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.624998Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.754064792",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.536196Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.789102666",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.536196Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "185.852276",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:13.625019Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170672128",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:13.625025Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:13.625007Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:10:13.627Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "487",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.62511Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.62511Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.747566167",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.515244Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.79271425",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.515244Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "179.132740",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:13.625136Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "179224576",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:13.625141Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "33",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:13.625124Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "observation-end",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:10:13.633Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "488",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.629232Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.629232Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.754064792",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.536196Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.789102666",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.536196Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "185.852754",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:13.629251Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170688512",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:13.629257Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:13.629241Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "observation-end",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:10:13.632Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "487",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.629217Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.629217Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.747566167",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.515244Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.79271425",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:13.515244Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "179.133281",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:13.629251Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "179224576",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:13.629257Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "33",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:13.62924Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "released",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:10:14.609Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "489",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.606638Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.606638Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.812179209",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.348379Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.743170499",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.348379Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "186.447070",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:14.606659Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170688512",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:14.606664Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:14.606649Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "released",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:10:14.608Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "488",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.606625Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.606625Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.816534708",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.331783Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.740282625",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.331783Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "179.738634",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:14.606647Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "179224576",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:14.606654Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "33",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:14.606635Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    }
+  ],
+  "recovery": [
+    {
+      "phase": "recovery-start",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:10:14.613Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "489",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.610671Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.610671Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.812179209",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.348379Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.743170499",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.348379Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "186.451574",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:14.610698Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "170688512",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:14.610703Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "34",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:14.610685Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "recovery-start",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:10:14.613Z",
+      "hostLoadAverage": [
+        7.9560546875,
+        9.54638671875,
+        9.82177734375
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "488",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.610718Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.610718Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.816534708",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.331783Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "0.740282625",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:10:14.331783Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "179.740828",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:10:14.610737Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "179224576",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:10:14.610743Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "33",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:10:14.610726Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    },
+    {
+      "phase": "recovery-end",
+      "worker": "west",
+      "recordedAt": "2026-12-08T08:12:14.633Z",
+      "hostLoadAverage": [
+        8.04931640625,
+        8.91259765625,
+        9.5205078125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "642",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:14.622787Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "west",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:14.622787Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.211654417",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:13.604681Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "west",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.099788707",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:13.604681Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "west",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "264.941186",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:12:14.622808Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "west",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "171819008",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:12:14.622815Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "west",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "32",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:12:14.622797Z",
+          "instanceId": "0e82c656b49d2836800ebb35afe4cc95"
+        }
+      ]
+    },
+    {
+      "phase": "recovery-end",
+      "worker": "east",
+      "recordedAt": "2026-12-08T08:12:14.634Z",
+      "hostLoadAverage": [
+        8.04931640625,
+        8.91259765625,
+        9.5205078125
+      ],
+      "measurements": [
+        {
+          "name": "tick.attempts",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "641",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:14.623134Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.failures",
+          "scope": "east",
+          "unit": "tick",
+          "type": "counter",
+          "value": "0",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:14.623134Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.duration",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.215263167",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:13.620055Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "tick.latest.lag",
+          "scope": "east",
+          "unit": "second",
+          "type": "gauge",
+          "value": "1.129617458",
+          "source": "meshnode.worker",
+          "sampledAt": "2026-12-08T08:12:13.620055Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.cpu.total_seconds",
+          "scope": "east",
+          "unit": "cpu-second",
+          "type": "counter",
+          "value": "258.276287",
+          "source": "os.getrusage",
+          "sampledAt": "2026-12-08T08:12:14.623154Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.process.memory.rss",
+          "scope": "east",
+          "unit": "byte",
+          "type": "gauge",
+          "value": "169148416",
+          "source": "os.libproc.taskinfo",
+          "sampledAt": "2026-12-08T08:12:14.623159Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        },
+        {
+          "name": "runtime.go.goroutines",
+          "scope": "east",
+          "unit": "goroutine",
+          "type": "gauge",
+          "value": "32",
+          "source": "go.runtime.metrics",
+          "sampledAt": "2026-12-08T08:12:14.623142Z",
+          "instanceId": "3b36c21d66dc3e210039cb3ece241d02"
+        }
+      ]
+    }
+  ]
+}

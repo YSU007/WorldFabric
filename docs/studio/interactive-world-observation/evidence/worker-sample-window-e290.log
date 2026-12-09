@@ -1,0 +1,41 @@
+=== RUN   TestMeshProcessesRecoverAfterWorkerRestart
+    mesh_test.go:369: real ephemeral Chromium: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test
+        
+        Running 1 test using 1 worker
+        
+        (node:66859) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/ephemeral-mesh.spec.ts:3:1 › shows the owning ephemeral Worker’s native entity events (7.2s)
+        
+          1 passed (7.9s)
+    mesh_test.go:399: whole Space counted 2 logical entities; during real East outage counted 1 with missing [east]
+    mesh_test.go:406: ephemeral Worker 15221e06379b30a5e14b0889c7d57dff emitted its own committed entity lifecycle and rejected the old route, then reset to 1dc23e750592c54b7754439b92806411
+--- PASS: TestMeshProcessesRecoverAfterWorkerRestart (10.88s)
+PASS
+ok  	distributed_world_engine/tests/distributed	11.192s
+
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:82: committed cache first miss, retained hit; last materialization 921542 ns
+    committed_spatial_tiles_test.go:259: committed move measurement: event=31d478a69b582b7ed1d4e251592f52a5:13 migration=7e8030eb69968019334e80b68d1a6be8 revision=15 gate_release_to_client=946.683042ms native_event_to_client=934.031ms
+    committed_spatial_tiles_test.go:326: real committed tile Chromium: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test --output /private/tmp/wf-e290-precise-committed-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+        
+        Running 3 tests using 1 worker
+        
+        (node:67174) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (15.6s)
+          -  2 tests/committed-spatial-tiles.spec.ts:217:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:291:1 › samples sustained observation in two browsers on a durable Mesh
+        
+          2 skipped
+          1 passed (16.1s)
+    committed_spatial_tiles_test.go:366: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:425: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+    committed_spatial_tiles_test.go:434: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:435: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:436: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (26.54s)
+PASS
+ok  	distributed_world_engine/tests/distributed	26.907s

@@ -1,0 +1,62 @@
+[
+  {
+    "moving": {
+      "events": 120,
+      "commits": 143,
+      "elapsedMs": 3013.5999994277954
+    },
+    "idle": {
+      "events": 0,
+      "commits": 20,
+      "elapsedMs": 3018.699999809265
+    },
+    "summary": "XY -21.68, 0.00",
+    "readout": "-21.680966, 0",
+    "trial": "1-before"
+  },
+  {
+    "moving": {
+      "events": 120,
+      "commits": 23,
+      "elapsedMs": 3064.7999992370605
+    },
+    "idle": {
+      "events": 0,
+      "commits": 20,
+      "elapsedMs": 3076.5999994277954
+    },
+    "summary": "XY -21.68, 0.00",
+    "readout": "-21.680966, 0",
+    "trial": "2-after"
+  },
+  {
+    "moving": {
+      "events": 120,
+      "commits": 23,
+      "elapsedMs": 3030.300000190735
+    },
+    "idle": {
+      "events": 0,
+      "commits": 20,
+      "elapsedMs": 3039.1000003814697
+    },
+    "summary": "XY -21.68, 0.00",
+    "readout": "-21.680966, 0",
+    "trial": "3-after"
+  },
+  {
+    "moving": {
+      "events": 120,
+      "commits": 142,
+      "elapsedMs": 3099.800000190735
+    },
+    "idle": {
+      "events": 0,
+      "commits": 20,
+      "elapsedMs": 3114.2000007629395
+    },
+    "summary": "XY -21.68, 0.00",
+    "readout": "-21.680966, 0",
+    "trial": "4-before"
+  }
+]

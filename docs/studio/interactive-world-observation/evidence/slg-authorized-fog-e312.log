@@ -1,0 +1,28 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 3 --output /private/tmp/wf-e312-fog-artifacts --grep renders the SLG troop fog view|SLG plans|uses planned movers
+[WebServer] 2026/12/08 19:58:35 INFO WorldFabric Studio listening url=http://127.0.0.1:19067 sandbox=true
+[WebServer] 2026/12/08 19:58:39 INFO management listener ready address=127.0.0.1:19069
+[WebServer] 2026/12/08 19:58:41 INFO WorldFabric Studio listening url=http://127.0.0.1:19068 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:85657) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 19:58:45 INFO studio scenario loaded scenario=slg-sticky instance=ade24dd238d6bad6bb583918ed5b9a43
+[WebServer] 2026/12/08 19:58:48 INFO studio scenario command instance=ade24dd238d6bad6bb583918ed5b9a43 action=march command_id=browser-fog-march accepted=true error=<nil>
+[WebServer] 2026/12/08 19:58:49 INFO studio scenario stopped instance=ade24dd238d6bad6bb583918ed5b9a43
+  ✓  1 tests/live.spec.ts:1080:1 › renders the SLG troop fog view and links native visibility transitions (5.9s)
+(node:85769) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 19:58:52 INFO studio scenario loaded scenario=slg-sticky instance=4a77da5f85e5d97508f1fab750078566
+[WebServer] 2026/12/08 19:58:55 INFO studio scenario command instance=4a77da5f85e5d97508f1fab750078566 action=march command_id=browser-fog-march accepted=true error=<nil>
+[WebServer] 2026/12/08 19:58:56 INFO studio scenario stopped instance=4a77da5f85e5d97508f1fab750078566
+  ✓  2 tests/live.spec.ts:1080:1 › renders the SLG troop fog view and links native visibility transitions (6.4s)
+(node:85894) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 19:58:59 INFO studio scenario loaded scenario=slg-sticky instance=c89d36c499628df861437134a256a665
+[WebServer] 2026/12/08 19:59:02 INFO studio scenario command instance=c89d36c499628df861437134a256a665 action=march command_id=browser-fog-march accepted=true error=<nil>
+[WebServer] 2026/12/08 19:59:03 INFO studio scenario stopped instance=c89d36c499628df861437134a256a665
+  ✓  3 tests/live.spec.ts:1080:1 › renders the SLG troop fog view and links native visibility transitions (6.1s)
+
+  3 passed (35.9s)

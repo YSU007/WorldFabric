@@ -274,6 +274,11 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 	} else {
 		feed = meshreplica.NewFeed(member.Incarnation, config.HistoryLimit)
 	}
+	if config.SpatialTileDepth != 0 {
+		if err := feed.EnableTileIndex(config.Bounds, config.SpatialTileDepth); err != nil {
+			return nil, err
+		}
+	}
 	node := &Node{
 		config: config, member: member, http: client, space: space, motionConstraint: constraint,
 		store: store, storageClient: kv,

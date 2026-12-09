@@ -1,0 +1,56 @@
+----- side: 1000 world units -----
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep full coordinate range --workers=1 --output=/private/tmp/wf-e264-square-1000
+[WebServer] 2026/12/08 15:24:16 INFO management listener ready address=127.0.0.1:19142
+[WebServer] 2026/12/08 15:24:20 INFO WorldFabric Studio listening url=http://127.0.0.1:19141 sandbox=false
+
+Running 1 test using 1 worker
+
+(node:59709) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/large-coordinate.spec.ts:110:1 › fits, pans and inspects the full coordinate range of a real square Space (12.0s)
+
+  1 passed (26.0s)
+
+----- side: 10000 world units -----
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep full coordinate range --workers=1 --output=/private/tmp/wf-e264-square-10000
+[WebServer] 2026/12/08 15:24:35 INFO management listener ready address=127.0.0.1:19152
+[WebServer] 2026/12/08 15:24:36 INFO WorldFabric Studio listening url=http://127.0.0.1:19151 sandbox=false
+
+Running 1 test using 1 worker
+
+(node:59995) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/large-coordinate.spec.ts:110:1 › fits, pans and inspects the full coordinate range of a real square Space (9.3s)
+
+  1 passed (11.8s)
+
+----- side: 100000 world units -----
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep full coordinate range --workers=1 --output=/private/tmp/wf-e264-square-100000
+[WebServer] 2026/12/08 15:24:48 INFO management listener ready address=127.0.0.1:19162
+[WebServer] 2026/12/08 15:24:48 INFO WorldFabric Studio listening url=http://127.0.0.1:19161 sandbox=false
+
+Running 1 test using 1 worker
+
+(node:60233) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/large-coordinate.spec.ts:110:1 › fits, pans and inspects the full coordinate range of a real square Space (10.1s)
+
+  1 passed (11.7s)
+
+----- side: 1000000 world units -----
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep full coordinate range --workers=1 --output=/private/tmp/wf-e264-square-1000000
+[WebServer] 2026/12/08 15:25:00 INFO management listener ready address=127.0.0.1:19172
+[WebServer] 2026/12/08 15:25:01 INFO WorldFabric Studio listening url=http://127.0.0.1:19171 sandbox=false
+
+Running 1 test using 1 worker
+
+(node:60483) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/large-coordinate.spec.ts:110:1 › fits, pans and inspects the full coordinate range of a real square Space (8.4s)
+
+  1 passed (10.4s)
+

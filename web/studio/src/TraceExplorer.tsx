@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { eventPageSchema, isPermissionDenied, request, scope, traceAssociationPageSchema, traceReportSchema } from './protocol'
-import type { Connected, RuntimeEvent, Space, TraceReport } from './protocol'
+import type { Connected, ObserverSource, RuntimeEvent, Space, TraceReport } from './protocol'
 import { failureReason } from './nativeObservation'
 
 const validID = /^[0-9a-f]{32}$/
 
 type SearchBy = 'trace' | 'command' | 'migration' | 'entity' | 'correlation'
-export type TraceSearch = { by: SearchBy; id: string }
+export type TraceSearch = {
+  by: SearchBy
+  id: string
+  observer?: { id: string; field: 'observerId' | 'playerObserver'; source: ObserverSource }
+}
 
 function validSearch(by: SearchBy, input: string) {
   if (by === 'trace') return validID.test(input)
@@ -47,7 +51,12 @@ export function TraceExplorer({ connection, space, initial, onEvents, onEntity, 
     async function load() {
       let trace: TraceReport | undefined
       if (query.by === 'trace') {
-        const data = await request('/traces/' + query.id + '?' + params, traceReportSchema, { signal: abort.signal })
+        const traceParams = new URLSearchParams(params)
+        if (query.observer) {
+          traceParams.set('source', query.observer.source.id)
+          traceParams.set('sourceInstance', query.observer.source.instanceId)
+        }
+        const data = await request('/traces/' + query.id + '?' + traceParams, traceReportSchema, { signal: abort.signal })
         if (data.traceId !== query.id || data.worldId !== expected.get('world') || data.spaceId !== expected.get('space')) {
           throw new Error('Trace source returned a different scope.')
         }
@@ -55,17 +64,23 @@ export function TraceExplorer({ connection, space, initial, onEvents, onEntity, 
         trace = data
         setReport(data)
       }
-      const sources: string[] = JSON.parse(eventSources)
+      const sources: string[] = query.observer ? [query.observer.source.id] : JSON.parse(eventSources)
       const pages = await Promise.allSettled(sources.map(async (worker) => {
         const filter = new URLSearchParams(params)
         filter.set('worker', worker)
         filter.set(query.by, query.id)
         if (query.by === 'trace') {
+          if (query.observer) {
+            filter.set('source', query.observer.source.id)
+            filter.set('sourceInstance', query.observer.source.instanceId)
+            filter.set(query.observer.field === 'playerObserver' ? 'playerObserver' : 'debugObserver', query.observer.id)
+          }
           const page = await request('/events?' + filter, eventPageSchema, { signal: abort.signal })
-          const generation = trace?.sources.find((source) => (source.sourceId ?? source.workerId) === worker)?.generation
+          const generation = !query.observer && trace?.sources.find((source) => (source.sourceId ?? source.workerId) === worker)?.generation
           if (page.sourceId !== worker || (generation && page.next.generation !== generation) || page.events.some((event) =>
             event.sourceId !== worker || event.sourceGeneration !== page.next.generation || event.worldId !== expected.get('world') ||
-            event.spaceId !== expected.get('space') || event.traceId !== query.id,
+            event.spaceId !== expected.get('space') || event.traceId !== query.id ||
+            (query.observer && event.instanceId !== query.observer.source.instanceId),
           )) throw new Error('Event source returned a different scope.')
           return { ...page, traceIds: [] as string[] }
         }

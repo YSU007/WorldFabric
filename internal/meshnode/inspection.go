@@ -331,6 +331,15 @@ func (n *Node) InspectDiagnostics(ctx context.Context) WorkerDiagnostics {
 		value("worker.observer.references", "reference", "gauge", strconv.Itoa(refs)),
 		value("worker.observer.regions", "region", "gauge", strconv.Itoa(regions)),
 	}
+	top := n.topology.Load()
+	if ready && top != nil && top.value.Bounds == n.config.Bounds && n.config.SpatialTileDepth > 0 &&
+		(n.store == nil || n.projectedTopology.Load() == top.revision) {
+		if active, sampledAt, ok := n.feed.ActiveSpatialTiles(ctx); ok && top == n.topology.Load() &&
+			(n.store == nil || n.projectedTopology.Load() == top.revision) {
+			values = append(values, DiagnosticValue{Name: "spatial.tiles.active", Unit: "tile", Type: "gauge",
+				Value: strconv.Itoa(active), SampledAt: sampledAt})
+		}
+	}
 	if !tick.completedAt.IsZero() {
 		at := tick.completedAt.UTC()
 		values = append(values,
@@ -346,6 +355,10 @@ func (n *Node) InspectDiagnostics(ctx context.Context) WorkerDiagnostics {
 			value("handoff.errors", "handoff", "counter", count(c.handoffFailures.Load(), 10)))
 	}
 	if b := n.boundaryGhosts; b != nil {
+		bytes, responses := b.traffic.sample()
+		values = append(values,
+			value("ghost.boundary.payload_bytes", "byte", "counter", count(bytes, 10)),
+			value("ghost.boundary.payload_responses", "response", "counter", count(responses, 10)))
 		values = append(values, value("ghost.boundary.aoi_hits", "contribution", "counter", count(b.hits.Load(), 10)),
 			value("ghost.boundary.refresh_errors", "refresh", "counter", count(b.failed.Load(), 10)))
 		if snapshot := b.current.Load(); snapshot != nil {

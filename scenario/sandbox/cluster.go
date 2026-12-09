@@ -17,8 +17,10 @@ func (c *cluster) startServices(ctx context.Context) error {
 }
 
 func (c *cluster) startWorkerGroup(ctx context.Context, nodes []*workerNode) error {
-	if err := c.startStorage(ctx); err != nil {
-		return err
+	if !c.fixedOwnership {
+		if err := c.startStorage(ctx); err != nil {
+			return err
+		}
 	}
 	directory, err := c.start("directory", coordinator, []string{c.directoryAddr},
 		"-config", c.configPath, "-listen", c.directoryAddr, "-id-file", filepath.Join(c.dir, "entity-sequence"))
@@ -78,9 +80,15 @@ func (c *cluster) startWorker(node *workerNode) error {
 		}
 	}
 	args := []string{"-mesh", c.configPath, "-node", string(node.id), "-listen", node.gameAddr,
-		"-directory", "http://" + c.directoryAddr, "-store", "http://" + c.storageAddr, "-management-listen", node.managementAddr}
+		"-directory", "http://" + c.directoryAddr, "-management-listen", node.managementAddr}
+	if !c.fixedOwnership {
+		args = append(args, "-store", "http://"+c.storageAddr)
+	}
 	if c.retainTraces {
 		args = append(args, "-management-traces")
+	}
+	if !c.fixedOwnership && node == &c.west && c.config.SpatialTileDepth != 0 {
+		args = append(args, "-management-committed-tiles")
 	}
 	if c.ready != nil && node == &c.east {
 		args = append(args, "-advertise", c.ready.origin)

@@ -14,13 +14,17 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/engine/world"
 	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/profiles/mmo"
 	"distributed_world_engine/profiles/slg"
 	"distributed_world_engine/scenario"
 )
 
-const slgActor = "studio-team"
+const (
+	slgActor                = "studio-team"
+	largeCoordinateScenario = "mmo-large-coordinate"
+)
 
 type Definition struct {
 	scenario.Definition
@@ -48,6 +52,12 @@ func Definitions() []Definition {
 			Mode:         "sandbox",
 			Instructions: "Move east across the Cell boundary in Player AOI. Return to Admin to inspect the actor and the native Ghost event.",
 			Expected:     "The player projection reports entering and leaving entities. The boundary replica retains the logical entity ID.",
+		},
+		{
+			Definition:   metadata(largeCoordinateScenario, "Large Coordinate World", "A sparse world for precise spatial navigation and Observer experiments.", "mmo", "authority", "player-aoi", "ghosts", "native-events", "spatial-tiles"),
+			Mode:         "sandbox",
+			Instructions: "Fit the world, zoom near the center and edit a Debug Observer. Use the entity positions to compare the enter and exit boundaries.",
+			Expected:     "The map stays aligned with Runtime coordinates at the large offset, and Observer membership changes only after applying a configuration.",
 		},
 		{
 			Definition:   metadata("slg-march", "Living Strategy World", "SLG marching through a server-planned route.", "slg", "authority", "routes", "scheduled.commands", "native-events"),
@@ -80,12 +90,14 @@ type State struct {
 }
 
 type Command struct {
-	InstanceID string              `json:"instanceId"`
-	ID         string              `json:"id"`
-	Action     string              `json:"action"`
-	Vector     foundation.Vec2     `json:"vector"`
-	Target     foundation.EntityID `json:"target,string,omitempty"`
-	Speed      float64             `json:"speed,omitempty"`
+	InstanceID    string              `json:"instanceId"`
+	ID            string              `json:"id"`
+	Action        string              `json:"action"`
+	Vector        foundation.Vec2     `json:"vector"`
+	Target        foundation.EntityID `json:"target,string,omitempty"`
+	Speed         float64             `json:"speed,omitempty"`
+	InputLease    string              `json:"inputLease,omitempty"`
+	InputSequence uint32              `json:"inputSequence,omitempty"`
 }
 
 type Result struct {
@@ -95,6 +107,7 @@ type Result struct {
 	Accepted   bool      `json:"accepted"`
 	At         time.Time `json:"at"`
 	Message    string    `json:"message,omitempty"`
+	InputLease string    `json:"inputLease,omitempty"`
 }
 
 type Troop struct {
@@ -113,26 +126,28 @@ type PlayerEntity struct {
 }
 
 type PlayerView struct {
-	Actor     foundation.EntityID `json:"actor,string"`
-	Radius    float64             `json:"radius"`
-	Bounds    *foundation.Bounds  `json:"bounds,omitempty"`
-	Visible   []PlayerEntity      `json:"visible"`
-	Entered   []string            `json:"entered"`
-	Left      []string            `json:"left"`
-	Sequence  uint64              `json:"sequence,string"`
-	SampledAt time.Time           `json:"sampledAt"`
+	Actor             foundation.EntityID                `json:"actor,string"`
+	Radius            float64                            `json:"radius"`
+	Bounds            *foundation.Bounds                 `json:"bounds,omitempty"`
+	Visible           []PlayerEntity                     `json:"visible"`
+	Entered           []string                           `json:"entered"`
+	Left              []string                           `json:"left"`
+	Sequence          uint64                             `json:"sequence,string"`
+	SampledAt         time.Time                          `json:"sampledAt"`
+	AOI               *profile.PlayerAOIConfiguration    `json:"aoi,omitempty"`
+	Geometry          *profile.PlayerObservationGeometry `json:"geometry,omitempty"`
+	CaptureDurationNS uint64                             `json:"captureDurationNs,string,omitempty"`
 }
 
 type run struct {
 	State
 	v1.Backend
 	mmo           *mmo.Game
+	keyboard      *keyboardMovement
 	slg           *slg.Game
 	slgCamera     *slg.TroopCameraObserver
-	radius        float64
-	visible       map[foundation.EntityID]struct{}
-	aoiSequence   uint64
-	spaceID       foundation.SpaceID
+	playerAOI     *mmo.PlayerObservation
+	space         *world.Space
 	timers        *timerEvents
 	timerSequence uint64
 	cancel        context.CancelFunc
@@ -193,6 +208,10 @@ func (r *Runner) Stop() {
 func (r *Runner) stopLocked() {
 	if current := r.current; current != nil {
 		r.current = nil
+		current.clearKeyboard()
+		if current.playerAOI != nil {
+			current.playerAOI.Close()
+		}
 		if current.slgCamera != nil {
 			current.slgCamera.Close()
 		}
@@ -215,16 +234,28 @@ func (r *Runner) Command(ctx context.Context, c Command) (Result, error) {
 	if c.ID == "" || len(c.ID) > 128 {
 		return Result{}, v1.ErrBadQuery
 	}
-	err := s.apply(ctx, c)
-	if errors.Is(err, v1.ErrUnsupported) {
+	var lease string
+	var err error
+	switch c.Action {
+	case "keyboard-enter", "keyboard-move", "keyboard-leave":
+		lease, err = r.keyboardCommand(ctx, s, c)
+	default:
+		if c.Action == "move" && s.keyboard != nil {
+			return Result{}, v1.ErrConflict
+		}
+		err = s.apply(ctx, c)
+	}
+	if errors.Is(err, v1.ErrUnsupported) || errors.Is(err, v1.ErrBadQuery) || errors.Is(err, v1.ErrConflict) {
 		return Result{}, err
 	}
-	result := Result{CommandID: c.ID, InstanceID: s.InstanceID, Action: c.Action, Accepted: err == nil, At: time.Now().UTC()}
+	result := Result{CommandID: c.ID, InstanceID: s.InstanceID, Action: c.Action, Accepted: err == nil, At: time.Now().UTC(), InputLease: lease}
 	if err != nil {
 		result.Message = err.Error()
 	}
-	slog.Info("studio scenario command", "instance", result.InstanceID, "action", result.Action,
-		"command_id", result.CommandID, "accepted", result.Accepted, "error", err)
+	if c.Action != "keyboard-move" || err != nil {
+		slog.Info("studio scenario command", "instance", result.InstanceID, "action", result.Action,
+			"command_id", result.CommandID, "accepted", result.Accepted, "error", err)
+	}
 	return result, nil
 }
 
@@ -289,33 +320,26 @@ func (r *Runner) PlayerView(ctx context.Context, instance string) (PlayerView, e
 		}
 		return out, nil
 	}
-	if s.mmo == nil {
+	if s.playerAOI == nil {
 		return PlayerView{}, v1.ErrUnsupported
 	}
-	visible, err := s.mmo.Observe(ctx, s.Actor, s.visible)
+	frame, err := s.playerAOI.Capture(ctx)
 	if err != nil {
 		if errors.Is(err, entity.ErrNotFound) {
 			return PlayerView{}, v1.ErrNotFound
 		}
 		return PlayerView{}, err
 	}
-	s.aoiSequence++
-	out := projectPlayerView(s.Actor, visible)
-	out.Radius, out.Sequence, out.SampledAt = s.radius, s.aoiSequence, time.Now().UTC()
-	current := make(map[foundation.EntityID]struct{}, len(visible))
-	for _, e := range visible {
-		if _, wasVisible := s.visible[e.ID]; !wasVisible {
-			out.Entered = append(out.Entered, strconv.FormatUint(uint64(e.ID), 10))
-		}
-		current[e.ID] = struct{}{}
+	out := projectPlayerView(s.Actor, frame.Visible)
+	out.Radius, out.Sequence, out.SampledAt, out.AOI = frame.Configuration.Effective.Radius, frame.Sequence, frame.SampledAt, &frame.Configuration
+	out.CaptureDurationNS, out.Geometry = uint64(frame.Duration), &frame.Geometry
+	for _, id := range frame.Entered {
+		out.Entered = append(out.Entered, strconv.FormatUint(uint64(id), 10))
 	}
-	for id := range s.visible {
-		if _, visible := current[id]; !visible {
-			out.Left = append(out.Left, strconv.FormatUint(uint64(id), 10))
-		}
+	for _, id := range frame.Left {
+		out.Left = append(out.Left, strconv.FormatUint(uint64(id), 10))
 	}
 	sort.Strings(out.Left)
-	s.visible = current
 	return out, nil
 }
 

@@ -1,0 +1,21 @@
+{
+  "initial": {
+    "center": "0, 0",
+    "zoom": "1.00×"
+  },
+  "afterPan": {
+    "center": "-45.303516, -7.165352",
+    "zoom": "1.00×"
+  },
+  "afterPinch": {
+    "center": "-1.399614, -4.568269",
+    "zoom": "1.05×"
+  },
+  "trustedGestures": {
+    "pan": 161,
+    "pinch": 30,
+    "rejected": 0
+  },
+  "platform": "MacIntel",
+  "browser": "159.0.8154.6"
+}

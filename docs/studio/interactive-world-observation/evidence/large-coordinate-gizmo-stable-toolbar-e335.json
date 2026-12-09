@@ -1,0 +1,1136 @@
+[
+  {
+    "run": "live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset",
+    "offset": [
+      2.299662696714222e-05,
+      0.0
+    ],
+    "events": [
+      {
+        "type": "pointermove",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointerdown",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 835.0697021484375,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 812.8981323242188,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 417,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 617.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":633.0467203019058,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 790.7265625,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 383,
+          "top": 167,
+          "right": 1140,
+          "bottom": 550,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":599.2879895145046,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 768.5549926757812,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":588.6594354279224,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 746.3833618164062,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":566.6220929184608,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 724.2117919921875,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":544.427503209181,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 702.0402221679688,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":522.2348080444774,\"y\":208.5}}]"
+      }
+    ]
+  },
+  {
+    "run": "live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat1",
+    "offset": [
+      15.185165779313593,
+      -16.5
+    ],
+    "events": [
+      {
+        "type": "pointermove",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 417,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 617.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointerdown",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 383,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 583.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 835.0697021484375,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 383,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 583.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 812.8981323242188,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 383,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 583.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 790.7265625,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 383,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 583.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 768.5549926757812,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 383,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 583.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 746.3833618164062,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 383,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 583.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 724.2117919921875,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 383,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 583.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 702.0402221679688,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 383,
+          "top": 167,
+          "right": 1140,
+          "bottom": 550,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":640.0561672284989,\"y\":191.5}}]"
+      }
+    ]
+  },
+  {
+    "run": "live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat2",
+    "offset": [
+      2.299662696714222e-05,
+      0.0
+    ],
+    "events": [
+      {
+        "type": "pointermove",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointerdown",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 835.0697021484375,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 812.8981323242188,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 417,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 617.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":633.0467203019058,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 790.7265625,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 383,
+          "top": 167,
+          "right": 1140,
+          "bottom": 550,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":599.2879895145046,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 768.5549926757812,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":588.6594354279224,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 746.3833618164062,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":566.6220929184608,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 724.2117919921875,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":544.427503209181,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 702.0402221679688,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":522.2348080444774,\"y\":208.5}}]"
+      }
+    ]
+  },
+  {
+    "run": "live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat3",
+    "offset": [
+      2.299662696714222e-05,
+      0.0
+    ],
+    "events": [
+      {
+        "type": "pointermove",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointerdown",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 835.0697021484375,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 812.8981323242188,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 417,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 617.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":633.0467203019058,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 790.7265625,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 383,
+          "top": 167,
+          "right": 1140,
+          "bottom": 550,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":599.2879895145046,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 768.5549926757812,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":588.6594354279224,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 746.3833618164062,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":566.6220929184608,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 724.2117919921875,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":544.427503209181,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 702.0402221679688,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":522.2348080444774,\"y\":208.5}}]"
+      }
+    ]
+  },
+  {
+    "run": "live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat4",
+    "offset": [
+      2.299662696714222e-05,
+      0.0
+    ],
+    "events": [
+      {
+        "type": "pointermove",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointerdown",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 835.0697021484375,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 812.8981323242188,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 417,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 617.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":633.0467203019058,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 790.7265625,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 383,
+          "top": 167,
+          "right": 1140,
+          "bottom": 550,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":599.2879895145046,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 768.5549926757812,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":588.6594354279224,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 746.3833618164062,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":566.6220929184608,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 724.2117919921875,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":544.427503209181,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 702.0402221679688,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":522.2348080444774,\"y\":208.5}}]"
+      }
+    ]
+  },
+  {
+    "run": "live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat5",
+    "offset": [
+      2.299662696714222e-05,
+      0.0
+    ],
+    "events": [
+      {
+        "type": "pointermove",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointerdown",
+        "x": 857.2413330078125,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": false,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 835.0697021484375,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":655.2413100111855,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 812.8981323242188,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 200.5,
+          "width": 938,
+          "height": 417,
+          "top": 200.5,
+          "right": 1140,
+          "bottom": 617.5,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":633.0467203019058,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 790.7265625,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 383,
+          "top": 167,
+          "right": 1140,
+          "bottom": 550,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":191.5}},{\"id\":\"radius\",\"point\":{\"x\":599.2879895145046,\"y\":191.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 768.5549926757812,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":588.6594354279224,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 746.3833618164062,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":566.6220929184608,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 724.2117919921875,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":544.427503209181,\"y\":208.5}}]"
+      },
+      {
+        "type": "pointermove",
+        "x": 702.0402221679688,
+        "y": 375.5,
+        "target": "",
+        "canvasTarget": true,
+        "focused": true,
+        "captured": true,
+        "bounds": {
+          "x": 202,
+          "y": 167,
+          "width": 938,
+          "height": 417,
+          "top": 167,
+          "right": 1140,
+          "bottom": 584,
+          "left": 202
+        },
+        "handles": "[{\"id\":\"offset\",\"point\":{\"x\":469,\"y\":208.5}},{\"id\":\"radius\",\"point\":{\"x\":522.2348080444774,\"y\":208.5}}]"
+      }
+    ]
+  }
+]

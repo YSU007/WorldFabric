@@ -99,5 +99,11 @@ func TestStandaloneGatewayPublishesCommittedPlayerAOI(t *testing.T) {
 			t.Fatalf("incorrect native standalone Gateway origin: %+v", event)
 		}
 	}
+	scoped, err := management.Events(ctx, v1.EventQuery{
+		World: caps.WorldID, Space: caps.Spaces[0].ID, Worker: gatewayID, Entity: crossing.Entity, PlayerObserverEntity: viewer.Entity,
+	})
+	if err != nil || len(scoped.Events) != 2 || scoped.Events[0].ID != page.Events[0].ID || scoped.Events[1].ID != page.Events[1].ID {
+		t.Fatalf("standalone scoped projection differs from the actual emitted history: %+v (%v)", scoped, err)
+	}
 	t.Logf("real player %d saw native enter and leave for independently admitted player %d", viewer.Entity, crossing.Entity)
 }

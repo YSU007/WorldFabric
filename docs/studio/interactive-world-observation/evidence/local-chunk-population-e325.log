@@ -1,0 +1,90 @@
+=== go3 ===
+=== RUN   TestChunkMetadataMatchesWorldMapVersionAndScope
+--- PASS: TestChunkMetadataMatchesWorldMapVersionAndScope (0.01s)
+=== RUN   TestChunkPopulationUsesLivePlacementsWithoutMapRecords
+--- PASS: TestChunkPopulationUsesLivePlacementsWithoutMapRecords (0.00s)
+=== RUN   TestChunkMetadataMatchesWorldMapVersionAndScope
+--- PASS: TestChunkMetadataMatchesWorldMapVersionAndScope (0.00s)
+=== RUN   TestChunkPopulationUsesLivePlacementsWithoutMapRecords
+--- PASS: TestChunkPopulationUsesLivePlacementsWithoutMapRecords (0.00s)
+PASS
+ok  	distributed_world_engine/management/local	1.795s
+=== RUN   TestProtectedManagementUsesTLSRolesScopesAndAudit
+2026/12/08 21:06:49 http: TLS handshake error from 127.0.0.1:49337: tls: client didn't provide a certificate
+--- PASS: TestProtectedManagementUsesTLSRolesScopesAndAudit (0.05s)
+=== RUN   TestProtectedManagementUsesTLSRolesScopesAndAudit
+2026/12/08 21:06:49 http: TLS handshake error from 127.0.0.1:49346: tls: client didn't provide a certificate
+--- PASS: TestProtectedManagementUsesTLSRolesScopesAndAudit (0.04s)
+PASS
+ok  	distributed_world_engine/internal/managementhttp	1.396s
+=== RUN   TestProductionSpatialTilesRequireDiagnosticsScope
+--- PASS: TestProductionSpatialTilesRequireDiagnosticsScope (0.00s)
+=== RUN   TestProductionSpatialTilesRequireDiagnosticsScope
+--- PASS: TestProductionSpatialTilesRequireDiagnosticsScope (0.00s)
+PASS
+ok  	distributed_world_engine/internal/studio	1.511s
+
+=== cli ===
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus
+2026/12/08 21:09:16 INFO studio scenario loaded scenario=mmo-seamless instance=3bbb40593f0026a716cf29580e85a95b
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Actual_Chunk_population
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/World_scope
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Space_scope
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Tile_bounds
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Timeout_option
+2026/12/08 21:09:17 INFO studio scenario stopped instance=3bbb40593f0026a716cf29580e85a95b
+--- PASS: TestWfctlSpatialObservationScopeAndExitStatus (0.77s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Actual_Chunk_population (0.01s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/World_scope (0.00s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Space_scope (0.00s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Tile_bounds (0.00s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Timeout_option (0.00s)
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus
+2026/12/08 21:09:17 INFO studio scenario loaded scenario=mmo-seamless instance=66d92264129044e3f281e703c9e5c7bc
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Actual_Chunk_population
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/World_scope
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Space_scope
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Tile_bounds
+=== RUN   TestWfctlSpatialObservationScopeAndExitStatus/Timeout_option
+2026/12/08 21:09:18 INFO studio scenario stopped instance=66d92264129044e3f281e703c9e5c7bc
+--- PASS: TestWfctlSpatialObservationScopeAndExitStatus (0.77s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Actual_Chunk_population (0.00s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/World_scope (0.00s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Space_scope (0.00s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Tile_bounds (0.00s)
+    --- PASS: TestWfctlSpatialObservationScopeAndExitStatus/Timeout_option (0.00s)
+PASS
+ok  	distributed_world_engine/cmd/wfctl	3.288s
+
+=== browser3 ===
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep navigates real camera destinations --repeat-each=3 --workers=1 --output=/private/tmp/wf-e325-final-artifacts
+[WebServer] 2026/12/08 21:07:23 INFO WorldFabric Studio listening url=http://127.0.0.1:18574 sandbox=true
+[WebServer] 2026/12/08 21:07:24 INFO management listener ready address=127.0.0.1:18576
+[WebServer] 2026/12/08 21:07:24 INFO WorldFabric Studio listening url=http://127.0.0.1:18575 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:35001) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 21:07:26 INFO studio scenario loaded scenario=mmo-seamless instance=1dff3b3981f718a7826d79b6dadb9558
+[WebServer] 2026/12/08 21:07:34 INFO studio scenario stopped instance=1dff3b3981f718a7826d79b6dadb9558
+[WebServer] 2026/12/08 21:07:34 INFO studio scenario loaded scenario=mmo-seamless instance=c55774f07a8b5daa97793d219c5c11f8
+[WebServer] 2026/12/08 21:07:36 INFO studio scenario stopped instance=c55774f07a8b5daa97793d219c5c11f8
+  ✓  1 tests/live.spec.ts:3324:1 › navigates real camera destinations, history, and scoped bookmarks (10.8s)
+(node:35107) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 21:07:37 INFO studio scenario loaded scenario=mmo-seamless instance=1c97d8faea5ab4a25912e5877067fa4a
+[WebServer] 2026/12/08 21:07:46 INFO studio scenario stopped instance=1c97d8faea5ab4a25912e5877067fa4a
+[WebServer] 2026/12/08 21:07:46 INFO studio scenario loaded scenario=mmo-seamless instance=45a088974f587eb8ccf77268087b496e
+[WebServer] 2026/12/08 21:07:48 INFO studio scenario stopped instance=45a088974f587eb8ccf77268087b496e
+  ✓  2 tests/live.spec.ts:3324:1 › navigates real camera destinations, history, and scoped bookmarks (11.7s)
+(node:35211) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 21:07:49 INFO studio scenario loaded scenario=mmo-seamless instance=05111aea9fa621ee9a4219c751580f69
+[WebServer] 2026/12/08 21:07:58 INFO studio scenario stopped instance=05111aea9fa621ee9a4219c751580f69
+[WebServer] 2026/12/08 21:07:58 INFO studio scenario loaded scenario=mmo-seamless instance=bb6f511ece5f4e48284a92c461f1f882
+[WebServer] 2026/12/08 21:07:59 INFO studio scenario stopped instance=bb6f511ece5f4e48284a92c461f1f882
+  ✓  3 tests/live.spec.ts:3324:1 › navigates real camera destinations, history, and scoped bookmarks (10.9s)
+
+  3 passed (36.8s)

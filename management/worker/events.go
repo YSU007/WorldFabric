@@ -9,6 +9,9 @@ import (
 )
 
 func (b *Backend) Events(ctx context.Context, query v1.EventQuery) (v1.EventPage, error) {
+	if query.DebugObserverID != 0 || query.PlayerObserverEntity != 0 {
+		return v1.EventPage{}, v1.ErrUnsupported
+	}
 	if !b.node.HasLifecycleEvents() {
 		return v1.EventPage{}, v1.ErrUnsupported
 	}

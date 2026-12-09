@@ -1,0 +1,8 @@
+Native etcd 3.7.1, Go 1.27.1, Darwin arm64 and Chromium
+          ✓  1 tests/committed-spatial-tiles.spec.ts:5:1 › shows committed world tiles and preserves counts across a real Worker outage (12.9s)
+    committed_spatial_tiles_test.go:425: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (24.86s)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:5:1 › shows committed world tiles and preserves counts across a real Worker outage (14.6s)
+--- PASS: TestCommittedSpatialTilesFailOverToSameStorageProvider (19.15s)
+ok  	distributed_world_engine/tests/distributed	44.574s
+exit 0

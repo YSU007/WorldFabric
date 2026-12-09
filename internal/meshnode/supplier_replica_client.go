@@ -28,8 +28,8 @@ func (n *Node) supplierLeaseScope(source meshreplica.RegionSource, id string, va
 
 func (n *Node) remoteLeasedReplicaFrame(ctx context.Context, peer mesh.Member, source meshreplica.RegionSource,
 	leaseID string, validUntil int64, request mesh.ReplicaRequest,
-) (mesh.ReplicaFrame, error) {
-	frame, err := n.requestLeasedReplicaFrame(ctx, peer, source, leaseID, validUntil, request)
+) (mesh.ReplicaFrame, int, error) {
+	frame, size, err := n.requestLeasedReplicaFrame(ctx, peer, source, leaseID, validUntil, request)
 	if mesh.ResponseLimited(err) {
 		return n.remoteReplicaPages(ctx, peer, request, err)
 	}
@@ -40,24 +40,24 @@ func (n *Node) remoteLeasedReplicaFrame(ctx context.Context, peer mesh.Member, s
 			return n.remoteReplicaFrame(ctx, peer, request)
 		}
 	}
-	return frame, err
+	return frame, size, err
 }
 
 // A Worker-owned boundary strip may only be installed from a real supplier
 // hold. Foreground observed queries may explicitly downgrade this request.
 func (n *Node) requestLeasedReplicaFrame(ctx context.Context, peer mesh.Member, source meshreplica.RegionSource,
 	leaseID string, validUntil int64, request mesh.ReplicaRequest,
-) (mesh.ReplicaFrame, error) {
+) (mesh.ReplicaFrame, int, error) {
 	var frame mesh.ReplicaFrame
 	leased := mesh.LeasedReplicaRequest{
 		ReplicaLeaseScope: n.supplierLeaseScope(source, leaseID, validUntil), Replica: request,
 	}
-	err := mesh.Call(ctx, n.http, peer.Endpoint, mesh.LeasedReplicaPath, n.config.Secret, leased, &frame)
+	size, err := mesh.CallLeasedReplica(ctx, n.http, peer.Endpoint, n.config.Secret, leased, &frame)
 	var status *mesh.HTTPError
 	if errors.As(err, &status) && status.Status == http.StatusConflict && status.Code == mesh.ReplicaLeaseStaleCode {
-		return mesh.ReplicaFrame{}, meshreplica.ErrObservationStale
+		return mesh.ReplicaFrame{}, 0, meshreplica.ErrObservationStale
 	}
-	return frame, err
+	return frame, size, err
 }
 
 func (n *Node) enqueueSupplierRelease(source meshreplica.RegionSource, leaseID string) {

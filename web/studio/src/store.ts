@@ -1,10 +1,31 @@
+import type { WorkerTickSeries } from './workerTickLag'
+import type { ObserverComparison } from './observerComparison'
 import { create } from 'zustand'
-import type { Bounds, Detail, Entity, Frame, PlayerView, RuntimeEvent, Troop, Vec } from './protocol'
+import type { ChunkPopulationPage, BoundaryGhostRegions, DebugObserverDensity, PlayerObserverDensity, Bounds, DebugObserver, DebugObserverConfiguration, ObserverSource, Detail, Entity, Frame, PlayerAOISettings, PlayerObserverMembership, PlayerView, RuntimeEvent, SpatialTilePage, Troop, Vec, ViewportMode } from './protocol'
 
 export type Status = 'connecting' | 'live' | 'reconnecting' | 'disconnected' | 'unsupported' | 'permission denied' | 'error'
 export type ReceivedEvent = RuntimeEvent & { receivedAt: string }
 
-export type Layer = 'entities' | 'cells' | 'chunks' | 'workers' | 'authority' | 'aoi' | 'ghosts' | 'routes' | 'timers' | 'density'
+export type Layer = 'entities' | 'cells' | 'chunks' | 'workers' | 'authority' | 'aoi' | 'ghosts' | 'routes' | 'timers' | 'density' | 'labels' | 'tileBoundaries'
+
+export type PlayerAOIDraft = {
+  key: string
+  entity: string
+  expectedRevision: string
+  defaults: PlayerAOISettings
+  maxOuterRadius: number
+  values: Record<keyof PlayerAOISettings, string>
+  step: number
+  pending: boolean
+}
+
+export function playerAOIBoundary(draft: PlayerAOIDraft) {
+  const radius = draft.values.radius === '' ? draft.defaults.radius : Number(draft.values.radius)
+  const hysteresis = draft.values.hysteresis === '' ? draft.defaults.hysteresis : Number(draft.values.hysteresis)
+  const limit = draft.maxOuterRadius - hysteresis
+  return { radius, hysteresis, limit, valid: Number.isFinite(radius) && Number.isFinite(hysteresis) &&
+    radius > 0 && hysteresis >= 0 && radius <= limit }
+}
 
 type State = {
   entities: ReadonlyMap<string, Entity>
@@ -25,32 +46,56 @@ type State = {
   partial: boolean
   sampledAt: string
   viewport: Bounds | null
+  viewCamera: { spaceId: string; topologyVersion: string; bounds: Bounds } | null
+  viewportScreen: { width: number; height: number } | null
+  tileRenderLimited: boolean
+  viewportBudgetRejection: { bounds: Bounds; space: string; worker: string; mode: ViewportMode } | null
+  cameraNavigation: { previous: boolean; next: boolean } | null
+  spatialOverview: boolean
+  spatialStatus: Status | 'stale' | null
+  spatialTiles: SpatialTilePage | null
+  chunkDensity: ChunkPopulationPage | null
+  ghostRegions: BoundaryGhostRegions | null
+  debugObserverDensity: { viewInstanceId: string; report: DebugObserverDensity } | null
+  playerObserverDensity: { viewInstanceId: string; report: PlayerObserverDensity } | null
+  workerTickLag: WorkerTickSeries | null
+  timerHotspots: { instanceId: string; spaceId: string; topologyVersion: string; cells: { id: string; count: string }[] } | null
+  spatialDetailBounds: Bounds | null
+  observationLODTransitions: number
+  debugObserver: DebugObserver | null
+  debugObserverSource: ObserverSource | null
+  observerComparison: ObserverComparison | null
+  observerDraft: DebugObserverConfiguration | null
+  observerWritePending: boolean
+  playerAOIDraft: PlayerAOIDraft | null
+  selectedPlayerObservation: { entity: string; sample: PlayerObserverMembership; effective: PlayerAOISettings; source?: ObserverSource } | null
   selected: string | null
   selection: string[]
   detail: Detail | null
+  detailLive: boolean
   locate: Vec | null
-  cursor: Vec | null
   tool: 'pan' | 'select'
   follow: boolean
   layers: Record<Layer, boolean>
   playerView: PlayerView | null
   playerOnly: boolean
+  playerControl: boolean
   troop: Troop | null
 }
 
 export const useWorld = create<State>(() => ({
   entities: new Map(), events: [], eventDrops: '0', viewportEventDrops: 0, status: 'connecting', error: '', streamId: '', sequence: '0',
-  instanceId: '', spaceId: '', topologyVersion: '', tick: '0', simTimeNs: '', total: null, countScope: '', partial: false, sampledAt: '', viewport: null,
-  selected: null, selection: [], detail: null, locate: null, cursor: null, tool: 'pan', follow: false,
-  layers: { entities: true, cells: true, chunks: true, workers: false, authority: true, aoi: true, ghosts: true, routes: true, timers: true, density: false },
-  playerView: null, playerOnly: false, troop: null,
+  instanceId: '', spaceId: '', topologyVersion: '', tick: '0', simTimeNs: '', total: null, countScope: '', partial: false, sampledAt: '', viewport: null, viewCamera: null, viewportScreen: null, tileRenderLimited: false, viewportBudgetRejection: null, cameraNavigation: null, spatialOverview: false, spatialStatus: null, spatialTiles: null, chunkDensity: null, ghostRegions: null, debugObserverDensity: null, playerObserverDensity: null, timerHotspots: null, workerTickLag: null, spatialDetailBounds: null, observationLODTransitions: 0, debugObserver: null, debugObserverSource: null, observerComparison: null, observerDraft: null, observerWritePending: false, playerAOIDraft: null,
+  selectedPlayerObservation: null, selected: null, selection: [], detail: null, detailLive: false, locate: null, tool: 'pan', follow: false,
+  layers: { entities: true, cells: true, chunks: true, workers: false, authority: true, aoi: true, ghosts: true, routes: true, timers: true, density: false, labels: false, tileBoundaries: false },
+  playerView: null, playerOnly: false, playerControl: false, troop: null,
 }))
 
 export function resetWorld(instanceId: string) {
   useWorld.setState({
     entities: new Map(), events: [], eventDrops: '0', viewportEventDrops: 0, instanceId, spaceId: '', streamId: '', sequence: '0', topologyVersion: '',
     status: 'connecting', error: '', tick: '0', simTimeNs: '', total: null, countScope: '', partial: false, sampledAt: '',
-    viewport: null, selected: null, selection: [], detail: null, locate: null, follow: false, playerView: null, playerOnly: false, troop: null,
+    viewport: null, viewCamera: null, viewportScreen: null, tileRenderLimited: false, viewportBudgetRejection: null, cameraNavigation: null, spatialOverview: false, spatialStatus: null, spatialTiles: null, chunkDensity: null, ghostRegions: null, debugObserverDensity: null, playerObserverDensity: null, timerHotspots: null, workerTickLag: null, spatialDetailBounds: null, observationLODTransitions: 0, debugObserver: null, debugObserverSource: null, observerComparison: null, observerDraft: null, observerWritePending: false, playerAOIDraft: null, selectedPlayerObservation: null, selected: null, selection: [], detail: null, detailLive: false, locate: null, follow: false, playerView: null, playerOnly: false, playerControl: false, troop: null,
   })
 }
 
@@ -58,7 +103,7 @@ export function selectEntity(id: string | null, selection = id ? [id] : []) {
   if (useWorld.getState().selected === id) {
     useWorld.setState({ selection })
   } else {
-    useWorld.setState({ selected: id, selection, detail: null })
+    useWorld.setState({ selected: id, selection, detail: null, detailLive: false, selectedPlayerObservation: null })
   }
 }
 

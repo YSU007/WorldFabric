@@ -1,0 +1,168 @@
+npm notice run worldfabric-studio@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /private/tmp/worldfabric-e308.ksHBJvh8/web/studio
+
+
+ Test Files  10 passed (10)
+      Tests  55 passed (55)
+   Start at  19:25:35
+   Duration  197ms (import 58%, tests 23%, transform 14%, worker 4%)
+
+npm --prefix web/studio ci
+npm notice run worldfabric-studio@0.1.0 postinstall
+npm notice run node tools/patch-pixi-webgl.mjs
+
+added 120 packages in 6s
+
+19 packages are looking for funding
+  run `npm fund` for details
+npm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm --prefix web/studio run build
+npm notice run worldfabric-studio@0.1.0 build
+npm notice run tsc --noEmit && vite build
+vite v7.3.8 building client environment for production...
+transforming...
+node_modules/zod/v4/core/util.js (400:0): A comment
+
+"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle."
+
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+node_modules/zod/v4/core/regexes.js (74:0): A comment
+
+"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
+ * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
+ * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
+
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1532 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.49 kB │ gzip:   0.30 kB
+dist/assets/index-BEelCMZ4.css                           31.36 kB │ gzip:   7.68 kB
+dist/assets/Filter-BTeow9xn.js                            0.91 kB │ gzip:   0.48 kB
+dist/assets/createSeriesData-B640Y4q9.js                  3.20 kB │ gzip:   1.29 kB
+dist/assets/core-Cl4ex45K.js                              4.95 kB │ gzip:   2.22 kB
+dist/assets/getTexelRangeRects-CHpQrgAF.js               11.49 kB │ gzip:   3.02 kB
+dist/assets/webworkerAll-C2xlhS5I.js                     15.62 kB │ gzip:   4.85 kB
+dist/assets/CanvasRenderer-C7aO2gV6.js                   17.92 kB │ gzip:   6.01 kB
+dist/assets/Diagnostics-ClmrGD94.js                      20.51 kB │ gzip:   7.04 kB
+dist/assets/renderers-BKVyQhzn.js                        33.95 kB │ gzip:  13.29 kB
+dist/assets/browserAll-DUZH-VQx.js                       44.05 kB │ gzip:  11.44 kB
+dist/assets/RenderTargetSystem-Ca_51QfC.js               54.51 kB │ gzip:  15.01 kB
+dist/assets/WebGPURenderer-D5C2FAAT.js                   61.54 kB │ gzip:  17.62 kB
+dist/assets/WebGLRenderer-Bjd4Ixc0.js                    76.96 kB │ gzip:  21.08 kB
+dist/assets/customGraphicKeyframeAnimation-COx69kSU.js  145.46 kB │ gzip:  50.15 kB
+dist/assets/graphic-R8uiGKS2.js                         150.44 kB │ gzip:  50.70 kB
+dist/assets/Axis-GW37faYu.js                            246.93 kB │ gzip:  86.27 kB
+dist/assets/components-DtYRc5AL.js                      261.11 kB │ gzip:  83.75 kB
+dist/assets/charts-DXheZXXd.js                          261.13 kB │ gzip:  86.45 kB
+dist/assets/renderer-DR3x6z8T.js                        319.78 kB │ gzip: 100.97 kB
+dist/assets/index-BnYUdbTg.js                           698.72 kB │ gzip: 204.37 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.51s
+mkdir -p web/studio/.build
+go build -trimpath -o web/studio/.build/studiod ./cmd/studiod
+npm --prefix web/studio run e2e
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test
+
+Running 80 tests using 2 workers
+
+(node:58023) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:58022) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  -   1 tests/native-trackpad.spec.ts:4:1 › moves and zooms the live map with a physical trackpad
+  ✓   2 tests/live.spec.ts:8:1 › attaches to a separately running WorldFabric process (4.8s)
+  ✓   3 tests/live.spec.ts:19:1 › keeps genuine observation available while the map renderer loads (3.0s)
+  ✓   4 tests/live.spec.ts:59:1 › reports actual Sandbox catalog and benchmark availability after a transport interruption (1.3s)
+  ✓   5 tests/live.spec.ts:99:1 › uses real MMO inputs, observes Cell authority, and resynchronizes a disconnected stream (8.5s)
+  ✓   6 tests/live.spec.ts:189:1 › shows SLG routing and independent sticky authority (10.9s)
+  ✓   7 tests/live.spec.ts:250:1 › shows the live SLG timer hotspots from authoritative queued work (8.0s)
+  ✓   8 tests/live.spec.ts:344:1 › runs an isolated Test Lab and records an observation replay (11.9s)
+  ✓   9 tests/live.spec.ts:419:1 › opens the AOI and Ghost Playground preset in the same real Test Lab registry (7.9s)
+  ✓  10 tests/live.spec.ts:439:1 › runs the Playground large-world experiment against a real independent Runtime (8.8s)
+  ✓  11 tests/live.spec.ts:465:1 › measures a real local Runtime and exports Load Lab evidence (8.5s)
+  ✓  12 tests/live.spec.ts:561:1 › seeks a recorded Runtime delta and verifies imported recording integrity (9.4s)
+  ✓  13 tests/live.spec.ts:685:1 › persists real observation recordings with bounded device retention (9.0s)
+  ✓  14 tests/live.spec.ts:754:1 › shows measured tile query latency in the Runtime-connected Profiler (4.6s)
+  ✓  15 tests/live.spec.ts:781:1 › shows actual Runtime tile maintenance after moving the Sandbox actor (3.1s)
+  ✓  16 tests/live.spec.ts:808:1 › re-executes an actual fixed-Tick simulation and identifies input divergence (3.2s)
+  ✓  17 tests/live.spec.ts:864:1 › executes a configured project scenario with the same real Test Lab executor (3.6s)
+  ✓  18 tests/live.spec.ts:910:1 › reports real failed and capability-blocked Test Lab outcomes with cleanup and JUnit (3.0s)
+  ✓  19 tests/live.spec.ts:946:1 › runs a project suite with the built-in Scenario Framework in Test Lab (6.2s)
+  ✓  20 tests/live.spec.ts:972:1 › blocks project game input when the isolated Runtime lacks required resources (3.4s)
+  ✓  21 tests/live.spec.ts:995:1 › uses the project deadline for a real crossing longer than the built-in deadline (9.9s)
+  ✓  22 tests/live.spec.ts:1012:1 › runs the shared performance regression with a real Runtime in Test Lab (5.5s)
+  ✓  23 tests/live.spec.ts:1031:1 › runs the shared Debug Observer configuration scenario in Test Lab (3.0s)
+  ✓  24 tests/live.spec.ts:1051:1 › retries the real guard strike once and verifies the same fixture in Test Lab (2.8s)
+  ✓  25 tests/live.spec.ts:1080:1 › renders the SLG troop fog view and links native visibility transitions (3.5s)
+  ✓  26 tests/live.spec.ts:1118:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (14.6s)
+  ✓  27 tests/live.spec.ts:1231:1 › extends and toggles real map selections using pointer modifiers (2.3s)
+  ✓  28 tests/live.spec.ts:1269:1 › opens map actions from the pointer and keyboard without controlling the player (4.1s)
+  ✓  29 tests/live.spec.ts:1319:1 › releases actual map pointer capture when a modal takes focus (2.1s)
+  ✓  30 tests/live.spec.ts:1354:1 › routes scoped Inspector and Timeline keys without moving the Runtime camera (2.9s)
+  ✓  31 tests/live.spec.ts:1407:1 › explores one live world from global tiles to a Player Observer revision (10.7s)
+  ✓  32 tests/live.spec.ts:1533:1 › applies the default camera keys with precise modifiers and bounded selection (13.0s)
+  ✓  33 tests/live.spec.ts:1616:1 › toggles bounded labels and real Runtime tile boundaries as independent layers (3.8s)
+  ✓  34 tests/live.spec.ts:1649:1 › records and replays real spatial coverage across observation LOD switches (8.3s)
+  ✓  35 tests/live.spec.ts:1727:1 › records scoped Runtime Observer events and replays the effective configuration (5.5s)
+  ✓  36 tests/live.spec.ts:1809:1 › records a real Debug Observer rectangle and its historical area (4.4s)
+  ✓  37 tests/live.spec.ts:1854:1 › draws and expires actual Player AOI membership markers (5.8s)
+  ✓  38 tests/live.spec.ts:1899:1 › undoes and redoes Player AOI through authorized Runtime revisions (4.0s)
+  ✓  39 tests/live.spec.ts:1942:1 › preserves the base revision of concurrent Player Observer edits (3.4s)
+  ✓  40 tests/live.spec.ts:1986:1 › runs declared AOI and tile assertions against the real Sandbox (3.7s)
+  ✓  41 tests/live.spec.ts:2007:1 › undoes and redoes a real Debug Observer edit and preserves a newer external revision (4.0s)
+  ✓  42 tests/live.spec.ts:2051:1 › refreshes actual periodic Debug Observer samples without a browser resample command (4.6s)
+  ✓  43 tests/live.spec.ts:2089:1 › awaits actual periodic Debug Observer membership in Test Lab (4.5s)
+  ✓  44 tests/live.spec.ts:2105:1 › verifies actual tile publication revision after crossing in Test Lab (3.8s)
+  ✓  45 tests/live.spec.ts:2122:1 › exports an accepted Debug AOI scenario and runs it through wfctl and Test Lab (5.4s)
+  ✓  46 tests/live.spec.ts:2177:1 › resizes the live workbench by keyboard and pointer without losing the observed entity (3.7s)
+  ✓  47 tests/live.spec.ts:2227:1 › uses Runtime kind indexes across aggregate scopes and recordings (4.3s)
+  ✓  48 tests/live.spec.ts:2297:1 › shows density from the real fixed-tick mover index (4.5s)
+  ✓  49 tests/live.spec.ts:2340:1 › prefetches the next live tile window before the camera crosses its coverage (5.6s)
+  ✓  50 tests/live.spec.ts:2393:1 › switches between Runtime spatial tiles and real detailed observation (4.9s)
+  ✓  51 tests/live.spec.ts:2459:1 › chooses a smaller full-world tile window for a small map canvas (2.1s)
+  ✓  52 tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives (14.0s)
+  ✓  53 tests/live.spec.ts:2601:1 › edits a real sandbox Debug Observer and keeps gizmo preview local (13.1s)
+  ✓  54 tests/live.spec.ts:2734:1 › routes configurable Studio shortcuts across maps, dialogs and workspaces (12.6s)
+  ✓  55 tests/live.spec.ts:2904:1 › routes supported Runtime map layers through the Command Palette (8.5s)
+  ✓  56 tests/live.spec.ts:2941:1 › keeps native Chromium IME composition inside the Command Palette (2.1s)
+  ✓  57 tests/live.spec.ts:2971:1 › isolates Player Control from camera keys and stops the real actor after disconnect (8.0s)
+  ✓  58 tests/live.spec.ts:3088:1 › applies navigation preferences to actual Runtime viewport subscriptions (8.4s)
+  ✓  59 tests/live.spec.ts:3214:1 › navigates real camera destinations, history, and scoped bookmarks (13.8s)
+  ✓  60 tests/live.spec.ts:3350:1 › compares real Debug Observers and isolates the player view (5.8s)
+  ✓  61 tests/live.spec.ts:3454:1 › applies revised Player Observer AOI to real MMO membership (3.9s)
+  ✓  62 tests/live.spec.ts:3569:1 › runs the shared Player Observer configuration scenario in Test Lab (2.4s)
+  ✓  63 tests/live.spec.ts:3592:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (4.1s)
+  ✓  64 tests/live.spec.ts:3726:1 › inspects a single live Runtime entity over the whole-world aggregate (3.9s)
+  ✓  65 tests/live.spec.ts:3780:1 › mixes a bounded local Runtime viewport with continuous whole-world aggregates (3.3s)
+  ✓  66 tests/live.spec.ts:3831:1 › finds multiple real Debug Observers for the selected entity (4.1s)
+  ✓  67 tests/live.spec.ts:3879:1 › offers camera and selection actions through the visible map menu (3.6s)
+  ✓  68 tests/live.spec.ts:3931:1 › reconnects to the same Debug Observer and resynchronizes its real member baseline (5.9s)
+  -  69 tests/live.spec.ts:3995:1 › stops held camera and Runtime movement when Chromium switches tabs
+  ✓  70 tests/live.spec.ts:4099:1 › releases the actual Player Control lease on trusted document hiding (2.2s)
+  ✓  71 tests/live.spec.ts:4154:1 › preserves a real AOI drag in a million-unit world with a large signed offset (9.7s)
+  ✓  72 tests/live.spec.ts:4310:1 › shows real retained Debug Observer density by Cell and removes disabled cursors (9.0s)
+  ✓  73 tests/live.spec.ts:4370:1 › waits for the scoped Observer catalog before enabling its Runtime create action (2.1s)
+  ✓  74 tests/live.spec.ts:4409:1 › exposes visible keyboard focus and restores it after an accessible command dialog (2.5s)
+  ✓  75 tests/live.spec.ts:4467:1 › cancels old player observation before unloading the actual Sandbox Runtime (3.1s)
+  ✓  76 tests/live.spec.ts:4506:1 › measures actual map updates and trusted input during live rendering (7.4s)
+  -  77 tests/live.spec.ts:4608:1 › releases actual GPU profiler queries after completion and world unload
+  ✓  78 tests/live.spec.ts:4670:1 › reports actual scoped observation payload rates for detailed and aggregate streams (5.4s)
+  ✓  79 tests/live.spec.ts:4734:1 › draws actual retained Player Observer centers by Cell as the player crosses (6.1s)
+  ✓  80 tests/live.spec.ts:4782:1 › rejects a shortcut when the actual character and physical key collide (3.5s)
+
+  Slow test file: tests/live.spec.ts (7.5m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  3 skipped
+  77 passed (7.5m)

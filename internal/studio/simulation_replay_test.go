@@ -52,4 +52,14 @@ func TestSandboxReplayRunsTheRealFixedTickRuntime(t *testing.T) {
 	if result.Matched || result.Divergence == nil || result.Divergence.Step != 3 {
 		t.Fatalf("modified movement did not produce the first expected divergence: %+v", result)
 	}
+	inputs, err := json.Marshal(archive.Plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var execution recording.InputExecutionResult
+	invoke("execute", inputs, &execution)
+	if execution.Mode != "input-reexecution" || execution.Runtime != "fixed-tick-local" ||
+		execution.ExecutedSteps != len(archive.Plan.Inputs) || execution.FinalDigest == "" {
+		t.Fatalf("did not complete isolated input execution: %+v", execution)
+	}
 }

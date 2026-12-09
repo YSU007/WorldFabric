@@ -69,7 +69,7 @@ func Handler(backend Backend) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Prefix+"/capabilities", func(w http.ResponseWriter, r *http.Request) {
 		result, err := backend.Capabilities(r.Context())
-		reply(w, WithTraceAssociationCapability(result), err)
+		reply(w, WithSpatialTileRegionCapability(WithSpatialTileStreamCapability(WithTraceAssociationCapability(result))), err)
 	})
 	mux.HandleFunc("GET "+Prefix+"/events", EventHandler(func(*http.Request) (EventReader, error) {
 		source, ok := backend.(EventReader)
@@ -102,7 +102,31 @@ func Handler(backend Backend) http.Handler {
 		result, err := backend.Snapshot(r.Context(), query)
 		reply(w, result, err)
 	})
+	mux.HandleFunc("GET "+ChunkPopulationPath, ChunkPopulationWindowHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+ChunkPopulationPath+"/{x}/{y}", ChunkPopulationHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
 	mux.HandleFunc("GET "+ChunkPath+"/{x}/{y}", ChunkHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+PlayerObserverPath, PlayerObserverHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+PlayerObserverDensityPath, PlayerObserverDensityHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+DebugObserversPath, DebugObserversHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+BoundaryGhostRegionsPath, BoundaryGhostRegionsHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+WorldOverviewPath, WorldOverviewHandler(func(*http.Request) (Backend, error) {
+		return backend, nil
+	}))
+	mux.HandleFunc("GET "+SpatialTilesPath, SpatialTilesHandler(func(*http.Request) (Backend, error) {
 		return backend, nil
 	}))
 	mux.HandleFunc("GET "+WideViewportPath, wideViewportHandler(backend))
@@ -147,10 +171,19 @@ func Handler(backend Backend) http.Handler {
 	})
 	unsupportedWrite := func(w http.ResponseWriter, _ *http.Request) { WriteError(w, ErrUnsupported) }
 	mux.HandleFunc("POST "+ControlPath, unsupportedWrite)
+	mux.HandleFunc("POST "+DebugObserverControlPath, unsupportedWrite)
 	mux.HandleFunc("POST "+AuthorityOffloadPath, unsupportedWrite)
 	active := make(chan struct{}, 8)
 	streams := make(chan struct{}, 4)
 	eventStreams := make(chan struct{}, 4)
+	tileStreams := make(chan struct{}, 4)
+	tileWatch := SpatialTileStreamHandler(func(r *http.Request, q TileQuery) (SpatialTilePage, error) {
+		source, ok := backend.(SpatialTileReader)
+		if !ok {
+			return SpatialTilePage{}, ErrUnsupported
+		}
+		return source.SpatialTiles(r.Context(), q)
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(VersionHeader, Version)
 		slots := active
@@ -161,6 +194,8 @@ func Handler(backend Backend) http.Handler {
 				slots, stream = eventStreams, serveEventWatch
 			case Prefix + "/observe":
 				slots, stream = streams, serveObservation
+			case SpatialTileStreamPath:
+				slots, stream = tileStreams, func(w http.ResponseWriter, r *http.Request, _ Backend) { tileWatch(w, r) }
 			}
 		}
 		select {
@@ -223,14 +258,14 @@ func reply(w http.ResponseWriter, value any, err error) {
 	}
 }
 
-// ParseScope requires an explicit world and space on every inspection request.
+// ParseScope requires an explicit World and Space for a Space inspection.
 func ParseScope(values url.Values) (foundation.WorldID, foundation.SpaceID, error) {
-	world, space := values["world"], values["space"]
-	if len(world) != 1 || len(space) != 1 || world[0] == "" || space[0] == "" ||
-		len(world[0]) > 128 || len(space[0]) > 128 || !utf8.ValidString(world[0]) || !utf8.ValidString(space[0]) {
+	world, err := ParseWorldScope(values)
+	space := values["space"]
+	if err != nil || len(space) != 1 || space[0] == "" || len(space[0]) > 128 || !utf8.ValidString(space[0]) {
 		return "", "", ErrBadQuery
 	}
-	return foundation.WorldID(world[0]), foundation.SpaceID(space[0]), nil
+	return world, foundation.SpaceID(space[0]), nil
 }
 
 // ParseQuery requires a closed rectangular viewport so callers cannot

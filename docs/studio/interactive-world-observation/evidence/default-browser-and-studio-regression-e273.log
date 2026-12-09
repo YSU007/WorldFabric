@@ -1,0 +1,105 @@
+2026-12-08 • Apple M4 Darwin arm64 • Go 1.27.1
+
+$ make studio-e2e
+✓   1 tests/live.spec.ts:7:1 › attaches to a separately running WorldFabric process (2.6s)
+✓   2 tests/live.spec.ts:18:1 › keeps genuine observation available while the map renderer loads (3.0s)
+✓   3 tests/live.spec.ts:58:1 › reports actual Sandbox catalog and benchmark availability after a transport interruption (1.1s)
+✓   4 tests/live.spec.ts:98:1 › uses real MMO inputs, observes Cell authority, and resynchronizes a disconnected stream (4.0s)
+✓   5 tests/live.spec.ts:188:1 › shows SLG routing and independent sticky authority (6.3s)
+✓   6 tests/live.spec.ts:249:1 › shows the live SLG timer hotspots from authoritative queued work (5.4s)
+✓   7 tests/live.spec.ts:285:1 › runs an isolated Test Lab and records an observation replay (10.6s)
+✓   8 tests/live.spec.ts:360:1 › opens the AOI and Ghost Playground preset in the same real Test Lab registry (4.5s)
+✓   9 tests/live.spec.ts:380:1 › runs the Playground large-world experiment against a real independent Runtime (7.3s)
+✓  10 tests/live.spec.ts:406:1 › measures a real local Runtime and exports Load Lab evidence (7.7s)
+✓  11 tests/live.spec.ts:502:1 › seeks a recorded Runtime delta and verifies imported recording integrity (7.3s)
+✓  12 tests/live.spec.ts:626:1 › persists real observation recordings with bounded device retention (8.2s)
+✓  13 tests/live.spec.ts:695:1 › shows measured tile query latency in the Runtime-connected Profiler (3.4s)
+✓  14 tests/live.spec.ts:722:1 › shows actual Runtime tile maintenance after moving the Sandbox actor (3.4s)
+✓  15 tests/live.spec.ts:749:1 › re-executes an actual fixed-Tick simulation and identifies input divergence (3.1s)
+✓  16 tests/live.spec.ts:805:1 › executes a configured project scenario with the same real Test Lab executor (3.6s)
+✓  17 tests/live.spec.ts:851:1 › reports real failed and capability-blocked Test Lab outcomes with cleanup and JUnit (2.1s)
+✓  18 tests/live.spec.ts:887:1 › runs a project suite with the built-in Scenario Framework in Test Lab (3.9s)
+✓  19 tests/live.spec.ts:913:1 › blocks project game input when the isolated Runtime lacks required resources (2.0s)
+✓  20 tests/live.spec.ts:936:1 › uses the project deadline for a real crossing longer than the built-in deadline (9.2s)
+✓  21 tests/live.spec.ts:953:1 › runs the shared performance regression with a real Runtime in Test Lab (5.4s)
+✓  22 tests/live.spec.ts:972:1 › runs the shared Debug Observer configuration scenario in Test Lab (2.5s)
+✓  23 tests/live.spec.ts:992:1 › retries the real guard strike once and verifies the same fixture in Test Lab (2.4s)
+✓  24 tests/live.spec.ts:1021:1 › renders the SLG troop fog view and links native visibility transitions (2.8s)
+✓  25 tests/live.spec.ts:1059:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (11.1s)
+✓  26 tests/live.spec.ts:1163:1 › extends and toggles real map selections using pointer modifiers (1.8s)
+✓  27 tests/live.spec.ts:1201:1 › opens map actions from the pointer and keyboard without controlling the player (1.9s)
+✓  28 tests/live.spec.ts:1251:1 › releases actual map pointer capture when a modal takes focus (1.8s)
+✓  29 tests/live.spec.ts:1286:1 › routes scoped Inspector and Timeline keys without moving the Runtime camera (2.0s)
+✓  30 tests/live.spec.ts:1339:1 › explores one live world from global tiles to a Player Observer revision (7.1s)
+✓  31 tests/live.spec.ts:1457:1 › applies the default camera keys with precise modifiers and bounded selection (8.7s)
+✓  32 tests/live.spec.ts:1538:1 › toggles bounded labels and real Runtime tile boundaries as independent layers (2.4s)
+✓  33 tests/live.spec.ts:1571:1 › records and replays real spatial coverage across observation LOD switches (4.9s)
+✓  34 tests/live.spec.ts:1649:1 › records scoped Runtime Observer events and replays the effective configuration (4.7s)
+✓  35 tests/live.spec.ts:1731:1 › records a real Debug Observer rectangle and its historical area (3.1s)
+✓  36 tests/live.spec.ts:1776:1 › draws and expires actual Player AOI membership markers (5.2s)
+✓  37 tests/live.spec.ts:1821:1 › undoes and redoes Player AOI through authorized Runtime revisions (1.7s)
+✓  38 tests/live.spec.ts:1864:1 › preserves the base revision of concurrent Player Observer edits (2.5s)
+✓  39 tests/live.spec.ts:1908:1 › runs declared AOI and tile assertions against the real Sandbox (2.4s)
+✓  40 tests/live.spec.ts:1929:1 › undoes and redoes a real Debug Observer edit and preserves a newer external revision (2.7s)
+✓  41 tests/live.spec.ts:1973:1 › refreshes actual periodic Debug Observer samples without a browser resample command (3.1s)
+✓  42 tests/live.spec.ts:2011:1 › awaits actual periodic Debug Observer membership in Test Lab (2.6s)
+✓  43 tests/live.spec.ts:2027:1 › verifies actual tile publication revision after crossing in Test Lab (2.1s)
+✓  44 tests/live.spec.ts:2044:1 › exports an accepted Debug AOI scenario and runs it through wfctl and Test Lab (2.7s)
+✓  45 tests/live.spec.ts:2099:1 › resizes the live workbench by keyboard and pointer without losing the observed entity (2.4s)
+✓  46 tests/live.spec.ts:2149:1 › uses Runtime kind indexes across aggregate scopes and recordings (4.5s)
+✓  47 tests/live.spec.ts:2219:1 › shows density from the real fixed-tick mover index (4.5s)
+✓  48 tests/live.spec.ts:2262:1 › prefetches the next live tile window before the camera crosses its coverage (4.2s)
+✓  49 tests/live.spec.ts:2315:1 › switches between Runtime spatial tiles and real detailed observation (3.4s)
+✓  50 tests/live.spec.ts:2381:1 › chooses a smaller full-world tile window for a small map canvas (2.3s)
+✓  51 tests/live.spec.ts:2402:1 › keeps the last real tile frame visible until the replacement viewport arrives (8.8s)
+✓  52 tests/live.spec.ts:2516:1 › edits a real sandbox Debug Observer and keeps gizmo preview local (7.9s)
+✓  53 tests/live.spec.ts:2649:1 › routes configurable Studio shortcuts across maps, dialogs and workspaces (8.9s)
+✓  54 tests/live.spec.ts:2819:1 › routes supported Runtime map layers through the Command Palette (6.0s)
+✓  55 tests/live.spec.ts:2856:1 › keeps native Chromium IME composition inside the Command Palette (1.6s)
+✓  56 tests/live.spec.ts:2886:1 › isolates Player Control from camera keys and stops the real actor after disconnect (6.3s)
+✓  57 tests/live.spec.ts:3003:1 › applies navigation preferences to actual Runtime viewport subscriptions (6.5s)
+✓  58 tests/live.spec.ts:3129:1 › navigates real camera destinations, history, and scoped bookmarks (11.3s)
+✓  59 tests/live.spec.ts:3265:1 › compares real Debug Observers and isolates the player view (4.4s)
+✓  60 tests/live.spec.ts:3369:1 › applies revised Player Observer AOI to real MMO membership (3.9s)
+✓  61 tests/live.spec.ts:3484:1 › runs the shared Player Observer configuration scenario in Test Lab (1.8s)
+✓  62 tests/live.spec.ts:3507:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (3.1s)
+✓  63 tests/live.spec.ts:3629:1 › inspects a single live Runtime entity over the whole-world aggregate (3.7s)
+✓  64 tests/live.spec.ts:3683:1 › mixes a bounded local Runtime viewport with continuous whole-world aggregates (3.2s)
+✓  65 tests/live.spec.ts:3734:1 › finds multiple real Debug Observers for the selected entity (3.2s)
+✓  66 tests/live.spec.ts:3782:1 › offers camera and selection actions through the visible map menu (4.1s)
+✓  67 tests/live.spec.ts:3834:1 › reconnects to the same Debug Observer and resynchronizes its real member baseline (3.8s)
+-  68 tests/live.spec.ts:3898:1 › stops held camera and Runtime movement when Chromium switches tabs
+✓  69 tests/live.spec.ts:4002:1 › releases the actual Player Control lease on trusted document hiding (3.7s)
+✓  70 tests/live.spec.ts:4057:1 › preserves a real AOI drag in a million-unit world with a large signed offset (11.5s)
+✓  71 tests/live.spec.ts:4196:1 › shows real retained Debug Observer density by Cell and removes disabled cursors (9.2s)
+✓  72 tests/live.spec.ts:4256:1 › waits for the scoped Observer catalog before enabling its Runtime create action (3.1s)
+✓  73 tests/live.spec.ts:4295:1 › exposes visible keyboard focus and restores it after an accessible command dialog (3.9s)
+✓  74 tests/live.spec.ts:4353:1 › cancels old player observation before unloading the actual Sandbox Runtime (4.2s)
+✓  75 tests/live.spec.ts:4392:1 › measures actual map updates and trusted input during live rendering (10.9s)
+-  76 tests/live.spec.ts:4494:1 › releases actual GPU profiler queries after completion and world unload
+✓  77 tests/live.spec.ts:4556:1 › reports actual scoped observation payload rates for detailed and aggregate streams (6.9s)
+✓  78 tests/live.spec.ts:4613:1 › draws actual retained Player Observer centers by Cell as the player crosses (8.1s)
+2 skipped
+76 passed (6.2m)
+exit 0
+
+$ make studio-test
+ok  	distributed_world_engine/engine/spatial	0.849s
+?   	distributed_world_engine/management/coordinator	[no test files]
+?   	distributed_world_engine/management/gateway	[no test files]
+ok  	distributed_world_engine/management/internal/debugobs	1.537s
+?   	distributed_world_engine/management/internal/eventread	[no test files]
+ok  	distributed_world_engine/management/internal/processmetrics	0.675s
+?   	distributed_world_engine/management/internal/traceread	[no test files]
+ok  	distributed_world_engine/management/local	19.106s
+ok  	distributed_world_engine/management/observationarchive	1.604s
+ok  	distributed_world_engine/management/v1	4.056s
+?   	distributed_world_engine/management/worker	[no test files]
+ok  	distributed_world_engine/scenario	0.721s
+ok  	distributed_world_engine/scenario/load	15.051s
+ok  	distributed_world_engine/scenario/sandbox	1.346s
+ok  	distributed_world_engine/scenario/standard	18.843s
+ok  	distributed_world_engine/internal/studio	67.402s
+Test Files  10 passed (10)
+Tests  53 passed (53)
+exit 0

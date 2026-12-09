@@ -211,6 +211,9 @@ func (s *Space) stagePlacementsLocked(ctx context.Context, layout *partition.Fix
 		if err := next.spatialCell.real.Insert(id, pos); err != nil {
 			return nil, err
 		}
+		next.spatialCell.spatialPopulation++
+		next.spatialCell.pendingTimers += s.positionedTimers[id]
+		cells[next.owner].authorityPopulation++
 		next.haunts = s.hauntTargets(layout, &next)
 		if err := updateHaunts(cells, &next, nil); err != nil {
 			return nil, err

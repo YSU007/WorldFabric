@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('shows the owning ephemeral Worker’s native entity events', async ({ page, request }) => {
+test('shows the owning ephemeral Worker’s native entity events', async ({ page, request }, info) => {
   const entity = process.env.WF_STUDIO_EPHEMERAL_ENTITY!
   const version = process.env.WF_STUDIO_EPHEMERAL_VERSION!
   await page.goto('/')
@@ -16,6 +16,27 @@ test('shows the owning ephemeral Worker’s native entity events', async ({ page
   await page.getByRole('button', { name: /east-real/ }).click()
   await expect(page.getByTestId('authority-epoch')).toHaveText('1')
 
+  const aggregateStreams: string[] = []
+  page.on('response', (response) => {
+    if (new URL(response.url()).pathname === '/studio/v1/spatial/tiles/watch' && response.ok()) {
+      aggregateStreams.push(response.headers()['content-type'])
+    }
+  })
+  const world = page.getByRole('region', { name: 'World Explorer' })
+  await world.getByRole('button', { name: 'Auto LOD' }).click()
+  await expect(world.getByRole('status')).toContainText('Space aggregates · LOD 4 · 256 tiles · 2 entities')
+  await expect(world.getByLabel('Live world map')).toHaveAttribute('data-render-mode', 'aggregate')
+  const sampleSummary = world.getByText('Aggregate sample', { exact: true })
+  const sampleWindow = world.getByTestId('worker-tile-sample-window').locator('time')
+  const sampledBounds = () => sampleWindow.evaluateAll((times) => times.map((time) => Date.parse((time as HTMLTimeElement).dateTime)))
+  await sampleSummary.click()
+  await expect(sampleWindow).toHaveCount(2)
+  const completeWindow = await sampledBounds()
+  expect(completeWindow.every(Number.isFinite)).toBe(true)
+  expect(completeWindow[1]).toBeGreaterThanOrEqual(completeWindow[0])
+  await sampleSummary.click()
+  await world.getByRole('button', { name: 'Auto LOD' }).click()
+
   const response = await request.get('/studio/v1/capabilities')
   expect(response.ok()).toBe(true)
   const caps = await response.json()
@@ -30,4 +51,60 @@ test('shows the owning ephemeral Worker’s native entity events', async ({ page
     eventOrigin: 'native.runtime', type: 'entity.state.changed', entityId: entity, sourceId: 'east', workerId: 'east',
     stateVersion: version, epoch: '1', payload: expect.objectContaining({ authority: 'east', authorityCell: 'east' }),
   }))
+
+  if (process.env.WF_STUDIO_EPHEMERAL_OUTAGE) {
+    await world.getByRole('button', { name: 'Auto LOD' }).click()
+    await expect(world.getByRole('status')).toContainText('2 entities')
+    await expect.poll(() => aggregateStreams).toEqual(['application/x-ndjson', 'application/x-ndjson'])
+    await page.getByRole('button', { name: 'Replay', exact: true }).click()
+    const replay = page.getByRole('region', { name: 'Observation Replay' })
+    await replay.getByRole('button', { name: 'Record aggregates' }).click()
+    const frameCount = async () => Number((await replay.getByText(/recorded frames$/).textContent())!.split(' ')[0])
+    await expect.poll(frameCount).toBeGreaterThan(1)
+    const before = await frameCount()
+    const failure = await request.post(process.env.WF_STUDIO_EPHEMERAL_OUTAGE)
+    expect(failure.status()).toBe(204)
+    await expect(world.getByRole('status')).toContainText('Partial coverage · Missing east')
+    await expect(world.getByRole('status')).toContainText('1 observed entity')
+    await expect(world.getByRole('status')).toContainText('Crossed region · Worker data unavailable')
+    await world.getByText('Aggregate sample', { exact: true }).click()
+    const sampleDetails = world.locator('dl[aria-label="Aggregate sample details"]')
+    await expect(sampleDetails).toContainText('Missing east')
+    await expect(sampleDetails).toContainText('Independent Worker samples')
+    await expect(sampleWindow).toHaveCount(2)
+    const remainingWindow = await sampledBounds()
+    expect(remainingWindow.every(Number.isFinite)).toBe(true)
+    expect(remainingWindow[1]).toBe(remainingWindow[0])
+    expect(await sampleWindow.nth(1).getAttribute('datetime')).toBe(await sampleWindow.nth(0).getAttribute('datetime'))
+    expect(remainingWindow[1]).toBeGreaterThanOrEqual(completeWindow[0])
+    await expect(sampleDetails).toContainText('Known Space total1 logical entity')
+    await expect(sampleDetails).toContainText('Returned tiles1 logical entity')
+    const canvas = world.getByLabel('Live world map')
+    await expect(canvas).toHaveAttribute('data-tile-coverage', 'partial')
+    await expect(canvas).toHaveAttribute('data-missing-tile-regions', 'east')
+    await expect(canvas).not.toHaveAttribute('data-stale-tile-coverage', /./)
+    await expect(page.locator('.connection-status')).toHaveText('Partial coverage')
+    await expect(page.locator('.statusbar')).toContainText('Observed 1')
+    await expect(page.locator('.statusbar')).not.toContainText('Synchronized')
+    expect(aggregateStreams).toHaveLength(2)
+    await expect(world.getByLabel('Live world map')).toHaveAttribute('data-render-mode', 'aggregate')
+    await page.screenshot({ path: info.outputPath('mesh-partial-coverage.png') })
+    await expect.poll(frameCount).toBeGreaterThan(before + 1)
+    await replay.getByRole('button', { name: 'Stop recording' }).click()
+    const seek = replay.getByRole('slider', { name: 'Replay position' })
+    const recorded = replay.getByTestId('recorded-tile-coverage')
+    const recordedMap = replay.getByLabel('Recorded aggregate map')
+    await seek.press('Home')
+    await expect(recorded).toContainText('complete coverage')
+    await expect(recordedMap).not.toHaveAttribute('data-missing-tile-regions', /./)
+    await seek.press('End')
+    await expect(recorded).toContainText('partial coverage')
+    await expect(recorded).toContainText('Known total: 1 logical entities')
+    await expect(recorded).toContainText('Missing Workers: east')
+    await expect(recordedMap).toHaveAttribute('data-missing-tile-regions', 'east')
+    const download = page.waitForEvent('download')
+    await replay.getByRole('button', { name: 'Export recording' }).click()
+    await (await download).saveAs(info.outputPath('mesh-partial-coverage.json'))
+    await page.screenshot({ path: info.outputPath('mesh-recorded-partial-coverage.png') })
+  }
 })

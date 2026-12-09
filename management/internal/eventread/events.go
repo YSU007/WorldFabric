@@ -94,13 +94,23 @@ type ghostPayload struct {
 }
 
 type observerPayload struct {
-	ObserverEntity foundation.EntityID `json:"observerEntity,string,omitempty"`
-	ObserverID     uint64              `json:"observerId,string,omitempty"`
-	ObserverRef    string              `json:"observerRef,omitempty"`
-	Scope          string              `json:"scope,omitempty"`
-	Reason         string              `json:"reason,omitempty"`
-	ViewVersion    foundation.Version  `json:"viewVersion,string,omitempty"`
-	Reset          bool                `json:"reset,omitempty"`
+	ConfigurationRevision uint64              `json:"configurationRevision,string,omitempty"`
+	ObserverEntity        foundation.EntityID `json:"observerEntity,string,omitempty"`
+	ObserverID            uint64              `json:"observerId,string,omitempty"`
+	ObserverRef           string              `json:"observerRef,omitempty"`
+	ObservationSequence   uint64              `json:"observationSequence,string,omitempty"`
+	ObservationWorker     foundation.NodeID   `json:"observationWorkerId,omitempty"`
+	Scope                 string              `json:"scope,omitempty"`
+	Reason                string              `json:"reason,omitempty"`
+	ViewVersion           foundation.Version  `json:"viewVersion,string,omitempty"`
+	Reset                 bool                `json:"reset,omitempty"`
+	Entered               *int                `json:"entered,omitempty"`
+	Left                  *int                `json:"left,omitempty"`
+
+	PreviousConfiguration  *v1.DebugObserverConfiguration `json:"previousConfiguration,omitempty"`
+	EffectiveConfiguration *v1.DebugObserverConfiguration `json:"effectiveConfiguration,omitempty"`
+	PreviouslyOverridden   *bool                          `json:"previouslyOverridden,omitempty"`
+	Overridden             *bool                          `json:"overridden,omitempty"`
 }
 
 type workerLifecyclePayload struct {
@@ -152,6 +162,7 @@ func Read(ctx context.Context, q v1.EventQuery, source Source, read ReadFunc, co
 		operationScope = runtimeevents.PlanOperation
 	}
 	page := read(after, limit, runtimeevents.Filter{
+		DebugObserver: q.DebugObserverID, PlayerObserver: q.PlayerObserverEntity, HidePlayerProjection: q.PlayerObserverEntity == 0,
 		Type: q.Type, Entity: q.Entity, Cell: q.Cell, MigrationID: q.MigrationID, CorrelationID: q.CorrelationID, TraceID: q.TraceID, TimerID: q.TimerID,
 		OperationName: q.OperationID, OperationScope: operationScope,
 	}, q.CommandID)
@@ -256,14 +267,38 @@ func Read(ctx context.Context, q v1.EventQuery, source Source, read ReadFunc, co
 			event.Payload = workerLifecyclePayload{Reason: e.Reason, Subject: e.Source, Standby: e.Target}
 		case runtimeevents.GhostCreated, runtimeevents.GhostUpdated, runtimeevents.GhostRemoved:
 			event.Payload = ghostPayload{AuthorityCell: e.AuthorityCell, ViewVersion: e.ViewVersion, SupplierWorker: e.Source, Scope: e.Reason, ReplicaRef: e.ReplicaRef}
-		case runtimeevents.ObserverCreated, runtimeevents.ObserverClosed, runtimeevents.ObserverResynced, runtimeevents.AOIEntered, runtimeevents.AOILeft:
-			payload := observerPayload{ObserverID: e.ObserverID, ObserverRef: e.ObserverRef,
-				ObserverEntity: e.ObserverEntity, ViewVersion: e.ViewVersion, Reset: e.ObserverReset, Reason: e.Reason}
+		case runtimeevents.ObserverCreated, runtimeevents.ObserverClosed, runtimeevents.ObserverResynced,
+			runtimeevents.ObserverMembershipChanged, runtimeevents.ObserverConfigurationChanged, runtimeevents.ObserverConfigurationRejected,
+			runtimeevents.ObserverEnabled, runtimeevents.ObserverDisabled, runtimeevents.AOIEntered, runtimeevents.AOILeft:
+			payload := observerPayload{ObserverID: e.ObserverID, ObserverRef: e.ObserverRef, ConfigurationRevision: e.ObservationRevision,
+				ObserverEntity: e.ObserverEntity, ObservationSequence: e.ObserverSequence,
+				ViewVersion: e.ViewVersion, Reset: e.ObserverReset, Reason: e.Reason}
 			switch {
+			case e.PlayerObserver || e.GatewayObserver:
+				payload.Scope = "player_projection"
+			case e.ObservationRevision != 0:
+				payload.Scope = "debug"
 			case e.ObserverEntity != 0:
 				payload.Scope = "player_projection"
 			case e.ObserverRef != "":
 				payload.Scope = "regional_hold"
+			}
+			if e.Type == runtimeevents.ObserverMembershipChanged {
+				payload.Entered, payload.Left = &e.ObserverEntered, &e.ObserverLeft
+			}
+			debugDetail := q.DebugObserverID != 0 && e.ObserverID == q.DebugObserverID
+			playerDetail := q.PlayerObserverEntity != 0 && e.PlayerObserver && e.ObserverEntity == q.PlayerObserverEntity
+			if debugDetail || playerDetail {
+				event.OperationID = e.ObserverOperationID
+			}
+			if e.GatewayObserver && q.PlayerObserverEntity != 0 && e.ObserverEntity == q.PlayerObserverEntity {
+				payload.ObservationWorker = e.ObservationWorker
+			}
+			if change := e.ObserverConfiguration; change != nil && (debugDetail || playerDetail) {
+				payload.PreviousConfiguration = observerConfiguration(change.Previous)
+				payload.EffectiveConfiguration = observerConfiguration(change.Effective)
+				previous, current := change.PreviouslyOverridden, change.Overridden
+				payload.PreviouslyOverridden, payload.Overridden = &previous, &current
 			}
 			event.Payload = payload
 		case runtimeevents.Recovered, runtimeevents.WorkerRecovered:
@@ -272,4 +307,10 @@ func Read(ctx context.Context, q v1.EventQuery, source Source, read ReadFunc, co
 		out.Events = append(out.Events, event)
 	}
 	return out, nil
+}
+
+func observerConfiguration(value runtimeevents.ObserverConfiguration) *v1.DebugObserverConfiguration {
+	return &v1.DebugObserverConfiguration{Shape: value.Shape, Radius: value.Radius, Width: value.Width,
+		Height: value.Height, Hysteresis: value.Hysteresis, Offset: value.Offset, MaxEntities: value.MaxEntities, Enabled: value.Enabled,
+		UpdateIntervalMS: value.UpdateIntervalMS}
 }

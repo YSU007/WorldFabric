@@ -101,6 +101,17 @@ func Call(ctx context.Context, client *http.Client, endpoint, path, secret strin
 	return err
 }
 
+// CallReplica reads a successful regular replica response and its application body size.
+func CallReplica(ctx context.Context, client *http.Client, endpoint, secret string, input ReplicaRequest, output *ReplicaFrame) (int, error) {
+	return call(ctx, client, endpoint, "/internal/v1/replica", secret, input, output)
+}
+
+// CallLeasedReplica reports the decoded HTTP application body size for a
+// successful lease response. Transport and request bytes are separate.
+func CallLeasedReplica(ctx context.Context, client *http.Client, endpoint, secret string, input LeasedReplicaRequest, output *ReplicaFrame) (int, error) {
+	return call(ctx, client, endpoint, LeasedReplicaPath, secret, input, output)
+}
+
 func call(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any) (int, error) {
 	return callWithResponseHeader(ctx, client, endpoint, path, secret, input, output, "", nil)
 }
@@ -108,11 +119,16 @@ func call(ctx context.Context, client *http.Client, endpoint, path, secret strin
 func callWithResponseHeader(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any,
 	header string, value *string,
 ) (int, error) {
-	return callHTTP(ctx, client, endpoint, path, secret, input, output, nil, header, value)
+	return callHTTP(ctx, client, endpoint, path, secret, input, output, nil, responseHeader{name: header, destination: value})
+}
+
+type responseHeader struct {
+	name        string
+	destination *string
 }
 
 func callHTTP(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any,
-	requestHeaders http.Header, header string, value *string,
+	requestHeaders http.Header, responseHeaders ...responseHeader,
 ) (int, error) {
 	if !ValidEndpoint(endpoint) || !strings.HasPrefix(path, "/") {
 		return 0, errors.New("invalid mesh endpoint")
@@ -159,8 +175,10 @@ func callHTTP(ctx context.Context, client *http.Client, endpoint, path, secret s
 			return len(raw), err
 		}
 	}
-	if value != nil {
-		*value = response.Header.Get(header)
+	for _, capture := range responseHeaders {
+		if capture.destination != nil {
+			*capture.destination = response.Header.Get(capture.name)
+		}
 	}
 	return len(raw), nil
 }

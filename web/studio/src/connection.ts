@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { APIError, connectionSchema, frameSchema, wideFrameSchema, request, scope } from './protocol'
+import { observationPayloadBytes, maxObservationPayloadBytes, maxWideObservationPayloadBytes } from './observationPayload'
+import { operationObserver } from './renderMetrics'
+import { useEffect, useMemo, useState } from 'react'
+import { APIError, connectionSchema, frameSchema, isPermissionDenied, wideFrameSchema, request, scope } from './protocol'
 import type { Bounds, Connected, Connection, Space, ViewportMode } from './protocol'
 import { applyFrame, useWorld } from './store'
 import { finishRecording, recordObservation, useRecording } from './recording'
@@ -48,7 +50,7 @@ function urlFor(input: Connected, space: Space, bounds: Bounds, kind: string, ce
   return `${scheme}//${location.host}/studio/v1/stream?${query}`
 }
 
-export function useViewportStream(input: Connected, space: Space, kind: string, cell: string, worker: string, enabled: boolean, mode: ViewportMode) {
+export function useViewportStream(input: Connected, space: Space, kind: string, cell: string, worker: string, enabled: boolean, mode: ViewportMode, localBounds: Bounds | undefined, recordPayload: (bytes: number) => void) {
   const viewport = useWorld((state) => state.instanceId === input.instanceId ? state.viewport : null)
   const [resyncRequest, requestResync] = useState(0)
   const [resyncStatus, setResyncStatus] = useState<'pending' | 'complete' | 'failed'>()
@@ -56,13 +58,19 @@ export function useViewportStream(input: Connected, space: Space, kind: string, 
   const spaceID = space.id
   const topology = space.topologyVersion
   const worldID = input.worldId
-  const requestedMode = viewport ? mode : 'standard'
-  const url = enabled ? urlFor(input, space, viewport ?? space.bounds, kind, cell, worker, requestedMode) : ''
+  const local = !!localBounds
+  const requestedMode = viewport && !local ? mode : 'standard'
+  const requestedBounds = localBounds ?? viewport ?? space.bounds
+  const requestedWorker = worker || input.workerId || ''
+  const url = enabled ? urlFor(input, space, requestedBounds, kind, cell, worker, requestedMode) : ''
+  const subscription = useMemo(() => ({ url, bounds: requestedBounds }), [url, topology, resyncRequest])
+  const [baseline, setBaseline] = useState<typeof subscription>()
   useEffect(() => {
+    const { url } = subscription
     if (!url) return
     const wide = requestedMode === 'wide'
     if (wide && useRecording.getState().running) finishRecording('Recording ended when the wide viewport opened.')
-    const maxFrame = (wide ? 8 : 2) * 1024 * 1024
+    const maxFrame = wide ? maxWideObservationPayloadBytes : maxObservationPayloadBytes
     const schema = wide ? wideFrameSchema : frameSchema
     let active = true
     let socket: WebSocket | undefined
@@ -84,10 +92,15 @@ export function useViewportStream(input: Connected, space: Space, kind: string, 
         if (!active) return
         resetWatchdog()
         try {
-          if (typeof data !== 'string' || data.length > maxFrame) throw new Error('Invalid management frame size.')
+          const bytes = typeof data === 'string' ? observationPayloadBytes(data, maxFrame) : undefined
+          if (bytes === undefined) throw new Error('Invalid management frame size.')
+          recordPayload(bytes)
           const frame = schema.parse(JSON.parse(data))
           if (frame.type === 'error') {
-            retry = frame.failure.code !== 'budget_exceeded' && frame.failure.code !== 'unsupported'
+            if (frame.failure.code === 'budget_exceeded') useWorld.setState({
+              viewportBudgetRejection: { bounds: subscription.bounds, space: spaceID, worker: requestedWorker, mode: requestedMode },
+            })
+            retry = !['budget_exceeded', 'unsupported', 'permission_denied', 'unauthenticated'].includes(frame.failure.code)
             throw new APIError(frame.failure.code, frame.failure.message)
           }
           if (frame.type === 'snapshot' && (frame.snapshot.worldId !== worldID || frame.snapshot.spaceId !== spaceID)) {
@@ -96,14 +109,23 @@ export function useViewportStream(input: Connected, space: Space, kind: string, 
           if (frame.type === 'delta' && frame.delta.moves?.length && (!wide || !input.wideMotionDelta)) {
             throw new Error('Unexpected viewport delta encoding.')
           }
+          const sample = operationObserver()
+          const before = sample ? useWorld.getState().entities : undefined
+          const started = sample ? performance.now() : undefined
           if (!applyFrame(frame)) throw new Error('Observation sequence changed. Resynchronizing.')
-          if (resyncRequest && frame.type === 'snapshot') {
-            setResyncStatus((previous) => previous === 'pending' ? 'complete' : previous)
+          if (sample && started !== undefined && before !== useWorld.getState().entities) {
+            sample('entityUpdate', performance.now() - started)
           }
-          if (!wide) recordObservation(frame, connectedID, worldID, spaceID, input.connectionId)
+          if (frame.type === 'snapshot') {
+            setBaseline(subscription)
+            if (useWorld.getState().viewportBudgetRejection) useWorld.setState({ viewportBudgetRejection: null })
+            if (resyncRequest) setResyncStatus((previous) => previous === 'pending' ? 'complete' : previous)
+          }
+          if (!wide && !local) recordObservation(frame, connectedID, worldID, spaceID, input.connectionId)
           delay = 400
         } catch (error) {
-          const status = error instanceof APIError && error.code === 'unsupported' ? 'unsupported' : 'error'
+          const status = isPermissionDenied(error) ? 'permission denied' :
+            error instanceof APIError && error.code === 'unsupported' ? 'unsupported' : 'error'
           useWorld.setState({ status, error: error instanceof Error ? error.message : 'Invalid management frame.' })
           if (resyncRequest && !retry) setResyncStatus((previous) => previous === 'pending' ? 'failed' : previous)
           ws.close()
@@ -125,8 +147,9 @@ export function useViewportStream(input: Connected, space: Space, kind: string, 
       clearTimeout(watchdog)
       socket?.close()
     }
-  }, [url, connectedID, spaceID, worldID, topology, input.connectionId, input.wideMotionDelta, resyncRequest, requestedMode])
+  }, [subscription, connectedID, spaceID, worldID, input.connectionId, input.wideMotionDelta, resyncRequest, requestedMode, requestedWorker, local, recordPayload])
   return {
+    ready: Boolean(url) && baseline === subscription,
     resyncStatus,
     resyncViewport: url ? () => {
       setResyncStatus('pending')

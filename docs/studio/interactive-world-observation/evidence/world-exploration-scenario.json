@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "v1",
+  "cases": [
+    {
+      "id": "project-player-aoi",
+      "name": "Player AOI configuration",
+      "base": "mmo-seamless",
+      "steps": [
+        {
+          "id": "apply-overrides",
+          "kind": "configure-player-aoi",
+          "playerAOI": {
+            "radius": 2,
+            "hysteresis": 0
+          }
+        },
+        {
+          "id": "check-effective-aoi",
+          "kind": "assert-player-aoi",
+          "effectiveAOI": {
+            "radius": 2,
+            "hysteresis": 0,
+            "maxEntities": 64
+          }
+        }
+      ]
+    }
+  ]
+}

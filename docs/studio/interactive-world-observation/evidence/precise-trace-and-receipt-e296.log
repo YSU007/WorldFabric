@@ -1,0 +1,43 @@
+
+> worldfabric-studio@0.1.0 e2e
+> playwright test --workers 1 --output /private/tmp/wf-e296-trace-artifacts --grep explores one live world from global tiles
+
+[WebServer] 2026/12/08 18:07:54 INFO WorldFabric Studio listening url=http://127.0.0.1:62420 sandbox=true
+[WebServer] 2026/12/08 18:07:57 INFO management listener ready address=127.0.0.1:62422
+[WebServer] 2026/12/08 18:07:58 INFO WorldFabric Studio listening url=http://127.0.0.1:62421 sandbox=false
+
+Running 1 test using 1 worker
+
+(node:90677) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 18:08:01 INFO studio scenario loaded scenario=mmo-seamless instance=227a345fbe7116e52581f1a2d00f0724
+[WebServer] 2026/12/08 18:08:10 INFO studio sandbox player observer control instance=227a345fbe7116e52581f1a2d00f0724 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 18:08:16 INFO studio scenario stopped instance=227a345fbe7116e52581f1a2d00f0724
+  ✓  1 tests/live.spec.ts:1380:1 › explores one live world from global tiles to a Player Observer revision (16.2s)
+
+  1 passed (27.9s)
+
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:82: committed cache first miss, retained hit; last materialization 2436083 ns
+    committed_spatial_tiles_test.go:259: committed move measurement: event=ea0ddcd3fb826dc8bdb962a79c4e1a9b:5 migration=4f6d04d078b5ab52d18e906073d5ef68 revision=15 gate_release_to_client=936.234083ms native_event_to_client=914.56ms
+    committed_spatial_tiles_test.go:330: real committed tile Chromium: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test --output /private/tmp/wf-e296-receipt-final-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+        
+        Running 3 tests using 1 worker
+        
+        (node:97138) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (20.9s)
+          -  2 tests/committed-spatial-tiles.spec.ts:235:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:309:1 › samples sustained observation in two browsers on a durable Mesh
+        
+          2 skipped
+          1 passed (22.3s)
+    committed_spatial_tiles_test.go:370: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:429: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+    committed_spatial_tiles_test.go:438: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:439: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:440: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (42.89s)
+PASS
+ok  	distributed_world_engine/tests/distributed	43.749s

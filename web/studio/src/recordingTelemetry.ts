@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { eventPageSchema, metricsSchema, request } from './protocol'
 import type { Connected, Space } from './protocol'
-import { readNativePage } from './nativeObservation'
-import type { Cursor, NativeScope } from './nativeObservation'
+import { matchesObserverEvent, readNativePage } from './nativeObservation'
+import type { Cursor, NativeScope, ObserverHistory } from './nativeObservation'
 
 const body = z.object({
   elapsedMs: z.number().int().nonnegative().max(86_400_000),
@@ -16,9 +16,14 @@ export const recordingTelemetrySchema = z.discriminatedUnion('kind', [
 export type RecordingTelemetry = z.infer<typeof recordingTelemetrySchema>
 
 export function collectRecordingTelemetry(connection: Connected, space: Space, started: number,
-  store: (point: RecordingTelemetry) => void) {
+  store: (point: RecordingTelemetry) => void, observer?: ObserverHistory) {
   const scope: NativeScope = { instanceId: connection.instanceId, worldId: connection.worldId, spaceId: space.id, connectionId: connection.connectionId }
-  const workers = connection.eventSources ?? []
+  const generalSources = (connection.eventSources ?? []).flatMap((worker) => [
+    { worker, key: worker, observer: undefined },
+    ...(observer && !observer.source ? [{ worker, key: worker + ' · ' + observer.kind + ' observer #' + observer.id, observer }] : []),
+  ])
+  const eventSources = observer?.source ? [...generalSources,
+    { worker: observer.source.id, key: observer.source.id + ' · ' + observer.kind + ' Observer #' + observer.id, observer }] : generalSources
   const enabledMetrics = connection.diagnostics.length > 0
   const abort = new AbortController()
   const available = new Map<string, boolean>()
@@ -34,17 +39,24 @@ export function collectRecordingTelemetry(connection: Connected, space: Space, s
     const readMetrics = enabledMetrics && performance.now() - lastMetrics >= 1000
     if (readMetrics) lastMetrics = performance.now()
     const [pages, metrics] = await Promise.all([
-      Promise.allSettled(workers.map(async (worker) => {
-        const cursor = cursors.get(worker)
-        const page = await readNativePage(scope, worker, cursor, abort.signal, 64)
-        return { page, baseline: !cursor }
+      Promise.allSettled(eventSources.map(async ({ worker, key, observer: scoped }) => {
+        const cursor = cursors.get(key)
+        const page = await readNativePage({ ...scope, observerSource: scoped?.source }, worker, cursor, abort.signal, 64, scoped)
+        const events = page.events.filter((event) => {
+          if (!observer || scoped) return true
+          if (!observer.source) return !matchesObserverEvent(event, scope.instanceId, observer)
+          if (observer.kind !== 'player') return true
+          return !event.payload || typeof event.payload !== 'object' ||
+            !('scope' in event.payload) || event.payload.scope !== 'player_projection'
+        })
+        return { page: { ...page, events }, baseline: !cursor }
       })),
       readMetrics ? sampleMetrics() : undefined,
     ])
     if (abort.signal.aborted) return
     let pending = false
     for (const [index, result] of pages.entries()) {
-      const source = workers[index]
+      const source = eventSources[index].key
       if (result.status === 'rejected') {
         if (available.get(source) !== false) store({ kind: 'unavailable', channel: 'events', source, ...stamp() })
         available.set(source, false)
@@ -79,6 +91,6 @@ export function collectRecordingTelemetry(connection: Connected, space: Space, s
     }
   }
 
-  if (workers.length || enabledMetrics) void poll()
+  if (eventSources.length || enabledMetrics) void poll()
   return () => { abort.abort(); clearTimeout(timer) }
 }

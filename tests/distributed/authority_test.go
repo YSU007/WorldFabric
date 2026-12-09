@@ -302,6 +302,13 @@ func startAuthorityCluster(t *testing.T, configure ...func(*mesh.Config)) *autho
 
 func startAuthorityClusterWithWestStore(t *testing.T, westStoreEndpoint func(string) string, configure ...func(*mesh.Config)) *authorityCluster {
 	t.Helper()
+	return startTimedAuthorityCluster(t, westStoreEndpoint, 2*time.Minute, nil, configure...)
+}
+
+func startTimedAuthorityCluster(t *testing.T, westStoreEndpoint func(string) string, timeout time.Duration, storeFlags []string,
+	configure ...func(*mesh.Config),
+) *authorityCluster {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("starts mesh services and a standalone etcd")
 	}
@@ -309,7 +316,7 @@ func startAuthorityClusterWithWestStore(t *testing.T, westStoreEndpoint func(str
 	if err != nil {
 		t.Skip("etcd is required for durable multi-process acceptance")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	t.Cleanup(cancel)
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -346,7 +353,7 @@ func startAuthorityClusterWithWestStore(t *testing.T, westStoreEndpoint func(str
 		west: "http://" + addresses[1], east: "http://" + addresses[2], store: "http://" + addresses[3],
 		storePeer: "http://" + addresses[4], etcd: etcd,
 	}
-	cluster.storeProcess = cluster.startEtcd("etcd")
+	cluster.storeProcess = cluster.startEtcdInDirectory("etcd", filepath.Join(work, "etcd-data"), storeFlags...)
 	cluster.dirProcess = cluster.startCoordinator("coordinator")
 	cluster.eastProxy = startReadyProxy(t, cluster.east)
 	westStore := cluster.store
@@ -389,13 +396,14 @@ func (c *authorityCluster) startEtcd(name string) *serviceProcess {
 	return c.startEtcdInDirectory(name, filepath.Join(c.work, "etcd-data"))
 }
 
-func (c *authorityCluster) startEtcdInDirectory(name, dataDir string) *serviceProcess {
+func (c *authorityCluster) startEtcdInDirectory(name, dataDir string, extra ...string) *serviceProcess {
 	c.t.Helper()
-	process := startService(c.t, c.work, name, c.etcd,
+	args := []string{
 		"--name", "authority", "--data-dir", dataDir,
 		"--listen-client-urls", c.store, "--advertise-client-urls", c.store,
 		"--listen-peer-urls", c.storePeer, "--initial-advertise-peer-urls", c.storePeer,
-		"--initial-cluster", "authority="+c.storePeer, "--log-level", "warn")
+		"--initial-cluster", "authority=" + c.storePeer, "--log-level", "warn"}
+	process := startService(c.t, c.work, name, c.etcd, append(args, extra...)...)
 	waitFor(c.t, c.ctx, name+" transaction API", func(probeCtx context.Context) error {
 		select {
 		case <-process.done:

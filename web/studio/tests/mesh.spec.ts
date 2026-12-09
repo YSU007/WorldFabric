@@ -303,6 +303,158 @@ test('renders and exports acknowledged migration events from real Workers', asyn
   expect(closed.reason).toBe('player_left')
 })
 
+test('inspects the selected Player Observer and its exact history from the real Gateway', async ({ page, request }, info) => {
+  const gateway = 'http://127.0.0.1:8270'
+  const join = async (name: string, x: number) => {
+    const response = await request.post(gateway + '/v1/join', {
+      headers: { Authorization: 'Bearer worldfabric-studio-local' },
+      data: { Name: name, Position: { X: x, Y: 0 } },
+    })
+    expect(response.ok(), await response.text()).toBe(true)
+    return await response.json() as { token: string; entity: number }
+  }
+  const first = await join('studio-scoped-observer-west', -1)
+  const second = await join('studio-scoped-observer-east', 1)
+  try {
+    const frameBytes = new Map<number, number>()
+    for (const observer of [first, second]) {
+      const response = await request.post(gateway + '/v1/observe', {
+        headers: { Authorization: 'Bearer ' + observer.token }, data: {},
+      })
+      expect(response.ok(), await response.text()).toBe(true)
+      frameBytes.set(observer.entity, (await response.body()).length)
+    }
+    expect(frameBytes.get(first.entity)).toBeGreaterThan(0)
+    expect(frameBytes.get(second.entity)).toBeGreaterThan(0)
+    await page.goto('/')
+    await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
+    const inspector = page.getByRole('complementary', { name: 'Entity Inspector' })
+    const firstInspection = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return url.pathname === '/studio/v1/observers/player' && url.searchParams.get('entity') === String(first.entity)
+    })
+    await inspector.getByLabel('Entity ID').fill(String(first.entity))
+    await inspector.getByRole('button', { name: 'Find', exact: true }).click()
+    const initial = await firstInspection
+    expect(initial.ok(), await initial.text()).toBe(true)
+    const sourceURL = new URL(initial.url())
+    expect(sourceURL.searchParams.get('source')).toBe('gateway')
+    const observed = await initial.json()
+    expect(observed.instanceId).toBe(sourceURL.searchParams.get('sourceInstance'))
+    expect(observed.membership.configurationRevision).toBe(observed.configuration.revision)
+    expect(observed.configuration.samplingMode).toBe('on-request')
+    expect(observed.membership.visible).toContain(String(second.entity))
+    expect(observed.membership.payloadBytes).toBe(String(frameBytes.get(first.entity)))
+    expect(observed.membership.workerRead.candidatePayloadBytes).toBeGreaterThan(0)
+    expect(observed.membership.geometry).toEqual({ center: { X: -1, Y: 0 },
+      radius: observed.configuration.effective.radius, exitRadius: observed.configuration.effective.radius + observed.configuration.effective.hysteresis })
+    const canvas = page.getByLabel('Live world map')
+    await expect(canvas).toHaveAttribute('data-player-observation-geometry', JSON.stringify(observed.membership.geometry))
+    const panel = inspector.locator('details.player-observer')
+    await expect(panel.getByText('Gateway ' + sourceURL.searchParams.get('source'), { exact: true })).toBeVisible()
+    await expect(panel.getByText('On game observation request', { exact: true })).toBeVisible()
+    await expect(panel.getByTestId('player-observer-worker-bytes')).toHaveText(observed.membership.workerRead.candidatePayloadBytes + ' bytes')
+    await expect(panel.getByTestId('player-observer-boundary-candidates')).toHaveText(observed.membership.workerRead.boundaryCandidates + ' before visibility')
+    await expect(panel.getByTestId('player-observer-revision')).toHaveText('1')
+    await expect(panel.getByTestId('player-observer-payload')).toHaveText(frameBytes.get(first.entity) + ' bytes')
+    await expect(panel.getByText(observed.worldId + ' / ' + observed.spaceId, { exact: true })).toBeVisible()
+    await expect(panel.getByText('#' + first.entity, { exact: true })).toBeVisible()
+    await expect(panel.getByText('Gateway changes require authorized Management access.')).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Edit player AOI', exact: true })).toHaveCount(0)
+    await panel.getByText('Visible entity IDs', { exact: true }).click()
+    await expect(panel.getByText('#' + second.entity, { exact: false })).toBeVisible()
+    await page.screenshot({ path: info.outputPath('gateway-player-observer.png') })
+    await expect(inspector.getByTestId('authority-cell')).toHaveText('west')
+    await inspector.getByText('Compare Observers', { exact: true }).click()
+    await inspector.getByRole('button', { name: 'Add Player #' + first.entity + ' · gateway' }).click()
+    for (const [field, value] of [['source', 'east'], ['sourceInstance', 'old-generation'], ['space', 'incorrect-space']]) {
+      const wrong = new URL(sourceURL)
+      wrong.searchParams.set(field, value)
+      expect((await request.get(wrong.toString())).status()).toBe(404)
+    }
+    const received = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return url.pathname === '/studio/v1/events' && url.searchParams.get('playerObserver') === String(first.entity)
+    })
+    await inspector.getByRole('button', { name: 'Player Observer history', exact: true }).click()
+    const response = await received
+    expect(response.ok(), await response.text()).toBe(true)
+    expect(new URL(response.url()).searchParams.get('worker')).toBe('gateway')
+    const pageResult = await response.json()
+    expect(pageResult.events.length).toBeGreaterThan(1)
+    expect(pageResult.events.every((event: { payload: { observerEntity: string } }) =>
+      event.payload.observerEntity === String(first.entity))).toBe(true)
+    const timeline = page.getByRole('region', { name: 'Event Timeline' })
+    await expect(timeline.getByText('Player Observer #' + first.entity + ' history', { exact: true })).toBeVisible()
+    await expect(timeline.locator('summary').getByText('observer.created', { exact: true })).toBeVisible()
+    await expect(timeline.locator('summary').getByText('aoi.enter', { exact: true }).first()).toBeVisible()
+
+    const pending = page.waitForEvent('download')
+    await timeline.getByRole('button', { name: 'Export events' }).click()
+    const download = await pending
+    const filename = info.outputPath('gateway-player-observer-history.json')
+    await download.saveAs(filename)
+    const exported = JSON.parse(await readFile(filename, 'utf8'))
+    expect(exported.map((event: { eventId: string }) => event.eventId).sort())
+      .toEqual(pageResult.events.map((event: { eventId: string }) => event.eventId).sort())
+
+    await inspector.getByLabel('Entity ID').fill(String(second.entity))
+    await inspector.getByRole('button', { name: 'Find', exact: true }).click()
+    await expect(inspector.getByText('Entity #' + second.entity, { exact: true })).toBeVisible()
+    await panel.getByText('Visible entity IDs', { exact: true }).click()
+    await expect(panel.getByText('#' + first.entity, { exact: false })).toBeVisible()
+    await expect(inspector.getByTestId('authority-cell')).toHaveText('east')
+    const secondURL = new URL(sourceURL)
+    secondURL.searchParams.set('entity', String(second.entity))
+    const secondRuntime = await request.get(secondURL.toString())
+    await expect(secondRuntime).toBeOK()
+    const secondSample = await secondRuntime.json()
+    expect(secondSample.membership.projectionId).not.toEqual(observed.membership.projectionId)
+    expect(secondSample.membership.payloadBytes).toEqual(String(frameBytes.get(second.entity)))
+    expect(secondSample.membership.geometry.center).toEqual({ X: 1, Y: 0 })
+    await expect(canvas).toHaveAttribute('data-player-observation-geometry', JSON.stringify(secondSample.membership.geometry))
+
+    await inspector.getByRole('button', { name: 'Add Player #' + second.entity + ' · gateway' }).click()
+    await inspector.getByRole('button', { name: 'Compare samples', exact: true }).click()
+    const expectedShared = observed.membership.visible.filter((id: string) => secondSample.membership.visible.includes(id))
+    expect(expectedShared).toEqual([String(first.entity), String(second.entity)].sort((a, b) => Number(a) - Number(b)))
+    await expect(inspector.getByTestId('observer-comparison-shared')).toHaveText(String(expectedShared.length))
+    await expect(canvas).toHaveAttribute('data-compared-observers', '2')
+    await expect(canvas).not.toHaveAttribute('data-player-observation-geometry', /./)
+    const aoiLayer = page.getByRole('checkbox', { name: 'Player AOI', exact: true })
+    await expect(aoiLayer).toBeChecked()
+    await aoiLayer.uncheck()
+    await expect(canvas).not.toHaveAttribute('data-compared-observers', /./)
+    await aoiLayer.check()
+    await expect(canvas).toHaveAttribute('data-compared-observers', '2')
+    await expect(page.getByText('Solid = Entry · Dashed = Exit', { exact: false })).toBeVisible()
+    await inspector.getByText('Shared entity IDs', { exact: true }).click()
+    await expect(inspector.getByTestId('observer-comparison-shared-ids')).toHaveText(expectedShared.join(', '))
+    for (const [actor, sample] of [[first, observed], [second, secondSample]] as const) {
+      const row = inspector.getByRole('region', { name: 'Compared Player Observer ' + actor.entity + ' from gateway' })
+      await expect(row).toContainText(sample.membership.projectionId)
+      await expect(row).toContainText(frameBytes.get(actor.entity) + ' bytes')
+      await expect(row).toContainText(sample.membership.workerRead.candidatePayloadBytes + ' bytes')
+      await expect(row).toContainText(sample.membership.workerRead.boundaryCandidates + ' before visibility')
+    }
+    await page.screenshot({ path: info.outputPath('gateway-player-comparison.png') })
+    const switched = page.waitForResponse((next) =>
+      new URL(next.url()).searchParams.get('playerObserver') === String(second.entity))
+    await inspector.getByRole('button', { name: 'Player Observer history', exact: true }).click()
+    const secondPage = await switched
+    expect(secondPage.ok(), await secondPage.text()).toBe(true)
+    await expect(timeline.getByText('Player Observer #' + second.entity + ' history', { exact: true })).toBeVisible()
+    await expect(timeline.getByText('Player Observer #' + first.entity + ' history', { exact: true })).toHaveCount(0)
+    await expect(timeline.locator('summary').getByText('observer.created', { exact: true })).toHaveCount(1)
+  } finally {
+    for (const observer of [first, second]) {
+      await request.post(gateway + '/v1/leave', {
+        headers: { Authorization: 'Bearer ' + observer.token }, data: {},
+      })
+    }
+  }
+})
+
 test('records actual Worker events and trace references alongside viewport frames', async ({ page, request }) => {
   await page.goto('/')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()

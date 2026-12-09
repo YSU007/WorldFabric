@@ -1,0 +1,18 @@
+[
+  {
+    "worldEntities": 100000,
+    "budgetBytes": 8192,
+    "fullBytes": 27296,
+    "reducedBytes": 7192,
+    "fullTiles": 256,
+    "reducedTiles": 64
+  },
+  {
+    "worldEntities": 100000,
+    "budgetBytes": 8192,
+    "fullBytes": 27296,
+    "reducedBytes": 7192,
+    "fullTiles": 256,
+    "reducedTiles": 64
+  }
+]

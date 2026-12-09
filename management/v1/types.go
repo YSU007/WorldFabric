@@ -34,35 +34,60 @@ var (
 )
 
 type Capabilities struct {
-	APIVersion     string              `json:"apiVersion"`
-	EngineVersion  string              `json:"engineVersion,omitempty"`
-	InstanceID     string              `json:"instanceId"`
-	WorldID        foundation.WorldID  `json:"worldId"`
-	WorkerID       foundation.NodeID   `json:"workerId,omitempty"`
-	NodeID         foundation.NodeID   `json:"nodeId,omitempty"`
-	NodeRole       string              `json:"nodeRole,omitempty"`
-	Mode           string              `json:"mode"`
-	Profile        string              `json:"profile"`
-	ProfileVersion string              `json:"profileVersion,omitempty"`
-	Permissions    []string            `json:"permissions"`
-	Spaces         []Space             `json:"spaces"`
-	Queries        []string            `json:"queries"`
-	EventSources   []foundation.NodeID `json:"eventSources,omitempty"`
-	EventTypes     []string            `json:"eventTypes"`
-	Control        []string            `json:"control"`
-	Diagnostics    []string            `json:"diagnostics"`
-	Limits         []string            `json:"limits"`
+	APIVersion                   string              `json:"apiVersion"`
+	EngineVersion                string              `json:"engineVersion,omitempty"`
+	InstanceID                   string              `json:"instanceId"`
+	WorldID                      foundation.WorldID  `json:"worldId"`
+	WorkerID                     foundation.NodeID   `json:"workerId,omitempty"`
+	NodeID                       foundation.NodeID   `json:"nodeId,omitempty"`
+	NodeRole                     string              `json:"nodeRole,omitempty"`
+	Mode                         string              `json:"mode"`
+	Profile                      string              `json:"profile"`
+	ProfileVersion               string              `json:"profileVersion,omitempty"`
+	Permissions                  []string            `json:"permissions"`
+	Spaces                       []Space             `json:"spaces"`
+	Queries                      []string            `json:"queries"`
+	EventSources                 []foundation.NodeID `json:"eventSources,omitempty"`
+	EventTypes                   []string            `json:"eventTypes"`
+	Control                      []string            `json:"control"`
+	PlayerObserverRequestRetries bool                `json:"playerObserverRequestRetries,omitempty"`
+	Diagnostics                  []string            `json:"diagnostics"`
+	Limits                       []string            `json:"limits"`
 }
 
 type Space struct {
-	ID              foundation.SpaceID `json:"id"`
-	Bounds          foundation.Bounds  `json:"bounds"`
-	TopologyVersion uint64             `json:"topologyVersion,string"`
-	ChunkSize       float64            `json:"chunkSize"`
-	Cadence         string             `json:"cadence"`
-	Cells           []Cell             `json:"cells"`
-	Layers          []string           `json:"layers"`
+	ID                         foundation.SpaceID     `json:"id"`
+	Bounds                     foundation.Bounds      `json:"bounds"`
+	TopologyVersion            uint64                 `json:"topologyVersion,string"`
+	SpatialTileDepth           uint8                  `json:"spatialTileDepth,omitempty"`
+	SpatialTileMovers          bool                   `json:"spatialTileMovers,omitempty"`
+	SpatialTilePlanMovers      bool                   `json:"spatialTilePlanMovers,omitempty"`
+	SpatialTileKinds           []string               `json:"spatialTileKinds,omitempty"`
+	CommittedSpatialTileKinds  []string               `json:"committedSpatialTileKinds,omitempty"`
+	DebugObservers             bool                   `json:"debugObservers,omitempty"`
+	DebugObserverSources       []ObserverSource       `json:"debugObserverSources,omitempty"`
+	PlayerObservers            bool                   `json:"playerObservers,omitempty"`
+	PlayerObserverEventSources []foundation.NodeID    `json:"playerObserverEventSources,omitempty"`
+	PlayerObserverSources      []PlayerObserverSource `json:"playerObserverSources,omitempty"`
+	ChunkSize                  float64                `json:"chunkSize"`
+	ChunkPopulation            bool                   `json:"chunkPopulation,omitempty"`
+	Cadence                    string                 `json:"cadence"`
+	Cells                      []Cell                 `json:"cells"`
+	Layers                     []string               `json:"layers"`
 }
+
+// ObserverSource identifies a dependent Runtime source in a Studio Space.
+type ObserverSource struct {
+	ID            foundation.NodeID `json:"id"`
+	InstanceID    string            `json:"instanceId"`
+	History       bool              `json:"history,omitempty"`
+	Density       bool              `json:"density,omitempty"`
+	DensityRegion bool              `json:"densityRegion,omitempty"`
+	CanConfigure  bool              `json:"canConfigure,omitempty"`
+}
+
+// PlayerObserverSource identifies a dependent Player Observer runtime.
+type PlayerObserverSource = ObserverSource
 
 type Cell struct {
 	ID     foundation.CellID `json:"id"`

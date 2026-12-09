@@ -118,6 +118,25 @@ type SimulationResult struct {
 	Divergence       *Divergence `json:"divergence,omitempty"`
 }
 
+type InputExecutionResult struct {
+	Mode          string `json:"mode"`
+	Runtime       string `json:"runtime"`
+	ExecutedSteps int    `json:"executedSteps"`
+	FinalDigest   string `json:"finalDigest"`
+}
+
+// ExecuteSimulationInputs runs the bounded plan in a fresh fixed-tick Runtime.
+func ExecuteSimulationInputs(ctx context.Context, plan SimulationPlan) (InputExecutionResult, error) {
+	actual, err := RecordSimulation(ctx, plan)
+	if err != nil {
+		return InputExecutionResult{}, err
+	}
+	return InputExecutionResult{
+		Mode: "input-reexecution", Runtime: actual.Runtime, ExecutedSteps: len(actual.Steps),
+		FinalDigest: actual.Steps[len(actual.Steps)-1].Digest,
+	}, nil
+}
+
 func PlanCrossing(seed int64) SimulationPlan {
 	random := rand.New(rand.NewSource(seed))
 	destination := foundation.Vec2{X: 8, Y: 0}

@@ -86,15 +86,24 @@ var ErrObservationLimits = errors.New("invalid or oversized observation snapshot
 func ReadObservation[T any](ctx context.Context, client *http.Client, endpoint, path, secret string,
 	firstRequest any,
 ) (ObservationPage[T], error) {
+	page, _, err := ReadMeasuredObservation[T](ctx, client, endpoint, path, secret, firstRequest)
+	return page, err
+}
+
+// ReadMeasuredObservation also reports the application response bytes of the
+// accepted pages. Release acknowledgements and failed transactions are excluded.
+func ReadMeasuredObservation[T any](ctx context.Context, client *http.Client, endpoint, path, secret string,
+	firstRequest any,
+) (ObservationPage[T], int, error) {
 	var first ObservationPage[T]
 	bytes, err := call(ctx, client, endpoint, path, secret, firstRequest, &first)
 	if err != nil {
-		return ObservationPage[T]{}, err
+		return ObservationPage[T]{}, 0, err
 	}
 	if first.Index != 0 || first.Pages == 0 || first.Pages > MaxObservationPages || first.TopologyVersion == 0 ||
 		(first.Pages == 1 && first.Cursor != "") ||
 		(first.Pages > 1 && (len(first.Cursor) != 32 || len(first.Items) == 0)) {
-		return ObservationPage[T]{}, ErrObservationLimits
+		return ObservationPage[T]{}, 0, ErrObservationLimits
 	}
 	if first.Cursor != "" {
 		defer func() {
@@ -107,20 +116,20 @@ func ReadObservation[T any](ctx context.Context, client *http.Client, endpoint, 
 		var next ObservationPage[T]
 		size, err := call(ctx, client, endpoint, path, secret, PageCursor{Cursor: first.Cursor, Index: index}, &next)
 		if err != nil {
-			return ObservationPage[T]{}, err
+			return ObservationPage[T]{}, 0, err
 		}
 		bytes += size
 		if bytes > MaxObservationBytes || next.Index != index || next.Cursor != first.Cursor ||
 			next.Pages != first.Pages || next.TopologyVersion != first.TopologyVersion ||
 			!sameReplicaVersion(next.Replica, first.Replica) || len(next.Items) == 0 {
-			return ObservationPage[T]{}, ErrObservationLimits
+			return ObservationPage[T]{}, 0, ErrObservationLimits
 		}
 		first.Items = append(first.Items, next.Items...)
 	}
 	if err := ctx.Err(); err != nil {
-		return ObservationPage[T]{}, err
+		return ObservationPage[T]{}, 0, err
 	}
-	return first, nil
+	return first, bytes, nil
 }
 
 func sameReplicaVersion(a, b *ReplicaPageVersion) bool {

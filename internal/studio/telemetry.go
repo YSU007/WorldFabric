@@ -37,8 +37,9 @@ type diagnosticSeries struct {
 }
 
 type telemetry struct {
-	mu     sync.Mutex
-	scopes map[metricScope]*diagnosticSeries
+	traffic observationTraffic
+	mu      sync.Mutex
+	scopes  map[metricScope]*diagnosticSeries
 }
 
 // sample shares one sampling cadence across clients of the same instance and
@@ -90,6 +91,9 @@ func (t *telemetry) sample(ctx context.Context, key metricScope, source v1.Backe
 	t.mu.Unlock()
 
 	current, err := source.Diagnostics(ctx, key.world, key.space)
+	if err == nil {
+		current = t.traffic.appendMetrics(key, current)
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	close(series.busy)
@@ -167,6 +171,7 @@ type counterRate struct {
 
 var counterRates = map[string]counterRate{
 	"rpc.attempts":                 {source: "meshnode.worker", sourceUnit: "call", name: "rpc.authority.rate", unit: "call/second"},
+	"ghost.boundary.payload_bytes": {source: "meshnode.worker", sourceUnit: "byte", name: "ghost.boundary.payload_rate", unit: "byte/second"},
 	"replica.bytes":                {source: "meshnode.worker", sourceUnit: "byte", name: "replica.egress.rate", unit: "byte/second"},
 	v1.MetricServiceSocketReceived: {source: v1.MetricSourceServiceSocket, sourceUnit: "byte", name: "service.socket.receive_rate", unit: "byte/second"},
 	v1.MetricServiceSocketSent:     {source: v1.MetricSourceServiceSocket, sourceUnit: "byte", name: "service.socket.send_rate", unit: "byte/second"},

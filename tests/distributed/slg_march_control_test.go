@@ -57,16 +57,18 @@ func TestNativeSLGMarchPauseResumeAndAcceleration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	departure := time.Now().UTC().Add(250 * time.Millisecond)
+	// Leave time for live Worker and etcd requests under CI contention.
+	// The exact profile times below still verify interpolation and deadlines.
+	departure := time.Now().UTC().Add(time.Second)
 	clock = departure
 	if err := game.March(c.ctx, alliance, slg.MarchRequest{
-		ID: "native-original", Troop: troop, Speed: 6, Waypoints: []foundation.Vec2{checkpoint, destination},
+		ID: "native-original", Troop: troop, Speed: 2, Waypoints: []foundation.Vec2{checkpoint, destination},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	original := slgRecord(t, c.ctx, store, troop)
 	requireAuthority(t, original.Authority, troop, "west", 1)
-	checkMarchControlTimers(t, original.Timers, checkpoint, destination, departure.Add(1500*time.Millisecond), departure.Add(3*time.Second), nil)
+	checkMarchControlTimers(t, original.Timers, checkpoint, destination, departure.Add(4500*time.Millisecond), departure.Add(9*time.Second), nil)
 
 	pauseAt := departure.Add(500 * time.Millisecond)
 	awaitDeadline("march is in progress on the live Workers", pauseAt)
@@ -78,7 +80,7 @@ func TestNativeSLGMarchPauseResumeAndAcceleration(t *testing.T) {
 	if err := game.Pause(c.ctx, alliance, pause); err != nil {
 		t.Fatal(err)
 	}
-	frozen := foundation.Vec2{X: -9}
+	frozen := foundation.Vec2{X: -11}
 	paused := slgRecord(t, c.ctx, store, troop)
 	if paused.Authority != original.Authority || paused.Fencing != original.Fencing ||
 		paused.State.Position != frozen || paused.State.ViewVersion != original.State.ViewVersion+1 || len(paused.Timers) != 0 {
@@ -115,7 +117,7 @@ func TestNativeSLGMarchPauseResumeAndAcceleration(t *testing.T) {
 		t.Fatalf("reconnected Profile did not see the frozen march: %+v, %v", beforeResume, err)
 	}
 
-	restartAt := time.Now().UTC().Add(300 * time.Millisecond)
+	restartAt := time.Now().UTC().Add(time.Second)
 	clock = restartAt
 	if err := game.Resume(c.ctx, alliance, slg.MarchControlRequest{ID: "native-resume", Troop: troop}); err != nil {
 		t.Fatal(err)
@@ -125,7 +127,7 @@ func TestNativeSLGMarchPauseResumeAndAcceleration(t *testing.T) {
 		resumed.State.ViewVersion != recovered.State.ViewVersion+1 {
 		t.Fatalf("resume changed the frozen anchor or authority: %+v", resumed)
 	}
-	checkMarchControlTimers(t, resumed.Timers, checkpoint, destination, restartAt.Add(time.Second), restartAt.Add(2500*time.Millisecond),
+	checkMarchControlTimers(t, resumed.Timers, checkpoint, destination, restartAt.Add(4*time.Second), restartAt.Add(8500*time.Millisecond),
 		original.Timers)
 	resumeView, err := game.Troop(c.ctx, alliance, troop)
 	if err != nil || resumeView.Status != slg.Marching || resumeView.Version != beforeResume.Version+1 ||
@@ -136,17 +138,17 @@ func TestNativeSLGMarchPauseResumeAndAcceleration(t *testing.T) {
 	accelerationAt := restartAt.Add(250 * time.Millisecond)
 	awaitDeadline("resumed march started moving from its frozen anchor", accelerationAt)
 	clock = accelerationAt
-	speed := slg.MarchSpeedRequest{ID: "native-acceleration", Troop: troop, Speed: 12}
+	speed := slg.MarchSpeedRequest{ID: "native-acceleration", Troop: troop, Speed: 3}
 	if err := game.ChangeSpeed(c.ctx, alliance, speed); err != nil {
 		t.Fatal(err)
 	}
 	accelerated := slgRecord(t, c.ctx, store, troop)
-	if accelerated.Authority != resumed.Authority || accelerated.State.Position != (foundation.Vec2{X: -7.5}) ||
+	if accelerated.Authority != resumed.Authority || accelerated.State.Position != (foundation.Vec2{X: -10.5}) ||
 		accelerated.State.ViewVersion != resumed.State.ViewVersion+1 {
 		t.Fatalf("speed change did not anchor at the resumed path's current position: %+v", accelerated)
 	}
-	checkMarchControlTimers(t, accelerated.Timers, checkpoint, destination, accelerationAt.Add(375*time.Millisecond),
-		accelerationAt.Add(1125*time.Millisecond), resumed.Timers)
+	checkMarchControlTimers(t, accelerated.Timers, checkpoint, destination, accelerationAt.Add(2500*time.Millisecond),
+		accelerationAt.Add(5500*time.Millisecond), resumed.Timers)
 
 	var arrived authority.Record
 	waitFor(t, c.ctx, "the accelerated plan settles across Workers", func(ctx context.Context) error {

@@ -1,0 +1,53 @@
+[
+  {
+    "worldEntities": 100000,
+    "windows": [
+      {
+        "level": 4,
+        "count": 256
+      },
+      {
+        "level": 3,
+        "count": 64
+      },
+      {
+        "level": 4,
+        "count": 256
+      }
+    ]
+  },
+  {
+    "worldEntities": 100000,
+    "windows": [
+      {
+        "level": 4,
+        "count": 256
+      },
+      {
+        "level": 3,
+        "count": 64
+      },
+      {
+        "level": 4,
+        "count": 256
+      }
+    ]
+  },
+  {
+    "worldEntities": 100000,
+    "windows": [
+      {
+        "level": 4,
+        "count": 256
+      },
+      {
+        "level": 3,
+        "count": 64
+      },
+      {
+        "level": 4,
+        "count": 256
+      }
+    ]
+  }
+]

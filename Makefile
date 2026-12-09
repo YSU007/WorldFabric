@@ -66,6 +66,10 @@ studio-mesh-e2e: studio-build
 studio-ephemeral-mesh-e2e: studio-build
 	WF_STUDIO_EPHEMERAL_MESH=1 $(GO) test -count=1 -timeout=4m ./tests/distributed -run '^TestMeshProcessesRecoverAfterWorkerRestart$$' -v
 
+.PHONY: studio-committed-tiles-e2e
+studio-committed-tiles-e2e: studio-build
+	WF_STUDIO_COMMITTED_TILES_E2E=1 $(GO) test -count=1 -timeout=4m ./tests/distributed -run '^TestCommittedSpatialTiles' -v
+
 .PHONY: studio-ghost-hotspots-e2e
 studio-ghost-hotspots-e2e: studio-build
 	@set -eu; \
@@ -150,6 +154,18 @@ studio-browser-stability: studio-build
 	mkdir -p $(STUDIO_WEB)/.build
 	$(GO) build -o $(STUDIO_WEB)/.build/studiod ./cmd/studiod
 	WF_STUDIO_BROWSER_STABILITY=1 WF_STUDIO_BROWSER_STABILITY_SECONDS="$(WF_STUDIO_BROWSER_STABILITY_SECONDS)" $(NPM) --prefix $(STUDIO_WEB) run e2e
+
+# Use the same browser, fixture and renderer as the detailed viewport benchmark.
+.PHONY: studio-hierarchical-benchmark
+studio-hierarchical-benchmark: export WF_STUDIO_BENCH_GLOBAL_TILES = 1
+studio-hierarchical-benchmark: studio-browser-benchmark
+
+# Explicit high-resource experiment. Keep the same bounds and 256-tile observation budget.
+.PHONY: studio-ten-million-world-benchmark
+studio-ten-million-world-benchmark: export WF_STUDIO_BENCH_TEN_MILLION = 1
+studio-ten-million-world-benchmark: WF_STUDIO_BENCH_ENTITIES = 10000000
+studio-ten-million-world-benchmark: WF_STUDIO_BENCH_MOVERS = 0
+studio-ten-million-world-benchmark: studio-hierarchical-benchmark
 
 .PHONY: studio-browser-benchmark
 studio-browser-benchmark: studio-build

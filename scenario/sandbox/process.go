@@ -60,29 +60,30 @@ func OpenBinaries(dir string) (Binaries, error) {
 }
 
 type cluster struct {
-	binaries      Binaries
-	processes     []*process
-	reserved      map[string]net.Listener
-	storage       *process
-	directory     *process
-	gateway       *process
-	gatewayAddr   string
-	ready         *readyRelay
-	retainTraces  bool
-	run           context.Context
-	cancel        context.CancelFunc
-	dir           string
-	configPath    string
-	config        mesh.Config
-	id            string
-	transport     *http.Transport
-	http          *http.Client
-	storageAddr   string
-	peerAddr      string
-	directoryAddr string
-	west          workerNode
-	east          workerNode
-	spare         workerNode
+	binaries       Binaries
+	processes      []*process
+	reserved       map[string]net.Listener
+	storage        *process
+	directory      *process
+	gateway        *process
+	gatewayAddr    string
+	ready          *readyRelay
+	retainTraces   bool
+	run            context.Context
+	cancel         context.CancelFunc
+	dir            string
+	configPath     string
+	config         mesh.Config
+	id             string
+	transport      *http.Transport
+	http           *http.Client
+	fixedOwnership bool
+	storageAddr    string
+	peerAddr       string
+	directoryAddr  string
+	west           workerNode
+	east           workerNode
+	spare          workerNode
 }
 
 type workerNode struct {

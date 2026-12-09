@@ -1,0 +1,83 @@
+[
+  {
+    "commandedMoves": 48,
+    "pressedMoves": 48,
+    "previewRadius": 20,
+    "runtimeConfiguration": {
+      "revision": "1",
+      "effective": {
+        "shape": "circle",
+        "radius": 12,
+        "hysteresis": 2,
+        "offset": {
+          "X": 0,
+          "Y": 0
+        },
+        "maxEntities": 64,
+        "enabled": true
+      }
+    },
+    "writes": 0,
+    "latency": {
+      "samples": 48,
+      "retainedSamples": 48,
+      "p50Ms": 26.300000190734863,
+      "p95Ms": 36,
+      "p99Ms": 41.10000038146973
+    }
+  },
+  {
+    "commandedMoves": 48,
+    "pressedMoves": 48,
+    "previewRadius": 20,
+    "runtimeConfiguration": {
+      "revision": "1",
+      "effective": {
+        "shape": "circle",
+        "radius": 12,
+        "hysteresis": 2,
+        "offset": {
+          "X": 0,
+          "Y": 0
+        },
+        "maxEntities": 64,
+        "enabled": true
+      }
+    },
+    "writes": 0,
+    "latency": {
+      "samples": 48,
+      "retainedSamples": 48,
+      "p50Ms": 27.699999809265137,
+      "p95Ms": 35.5,
+      "p99Ms": 44.89999961853027
+    }
+  },
+  {
+    "commandedMoves": 48,
+    "pressedMoves": 48,
+    "previewRadius": 20,
+    "runtimeConfiguration": {
+      "revision": "1",
+      "effective": {
+        "shape": "circle",
+        "radius": 12,
+        "hysteresis": 2,
+        "offset": {
+          "X": 0,
+          "Y": 0
+        },
+        "maxEntities": 64,
+        "enabled": true
+      }
+    },
+    "writes": 0,
+    "latency": {
+      "samples": 48,
+      "retainedSamples": 48,
+      "p50Ms": 28.90000057220459,
+      "p95Ms": 40.30000019073486,
+      "p99Ms": 43.5
+    }
+  }
+]

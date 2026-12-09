@@ -1,0 +1,28 @@
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:84: committed cache first miss, retained hit; last materialization 800334 ns
+    committed_spatial_tiles_test.go:272: TargetReady preserved the sole durable entity in physical Chunk (-1, 0)
+    committed_spatial_tiles_test.go:296: committed move measurement: event=ca2f8117df6c5affd581b605af67f168:13 migration=3e6839a8c2f77a53e9a590801fbb3390 revision=15 gate_release_to_client=973.092125ms native_event_to_client=963.127ms
+    committed_spatial_tiles_test.go:300: Committed authority handoff moved the sole logical count to physical Chunk (1, 0)
+    committed_spatial_tiles_test.go:327: actual Forwarding preserved one logical entity in the destination at revision 15 (sample 15)
+    committed_spatial_tiles_test.go:430: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:465: Scoped Studio window retained the committed Chunk at a fresh sample during a real East outage
+    committed_spatial_tiles_test.go:524: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+    committed_spatial_tiles_test.go:533: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:534: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:535: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (12.78s)
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:84: committed cache first miss, retained hit; last materialization 892416 ns
+    committed_spatial_tiles_test.go:272: TargetReady preserved the sole durable entity in physical Chunk (-1, 0)
+    committed_spatial_tiles_test.go:296: committed move measurement: event=f78e369c5b373838ef740fd12b2b4ff4:6 migration=9511559b60978b706ee11caa01a5671b revision=15 gate_release_to_client=943.339ms native_event_to_client=945.101ms
+    committed_spatial_tiles_test.go:300: Committed authority handoff moved the sole logical count to physical Chunk (1, 0)
+    committed_spatial_tiles_test.go:327: actual Forwarding preserved one logical entity in the destination at revision 15 (sample 15)
+    committed_spatial_tiles_test.go:430: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:465: Scoped Studio window retained the committed Chunk at a fresh sample during a real East outage
+    committed_spatial_tiles_test.go:524: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+    committed_spatial_tiles_test.go:533: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:534: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:535: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (10.29s)
+PASS
+ok  	distributed_world_engine/tests/distributed	23.795s

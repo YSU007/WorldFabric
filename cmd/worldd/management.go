@@ -13,12 +13,23 @@ import (
 	"distributed_world_engine/management/local"
 )
 
-func serveManagedWorld(ctx context.Context, address string, worldID foundation.WorldID, settings managementhttp.Settings, captureEvents bool) error {
-	kernel, space, err := exampleWorld(ctx, worldID, captureEvents)
+func serveManagedWorld(ctx context.Context, address string, worldID foundation.WorldID, settings managementhttp.Settings, captureEvents, largeMap bool, mapSize int, tileTiming bool) error {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var observerLimit uint16
+	if settings.AllowDebugObservers {
+		observerLimit = 8
+	}
+	kernel, space, err := exampleWorld(runCtx, worldID, captureEvents, largeMap, mapSize, observerLimit, tileTiming)
 	if err != nil {
 		return err
 	}
-	backend, err := local.New(kernel, "kernel")
+	var backend *local.Backend
+	if settings.AllowDebugObservers {
+		backend, err = local.NewWithDebugObserverControl(runCtx, kernel, local.ProfileOptions{Name: "kernel"})
+	} else {
+		backend, err = local.New(kernel, "kernel")
+	}
 	if err != nil {
 		return err
 	}
@@ -28,8 +39,6 @@ func serveManagedWorld(ctx context.Context, address string, worldID foundation.W
 	}
 	defer listener.Close()
 	slog.Info("management listener ready", "address", listener.Addr())
-	runCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	ticks := make(chan error, 1)
 	requests := make(chan error, 1)
 	go func() { ticks <- space.Run(runCtx, nil) }()

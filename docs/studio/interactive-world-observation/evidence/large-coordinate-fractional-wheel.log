@@ -1,0 +1,18 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep explores a real sparse Space --workers=1 --repeat-each=3
+[WebServer] 2026/12/08 15:01:32 INFO management listener ready address=127.0.0.1:18989
+[WebServer] 2026/12/08 15:01:33 INFO WorldFabric Studio listening url=http://127.0.0.1:18988 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:41382) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/large-coordinate.spec.ts:3:1 › explores a real sparse Space at large signed coordinates (4.3s)
+(node:41455) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/large-coordinate.spec.ts:3:1 › explores a real sparse Space at large signed coordinates (4.3s)
+(node:41493) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 tests/large-coordinate.spec.ts:3:1 › explores a real sparse Space at large signed coordinates (4.1s)
+
+  3 passed (14.7s)

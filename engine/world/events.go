@@ -49,10 +49,15 @@ func (s *Space) ScheduleWithOperationID(ctx context.Context, at foundation.SimTi
 	}
 	scheduled := scheduledCommand{command: cloneScheduled(command), operationID: s.timerOperationID(operationID)}
 	id, err := s.events.Add(at, scheduled)
-	if err == nil && s.lifecycle != nil {
+	if err != nil {
+		return 0, err
+	}
+	s.addPositionedTimersLocked(command.Target, 1)
+	s.addPlannedMoveLocked(command)
+	if s.lifecycle != nil {
 		s.publishTimerLifecycleLocked(runtimeevents.TimerScheduled, simulation.Event[scheduledCommand]{ID: id, At: at, Value: scheduled}, "", "")
 	}
-	return id, err
+	return id, nil
 }
 
 // ApplyPlan applies the initial patch and replaces the entity's named timer
@@ -118,12 +123,14 @@ func (s *Space) ApplyPlan(ctx context.Context, start time.Time, plan simulation.
 			panic("timer capacity or deadline changed after preflight under the Space lock")
 		}
 		ids[id] = struct{}{}
+		s.addPlannedMoveLocked(event.Value.command)
 		if s.lifecycle != nil {
 			event.ID = id
 			s.publishTimerLifecycleLocked(runtimeevents.TimerScheduled, event, "", "")
 		}
 	}
 	s.timerGroups[target][group] = ids
+	s.addPositionedTimersLocked(target, uint64(len(ids)))
 	return nil
 }
 
@@ -162,6 +169,8 @@ func (s *Space) CancelEvent(id simulation.EventID) bool {
 		return false
 	}
 	s.events.Cancel(id)
+	s.removePositionedTimerLocked(event.Value.command.Target)
+	s.removePlannedMoveLocked(event.Value.command)
 	s.forgetGroupEventLocked(event)
 	if s.lifecycle != nil {
 		s.publishTimerLifecycleLocked(runtimeevents.TimerCancelled, event, "", "")
@@ -191,12 +200,14 @@ func (s *Space) cancelEntityPlansLocked(target foundation.EntityID) {
 func (s *Space) cancelGroupLocked(target foundation.EntityID, name, replacingOperationID string) {
 	for id := range s.timerGroups[target][name] {
 		var event simulation.Event[scheduledCommand]
-		if s.lifecycle != nil {
+		if s.lifecycle != nil || s.planMoverTiles != nil {
 			event, _ = s.events.Get(id)
 		}
 		if !s.events.Cancel(id) {
 			panic("grouped timer absent from queue")
 		}
+		s.removePositionedTimerLocked(target)
+		s.removePlannedMoveLocked(event.Value.command)
 		if s.lifecycle != nil {
 			s.publishTimerLifecycleLocked(runtimeevents.TimerCancelled, event, "", replacingOperationID)
 		}

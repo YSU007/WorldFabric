@@ -1,8 +1,10 @@
 package meshnode
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"sync"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
+	"distributed_world_engine/engine/spatial"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/meshreplica"
 	"distributed_world_engine/protocol/mesh"
@@ -149,6 +152,7 @@ func TestInstallFreshProjectionPreservesOrderAndScopedOmission(t *testing.T) {
 // Run with a fixed -benchtime (for example 128x). Each untimed seed loads a
 // full realistic Cell and each timed run appends up to 64 fresh scalar rows.
 func BenchmarkInstallFreshProjection(b *testing.B) {
+	tileIndex := os.Getenv("WF_STUDIO_BENCH_WORKER_TILES") == "1"
 	for _, size := range []int{1375, 13750} {
 		for _, path := range []string{"full", "append"} {
 			b.Run(fmt.Sprintf("%d/%s", size, path), func(b *testing.B) {
@@ -165,6 +169,12 @@ func BenchmarkInstallFreshProjection(b *testing.B) {
 				for remaining := b.N; remaining > 0; {
 					count := min(64, remaining)
 					n, _ := projectionFixture(b)
+					if tileIndex {
+						bounds := projectionRange(float64(size + 65)).Bounds
+						if err := n.feed.EnableTileIndex(bounds, 4); err != nil {
+							b.Fatal(err)
+						}
+					}
 					if err := n.install(initial...); err != nil {
 						b.Fatal(err)
 					}
@@ -192,6 +202,12 @@ func BenchmarkInstallFreshProjection(b *testing.B) {
 					frame, err := n.feed.Frame(request)
 					if err != nil || frame.Reset || len(frame.Changes) != 0 || frame.Sequence != request.After {
 						b.Fatalf("seed did not retain its publication sequence: %+v, %v", frame, err)
+					}
+					if tileIndex {
+						page, err := n.feed.SpatialTiles(context.Background(), spatial.TileRange{Width: 1, Height: 1})
+						if err != nil || page.EntityCount != uint64(size+count) || page.Sequence != frame.Sequence {
+							b.Fatalf("tile counters disagree with the published feed: %+v %v", page, err)
+						}
 					}
 					remaining -= count
 				}

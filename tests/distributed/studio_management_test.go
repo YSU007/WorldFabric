@@ -86,7 +86,7 @@ func TestStudioEventWatchContinuesFromEachConsumedCursor(t *testing.T) {
 }
 
 func TestStudioReportsFailedReadyAndDurableCommandRetry(t *testing.T) {
-	cluster := startAuthorityCluster(t)
+	cluster := startAuthorityCluster(t, func(config *mesh.Config) { config.SpatialTileDepth = 4 })
 	addresses := authorityAddresses(t, 2)
 	cluster.westProcess.stop()
 	cluster.eastProcess.stop()
@@ -107,6 +107,29 @@ func TestStudioReportsFailedReadyAndDurableCommandRetry(t *testing.T) {
 		clients = append(clients, client)
 	}
 	before := cluster.spawn(cluster.west, "handoff-retry-subject", -8)
+	tileQuery := v1.TileQuery{World: cluster.config.World, Space: cluster.config.Space, Level: 2, Width: 4, Height: 4}
+	readCounts := func(west, east uint64) {
+		t.Helper()
+		for index, wanted := range []uint64{west, east} {
+			client := clients[index]
+			waitFor(t, cluster.ctx, "durable handoff tile publication", func(ctx context.Context) error {
+				page, err := client.SpatialTiles(ctx, tileQuery)
+				if err != nil || page.ProjectedCount != wanted || page.LogicalCount != 0 || page.Coverage != v1.TileCoverageWorker {
+					return fmt.Errorf("expected Worker %d projection count %d, got %d (%s): %v",
+						index, wanted, page.ProjectedCount, page.Coverage, err)
+				}
+				return nil
+			})
+		}
+	}
+	readCounts(1, 0)
+	tileCluster, err := studio.NewCluster([]v1.Backend{clients[0], clients[1]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tileCluster.SpatialTiles(cluster.ctx, tileQuery); !errors.Is(err, v1.ErrUnsupported) {
+		t.Fatalf("durable sources must not be summed across publication timelines: %v", err)
+	}
 	move := moveRequest("studio-same-command-handoff-retry", before.Entity, 8)
 	cluster.eastProxy.rejectReady.Store(true)
 	_, failed := cluster.command(cluster.ctx, cluster.west, move)
@@ -152,6 +175,8 @@ func TestStudioReportsFailedReadyAndDurableCommandRetry(t *testing.T) {
 
 	after := cluster.awaitCommand(cluster.west, move)
 	requireAuthority(t, after, before.Entity, "east", before.Epoch+1)
+	readCounts(0, 1)
+	t.Log("Worker tile publications converged from west=1/east=0 to west=0/east=1 after a committed durable Epoch change")
 	requireStudioHandoffCounters(t, cluster, west, "west", 1, 1)
 	requireStudioHandoffCounters(t, cluster, east, "east", 0, 0)
 	replayed := cluster.awaitCommand(cluster.west, move)

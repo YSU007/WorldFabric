@@ -3,11 +3,10 @@
 package processmetrics
 
 import (
-	"runtime"
 	"strconv"
-	"syscall"
 	"time"
 
+	"distributed_world_engine/internal/processusage"
 	v1 "distributed_world_engine/management/v1"
 )
 
@@ -27,10 +26,9 @@ func osMetricNames() []string {
 }
 
 func appendOSMetrics(out []v1.Metric, scope string) []v1.Metric {
-	var usage syscall.Rusage
-	if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) == nil {
+	if usage, ok := processusage.Self(); ok {
 		sampledAt := time.Now().UTC()
-		user, system := usage.Utime.Nano(), usage.Stime.Nano()
+		user, system := usage.UserNS, usage.SystemNS
 		for _, counter := range []struct {
 			name  string
 			nanos int64
@@ -42,13 +40,9 @@ func appendOSMetrics(out []v1.Metric, scope string) []v1.Metric {
 				Value:  strconv.FormatFloat(time.Duration(counter.nanos).Seconds(), 'f', 6, 64),
 				Source: "os.getrusage", SampledAt: sampledAt})
 		}
-		if usage.Maxrss > 0 {
-			peak := uint64(usage.Maxrss)
-			if runtime.GOOS == "linux" {
-				peak *= 1024
-			}
+		if usage.PeakRSSBytes > 0 {
 			out = append(out, v1.Metric{Name: processPeakRSS, Scope: scope, Type: "gauge", Unit: "byte",
-				Value: strconv.FormatUint(peak, 10), Source: "os.getrusage", SampledAt: sampledAt})
+				Value: strconv.FormatUint(usage.PeakRSSBytes, 10), Source: "os.getrusage", SampledAt: sampledAt})
 		}
 	}
 	if rss, ok := residentBytes(); ok {

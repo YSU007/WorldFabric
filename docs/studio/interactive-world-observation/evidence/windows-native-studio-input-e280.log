@@ -1,0 +1,7 @@
+2026-12-08 • Windows AMD64 • Go 1.27.1 cross-compiled native Studio and Runtime • Node 24.14.0 • Playwright 1.65.2
+{"nodePlatform": "win32", "browserVersion": "158.0.8127.90", "platform": "Win32", "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"}
+ok 1 tests\live.spec.ts:1457:1 › applies the default camera keys with precise modifiers and bounded selection (13.9s)
+ok 2 tests\live.spec.ts:2649:1 › routes configurable Studio shortcuts across maps, dialogs and workspaces (9.1s)
+ok 3 tests\live.spec.ts:2886:1 › isolates Player Control from camera keys and stops the real actor after disconnect (6.2s)
+3 passed
+exit 0

@@ -1,0 +1,62 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep keeps both live cursor readouts|measures actual map updates and trusted input --workers=1 --repeat-each=2 --output=/private/tmp/wf-e348-readout-artifacts
+[WebServer] 2026/12/08 23:49:38 INFO WorldFabric Studio listening url=http://127.0.0.1:18788 sandbox=true
+[WebServer] 2026/12/08 23:49:40 INFO management listener ready address=127.0.0.1:18790
+[WebServer] 2026/12/08 23:49:41 INFO WorldFabric Studio listening url=http://127.0.0.1:18789 sandbox=false
+
+Running 4 tests using 1 worker
+
+(node:69130) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:49:43 INFO studio scenario loaded scenario=mmo-seamless instance=9d2a243d3f467a2ff44ee27fdd5ba032
+[WebServer] 2026/12/08 23:49:45 INFO studio scenario stopped instance=9d2a243d3f467a2ff44ee27fdd5ba032
+  ✓  1 tests/live.spec.ts:4726:1 › keeps both live cursor readouts in sync and clears them when the pointer leaves (2.4s)
+[WebServer] 2026/12/08 23:49:45 INFO studio scenario loaded scenario=mmo-seamless instance=fbf43ded1687e73a99340093c2ebb677
+[WebServer] 2026/12/08 23:49:45 INFO studio sandbox observer control instance=fbf43ded1687e73a99340093c2ebb677 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:49:57 INFO studio scenario stopped instance=fbf43ded1687e73a99340093c2ebb677
+  ✓  2 tests/live.spec.ts:4748:1 › measures actual map updates and trusted input during live rendering (12.1s)
+(node:69233) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:49:57 INFO studio scenario loaded scenario=mmo-seamless instance=b546a0e7c97863342fc80241d333e032
+[WebServer] 2026/12/08 23:49:59 INFO studio scenario stopped instance=b546a0e7c97863342fc80241d333e032
+  ✓  3 tests/live.spec.ts:4726:1 › keeps both live cursor readouts in sync and clears them when the pointer leaves (2.3s)
+[WebServer] 2026/12/08 23:50:00 INFO studio scenario loaded scenario=mmo-seamless instance=af7af5e4928a4ba2d6310b8e9e542963
+[WebServer] 2026/12/08 23:50:01 INFO studio sandbox observer control instance=af7af5e4928a4ba2d6310b8e9e542963 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:50:12 INFO studio scenario stopped instance=af7af5e4928a4ba2d6310b8e9e542963
+  ✓  4 tests/live.spec.ts:4748:1 › measures actual map updates and trusted input during live rendering (12.8s)
+
+  4 passed (37.6s)
+
+
+
+(node:71601) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:54:12 INFO studio scenario loaded scenario=mmo-seamless instance=5a055aa0ed8dc9f069a1e7d338d2f8ff
+[WebServer] 2026/12/08 23:54:20 INFO studio scenario stopped instance=5a055aa0ed8dc9f069a1e7d338d2f8ff
+  ✓  1 tests/cursor-profile.spec.ts:4:1 › measures actual status bar commits during a pointer-only interaction (8.4s)
+
+  1 passed (15.6s)
+
+(node:71838) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:54:27 INFO studio scenario loaded scenario=mmo-seamless instance=4cd7282a8baabf440225624560107f3c
+[WebServer] 2026/12/08 23:54:35 INFO studio scenario stopped instance=4cd7282a8baabf440225624560107f3c
+  ✓  1 tests/cursor-profile.spec.ts:4:1 › measures actual status bar commits during a pointer-only interaction (8.2s)
+
+  1 passed (14.2s)
+
+(node:71954) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:54:37 INFO studio scenario loaded scenario=mmo-seamless instance=e5cd8c01812b775e64033a0d39581434
+[WebServer] 2026/12/08 23:54:45 INFO studio scenario stopped instance=e5cd8c01812b775e64033a0d39581434
+  ✓  1 tests/cursor-profile.spec.ts:4:1 › measures actual status bar commits during a pointer-only interaction (8.2s)
+
+  1 passed (10.1s)
+
+(node:72089) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:54:48 INFO studio scenario loaded scenario=mmo-seamless instance=07413dcfd495df526ac63fa456a5b887
+[WebServer] 2026/12/08 23:54:56 INFO studio scenario stopped instance=07413dcfd495df526ac63fa456a5b887
+  ✓  1 tests/cursor-profile.spec.ts:4:1 › measures actual status bar commits during a pointer-only interaction (8.3s)
+
+  1 passed (10.3s)

@@ -1,0 +1,94 @@
+=== RUN   TestPlayerObserverPolicyAndMembershipInActualMMO
+--- PASS: TestPlayerObserverPolicyAndMembershipInActualMMO (0.00s)
+=== RUN   TestPlayerObserverPolicyAndMembershipInActualMMO
+--- PASS: TestPlayerObserverPolicyAndMembershipInActualMMO (0.00s)
+PASS
+ok  	distributed_world_engine/profiles/mmo	1.450s
+
+
+npm notice run worldfabric-studio@0.1.0 build
+npm notice run tsc --noEmit && vite build
+vite v7.3.8 building client environment for production...
+transforming...
+../../../worldfabric-e340.uinlOXnY/web/studio/node_modules/zod/v4/core/util.js (400:0): A comment
+
+"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle."
+
+in "../../../worldfabric-e340.uinlOXnY/web/studio/node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+../../../worldfabric-e340.uinlOXnY/web/studio/node_modules/zod/v4/core/regexes.js (74:0): A comment
+
+"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
+ * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
+ * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
+
+in "../../../worldfabric-e340.uinlOXnY/web/studio/node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1533 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.49 kB │ gzip:   0.30 kB
+dist/assets/index-C3oyUEeA.css                           31.40 kB │ gzip:   7.70 kB
+dist/assets/Filter-BPZFR59i.js                            0.91 kB │ gzip:   0.48 kB
+dist/assets/createSeriesData-B640Y4q9.js                  3.20 kB │ gzip:   1.29 kB
+dist/assets/core-Cl4ex45K.js                              4.95 kB │ gzip:   2.22 kB
+dist/assets/getTexelRangeRects-DNi70Ke3.js               11.49 kB │ gzip:   3.02 kB
+dist/assets/webworkerAll-BkQ5wYYg.js                     15.62 kB │ gzip:   4.85 kB
+dist/assets/CanvasRenderer-BOBGUwan.js                   17.92 kB │ gzip:   6.01 kB
+dist/assets/Diagnostics-CvXKIdhX.js                      20.51 kB │ gzip:   7.04 kB
+dist/assets/renderers-BKVyQhzn.js                        33.95 kB │ gzip:  13.29 kB
+dist/assets/browserAll-BxlKxl5i.js                       44.05 kB │ gzip:  11.44 kB
+dist/assets/RenderTargetSystem-CraZIzFS.js               54.51 kB │ gzip:  15.00 kB
+dist/assets/WebGPURenderer-CK7g5ifS.js                   61.54 kB │ gzip:  17.62 kB
+dist/assets/WebGLRenderer-cflULHbE.js                    76.96 kB │ gzip:  21.08 kB
+dist/assets/customGraphicKeyframeAnimation-COx69kSU.js  145.46 kB │ gzip:  50.15 kB
+dist/assets/graphic-R8uiGKS2.js                         150.44 kB │ gzip:  50.70 kB
+dist/assets/Axis-GW37faYu.js                            246.93 kB │ gzip:  86.27 kB
+dist/assets/components-DtYRc5AL.js                      261.11 kB │ gzip:  83.75 kB
+dist/assets/charts-DXheZXXd.js                          261.13 kB │ gzip:  86.45 kB
+dist/assets/renderer-BdwFyZK5.js                        320.52 kB │ gzip: 101.15 kB
+dist/assets/index-5CpWusYG.js                           705.99 kB │ gzip: 206.25 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.04s
+
+
+=== RUN   TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver
+    boundary_ghosts_test.go:130: West has one actual boundary Ghost and zero published tile occupants
+    boundary_ghosts_test.go:217: actual Worker recorded 347 application bytes across 2 supplier responses
+    boundary_ghosts_test.go:336: A held boundary view served this actual player with zero foreground replica response bytes
+    boundary_ghosts_test.go:337: actual Gateway sampled 1 boundary contribution and 1 replica candidate in 231 Worker response bytes
+    boundary_ghosts_test.go:342: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:55153) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:28:1 › shows the actual player's attributed boundary Ghost
+          1 passed (4.1s)
+    boundary_ghosts_test.go:365: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:55225) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:78:1 › compares actual Player Observer replica read costs
+          1 passed (3.2s)
+    boundary_ghosts_test.go:411: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:55285) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:135:1 › reports actual candidates excluded by the Runtime
+          1 passed (2.9s)
+    boundary_ghosts_test.go:416: Actual Gateway attributed the near visible NPC to its boundary Ghost; a second projection excluded the same candidate outside its entry radius
+    boundary_ghosts_test.go:501: witnessed automatic pre-observer hold, Gateway consumption, delta, removal, topology fencing, restart and explicit release
+--- PASS: TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver (25.04s)
+=== RUN   TestGatewayControlsActualCrossWorkerPlayerObserverOverMutualTLS
+    gateway_observer_control_test.go:324: Production mTLS kept the Observation Worker scoped to authorized diagnostics; West answered for the East-owned player
+    gateway_observer_control_test.go:382: Actual dual Worker Gateway configuration and migration: revision 1 → 2 → 3 → 4, changed=3 rejected=3, scope=overworld
+--- PASS: TestGatewayControlsActualCrossWorkerPlayerObserverOverMutualTLS (6.29s)
+PASS
+ok  	distributed_world_engine/tests/distributed	31.915s

@@ -1,0 +1,378 @@
+=== Initial native E2E ===
+npm --prefix web/studio ci
+
+> worldfabric-studio@0.1.0 postinstall
+> node tools/patch-pixi-webgl.mjs
+
+
+added 120 packages in 3s
+
+19 packages are looking for funding
+  run `npm fund` for details
+npm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm --prefix web/studio run build
+
+> worldfabric-studio@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+node_modules/zod/v4/core/util.js (400:0): A comment
+
+"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle."
+
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+node_modules/zod/v4/core/regexes.js (74:0): A comment
+
+"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
+ * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
+ * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
+
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1533 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.49 kB │ gzip:   0.30 kB
+dist/assets/index-C3oyUEeA.css                           31.40 kB │ gzip:   7.70 kB
+dist/assets/Filter-CWG067Q1.js                            0.91 kB │ gzip:   0.48 kB
+dist/assets/createSeriesData-B640Y4q9.js                  3.20 kB │ gzip:   1.30 kB
+dist/assets/core-Cl4ex45K.js                              4.95 kB │ gzip:   2.24 kB
+dist/assets/getTexelRangeRects-CZmYrGpQ.js               11.49 kB │ gzip:   3.01 kB
+dist/assets/webworkerAll-CnIXgwiH.js                     15.62 kB │ gzip:   4.86 kB
+dist/assets/CanvasRenderer-STeCSLHG.js                   17.92 kB │ gzip:   6.01 kB
+dist/assets/Diagnostics-D4Q1on4_.js                      20.51 kB │ gzip:   7.00 kB
+dist/assets/renderers-BKVyQhzn.js                        33.95 kB │ gzip:  13.25 kB
+dist/assets/browserAll-RqgIoHu4.js                       44.05 kB │ gzip:  11.45 kB
+dist/assets/RenderTargetSystem-BpGLFCnH.js               54.51 kB │ gzip:  15.01 kB
+dist/assets/WebGPURenderer-B-Rc3hUg.js                   61.54 kB │ gzip:  17.60 kB
+dist/assets/WebGLRenderer-DIEKe-iP.js                    76.96 kB │ gzip:  21.01 kB
+dist/assets/customGraphicKeyframeAnimation-COx69kSU.js  145.46 kB │ gzip:  50.03 kB
+dist/assets/graphic-R8uiGKS2.js                         150.44 kB │ gzip:  50.41 kB
+dist/assets/Axis-GW37faYu.js                            246.93 kB │ gzip:  86.00 kB
+dist/assets/components-DtYRc5AL.js                      261.11 kB │ gzip:  83.61 kB
+dist/assets/charts-DXheZXXd.js                          261.13 kB │ gzip:  86.40 kB
+dist/assets/renderer-X-e1eUJu.js                        320.52 kB │ gzip: 100.79 kB
+dist/assets/index-C0k3a1JU.js                           704.31 kB │ gzip: 205.20 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.44s
+mkdir -p web/studio/.build
+go build -trimpath -o web/studio/.build/studiod ./cmd/studiod
+WF_STUDIO_COMMITTED_TILES_E2E=1 go test -count=1 -timeout=4m ./tests/distributed -run '^TestCommittedSpatialTiles' -v
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:84: committed cache first miss, retained hit; last materialization 1317209 ns
+    committed_spatial_tiles_test.go:272: TargetReady preserved the sole durable entity in physical Chunk (-1, 0)
+    committed_spatial_tiles_test.go:296: committed move measurement: event=150496ffa775820c6b4b5091d71eee67:13 migration=01114e921ece390a17978881c9fbee80 revision=15 gate_release_to_client=951.271917ms native_event_to_client=938.979ms
+    committed_spatial_tiles_test.go:300: Committed authority handoff moved the sole logical count to physical Chunk (1, 0)
+    committed_spatial_tiles_test.go:369: real committed tile Chromium: exit status 1
+        > worldfabric-studio@0.1.0 e2e
+        > playwright test --output /private/tmp/wf-e329-browser-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+
+
+        Running 4 tests using 1 worker
+
+        (node:57493) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✘  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (1.0m)
+        (node:58054) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          -  2 tests/committed-spatial-tiles.spec.ts:259:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:333:1 › samples sustained observation in two browsers on a durable Mesh
+          -  4 tests/committed-spatial-tiles.spec.ts:599:1 › renders committed planned movement from a real SLG Worker pair
+
+
+          1) tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage
+
+            Test timeout of 60000ms exceeded.
+
+            Error: page.waitForResponse: Test timeout of 60000ms exceeded.
+
+              55 |   }
+              56 |   const chunkLayer = explorer.getByRole('checkbox', { name: 'Chunk density', exact: true })
+            > 57 |   const received = page.waitForResponse((response) =>
+                 |                         ^
+              58 |     new URL(response.url()).pathname === '/studio/v1/spatial/chunks' && response.ok())
+              59 |   await chunkLayer.check()
+              60 |   const response = await received
+                at /private/tmp/worldfabric-e329.iujEbHsb/web/studio/tests/committed-spatial-tiles.spec.ts:57:25
+
+            Error: locator.check: Test timeout of 60000ms exceeded.
+            Call log:
+              - waiting for getByRole('region', { name: 'World Explorer' }).getByRole('checkbox', { name: 'Chunk density', exact: true })
+
+
+              57 |   const received = page.waitForResponse((response) =>
+              58 |     new URL(response.url()).pathname === '/studio/v1/spatial/chunks' && response.ok())
+            > 59 |   await chunkLayer.check()
+                 |                    ^
+              60 |   const response = await received
+              61 |   const chunkPage = chunkPopulationPageSchema.parse(await response.json())
+              62 |   expect(chunkPage.storageCluster).toMatch(/^[1-9]\d*$/)
+                at /private/tmp/worldfabric-e329.iujEbHsb/web/studio/tests/committed-spatial-tiles.spec.ts:59:20
+
+            Error Context: ../../../wf-e329-browser-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage/committed-spatial-tiles-sh-88b74-across-a-real-Worker-outage/error-context.md
+
+            attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+            ../../../wf-e329-browser-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage/committed-spatial-tiles-sh-88b74-across-a-real-Worker-outage/trace.zip
+            Usage:
+
+                npx playwright show-trace ../../../wf-e329-browser-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage/committed-spatial-tiles-sh-88b74-across-a-real-Worker-outage/trace.zip
+
+            ────────────────────────────────────────────────────────────────────────────────────────────────
+
+          1 failed
+            tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage
+          3 skipped
+    mesh_test.go:579: studio-committed-tiles logs:
+        2026/12/08 21:40:35 INFO WorldFabric Studio listening url=http://127.0.0.1:56154 sandbox=false
+    mesh_test.go:579: committed-tiles-east logs:
+        2026/12/08 21:40:29 INFO management listener ready address=127.0.0.1:56116
+        2026/12/08 21:40:29 INFO mesh worker ready node=east address=127.0.0.1:56034
+    mesh_test.go:579: committed-tiles-west logs:
+        2026/12/08 21:40:29 INFO management listener ready address=127.0.0.1:56115
+        2026/12/08 21:40:29 INFO mesh worker ready node=west address=127.0.0.1:56033
+    mesh_test.go:579: east logs:
+        2026/12/08 21:40:29 INFO mesh worker ready node=east address=127.0.0.1:56034
+    mesh_test.go:579: west logs:
+        2026/12/08 21:40:29 INFO mesh worker ready node=west address=127.0.0.1:56033
+    mesh_test.go:579: coordinator logs:
+        2026/12/08 21:40:28 INFO coordinator listening address=127.0.0.1:56032
+    mesh_test.go:579: etcd logs:
+        {"level":"warn","ts":"2026-12-08T21:40:26.705550+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-12-08T21:40:26.705778+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-12-08T21:40:26.808107+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-12-08T21:40:26.833224+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+--- FAIL: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (73.89s)
+=== RUN   TestCommittedSpatialTilesFailOverToSameStorageProvider
+    committed_spatial_tiles_test.go:551: real committed tile Chromium: exit status 1
+        > worldfabric-studio@0.1.0 e2e
+        > playwright test --output /private/tmp/wf-e329-browser-artifacts/TestCommittedSpatialTilesFailOverToSameStorageProvider
+
+
+        Running 4 tests using 1 worker
+
+        (node:58151) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✘  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (1.0m)
+        (node:58804) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          -  2 tests/committed-spatial-tiles.spec.ts:259:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:333:1 › samples sustained observation in two browsers on a durable Mesh
+          -  4 tests/committed-spatial-tiles.spec.ts:599:1 › renders committed planned movement from a real SLG Worker pair
+
+
+          1) tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage
+
+            Test timeout of 60000ms exceeded.
+
+            Error: page.waitForResponse: Test timeout of 60000ms exceeded.
+
+              55 |   }
+              56 |   const chunkLayer = explorer.getByRole('checkbox', { name: 'Chunk density', exact: true })
+            > 57 |   const received = page.waitForResponse((response) =>
+                 |                         ^
+              58 |     new URL(response.url()).pathname === '/studio/v1/spatial/chunks' && response.ok())
+              59 |   await chunkLayer.check()
+              60 |   const response = await received
+                at /private/tmp/worldfabric-e329.iujEbHsb/web/studio/tests/committed-spatial-tiles.spec.ts:57:25
+
+            Error: locator.check: Test timeout of 60000ms exceeded.
+            Call log:
+              - waiting for getByRole('region', { name: 'World Explorer' }).getByRole('checkbox', { name: 'Chunk density', exact: true })
+
+
+              57 |   const received = page.waitForResponse((response) =>
+              58 |     new URL(response.url()).pathname === '/studio/v1/spatial/chunks' && response.ok())
+            > 59 |   await chunkLayer.check()
+                 |                    ^
+              60 |   const response = await received
+              61 |   const chunkPage = chunkPopulationPageSchema.parse(await response.json())
+              62 |   expect(chunkPage.storageCluster).toMatch(/^[1-9]\d*$/)
+                at /private/tmp/worldfabric-e329.iujEbHsb/web/studio/tests/committed-spatial-tiles.spec.ts:59:20
+
+            Error Context: ../../../wf-e329-browser-artifacts/TestCommittedSpatialTilesFailOverToSameStorageProvider/committed-spatial-tiles-sh-88b74-across-a-real-Worker-outage/error-context.md
+
+            attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+            ../../../wf-e329-browser-artifacts/TestCommittedSpatialTilesFailOverToSameStorageProvider/committed-spatial-tiles-sh-88b74-across-a-real-Worker-outage/trace.zip
+            Usage:
+
+                npx playwright show-trace ../../../wf-e329-browser-artifacts/TestCommittedSpatialTilesFailOverToSameStorageProvider/committed-spatial-tiles-sh-88b74-across-a-real-Worker-outage/trace.zip
+
+            ────────────────────────────────────────────────────────────────────────────────────────────────
+
+          1 failed
+            tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage
+          3 skipped
+    mesh_test.go:579: studio-committed-tiles logs:
+        2026/12/08 21:41:41 INFO WorldFabric Studio listening url=http://127.0.0.1:56385 sandbox=false
+    mesh_test.go:579: tiles-failover-east logs:
+        2026/12/08 21:41:41 INFO management listener ready address=127.0.0.1:56368
+        2026/12/08 21:41:41 INFO mesh worker ready node=east address=127.0.0.1:56322
+    mesh_test.go:579: tiles-failover-west logs:
+        2026/12/08 21:41:41 INFO management listener ready address=127.0.0.1:56367
+        2026/12/08 21:41:41 INFO mesh worker ready node=west address=127.0.0.1:56321
+    mesh_test.go:579: east logs:
+        2026/12/08 21:41:41 INFO mesh worker ready node=east address=127.0.0.1:56322
+    mesh_test.go:579: west logs:
+        2026/12/08 21:41:41 INFO mesh worker ready node=west address=127.0.0.1:56321
+    mesh_test.go:579: coordinator logs:
+        2026/12/08 21:41:40 INFO coordinator listening address=127.0.0.1:56320
+    mesh_test.go:579: etcd logs:
+        {"level":"warn","ts":"2026-12-08T21:41:40.410312+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-12-08T21:41:40.410435+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-12-08T21:41:40.503693+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-12-08T21:41:40.528534+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+        {"level":"warn","ts":"2026-12-08T21:41:40.590822+0800","caller":"etcdserver/server.go:2206","msg":"Failed to detect schema version","error":"missing term information"}
+        {"level":"error","ts":"2026-12-08T21:41:40.590868+0800","caller":"version/monitor.go:120","msg":"failed to update storage version","cluster-version":"3.7.0","error":"cannot detect storage schema version: missing term information","stacktrace":"go.etcd.io/etcd/server/v3/etcdserver/version.(*Monitor).UpdateStorageVersionIfNeeded\n\tgo.etcd.io/etcd/server/v3/etcdserver/version/monitor.go:120\ngo.etcd.io/etcd/server/v3/etcdserver.(*EtcdServer).monitorStorageVersion\n\tgo.etcd.io/etcd/server/v3/etcdserver/server.go:2247\ngo.etcd.io/etcd/server/v3/etcdserver.(*EtcdServer).GoAttach.func1\n\tgo.etcd.io/etcd/server/v3/etcdserver/server.go:2428"}
+--- FAIL: TestCommittedSpatialTilesFailOverToSameStorageProvider (65.07s)
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:828: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:840: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:866: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:896: real timer settlement observed as zero in East, committed revision 271
+    committed_spatial_tiles_test.go:934: actual stop moved the committed mover population 1 to 0, streamed revision 273
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (20.24s)
+FAIL
+FAIL	distributed_world_engine/tests/distributed	160.057s
+FAIL
+make: *** [studio-committed-tiles-e2e] Error 1
+
+=== Second native E2E ===
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:84: committed cache first miss, retained hit; last materialization 1141250 ns
+    committed_spatial_tiles_test.go:272: TargetReady preserved the sole durable entity in physical Chunk (-1, 0)
+    committed_spatial_tiles_test.go:296: committed move measurement: event=65a57ff6c0ba23eacf66abb39e259f65:13 migration=d4cbe96cb956fb45265923db1baf0aeb revision=15 gate_release_to_client=944.48425ms native_event_to_client=933.38ms
+    committed_spatial_tiles_test.go:300: Committed authority handoff moved the sole logical count to physical Chunk (1, 0)
+    committed_spatial_tiles_test.go:369: real committed tile Chromium:
+        > worldfabric-studio@0.1.0 e2e
+        > playwright test --output /private/tmp/wf-e329-browser-final-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+
+
+        Running 4 tests using 1 worker
+
+        (node:59479) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (18.1s)
+          -  2 tests/committed-spatial-tiles.spec.ts:259:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:333:1 › samples sustained observation in two browsers on a durable Mesh
+          -  4 tests/committed-spatial-tiles.spec.ts:599:1 › renders committed planned movement from a real SLG Worker pair
+
+          3 skipped
+          1 passed (18.9s)
+    committed_spatial_tiles_test.go:409: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:439: incorrect Studio instance should not expose the stored Chunk counts: Studio Chunk query returned HTTP 503
+    mesh_test.go:579: studio-committed-tiles logs:
+        2026/12/08 21:43:39 INFO WorldFabric Studio listening url=http://127.0.0.1:56782 sandbox=false
+    mesh_test.go:579: committed-tiles-east logs:
+        2026/12/08 21:43:34 INFO management listener ready address=127.0.0.1:56746
+        2026/12/08 21:43:34 INFO mesh worker ready node=east address=127.0.0.1:56704
+    mesh_test.go:579: committed-tiles-west logs:
+        2026/12/08 21:43:34 INFO management listener ready address=127.0.0.1:56745
+        2026/12/08 21:43:34 INFO mesh worker ready node=west address=127.0.0.1:56703
+    mesh_test.go:579: east logs:
+        2026/12/08 21:43:34 INFO mesh worker ready node=east address=127.0.0.1:56704
+    mesh_test.go:579: west logs:
+        2026/12/08 21:43:34 INFO mesh worker ready node=west address=127.0.0.1:56703
+    mesh_test.go:579: coordinator logs:
+        2026/12/08 21:43:34 INFO coordinator listening address=127.0.0.1:56702
+    mesh_test.go:579: etcd logs:
+        {"level":"warn","ts":"2026-12-08T21:43:33.381990+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-12-08T21:43:33.382110+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-12-08T21:43:33.485929+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-12-08T21:43:33.510128+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+--- FAIL: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (28.61s)
+=== RUN   TestCommittedSpatialTilesFailOverToSameStorageProvider
+    committed_spatial_tiles_test.go:551: real committed tile Chromium:
+        > worldfabric-studio@0.1.0 e2e
+        > playwright test --output /private/tmp/wf-e329-browser-final-artifacts/TestCommittedSpatialTilesFailOverToSameStorageProvider
+
+
+        Running 4 tests using 1 worker
+
+        (node:59753) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (17.7s)
+          -  2 tests/committed-spatial-tiles.spec.ts:259:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:333:1 › samples sustained observation in two browsers on a durable Mesh
+          -  4 tests/committed-spatial-tiles.spec.ts:599:1 › renders committed planned movement from a real SLG Worker pair
+
+          3 skipped
+          1 passed (18.4s)
+--- PASS: TestCommittedSpatialTilesFailOverToSameStorageProvider (23.58s)
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:828: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:840: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:866: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:896: real timer settlement observed as zero in East, committed revision 270
+    committed_spatial_tiles_test.go:934: actual stop moved the committed mover population 1 to 0, streamed revision 273
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (20.40s)
+FAIL
+FAIL	distributed_world_engine/tests/distributed	73.133s
+FAIL
+
+=== Verified native E2E ===
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:84: committed cache first miss, retained hit; last materialization 2591417 ns
+    committed_spatial_tiles_test.go:272: TargetReady preserved the sole durable entity in physical Chunk (-1, 0)
+    committed_spatial_tiles_test.go:296: committed move measurement: event=335f95873773f2351efd92024a2f6b4e:13 migration=dafe58d685f7989a3da3b5400871375e revision=15 gate_release_to_client=942.663792ms native_event_to_client=930.468ms
+    committed_spatial_tiles_test.go:300: Committed authority handoff moved the sole logical count to physical Chunk (1, 0)
+    committed_spatial_tiles_test.go:369: real committed tile Chromium:
+        > worldfabric-studio@0.1.0 e2e
+        > playwright test --output /private/tmp/wf-e329-browser-verified-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+
+
+        Running 4 tests using 1 worker
+
+        (node:61371) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (23.7s)
+          -  2 tests/committed-spatial-tiles.spec.ts:262:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:336:1 › samples sustained observation in two browsers on a durable Mesh
+          -  4 tests/committed-spatial-tiles.spec.ts:602:1 › renders committed planned movement from a real SLG Worker pair
+
+          3 skipped
+          1 passed (25.3s)
+    committed_spatial_tiles_test.go:409: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:444: Scoped Studio window retained the committed Chunk at a fresh sample during a real East outage
+    committed_spatial_tiles_test.go:503: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+    committed_spatial_tiles_test.go:512: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:513: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:514: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (38.30s)
+=== RUN   TestCommittedSpatialTilesFailOverToSameStorageProvider
+    committed_spatial_tiles_test.go:554: real committed tile Chromium:
+        > worldfabric-studio@0.1.0 e2e
+        > playwright test --output /private/tmp/wf-e329-browser-verified-artifacts/TestCommittedSpatialTilesFailOverToSameStorageProvider
+
+
+        Running 4 tests using 1 worker
+
+        (node:61695) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (22.2s)
+          -  2 tests/committed-spatial-tiles.spec.ts:262:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:336:1 › samples sustained observation in two browsers on a durable Mesh
+          -  4 tests/committed-spatial-tiles.spec.ts:602:1 › renders committed planned movement from a real SLG Worker pair
+
+          3 skipped
+          1 passed (23.5s)
+--- PASS: TestCommittedSpatialTilesFailOverToSameStorageProvider (29.12s)
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:831: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:843: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:869: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:899: real timer settlement observed as zero in East, committed revision 271
+    committed_spatial_tiles_test.go:937: actual stop moved the committed mover population 1 to 0, streamed revision 273
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (23.39s)
+PASS
+ok  	distributed_world_engine/tests/distributed	91.416s
+
+=== Contract Race ===
+ok  	distributed_world_engine/management/v1	2.680s

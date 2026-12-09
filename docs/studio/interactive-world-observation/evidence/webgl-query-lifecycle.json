@@ -1,0 +1,34 @@
+{
+  "renderer": "Chromium Apple Metal",
+  "runtime": "Sandbox MMO",
+  "runs": [
+    {
+      "completed": {
+        "issued": 13,
+        "deleted": 13,
+        "pending": 0,
+        "peak": 1
+      },
+      "unloaded": {
+        "issued": 14,
+        "deleted": 14,
+        "pending": 0,
+        "peak": 1
+      }
+    },
+    {
+      "completed": {
+        "issued": 14,
+        "deleted": 14,
+        "pending": 0,
+        "peak": 1
+      },
+      "unloaded": {
+        "issued": 16,
+        "deleted": 16,
+        "pending": 0,
+        "peak": 1
+      }
+    }
+  ]
+}

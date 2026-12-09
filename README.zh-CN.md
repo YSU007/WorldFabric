@@ -36,6 +36,8 @@ go run ./examples/multi_cell
 
 wfctl、场景执行、追踪、录制与回放、故障实验、负载和生产管理共用真实 Runtime 与版本化 Management API。 [交付及验收报告](docs/studio/final-delivery-report.md)
 
+通过 Auto LOD 在全 Space 聚合和详细视口间探索，检查受支持的 Observer 配置并自定义 Studio 快捷键。 [交互式世界观测](docs/studio/README.md#交互式世界观测专项) · [验证范围与实际测量](docs/studio/interactive-world-observation/final-delivery-report.md)
+
 ## 架构与部署
 
 会话网关持有客户端会话和观察游标。Worker 运行模拟并负责权威写入。在持久模式下，etcd 校验权威、保存状态和回执，并支撑故障恢复。进程内模式将模拟与空间 API 嵌入 Go 进程。[架构概览](docs/architecture/overview.md)

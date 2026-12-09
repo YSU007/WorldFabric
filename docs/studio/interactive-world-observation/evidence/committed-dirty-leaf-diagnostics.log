@@ -1,0 +1,13 @@
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:81: committed cache first miss, retained hit; last materialization 6924625 ns
+    committed_spatial_tiles_test.go:258: committed move measurement: event=1fb193034ed2de36891389bcd42a0ac9:13 migration=4ed1046bb2b4fcc248110fbc037ef513 revision=15 gate_release_to_client=943.403458ms native_event_to_client=907.902ms
+    committed_spatial_tiles_test.go:365: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:390: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:391: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:392: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (30.80s)
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:693: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (21.59s)
+PASS
+ok  	distributed_world_engine/tests/distributed	54.433s

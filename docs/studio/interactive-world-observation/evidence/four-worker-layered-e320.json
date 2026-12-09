@@ -1,0 +1,733 @@
+{
+  "mode": "full-layered",
+  "suite": "E320",
+  "directory": "/private/tmp/worldfabric-e320-performance.4Uf6rtmS",
+  "hostLoad": [
+    "20:33  16 users, load averages: 5.58 8.07 8.83",
+    "20:33  16 users, load averages: 11.21 9.22 9.22",
+    "20:34  16 users, load averages: 10.77 9.29 9.25",
+    "20:34  16 users, load averages: 8.10 8.83 9.08",
+    "20:35  16 users, load averages: 8.47 8.84 9.07",
+    "20:35  16 users, load averages: 9.16 8.98 9.12",
+    "20:36  16 users, load averages: 7.95 8.69 9.01",
+    "20:36  16 users, load averages: 6.57 8.29 8.85"
+  ],
+  "arms": [
+    {
+      "trial": "A-runtime-only",
+      "phase": "runtime-only",
+      "exitCode": 1,
+      "started": "2026-12-08T12:33:18Z",
+      "finished": "2026-12-08T12:33:46Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 45746916,
+          "p95": 212606417,
+          "p99": 322984000,
+          "p99_9": 393540958,
+          "max": 393572125
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 45150375,
+          "p95": 232102167,
+          "p99": 275846417,
+          "p99_9": 319644000,
+          "max": 319644000
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 1,
+        "max_start_lag_ns": 68258166,
+        "max_allowed_start_lag_ms": null,
+        "failures": [
+          "1 of 40 rounds overran their assigned slots"
+        ],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 15.992009849933353,
+          "success_hz": 15.992009849933353,
+          "failures": 0,
+          "coverage": 0.95360121355
+        },
+        "node-1": {
+          "attempt_hz": 16.102103948431957,
+          "success_hz": 16.102103948431957,
+          "failures": 0,
+          "coverage": 0.9532915729
+        },
+        "node-2": {
+          "attempt_hz": 16.052125991935206,
+          "success_hz": 16.052125991935206,
+          "failures": 0,
+          "coverage": 0.95314477395
+        },
+        "node-3": {
+          "attempt_hz": 16.055311334993867,
+          "success_hz": 16.055311334993867,
+          "failures": 0,
+          "coverage": 0.95295567185
+        }
+      },
+      "reportSha256": "e21d633b64845242a5a79f2573ef333d098eba1386b858cf075967e8be96911e"
+    },
+    {
+      "trial": "A-management-idle",
+      "phase": "management-idle",
+      "exitCode": 0,
+      "started": "2026-12-08T12:33:46Z",
+      "finished": "2026-12-08T12:34:17Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 16712541,
+          "p95": 35317042,
+          "p99": 47416125,
+          "p99_9": 92309875,
+          "max": 97172666
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 12458583,
+          "p95": 42083875,
+          "p99": 46071084,
+          "p99_9": 54374375,
+          "max": 54374375
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1179375,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.797105010783152,
+          "success_hz": 19.797105010783152,
+          "failures": 0,
+          "coverage": 0.95215941875
+        },
+        "node-1": {
+          "attempt_hz": 19.79678928303011,
+          "success_hz": 19.79678928303011,
+          "failures": 0,
+          "coverage": 0.9521746042
+        },
+        "node-2": {
+          "attempt_hz": 19.796559264037143,
+          "success_hz": 19.796559264037143,
+          "failures": 0,
+          "coverage": 0.95218566765
+        },
+        "node-3": {
+          "attempt_hz": 19.79634756862257,
+          "success_hz": 19.79634756862257,
+          "failures": 0,
+          "coverage": 0.95219585
+        }
+      },
+      "reportSha256": "014c5a932914251eeb0384aed8861e8338f40ae8029d1279a04c3a2d47edbe79"
+    },
+    {
+      "trial": "A-management-active",
+      "phase": "management-active",
+      "exitCode": 0,
+      "started": "2026-12-08T12:34:17Z",
+      "finished": "2026-12-08T12:34:49Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 27133333,
+          "p95": 49772750,
+          "p99": 59570375,
+          "p99_9": 66896334,
+          "max": 67127625
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 19056417,
+          "p95": 43958625,
+          "p99": 58570042,
+          "p99_9": 61202917,
+          "max": 61202917
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 11552417,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.870350105741977,
+          "success_hz": 19.870350105741977,
+          "failures": 0,
+          "coverage": 0.9511659281
+        },
+        "node-1": {
+          "attempt_hz": 19.818247483151566,
+          "success_hz": 19.818247483151566,
+          "failures": 0,
+          "coverage": 0.9511436375
+        },
+        "node-2": {
+          "attempt_hz": 19.870951792849585,
+          "success_hz": 19.870951792849585,
+          "failures": 0,
+          "coverage": 0.95113712705
+        },
+        "node-3": {
+          "attempt_hz": 19.818182522250588,
+          "success_hz": 19.818182522250588,
+          "failures": 0,
+          "coverage": 0.9511467552
+        }
+      },
+      "reportSha256": "dae17c84edd86dc34333d96ebd8398903032d146557b1048b20ea96b297d13ea",
+      "management": {
+        "workloadStartNs": 1796733269101036000,
+        "windowStartNs": 1796733269106151000,
+        "elapsedNs": 20003732083,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "workers": 4,
+        "completePolls": 80,
+        "changingPolls": 79,
+        "peakVisible": 2431,
+        "responseBytes": 37079866,
+        "p50Ns": 18431750,
+        "p95Ns": 31147500,
+        "p99Ns": 39182042
+      }
+    },
+    {
+      "trial": "A-studio-live",
+      "phase": "studio-live",
+      "exitCode": 0,
+      "started": "2026-12-08T12:34:49Z",
+      "finished": "2026-12-08T12:35:19Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 34578125,
+          "p95": 54393958,
+          "p99": 56882250,
+          "p99_9": 64389042,
+          "max": 64612458
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 18902000,
+          "p95": 30554333,
+          "p99": 41746417,
+          "p99_9": 42076292,
+          "max": 42076292
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1131667,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.971210898134988,
+          "success_hz": 19.971210898134988,
+          "failures": 0,
+          "coverage": 0.9012973771
+        },
+        "node-1": {
+          "attempt_hz": 20.025284742168363,
+          "success_hz": 20.025284742168363,
+          "failures": 0,
+          "coverage": 0.90136046665
+        },
+        "node-2": {
+          "attempt_hz": 20.02519467149493,
+          "success_hz": 20.02519467149493,
+          "failures": 0,
+          "coverage": 0.90136452085
+        },
+        "node-3": {
+          "attempt_hz": 20.025673795823458,
+          "success_hz": 20.025673795823458,
+          "failures": 0,
+          "coverage": 0.90134295525
+        }
+      },
+      "reportSha256": "7373af2da3a7b0682561ecd0d8d7c31660c7d485cacb163099247ce4745cc70f",
+      "studio": {
+        "version": "v1",
+        "viewport": "wide",
+        "workloadStartNs": 1796733299581940000,
+        "windowStartNs": 1796733299600235000,
+        "elapsedNs": 20013917125,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "consumers": [
+          {
+            "snapshots": 1,
+            "deltas": 80,
+            "changedDeltas": 80,
+            "partialFrames": 0,
+            "peakVisible": 2431,
+            "payloadBytes": 569378,
+            "socketReceivedBytes": 569932,
+            "socketSentBytes": 370,
+            "compactMoves": 0,
+            "p50SampleLagNs": 7552000,
+            "p95SampleLagNs": 19195000,
+            "p99SampleLagNs": 29742000,
+            "upgradeLatencyNs": 565209
+          }
+        ]
+      }
+    },
+    {
+      "trial": "B-studio-live",
+      "phase": "studio-live",
+      "exitCode": 0,
+      "started": "2026-12-08T12:35:19Z",
+      "finished": "2026-12-08T12:35:49Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 18295333,
+          "p95": 33866667,
+          "p99": 38785250,
+          "p99_9": 41085834,
+          "max": 41258125
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 18781209,
+          "p95": 48406916,
+          "p99": 61947875,
+          "p99_9": 64323000,
+          "max": 64323000
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1109750,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.963811847286706,
+          "success_hz": 19.963811847286706,
+          "failures": 0,
+          "coverage": 0.95172205315
+        },
+        "node-1": {
+          "attempt_hz": 19.962821717839066,
+          "success_hz": 19.962821717839066,
+          "failures": 0,
+          "coverage": 0.9517692573
+        },
+        "node-2": {
+          "attempt_hz": 20.014797181204536,
+          "success_hz": 20.014797181204536,
+          "failures": 0,
+          "coverage": 0.95179580525
+        },
+        "node-3": {
+          "attempt_hz": 19.96218866027352,
+          "success_hz": 19.96218866027352,
+          "failures": 0,
+          "coverage": 0.9517994406
+        }
+      },
+      "reportSha256": "368bbb2740a826d8d9321ab0ca11e83a6063c94d834573f6a618123ca7e8c491",
+      "studio": {
+        "version": "v1",
+        "viewport": "wide",
+        "workloadStartNs": 1796733329294915000,
+        "windowStartNs": 1796733329316311000,
+        "elapsedNs": 20031015042,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "consumers": [
+          {
+            "snapshots": 1,
+            "deltas": 80,
+            "changedDeltas": 80,
+            "partialFrames": 0,
+            "peakVisible": 2431,
+            "payloadBytes": 569383,
+            "socketReceivedBytes": 569937,
+            "socketSentBytes": 370,
+            "compactMoves": 0,
+            "p50SampleLagNs": 9177000,
+            "p95SampleLagNs": 18247000,
+            "p99SampleLagNs": 22708000,
+            "upgradeLatencyNs": 687334
+          }
+        ]
+      }
+    },
+    {
+      "trial": "B-management-active",
+      "phase": "management-active",
+      "exitCode": 0,
+      "started": "2026-12-08T12:35:49Z",
+      "finished": "2026-12-08T12:36:17Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 43517375,
+          "p95": 61072000,
+          "p99": 68094916,
+          "p99_9": 71137750,
+          "max": 71570084
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 17773041,
+          "p95": 42232709,
+          "p99": 65566625,
+          "p99_9": 65599458,
+          "max": 65599458
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1810584,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.964319952313872,
+          "success_hz": 19.964319952313872,
+          "failures": 0,
+          "coverage": 0.9516978312
+        },
+        "node-1": {
+          "attempt_hz": 19.91157975735611,
+          "success_hz": 19.91157975735611,
+          "failures": 0,
+          "coverage": 0.95170751045
+        },
+        "node-2": {
+          "attempt_hz": 19.91145126287298,
+          "success_hz": 19.91145126287298,
+          "failures": 0,
+          "coverage": 0.9517136521
+        },
+        "node-3": {
+          "attempt_hz": 19.858873611317847,
+          "success_hz": 19.858873611317847,
+          "failures": 0,
+          "coverage": 0.95171560935
+        }
+      },
+      "reportSha256": "57b7c4c714b6385eb4bb180098c42653d7a6aef0099a749b480042c438ef1c55",
+      "management": {
+        "workloadStartNs": 1796733357551505000,
+        "windowStartNs": 1796733357556779000,
+        "elapsedNs": 20048807084,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "workers": 4,
+        "completePolls": 81,
+        "changingPolls": 80,
+        "peakVisible": 2431,
+        "responseBytes": 37543341,
+        "p50Ns": 10305875,
+        "p95Ns": 19342709,
+        "p99Ns": 56500625
+      }
+    },
+    {
+      "trial": "B-management-idle",
+      "phase": "management-idle",
+      "exitCode": 0,
+      "started": "2026-12-08T12:36:17Z",
+      "finished": "2026-12-08T12:36:44Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 13785583,
+          "p95": 66493625,
+          "p99": 75291792,
+          "p99_9": 81250916,
+          "max": 81275625
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 14735375,
+          "p95": 31139917,
+          "p99": 40114875,
+          "p99_9": 40134875,
+          "max": 40134875
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1109458,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 20.019431392910572,
+          "success_hz": 20.019431392910572,
+          "failures": 0,
+          "coverage": 0.95157547815
+        },
+        "node-1": {
+          "attempt_hz": 20.019493587270638,
+          "success_hz": 20.019493587270638,
+          "failures": 0,
+          "coverage": 0.9515725219
+        },
+        "node-2": {
+          "attempt_hz": 20.019319716477867,
+          "success_hz": 20.019319716477867,
+          "failures": 0,
+          "coverage": 0.95158078645
+        },
+        "node-3": {
+          "attempt_hz": 20.019070923588114,
+          "success_hz": 20.019070923588114,
+          "failures": 0,
+          "coverage": 0.9515926125
+        }
+      },
+      "reportSha256": "7a7fe654b8daf3cfdf26bb83f2380ac8f9cbcbffb8dd14867b3ca68b7e0dbeeb"
+    },
+    {
+      "trial": "B-runtime-only",
+      "phase": "runtime-only",
+      "exitCode": 0,
+      "started": "2026-12-08T12:36:44Z",
+      "finished": "2026-12-08T12:37:13Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 13616875,
+          "p95": 41067250,
+          "p99": 78983583,
+          "p99_9": 79922208,
+          "max": 79982209
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 13677791,
+          "p95": 41767000,
+          "p99": 49454917,
+          "p99_9": 50747500,
+          "max": 50747500
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 1943208,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.978948212762397,
+          "success_hz": 19.978948212762397,
+          "failures": 0,
+          "coverage": 0.95100101355
+        },
+        "node-1": {
+          "attempt_hz": 19.926547364684154,
+          "success_hz": 19.926547364684154,
+          "failures": 0,
+          "coverage": 0.9509926458
+        },
+        "node-2": {
+          "attempt_hz": 19.97890444514282,
+          "success_hz": 19.97890444514282,
+          "failures": 0,
+          "coverage": 0.9510030969
+        },
+        "node-3": {
+          "attempt_hz": 19.926433212159107,
+          "success_hz": 19.926433212159107,
+          "failures": 0,
+          "coverage": 0.95099809375
+        }
+      },
+      "reportSha256": "27e1ed711f79b1e7bc0e42311d6ce4f304bef6f21ca4f5ef80478cdde4287024"
+    }
+  ]
+}

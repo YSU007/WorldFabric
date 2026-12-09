@@ -1,0 +1,102 @@
+=== RUN   TestCommittedSpatialScanStopsPrefetchWhenRecordIsRejected
+--- PASS: TestCommittedSpatialScanStopsPrefetchWhenRecordIsRejected (0.00s)
+=== RUN   TestCommittedSpatialWindowsCancelAndJoinAllReaders
+=== RUN   TestCommittedSpatialWindowsCancelAndJoinAllReaders/compaction
+=== RUN   TestCommittedSpatialWindowsCancelAndJoinAllReaders/wrong_lineage
+--- PASS: TestCommittedSpatialWindowsCancelAndJoinAllReaders (0.00s)
+    --- PASS: TestCommittedSpatialWindowsCancelAndJoinAllReaders/compaction (0.00s)
+    --- PASS: TestCommittedSpatialWindowsCancelAndJoinAllReaders/wrong_lineage (0.00s)
+=== RUN   TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort
+=== RUN   TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/per-batch
+    spatial_observation_scan_test.go:200: storage page reads=8, effective records=1024
+=== RUN   TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/current-cohort
+    spatial_observation_scan_test.go:200: storage page reads=4, effective records=1024
+--- PASS: TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort (0.40s)
+    --- PASS: TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/per-batch (0.16s)
+    --- PASS: TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/current-cohort (0.18s)
+=== RUN   TestCommittedSpatialScanStopsPrefetchWhenRecordIsRejected
+--- PASS: TestCommittedSpatialScanStopsPrefetchWhenRecordIsRejected (0.00s)
+=== RUN   TestCommittedSpatialWindowsCancelAndJoinAllReaders
+=== RUN   TestCommittedSpatialWindowsCancelAndJoinAllReaders/compaction
+=== RUN   TestCommittedSpatialWindowsCancelAndJoinAllReaders/wrong_lineage
+--- PASS: TestCommittedSpatialWindowsCancelAndJoinAllReaders (0.00s)
+    --- PASS: TestCommittedSpatialWindowsCancelAndJoinAllReaders/compaction (0.00s)
+    --- PASS: TestCommittedSpatialWindowsCancelAndJoinAllReaders/wrong_lineage (0.00s)
+=== RUN   TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort
+=== RUN   TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/per-batch
+    spatial_observation_scan_test.go:200: storage page reads=8, effective records=1024
+=== RUN   TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/current-cohort
+    spatial_observation_scan_test.go:200: storage page reads=4, effective records=1024
+--- PASS: TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort (0.56s)
+    --- PASS: TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/per-batch (0.22s)
+    --- PASS: TestCompactSpatialScanOnlyRetainsTheCurrentMotionCohort/current-cohort (0.27s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.878s
+
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:757: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:768: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:794: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:824: real timer settlement observed as zero in East, committed revision 270
+    committed_spatial_tiles_test.go:862: actual stop moved the committed mover population 1 to 0, streamed revision 272
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (24.57s)
+=== RUN   TestLargeCommittedSpatialTilesCoverPersistentSpace
+    large_committed_spatial_tiles_test.go:114: acknowledged 100000 entities at persistent revision 4176 after 28.571924125s
+    large_committed_spatial_tiles_test.go:127: both actual Worker projections reached sealed revision 4176 in 756.046625ms
+    large_committed_spatial_tiles_test.go:151: compact projection verified 391 entities in the reference viewport, 50000 in the West Worker publication
+    large_committed_spatial_tiles_test.go:209: scope mesh-demo/overworld, 1024000x512000 world, two persistent Workers, revision 4176, 100000 entities and 256 tiles (27873 JSON bytes); spawn=28.571971s, Worker projection wait=756.046625ms, cold query=7.335587709s
+--- PASS: TestLargeCommittedSpatialTilesCoverPersistentSpace (39.78s)
+PASS
+ok  	distributed_world_engine/tests/distributed	65.552s
+
+Tue Dec  8 19:54:19 CST 2026
+{ 5.64 6.78 7.65 }
+=== RUN   TestLargeCommittedSpatialTilesCoverPersistentSpace
+    large_committed_spatial_tiles_test.go:114: acknowledged 100000 entities at persistent revision 4176 after 35.014407833s
+    large_committed_spatial_tiles_test.go:127: both actual Worker projections reached sealed revision 4176 in 2.029304666s
+    large_committed_spatial_tiles_test.go:151: compact projection verified 391 entities in the reference viewport, 50000 in the West Worker publication
+    large_committed_spatial_tiles_test.go:209: scope mesh-demo/overworld, 1024000x512000 world, two persistent Workers, revision 4176, 100000 entities and 256 tiles (27874 JSON bytes); spawn=35.014576833s, Worker projection wait=2.029304666s, cold query=5.399614083s
+--- PASS: TestLargeCommittedSpatialTilesCoverPersistentSpace (49.05s)
+PASS
+ok  	distributed_world_engine/tests/distributed	49.636s
+{ 7.38 7.04 7.69 }
+Tue Dec  8 19:55:16 CST 2026
+
+Tue Dec  8 19:55:16 CST 2026
+{ 7.38 7.04 7.69 }
+=== RUN   TestLargeCommittedSpatialTilesCoverPersistentSpace
+    large_committed_spatial_tiles_test.go:114: acknowledged 100000 entities at persistent revision 4176 after 44.752201125s
+    large_committed_spatial_tiles_test.go:127: both actual Worker projections reached sealed revision 4176 in 2.289106833s
+    large_committed_spatial_tiles_test.go:151: compact projection verified 391 entities in the reference viewport, 50000 in the West Worker publication
+    large_committed_spatial_tiles_test.go:209: scope mesh-demo/overworld, 1024000x512000 world, two persistent Workers, revision 4176, 100000 entities and 256 tiles (27874 JSON bytes); spawn=44.752399166s, Worker projection wait=2.289106833s, cold query=10.209185417s
+--- PASS: TestLargeCommittedSpatialTilesCoverPersistentSpace (62.80s)
+PASS
+ok  	distributed_world_engine/tests/distributed	63.499s
+{ 9.35 7.64 7.86 }
+Tue Dec  8 19:56:22 CST 2026
+
+Tue Dec  8 19:56:22 CST 2026
+{ 9.35 7.64 7.86 }
+=== RUN   TestLargeCommittedSpatialTilesCoverPersistentSpace
+    large_committed_spatial_tiles_test.go:114: acknowledged 100000 entities at persistent revision 4176 after 32.835465625s
+    large_committed_spatial_tiles_test.go:127: both actual Worker projections reached sealed revision 4176 in 1.516765917s
+    large_committed_spatial_tiles_test.go:151: compact projection verified 391 entities in the reference viewport, 50000 in the West Worker publication
+    large_committed_spatial_tiles_test.go:209: scope mesh-demo/overworld, 1024000x512000 world, two persistent Workers, revision 4176, 100000 entities and 256 tiles (27875 JSON bytes); spawn=32.83567675s, Worker projection wait=1.516765917s, cold query=10.364923417s
+--- PASS: TestLargeCommittedSpatialTilesCoverPersistentSpace (49.29s)
+PASS
+ok  	distributed_world_engine/tests/distributed	49.742s
+{ 10.80 8.18 8.04 }
+Tue Dec  8 19:57:15 CST 2026
+
+Tue Dec  8 19:57:15 CST 2026
+{ 10.80 8.18 8.04 }
+=== RUN   TestLargeCommittedSpatialTilesCoverPersistentSpace
+    large_committed_spatial_tiles_test.go:114: acknowledged 100000 entities at persistent revision 4176 after 40.563652625s
+    large_committed_spatial_tiles_test.go:127: both actual Worker projections reached sealed revision 4176 in 2.874816709s
+    large_committed_spatial_tiles_test.go:151: compact projection verified 391 entities in the reference viewport, 50000 in the West Worker publication
+    large_committed_spatial_tiles_test.go:209: scope mesh-demo/overworld, 1024000x512000 world, two persistent Workers, revision 4176, 100000 entities and 256 tiles (27874 JSON bytes); spawn=40.563980833s, Worker projection wait=2.874816709s, cold query=8.91015875s
+--- PASS: TestLargeCommittedSpatialTilesCoverPersistentSpace (57.56s)
+PASS
+ok  	distributed_world_engine/tests/distributed	58.130s
+{ 10.06 8.31 8.09 }
+Tue Dec  8 19:58:15 CST 2026

@@ -60,8 +60,10 @@ type Gateway struct {
 	admission         *pendingAdmission
 	observationEvents *runtimeevents.Journal
 
-	mu       sync.RWMutex
-	sessions map[[sha256.Size]byte]*session
+	mu              sync.RWMutex
+	sessions        map[[sha256.Size]byte]*session
+	observers       map[foundation.EntityID]*session
+	observerCenters map[foundation.EntityID]*session
 }
 
 type session struct {
@@ -71,6 +73,8 @@ type session struct {
 	pending       *pendingSession
 	observer      profile.Observer
 	admissionSpan telemetry.SpanReference
+	projection    profile.PlayerObserverSample
+	observerRef   string
 
 	// Set lastActivity before publishing the entity, then hold the session gate
 	// for activity and retry updates. Expired tokens are rejected while cleanup
@@ -102,6 +106,10 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 	}
 	if config.CaptureObservations {
 		g.observationEvents = new(runtimeevents.Journal)
+		g.observers = make(map[foundation.EntityID]*session)
+		if g.HasPlayerObserverSamples() {
+			g.observerCenters = make(map[foundation.EntityID]*session)
+		}
 	}
 	if config.RetainRemoteRegions {
 		var ok bool
@@ -180,6 +188,9 @@ func (g *Gateway) join(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	player.admissionSpan = admission
 	player.entity = id
+	if g.observers != nil {
+		g.registerObserverLocked(player)
+	}
 	g.mu.Unlock()
 	mesh.WriteJSON(w, http.StatusOK, JoinResponse{Token: token, Entity: id})
 }
@@ -201,6 +212,9 @@ func (g *Gateway) reserveSession() (string, [sha256.Size]byte, *session, error) 
 			continue
 		}
 		player := &session{gate: make(chan struct{}, 1)}
+		if g.observers != nil {
+			player.observerRef = observerReference(digest)
+		}
 		g.sessions[digest] = player
 		return token, digest, player, nil
 	}
@@ -250,7 +264,7 @@ func (g *Gateway) sessionRoute(handler sessionHandler, acceptsPending bool) http
 			return
 		}
 		if !unclaimed && g.config.IdleTTL > 0 && g.markExpired(player) {
-			g.releaseObservation(r.Context(), digest, player, "idle_timeout")
+			g.releaseObservation(r.Context(), player, "idle_timeout")
 			unauthorized(w)
 			return
 		}
@@ -287,7 +301,7 @@ func (g *Gateway) leavePlayer(ctx context.Context, digest [sha256.Size]byte, pla
 	if err := g.game.Leave(ctx, player.entity); err != nil && !errors.Is(err, entity.ErrNotFound) {
 		return err
 	}
-	g.releaseObservation(ctx, digest, player, "player_left")
+	g.releaseObservation(ctx, player, "player_left")
 	g.removeSession(digest, player)
 	return nil
 }
@@ -302,6 +316,10 @@ func (g *Gateway) removeSession(digest [sha256.Size]byte, player *session) {
 	g.mu.Lock()
 	if g.sessions[digest] == player {
 		delete(g.sessions, digest)
+		if g.observers[player.entity] == player {
+			delete(g.observers, player.entity)
+			delete(g.observerCenters, player.entity)
+		}
 	}
 	g.mu.Unlock()
 }

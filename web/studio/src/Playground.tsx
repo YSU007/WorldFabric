@@ -1,21 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   definitionsSchema, playerViewSchema, request, resultSchema, scenarioEventsSchema, scenarioSchema, troopSchema,
 } from './protocol'
 import type { CommandResult, Definition, Scenario, Vec } from './protocol'
 import { mergeEvents, selectEntity, useWorld } from './store'
+import { actionHint, invokeAction, useKeymap } from './interaction'
+import { usePlayerControl } from './playerControl'
 
 export function useScenarioObservation(scenario: Scenario | undefined) {
   const playerOnly = useWorld((state) => state.playerOnly)
+  const current = useRef<AbortController>(undefined)
+  const [paused, setPaused] = useState(false)
   useEffect(() => {
-    if (!scenario) return
+    if (!scenario || paused) return
     const abort = new AbortController()
+    current.current = abort
     const path = '?instance=' + encodeURIComponent(scenario.instanceId)
     const isMMO = scenario.playerPerspective === 'mmo-aoi' || scenario.commands.includes('move')
     const isSLG = scenario.playerPerspective === 'slg-fog'
-    let timer: ReturnType<typeof setTimeout>
     async function readPlayerView() {
-      if (!isMMO && !(isSLG && playerOnly)) return
       try {
         const playerView = await request('/player-view' + path, playerViewSchema, { signal: abort.signal })
         if (!abort.signal.aborted) useWorld.setState({ playerView })
@@ -24,31 +27,50 @@ export function useScenarioObservation(scenario: Scenario | undefined) {
       }
     }
     async function readTroop() {
-      if (isMMO || playerOnly) return
       try {
-        const [troop, timerEvents] = await Promise.all([
-          request('/troop' + path, troopSchema, { signal: abort.signal }),
-          request('/scenario-events' + path, scenarioEventsSchema, { signal: abort.signal }),
-        ])
-        if (!abort.signal.aborted) useWorld.setState((s) => ({
-          troop, events: mergeEvents(s.events, timerEvents.events, s.instanceId),
-          eventDrops: timerEvents.dropped,
-        }))
+        const troop = await request('/troop' + path, troopSchema, { signal: abort.signal })
+        if (!abort.signal.aborted) useWorld.setState({ troop })
       } catch {
         if (!abort.signal.aborted) useWorld.setState({ troop: null })
       }
     }
-    async function poll() {
-      await Promise.all([readPlayerView(), readTroop()])
-      if (!abort.signal.aborted) timer = setTimeout(poll, 450)
+    async function readScenarioEvents() {
+      try {
+        const timerEvents = await request('/scenario-events' + path, scenarioEventsSchema, { signal: abort.signal })
+        if (!abort.signal.aborted) useWorld.setState((s) => ({
+          events: mergeEvents(s.events, timerEvents.events, s.instanceId),
+          eventDrops: timerEvents.dropped,
+        }))
+      } catch {
+        // The native event stream remains available if scenario history fails.
+      }
     }
-    void poll()
-    return () => { abort.abort(); clearTimeout(timer) }
-  }, [scenario, playerOnly])
+    function poll(read: () => Promise<void>) {
+      let timer: ReturnType<typeof setTimeout>
+      async function sample() {
+        await read()
+        if (!abort.signal.aborted) timer = setTimeout(sample, 450)
+      }
+      void sample()
+      return () => clearTimeout(timer)
+    }
+    const reads = isMMO || (isSLG && playerOnly) ? [readPlayerView] :
+      playerOnly ? [] : [readTroop, readScenarioEvents]
+    const stop = reads.map(poll)
+    return () => {
+      abort.abort()
+      stop.forEach((cancel) => cancel())
+      if (current.current === abort) current.current = undefined
+    }
+  }, [scenario, playerOnly, paused])
+  return (transition: boolean) => {
+    if (transition) current.current?.abort()
+    setPaused(transition)
+  }
 }
 
-export function Playground({ mode, scenario, onChange, onVerify, onWorkerRecovery, onLargeWorld }: {
-  mode: string; scenario?: Scenario; onChange: () => void; onVerify?: () => void
+export function Playground({ mode, scenario, onChange, onScenarioTransition, onVerify, onWorkerRecovery, onLargeWorld }: {
+  mode: string; scenario?: Scenario; onChange: () => void; onScenarioTransition?: (active: boolean) => void; onVerify?: () => void
   onWorkerRecovery?: () => void; onLargeWorld?: () => void
 }) {
   const [items, setItems] = useState<Definition[]>([])
@@ -63,6 +85,8 @@ export function Playground({ mode, scenario, onChange, onVerify, onWorkerRecover
   const [targetX, setX] = useState('18')
   const [targetY, setY] = useState('0')
   const [speed, setSpeed] = useState('10')
+  const playerControl = usePlayerControl(mode, scenario, pending)
+  const keymap = useKeymap()
 
   useEffect(() => {
     if (mode !== 'sandbox') return
@@ -87,20 +111,29 @@ export function Playground({ mode, scenario, onChange, onVerify, onWorkerRecover
     finally { setPending(false) }
   }
 
-  const load = (id: string) => action(async () => {
+  const transition = async (run: () => Promise<void>) => {
+    onScenarioTransition?.(true)
+    try {
+      await run()
+      onChange()
+    } catch (error) {
+      onScenarioTransition?.(false)
+      throw error
+    }
+  }
+
+  const load = (id: string) => action(() => transition(async () => {
     await request('/scenario', scenarioSchema, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
     })
     setAttempt(undefined)
     setResult(undefined)
-    onChange()
-  })
+  }))
 
-  const stop = () => action(async () => {
+  const stop = () => action(() => transition(async () => {
     const response = await fetch('/studio/v1/scenario', { method: 'DELETE' })
     if (!response.ok) throw new Error('Could not stop the scenario.')
-    onChange()
-  })
+  }))
 
   const send = (name: string, vector: Vec = { X: Number(targetX), Y: Number(targetY) }) => {
     if (!scenario) return
@@ -149,12 +182,20 @@ export function Playground({ mode, scenario, onChange, onVerify, onWorkerRecover
     {definition && <div className="scenario-note">
       <b>{definition.name}</b><p>{definition.instructions}</p><p>{definition.expected}</p>
     </div>}
+    {scenario?.commands.includes('keyboard-enter') && <div className="play-controls" aria-label="Keyboard player control">
+      <button disabled={!playerControl.canEnter} title={actionHint('game.control.enter', keymap)}
+        onClick={() => invokeAction('game.control.enter')}>Enter Player Control</button>
+      <button disabled={!playerControl.active} title={actionHint('game.control.exit', keymap)}
+        onClick={() => invokeAction('game.control.exit')}>Exit Player Control</button>
+      {playerControl.active && <span>Hold a movement key on the world map to move the scenario actor.</span>}
+      {playerControl.error && <span role="alert" className="warning">{playerControl.error}</span>}
+    </div>}
     {scenario?.commands.includes('move') && <div className="play-controls" aria-label="MMO inputs">
-      <button disabled={pending} onClick={() => send('move', { X: 0, Y: 8 })}>North</button>
-      <button disabled={pending} onClick={() => send('move', { X: -8, Y: 0 })}>West</button>
-      <button disabled={pending} onClick={() => send('move', { X: 8, Y: 0 })}>East</button>
-      <button disabled={pending} onClick={() => send('move', { X: 0, Y: -8 })}>South</button>
-      <button disabled={pending} onClick={() => send('move', { X: 0, Y: 0 })}>Stop movement</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: 8 })}>North</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: -8, Y: 0 })}>West</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 8, Y: 0 })}>East</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: -8 })}>South</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: 0 })}>Stop movement</button>
       <button disabled={pending} onClick={() => send('strike', { X: 0, Y: 0 })}>Strike guard</button>
     </div>}
     {scenario?.commands.includes('march') && <div className="play-controls" aria-label="SLG inputs">

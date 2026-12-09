@@ -249,3 +249,227 @@ func TestProjectCatalogBudgetsSuiteWithinSharedRunLimit(t *testing.T) {
 		t.Fatal("unexpected project or built-in default budget")
 	}
 }
+
+func TestProjectCatalogChecksObserverAndWorldTiles(t *testing.T) {
+	source, err := os.ReadFile("testdata/project-catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := string(source)
+	invalid := map[string]string{
+		"duplicate membership ID":   strings.Replace(input, `"members": ["1"]`, `"members": ["1", "1"]`, 1),
+		"invalid tile kind":         strings.Replace(input, `"entityKind": "player"`, `"entityKind": "invalid\nvalue"`, 1),
+		"unsupported tile depth":    strings.Replace(input, `"spatialTileDepth": 4`, `"spatialTileDepth": 9`, 1),
+		"unbounded membership wait": strings.Replace(input, `"timeoutMs": 2000}`, `"timeoutMs": 30001}`, 1),
+		"invalid override":          strings.Replace(input, `"radius": 2, "hysteresis": 0`, `"radius": -1, "hysteresis": 0`, 1),
+	}
+	for name, value := range invalid {
+		t.Run(name, func(t *testing.T) {
+			if _, err := standard.ReadCatalog(strings.NewReader(value)); err == nil {
+				t.Fatal("invalid observation configuration was accepted")
+			}
+		})
+	}
+	const id = "project-observer-and-tiles"
+	labels := map[string]string{
+		"shrink-player-view.aoi.revision": "2", "check-actual-self.aoi.members": "1",
+		"check-entire-space.tiles.entities": "6", "restore-profile.aoi.revision": "3",
+		"check-player-tiles.tiles.entities": "1", "check-npc-tiles.tiles.entities": "5",
+		"check-restored-view.aoi.members":  "3",
+		"shrink-for-movement.aoi.revision": "4", "await-guard.aoi.members": "2",
+	}
+	verify := func(input string) scenario.Report {
+		t.Helper()
+		catalog, err := standard.ReadCatalog(strings.NewReader(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		report := catalog.Verify(ctx, id, nil)
+		if len(report.Steps) == 0 || report.Steps[len(report.Steps)-1].ID != "cleanup" ||
+			!report.Steps[len(report.Steps)-1].Passed {
+			t.Fatalf("scenario did not release its sandbox: %+v", report)
+		}
+		return report
+	}
+	ok := verify(input)
+	if !ok.Passed || ok.Evidence == nil || len(ok.Evidence.Measurements) != len(labels) {
+		t.Fatalf("missing Runtime observation evidence: %+v", ok)
+	}
+	for _, value := range ok.Evidence.Measurements {
+		if labels[value.Name] != value.Value {
+			t.Errorf("unexpected Runtime measurement %+v", value)
+		}
+	}
+	failed := verify(strings.Replace(input, `"entityCount": "6"`, `"entityCount": "5"`, 1))
+	if failed.Passed || !slices.ContainsFunc(failed.Steps, func(step scenario.StepResult) bool {
+		return step.ID == "project-check-entire-space" && !step.Passed
+	}) {
+		t.Fatalf("wrong expected tile count did not fail the actual assertion: %+v", failed)
+	}
+	failed = verify(strings.Replace(input, `"entityKind": "npc", "entityCount": "5"`, `"entityKind": "npc", "entityCount": "6"`, 1))
+	if failed.Passed || !slices.ContainsFunc(failed.Steps, func(step scenario.StepResult) bool {
+		return step.ID == "project-check-npc-tiles" && !step.Passed
+	}) {
+		t.Fatalf("wrong expected NPC count did not fail the actual assertion: %+v", failed)
+	}
+	failed = verify(strings.Replace(input, `"members": ["1", "2"], "timeoutMs": 2000`, `"members": ["64"], "timeoutMs": 150`, 1))
+	if failed.Passed || !slices.ContainsFunc(failed.Steps, func(step scenario.StepResult) bool {
+		return step.ID == "project-await-guard" && !step.Passed && strings.Contains(step.Details, "context deadline exceeded")
+	}) {
+		t.Fatalf("impossible membership did not time out and clean up: %+v", failed)
+	}
+}
+
+func TestProjectCatalogReconcilesRealDebugObserver(t *testing.T) {
+	source, err := os.ReadFile("testdata/project-catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "project-debug-observer"
+	verify := func(input string) scenario.Report {
+		t.Helper()
+		catalog, err := standard.ReadCatalog(strings.NewReader(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		report := catalog.Verify(ctx, id, nil)
+		if len(report.Steps) == 0 || report.Steps[len(report.Steps)-1].ID != "cleanup" || !report.Steps[len(report.Steps)-1].Passed {
+			t.Fatalf("Debug Observer scenario did not release its sandbox: %+v", report)
+		}
+		return report
+	}
+	measured := verify(string(source))
+	if !measured.Passed || measured.Evidence == nil {
+		t.Fatalf("no real Debug Observer report: %+v", measured)
+	}
+	observed := make(map[string]string)
+	for _, value := range measured.Evidence.Measurements {
+		if value.Source != "management.debug-observer" {
+			t.Fatalf("unexpected measurement source: %+v", value)
+		}
+		observed[value.Name] = value.Value
+	}
+	if !maps.Equal(observed, map[string]string{"open.observer.revision": "1", "initial.observer.members": "1",
+		"adjust.observer.revision": "2", "wider.observer.members": "2", "defaults.observer.revision": "3",
+		"resync.observer.revision": "3", "after-resync.observer.members": "1"}) {
+		t.Fatalf("unexpected actual membership or revisions: %v", observed)
+	}
+
+	falseAssertion := strings.Replace(string(source), `"members": ["1", "2"]`, `"members": ["1", "99"]`, 1)
+	failed := verify(falseAssertion)
+	if failed.Passed || !slices.ContainsFunc(failed.Steps, func(step scenario.StepResult) bool {
+		return step.ID == "project-wider" && !step.Passed && strings.Contains(step.Details, "membership")
+	}) {
+		t.Fatalf("a false Debug Observer membership assertion must fail: %+v", failed)
+	}
+	for _, invalid := range []string{
+		strings.Replace(string(source), `"alias": "survey", "target": "actor"`, `"alias": "different", "target": "actor"`, 1),
+		strings.Replace(string(source), `"shape": "circle", "radius": 1`, `"shape": "circle", "radius": -1`, 1),
+		strings.Replace(string(source), `"members": ["1", "2"]`, `"members": ["1", "01"]`, 1),
+	} {
+		if _, err := standard.ReadCatalog(strings.NewReader(invalid)); err == nil {
+			t.Fatal("invalid Debug Observer specification was accepted")
+		}
+	}
+}
+
+func TestProjectCatalogAwaitsRealPeriodicDebugMembership(t *testing.T) {
+	source, err := os.ReadFile("testdata/project-catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify := func(data string) scenario.Report {
+		t.Helper()
+		catalog, err := standard.ReadCatalog(strings.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		report := catalog.Verify(ctx, "project-periodic-debug-observer", nil)
+		if len(report.Steps) == 0 || report.Steps[len(report.Steps)-1].ID != "cleanup" || !report.Steps[len(report.Steps)-1].Passed {
+			t.Fatalf("periodic scenario did not clean up its Runtime: %+v", report)
+		}
+		return report
+	}
+	passed := verify(string(source))
+	if !passed.Passed || passed.Evidence == nil || !slices.ContainsFunc(passed.Evidence.Measurements, func(measurement scenario.Measurement) bool {
+		return measurement.Name == "await-empty-survey.observer.members" && measurement.Value == "0" &&
+			measurement.Source == "management.debug-observer"
+	}) {
+		t.Fatalf("real movement did not change the retained Debug sample: %+v", passed)
+	}
+	impossible := strings.Replace(string(source), `"timeoutMs": 3500, "members": []`, `"timeoutMs": 500, "members": ["99"]`, 1)
+	failed := verify(impossible)
+	if failed.Passed || !slices.ContainsFunc(failed.Steps, func(step scenario.StepResult) bool {
+		return step.ID == "project-await-empty-survey" && step.Kind == scenario.Await && !step.Passed &&
+			strings.Contains(step.Details, "deadline exceeded")
+	}) {
+		t.Fatalf("impossible membership did not time out: %+v", failed)
+	}
+	for _, invalid := range []string{
+		strings.Replace(string(source), `"timeoutMs": 3500, "members": []`, `"timeoutMs": 99, "members": []`, 1),
+		strings.Replace(string(source), `"timeoutMs": 3500, "members": []`, `"timeoutMs": 3500`, 1),
+		strings.Replace(string(source), `"enabled": true, "updateIntervalMs": 250`, `"enabled": true, "updateIntervalMs": 249`, 1),
+	} {
+		if _, err := standard.ReadCatalog(strings.NewReader(invalid)); err == nil {
+			t.Fatal("invalid periodic Debug Observer scenario accepted")
+		}
+	}
+}
+
+func TestProjectCatalogVerifiesActualTileRevision(t *testing.T) {
+	source, err := os.ReadFile("testdata/project-catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify := func(data string) scenario.Report {
+		t.Helper()
+		catalog, err := standard.ReadCatalog(strings.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		return catalog.Verify(ctx, "project-tile-revision", nil)
+	}
+	passed := verify(string(source))
+	if !passed.Passed || passed.Evidence == nil {
+		t.Fatalf("missing real cross-Cell tile observations: %+v", passed)
+	}
+	tileValues := map[string]string{}
+	for _, measure := range passed.Evidence.Measurements {
+		if measure.Source == "management.spatial-tiles (kind=player)" || measure.Source == "management.spatial-tiles" {
+			tileValues[measure.Name] = measure.Value
+		}
+	}
+	from, errFrom := strconv.ParseUint(tileValues["before-tiles.tiles.revision"], 10, 64)
+	to, errTo := strconv.ParseUint(tileValues["after-tiles.tiles.revision"], 10, 64)
+	if errFrom != nil || errTo != nil || from == 0 || to <= from || tileValues["world-total.tiles.entities"] != "1" {
+		t.Fatalf("unexpected actual tile counts or revisions: %v", tileValues)
+	}
+
+	static := strings.Replace(string(source),
+		`{"id": "cross-tile", "kind": "input", "vector": {"X": 12, "Y": 0}},`, "", 1)
+	static = strings.Replace(static,
+		`{"id": "wait-for-crossing", "kind": "await-spatial", "cell": "east"},`, "", 1)
+	failed := verify(static)
+	if failed.Passed || !slices.ContainsFunc(failed.Steps, func(step scenario.StepResult) bool {
+		return step.ID == "project-after-tiles" && !step.Passed && strings.Contains(step.Details, "did not advance")
+	}) {
+		t.Fatalf("static world incorrectly passed a tile revision assertion: %+v", failed)
+	}
+	for _, invalid := range []string{
+		strings.Replace(string(source), `"tileBaseline": "before-tiles"`, `"tileBaseline": "absent"`, 1),
+		strings.Replace(string(source), `"entityKind": "player", "tileBaseline": "before-tiles"`,
+			`"entityKind": "npc", "tileBaseline": "before-tiles"`, 1),
+	} {
+		if _, err := standard.ReadCatalog(strings.NewReader(invalid)); err == nil {
+			t.Fatal("accepted missing or differently scoped tile baseline")
+		}
+	}
+}

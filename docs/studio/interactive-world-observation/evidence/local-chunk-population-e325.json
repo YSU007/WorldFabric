@@ -1,0 +1,62 @@
+[
+  {
+    "instanceId": "1dff3b3981f718a7826d79b6dadb9558",
+    "worldId": "mmo-seamless",
+    "spaceId": "overworld",
+    "x": "-2",
+    "y": "0",
+    "bounds": {
+      "Min": {
+        "X": -16,
+        "Y": 0
+      },
+      "Max": {
+        "X": -8,
+        "Y": 8
+      }
+    },
+    "topologyVersion": "1",
+    "logicalCount": "0",
+    "sampledAt": "2026-12-08T13:07:29.848311Z"
+  },
+  {
+    "instanceId": "1c97d8faea5ab4a25912e5877067fa4a",
+    "worldId": "mmo-seamless",
+    "spaceId": "overworld",
+    "x": "-2",
+    "y": "0",
+    "bounds": {
+      "Min": {
+        "X": -16,
+        "Y": 0
+      },
+      "Max": {
+        "X": -8,
+        "Y": 8
+      }
+    },
+    "topologyVersion": "1",
+    "logicalCount": "0",
+    "sampledAt": "2026-12-08T13:07:41.858089Z"
+  },
+  {
+    "instanceId": "05111aea9fa621ee9a4219c751580f69",
+    "worldId": "mmo-seamless",
+    "spaceId": "overworld",
+    "x": "-2",
+    "y": "0",
+    "bounds": {
+      "Min": {
+        "X": -16,
+        "Y": 0
+      },
+      "Max": {
+        "X": -8,
+        "Y": 8
+      }
+    },
+    "topologyVersion": "1",
+    "logicalCount": "0",
+    "sampledAt": "2026-12-08T13:07:53.206513Z"
+  }
+]

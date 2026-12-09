@@ -1,0 +1,22 @@
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:757: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:768: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:794: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:824: real timer settlement observed as zero in East, committed revision 271
+    committed_spatial_tiles_test.go:862: actual stop moved the committed mover population 1 to 0, streamed revision 273
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (21.50s)
+=== RUN   TestCommittedPlanMoverTilesFollowDurableSLG
+    sticky_slg_test.go:267: real scheduled-position population 0→1 West→1 East→0, sampled revisions 11, 12, 13; actual authority west
+    sticky_slg_test.go:298: actual committed plan navigation Chromium: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test --workers 1 --grep renders committed planned movement --output /private/tmp/wf-e301-final-artifacts
+        
+        Running 1 test using 1 worker
+        
+        (node:17671) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:559:1 › renders committed planned movement from a real SLG Worker pair (11.6s)
+        
+          1 passed (12.1s)
+--- PASS: TestCommittedPlanMoverTilesFollowDurableSLG (28.95s)
+PASS
+ok  	distributed_world_engine/tests/distributed	52.303s

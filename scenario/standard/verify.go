@@ -24,7 +24,7 @@ func verificationRegistry() *scenario.Registry {
 
 func verificationEntries() []scenario.Entry {
 	definitions := Definitions()
-	entries := make([]scenario.Entry, 0, len(definitions)+1)
+	entries := make([]scenario.Entry, 0, len(definitions)+3)
 	for _, def := range definitions {
 		if def.ID == idempotentCommandScenario {
 			entries = append(entries, scenario.Entry{
@@ -47,7 +47,15 @@ func verificationEntries() []scenario.Entry {
 			},
 		})
 	}
-	return append(entries, scenario.Entry{Definition: performanceDefinition().Definition, NewExecution: performanceExecution})
+	return append(entries, verificationOnlyEntries()...)
+}
+
+func verificationOnlyEntries() []scenario.Entry {
+	return []scenario.Entry{
+		{Definition: performanceDefinition().Definition, NewExecution: performanceExecution},
+		{Definition: debugObserverDefinition().Definition, NewExecution: debugObserverExecution},
+		{Definition: playerObserverDefinition(), NewExecution: playerObserverExecution},
+	}
 }
 
 // Verify and the headless entry point execute the same registered test.
@@ -74,20 +82,22 @@ func VerifySuite(ctx context.Context, id string, notify func(string, scenario.St
 }
 
 type crossingScenario struct {
-	setup        projectSetup
-	definition   Definition
-	sticky       bool
-	command      Command
-	runner       *Runner
-	state        State
-	backend      v1.Backend
-	caps         v1.Capabilities
-	before       v1.Detail
-	after        v1.Detail
-	eventStart   v1.EventCursor
-	timeBefore   int64
-	playerBefore PlayerView
-	evidence     *scenario.RuntimeEvidence
+	setup         projectSetup
+	definition    Definition
+	sticky        bool
+	command       Command
+	runner        *Runner
+	state         State
+	backend       v1.Backend
+	caps          v1.Capabilities
+	before        v1.Detail
+	after         v1.Detail
+	eventStart    v1.EventCursor
+	timeBefore    int64
+	playerBefore  PlayerView
+	evidence      *scenario.RuntimeEvidence
+	debugIDs      map[string]uint64
+	tileBaselines map[string]v1.SpatialTilePage
 }
 
 func (s *crossingScenario) execution() scenario.Execution {
@@ -148,7 +158,7 @@ func (s *crossingScenario) checkCapabilities(ctx context.Context) error {
 	}
 	s.caps = caps
 	s.evidence = &scenario.RuntimeEvidence{WorldID: caps.WorldID, SpaceID: caps.Spaces[0].ID, EntityID: s.state.Actor}
-	available := slices.Concat(caps.Diagnostics, caps.Queries, caps.Spaces[0].Layers)
+	available := slices.Concat(caps.Diagnostics, caps.Queries, caps.Control, caps.Spaces[0].Layers)
 	if s.runner.current.mmo != nil {
 		available = append(available, "player-aoi")
 	}

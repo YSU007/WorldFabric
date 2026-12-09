@@ -22,6 +22,10 @@ func serveBenchmark(ctx context.Context, args []string, stdout, stderr io.Writer
 	flags.IntVar(&config.Movers, "movers", config.Movers, "number of active movers")
 	flags.Int64Var(&config.Seed, "seed", config.Seed, "deterministic 32-bit entity layout seed")
 	flags.StringVar(&config.Layout, "layout", "", "entity layout (default striped, or clustered for 100000 entities)")
+	spatialTiles := flags.Bool("spatial-tiles", false, "enable hierarchical spatial observation")
+	allowMillion := flags.Bool("allow-million-entities", false, "opt into a local fixture with exactly 1000000 entities")
+	allowTenMillion := flags.Bool("allow-ten-million-entities", false,
+		"opt into 10000000 stationary entities in the local hierarchy fixture; requires -spatial-tiles and -movers 0")
 	address := flags.String("listen", "127.0.0.1:8110", "loopback Management listen address")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -29,7 +33,7 @@ func serveBenchmark(ctx context.Context, args []string, stdout, stderr io.Writer
 		}
 		return 2
 	}
-	if flags.NArg() != 0 {
+	if flags.NArg() != 0 || *allowMillion && *allowTenMillion {
 		fmt.Fprintln(stderr, "unexpected benchmark fixture arguments")
 		return 2
 	}
@@ -41,8 +45,20 @@ func serveBenchmark(ctx context.Context, args []string, stdout, stderr io.Writer
 	if config.Layout == load.ClusteredLayout {
 		config.Visible = v1.MaxWideViewport
 	}
-	if err := config.Validate(); err != nil {
-		fmt.Fprintln(stderr, err)
+	if *spatialTiles {
+		config = config.WithSpatialObservation()
+	}
+	var validationErr error
+	switch {
+	case *allowTenMillion:
+		config, validationErr = config.ForTenMillionGlobalFixture()
+	case *allowMillion:
+		config, validationErr = config.ForMillionEntityRun()
+	default:
+		validationErr = config.Validate()
+	}
+	if validationErr != nil {
+		fmt.Fprintln(stderr, validationErr)
 		return 2
 	}
 	fixture, err := load.NewFixture(ctx, config)

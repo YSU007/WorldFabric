@@ -62,7 +62,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return recordings(ctx, args[1:], stdout, stderr)
 		case "replay":
 			return replay(ctx, args[1:], stdout, stderr)
-		case "capabilities", "worlds", "entities", "chunks", "workers", "diagnostics", "events", "traces", "admin":
+		case "capabilities", "worlds", "entities", "observers", "chunks", "workers", "diagnostics", "events", "traces", "admin":
 			return managementRun(ctx, args, stdout, stderr)
 		case "-h", "--help":
 			usage(stdout)
@@ -74,7 +74,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func usage(out io.Writer) {
-	fmt.Fprintln(out, "Usage: wfctl <version|capabilities|worlds|entities|chunks|workers|diagnostics|events|traces|scenarios|tests|recordings|replay|benchmark|admin> [command] [options]")
+	fmt.Fprintln(out, "Usage: wfctl <version|capabilities|worlds|entities|observers|chunks|workers|diagnostics|events|traces|scenarios|tests|recordings|replay|benchmark|admin> [command] [options]")
 }
 
 func printJSON(stdout, stderr io.Writer, value any) int {
@@ -109,6 +109,10 @@ func benchmarkRun(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	flags.StringVar(&config.Layout, "layout", "", "default layout or clustered with 100000 world and 10000 viewport entities")
 	format := flags.String("format", "json", "output format (json or csv)")
 	studioStream := flags.Bool("studio-stream", false, "include the real local Studio connection and WebSocket comparison")
+	observerPhases := flags.Bool("observer-phases", false, "compare continuous Runtime Debug Observer sampling with active configuration")
+	managedObserver := flags.Bool("managed-observer-phase", false, "measure the local Runtime with one continuously scheduled Management Debug Observer")
+	aggregatePhases := flags.Bool("aggregate-phases", false, "include the same world with its spatial index and full-world tile queries")
+	combined := flags.Bool("combined-observation", false, "measure concurrent tiles, viewport replacements and Runtime Observer configuration")
 	allowMillion := flags.Bool("allow-million-entities", false, "opt into the high-resource local benchmark at exactly 1000000 entities")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -119,6 +123,22 @@ func benchmarkRun(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if flags.NArg() != 0 || (*format != "json" && *format != "csv") {
 		fmt.Fprintln(stderr, "unexpected benchmark arguments or output format")
 		return 2
+	}
+	if *aggregatePhases {
+		config = config.WithAggregatePhases()
+	}
+	if *observerPhases {
+		config = config.WithObserverPhases()
+	}
+	if *managedObserver {
+		config = config.WithManagedObserverPhase()
+	}
+	if *combined {
+		if !*studioStream {
+			fmt.Fprintln(stderr, "combined observation requires -studio-stream")
+			return 2
+		}
+		config = config.WithCombinedObservation()
 	}
 	var validationErr error
 	if *allowMillion {

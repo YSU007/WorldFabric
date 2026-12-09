@@ -59,13 +59,14 @@ type principalConfig struct {
 }
 
 type principal struct {
-	id       string
-	role     role
-	hash     [sha256.Size]byte
-	worlds   []foundation.WorldID
-	controls []string
-	limiter  RequestLimiter
-	slots    chan struct{}
+	id        string
+	role      role
+	hash      [sha256.Size]byte
+	worlds    []foundation.WorldID
+	controls  []string
+	limiter   RequestLimiter
+	slots     chan struct{}
+	tileSlots chan struct{}
 }
 
 type policy struct {
@@ -131,7 +132,7 @@ func newPolicy(config accessConfig, logger *slog.Logger) (*policy, error) {
 		}
 		for i, action := range item.Control {
 			if !AllowsControl(string(item.Role)) ||
-				!slices.Contains([]string{v1.CancelTopologyAction, v1.TopologyApplyAction, v1.TopologyRetargetAction, v1.AuthorityOffloadAction, v1.NodeAdmissionAction, v1.NodeRetirementAction, v1.NodeDrainAction, v1.EntityDespawnAction, v1.TraceCaptureAction, v1.RecordingCaptureAction}, action) ||
+				!slices.Contains([]string{v1.CancelTopologyAction, v1.TopologyApplyAction, v1.TopologyRetargetAction, v1.AuthorityOffloadAction, v1.NodeAdmissionAction, v1.NodeRetirementAction, v1.NodeDrainAction, v1.EntityDespawnAction, v1.TraceCaptureAction, v1.RecordingCaptureAction, v1.DebugObserverControlAction, v1.PlayerObserverControlAction}, action) ||
 				slices.Index(item.Control, action) != i {
 				return nil, errors.New("invalid Management control grants")
 			}
@@ -139,7 +140,8 @@ func newPolicy(config accessConfig, logger *slog.Logger) (*policy, error) {
 		seenIDs[item.ID] = true
 		seenTokens[digest] = true
 		p.principals = append(p.principals, &principal{
-			id: item.ID, role: item.Role, hash: digest, worlds: slices.Clone(item.Worlds), controls: slices.Clone(item.Control), slots: make(chan struct{}, 4),
+			id: item.ID, role: item.Role, hash: digest, worlds: slices.Clone(item.Worlds), controls: slices.Clone(item.Control),
+			slots: make(chan struct{}, 4), tileSlots: make(chan struct{}, 2),
 		})
 	}
 	return p, nil
@@ -257,6 +259,26 @@ func managementRoute(path string) route {
 		return route{"snapshot", inspect, false}
 	case v1.ViewportPath:
 		return route{v1.ViewportQuery, inspect, false}
+	case v1.PlayerObserverControlPath:
+		return route{v1.PlayerObserverControlAction, control, false}
+	case v1.PlayerObserverDensityPath:
+		return route{v1.PlayerObserverDensityQuery, diagnostics, false}
+	case v1.PlayerObserverPath:
+		return route{v1.PlayerObserverQuery, diagnostics, false}
+	case v1.DebugObserverControlPath:
+		return route{v1.DebugObserverControlAction, control, false}
+	case v1.WorldOverviewPath:
+		return route{v1.WorldOverviewQuery, diagnostics, false}
+	case v1.DebugObserversPath:
+		return route{v1.DebugObserversQuery, diagnostics, false}
+	case v1.BoundaryGhostRegionsPath:
+		return route{v1.BoundaryGhostRegionsQuery, diagnostics, false}
+	case v1.ChunkPopulationPath:
+		return route{v1.ChunkPopulationQuery, diagnostics, false}
+	case v1.SpatialTilesPath:
+		return route{v1.SpatialTilesQuery, diagnostics, false}
+	case v1.SpatialTileStreamPath:
+		return route{v1.SpatialTileStreamQuery, diagnostics, true}
 	case v1.WideViewportPath:
 		return route{v1.WideViewportQuery, inspect, false}
 	case v1.Prefix + "/entities":
@@ -271,6 +293,9 @@ func managementRoute(path string) route {
 		return route{"topology", diagnostics, false}
 	case v1.Prefix + "/storage":
 		return route{"storage", diagnostics, false}
+	}
+	if strings.HasPrefix(path, v1.ChunkPopulationPath+"/") {
+		return route{v1.ChunkPopulationQuery, diagnostics, false}
 	}
 	if strings.HasPrefix(path, v1.ChunkPath+"/") {
 		return route{v1.ChunkQuery, inspect, false}
@@ -394,10 +419,37 @@ func auditTraceCapture(ctx context.Context, request v1.TraceCaptureRequest, rece
 	}
 }
 
+func auditDebugObserver(ctx context.Context, target v1.ControlScope, command v1.DebugObserverCommand, result v1.DebugObserverReceipt, _ error) {
+	fields, ok := ctx.Value(mutationAuditKey{}).(*[]any)
+	if !ok {
+		return
+	}
+	*fields = append(*fields, "space", target.SpaceID, "observer_operation", command.Action,
+		"observer", max(command.ID, result.ID), "expected_revision", command.ExpectedRevision)
+	if result.Observer != nil {
+		*fields = append(*fields, "applied_revision", result.Observer.Revision)
+	}
+}
+
+func auditPlayerObserver(ctx context.Context, target v1.ControlScope, command v1.PlayerObserverCommand, result v1.PlayerObserver, _ error) {
+	fields, ok := ctx.Value(mutationAuditKey{}).(*[]any)
+	if !ok {
+		return
+	}
+	*fields = append(*fields, "space", target.SpaceID, "observer_operation", command.Action,
+		"player_entity", command.Entity, "expected_revision", command.ExpectedRevision)
+	if result.Configuration.Revision != 0 {
+		*fields = append(*fields, "applied_revision", result.Configuration.Revision, "receipt_replayed", result.Replayed)
+	}
+}
+
 func (p *policy) protect(backend v1.Backend, mutations map[string]http.HandlerFunc) http.Handler {
 	next := v1.Handler(backend)
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		route := managementRoute(request.URL.Path)
+		if (route.operation == "events" || route.operation == "event_watch") && (request.URL.Query().Has("debugObserver") || request.URL.Query().Has("playerObserver")) {
+			route.required = diagnostics
+		}
 		w := &auditedResponse{ResponseWriter: writer, status: http.StatusOK}
 		var subject string
 		var world foundation.WorldID
@@ -442,6 +494,13 @@ func (p *policy) protect(backend v1.Backend, mutations map[string]http.HandlerFu
 			failAccess(w, http.StatusForbidden, "permission_denied")
 			return
 		}
+		if route.operation == v1.SpatialTileStreamQuery {
+			if !admit(auth.tileSlots) {
+				failAccess(w, http.StatusTooManyRequests, "rate_limited")
+				return
+			}
+			defer func() { <-auth.tileSlots }()
+		}
 		if len(request.TransferEncoding) > 0 || len(request.URL.RawQuery) > 4096 ||
 			(!isControl && request.ContentLength != 0) ||
 			(isControl && (request.ContentLength <= 0 || request.ContentLength > v1.ControlRequestLimit(route.operation))) {
@@ -462,7 +521,7 @@ func (p *policy) protect(backend v1.Backend, mutations map[string]http.HandlerFu
 			return
 		}
 		if route.operation == "capabilities" {
-			caps = v1.WithTraceAssociationCapability(caps)
+			caps = v1.WithSpatialTileRegionCapability(v1.WithSpatialTileStreamCapability(v1.WithTraceAssociationCapability(caps)))
 			caps.Permissions = []string{string(inspect)}
 			caps.Control = []string{}
 			for _, action := range auth.controls {
@@ -470,6 +529,7 @@ func (p *policy) protect(backend v1.Backend, mutations map[string]http.HandlerFu
 					caps.Control = append(caps.Control, action)
 				}
 			}
+			caps.PlayerObserverRequestRetries = caps.PlayerObserverRequestRetries && slices.Contains(caps.Control, v1.PlayerObserverControlAction)
 			if len(caps.Control) != 0 {
 				caps.Permissions = append(caps.Permissions, string(control))
 			}
@@ -477,8 +537,22 @@ func (p *policy) protect(backend v1.Backend, mutations map[string]http.HandlerFu
 				caps.Permissions = append(caps.Permissions, string(diagnostics))
 			} else {
 				caps.Diagnostics = []string{}
+				caps.Spaces = slices.Clone(caps.Spaces)
+				for i := range caps.Spaces {
+					caps.Spaces[i].SpatialTileDepth = 0
+					caps.Spaces[i].ChunkPopulation = false
+					caps.Spaces[i].SpatialTileKinds = nil
+					caps.Spaces[i].SpatialTileMovers = false
+					caps.Spaces[i].SpatialTilePlanMovers = false
+					caps.Spaces[i].CommittedSpatialTileKinds = nil
+					caps.Spaces[i].DebugObservers = false
+					caps.Spaces[i].DebugObserverSources = nil
+					caps.Spaces[i].PlayerObservers = false
+					caps.Spaces[i].PlayerObserverEventSources = nil
+					caps.Spaces[i].PlayerObserverSources = nil
+				}
 				caps.Queries = slices.DeleteFunc(slices.Clone(caps.Queries), func(query string) bool {
-					return query == v1.ClusterTopologyQuery || query == "topology" || query == "storage-status" || query == v1.TopologyProgressQuery
+					return query == v1.ClusterTopologyQuery || query == "topology" || query == "storage-status" || query == v1.TopologyProgressQuery || query == v1.WorldOverviewQuery || query == v1.ChunkPopulationQuery || query == v1.PositionedTimerPopulationQuery || query == v1.SpatialTilesQuery || query == v1.BoundaryGhostRegionsQuery || query == v1.SpatialTileMoversQuery || query == v1.SpatialTilePlanMoversQuery || query == v1.SpatialTileKindsQuery || query == v1.SpatialTileKindCountsQuery || query == v1.CommittedSpatialTileKindsQuery || query == v1.CommittedSpatialTileKindCountsQuery || query == v1.WorkerSpatialTilesQuery || query == v1.CommittedSpatialTilesQuery || query == v1.AuthoritySpatialTilesQuery || query == v1.SpatialAuthorityCountsQuery || query == v1.SpatialRegionAuthorityCountsQuery || query == v1.SpatialRegionTimerCountsQuery || query == v1.CommittedSpatialTileMoversQuery || query == v1.CommittedSpatialTilePlanMoversQuery || query == v1.SpatialCellCountsQuery || query == v1.SpatialTileStreamQuery || query == v1.SpatialTileRegionQuery || query == v1.SpatialTileZoomQuery || query == v1.DebugObserversQuery || query == v1.DebugObserverDensityQuery || query == v1.DebugObserverPeriodicQuery || query == v1.DebugObserverTargetQuery || query == v1.DebugObserverComparisonQuery || query == v1.DebugObserverEventQuery || query == v1.PlayerObserverQuery || query == v1.PlayerObserverEventQuery || query == v1.PlayerObserverMembershipQuery || query == v1.PlayerObserverDensityQuery || query == v1.ObserverDensityRegionQuery
 				})
 			}
 			if auth.permits(trace) {
@@ -526,11 +600,16 @@ func validScope(request *http.Request, caps v1.Capabilities, capabilityDiscover 
 	if capabilityDiscover {
 		return len(input) == 0
 	}
-	if len(input["world"]) != 1 || input.Get("world") != string(caps.WorldID) ||
-		len(input["space"]) != 1 || len(input["instance"]) > 1 {
+	if len(input["world"]) != 1 || input.Get("world") != string(caps.WorldID) || len(input["instance"]) > 1 {
 		return false
 	}
 	if instance := input.Get("instance"); instance != "" && instance != caps.InstanceID {
+		return false
+	}
+	if request.URL.Path == v1.WorldOverviewPath {
+		return !input.Has("space")
+	}
+	if len(input["space"]) != 1 {
 		return false
 	}
 	return slices.ContainsFunc(caps.Spaces, func(space v1.Space) bool { return input.Get("space") == string(space.ID) })

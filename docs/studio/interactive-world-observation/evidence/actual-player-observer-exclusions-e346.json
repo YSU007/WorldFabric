@@ -1,0 +1,10 @@
+{
+  "exclusions": {
+    "outsideEffectiveRegion": 1,
+    "visibilityPolicy": 0,
+    "entityLimit": 0
+  },
+  "visible": [
+    "4"
+  ]
+}

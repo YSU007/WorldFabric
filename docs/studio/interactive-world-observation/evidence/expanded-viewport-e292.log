@@ -1,0 +1,80 @@
+npm --prefix web/studio ci
+npm notice run worldfabric-studio@0.1.0 postinstall
+npm notice run node tools/patch-pixi-webgl.mjs
+
+added 120 packages in 2s
+
+19 packages are looking for funding
+  run `npm fund` for details
+npm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm --prefix web/studio run build
+npm notice run worldfabric-studio@0.1.0 build
+npm notice run tsc --noEmit && vite build
+vite v7.3.8 building client environment for production...
+transforming...
+node_modules/zod/v4/core/regexes.js (74:0): A comment
+
+"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
+ * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
+ * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
+
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+node_modules/zod/v4/core/util.js (400:0): A comment
+
+"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle."
+
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1532 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.49 kB │ gzip:   0.31 kB
+dist/assets/index-BEelCMZ4.css                           31.36 kB │ gzip:   7.68 kB
+dist/assets/Filter-aoX0fnMw.js                            0.91 kB │ gzip:   0.48 kB
+dist/assets/createSeriesData-B640Y4q9.js                  3.20 kB │ gzip:   1.29 kB
+dist/assets/core-Cl4ex45K.js                              4.95 kB │ gzip:   2.22 kB
+dist/assets/getTexelRangeRects-D6BJq-Lf.js               11.49 kB │ gzip:   3.02 kB
+dist/assets/webworkerAll--UQ7jFX1.js                     15.62 kB │ gzip:   4.85 kB
+dist/assets/CanvasRenderer-CEejVR1j.js                   17.92 kB │ gzip:   6.01 kB
+dist/assets/Diagnostics-CAEhFGAU.js                      20.51 kB │ gzip:   7.04 kB
+dist/assets/renderers-BKVyQhzn.js                        33.95 kB │ gzip:  13.29 kB
+dist/assets/browserAll-Y2Ph_bwW.js                       44.05 kB │ gzip:  11.44 kB
+dist/assets/RenderTargetSystem-Dokb5ioX.js               54.51 kB │ gzip:  15.01 kB
+dist/assets/WebGPURenderer-BmyFZB8N.js                   61.54 kB │ gzip:  17.62 kB
+dist/assets/WebGLRenderer-TRNJfWee.js                    76.96 kB │ gzip:  21.08 kB
+dist/assets/customGraphicKeyframeAnimation-COx69kSU.js  145.46 kB │ gzip:  50.15 kB
+dist/assets/graphic-R8uiGKS2.js                         150.44 kB │ gzip:  50.70 kB
+dist/assets/Axis-GW37faYu.js                            246.93 kB │ gzip:  86.27 kB
+dist/assets/components-DtYRc5AL.js                      261.11 kB │ gzip:  83.75 kB
+dist/assets/charts-DXheZXXd.js                          261.13 kB │ gzip:  86.45 kB
+dist/assets/renderer-D28jYPZ9.js                        319.64 kB │ gzip: 100.92 kB
+dist/assets/index-Dpacl-hM.js                           696.45 kB │ gzip: 203.66 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.67s
+mkdir -p web/studio/.build
+go build -trimpath -o web/studio/.build/studiod ./cmd/studiod
+go build -o web/studio/.build/wfctl ./cmd/wfctl
+WF_STUDIO_BROWSER_BENCHMARK=1 WF_STUDIO_PROFILE_BROWSER=1 WF_STUDIO_BENCH_ENTITIES="1000" WF_STUDIO_BENCH_MOVERS="100" WF_STUDIO_BENCH_EXPANDED="1" WF_STUDIO_BENCH_WIDE="" WF_STUDIO_BENCH_LAYOUT="" npm --prefix web/studio run e2e
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test
+[WebServer] 2026/12/08 17:50:25 INFO WorldFabric Studio listening url=http://127.0.0.1:8103 sandbox=false
+
+Running 4 tests using 1 worker
+
+(node:72855) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"worldEntities":1000,"snapshotEntities":1000,"movingDeltas":20,"callbacks":301,"heapBytes":17535768}
+  ✓  1 tests/render-benchmark.spec.ts:62:1 › records Chromium frame cadence and heap while observing a seeded live World (14.6s)
+  -  2 tests/render-benchmark.spec.ts:254:1 › aggregates a real wide viewport when zoomed out and restores individual rendering on zoom in
+  ✓  3 tests/render-benchmark.spec.ts:296:1 › imports a bounded wfctl recording from the same real Runtime (1.6s)
+  -  4 tests/render-benchmark.spec.ts:324:1 › submits visible live entities in indexed WebGL batches
+
+  2 skipped
+  2 passed (18.2s)

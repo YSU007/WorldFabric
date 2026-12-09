@@ -1,0 +1,26 @@
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:82: committed cache first miss, retained hit; last materialization 719542 ns
+    committed_spatial_tiles_test.go:259: committed move measurement: event=4fc085f034081b9939280acdb5c1a0aa:13 migration=da5989d0793fdb50127c10112e53a0c7 revision=15 gate_release_to_client=976.120041ms native_event_to_client=967.874ms
+    committed_spatial_tiles_test.go:326: real committed tile Chromium: 
+        > worldfabric-studio@0.1.0 e2e
+        > playwright test --output /private/tmp/wf-e291-committed-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+        
+        
+        Running 3 tests using 1 worker
+        
+        (node:71521) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (15.8s)
+          -  2 tests/committed-spatial-tiles.spec.ts:221:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:295:1 › samples sustained observation in two browsers on a durable Mesh
+        
+          2 skipped
+          1 passed (16.8s)
+    committed_spatial_tiles_test.go:366: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:425: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+    committed_spatial_tiles_test.go:434: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:435: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:436: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (29.44s)
+PASS
+ok  	distributed_world_engine/tests/distributed	29.983s

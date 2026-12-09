@@ -36,6 +36,8 @@ With Go 1.23+ and Node 22.12+ on a supported Node release, run `make studio` and
 
 wfctl, Scenario Framework, Trace, Replay, Chaos Lab, Load Lab, and Production Management use the same live Runtime and versioned Management API. [Delivery and acceptance report](docs/studio/final-delivery-report.md)
 
+Use Auto LOD to explore full-Space aggregates and detailed viewports, inspect supported Observer configurations, and customize Studio commands and keys. [Interactive world observation](docs/studio/README.en.md#interactive-world-observation) · [Verified scope and measurements](docs/studio/interactive-world-observation/final-delivery-report.md)
+
 ## Architecture and deployment
 
 The session Gateway owns client sessions and observation cursors. Workers run simulation and own authoritative writes. In durable mode, etcd validates authority, stores state and receipts, and supports recovery. The in-process option embeds simulation and spatial APIs in a Go process. [Architecture overview](docs/architecture/overview.md)

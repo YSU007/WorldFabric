@@ -2,7 +2,12 @@ package distributed_test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,15 +31,16 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
 		config.BoundaryGhostMargin = 22
+		config.SpatialTileDepth = 4
 	})
-	ports := authorityAddresses(t, 4)
+	ports := authorityAddresses(t, 6)
 	westOps, eastOps, gatewayEndpoint := "http://"+ports[0], "http://"+ports[1], "http://"+ports[2]
 	tap := startSupplierReplicaTap(t, c.east, c.config.Secret)
 	startEast := func(name string) {
 		c.eastProcess.stop()
 		c.eastProcess = startService(t, c.work, name, c.world,
 			"-mesh", c.configPath, "-node", "east", "-listen", strings.TrimPrefix(c.east, "http://"),
-			"-advertise", tap.endpoint, "-store", c.store, "-ops-listen", ports[1])
+			"-advertise", tap.endpoint, "-store", c.store, "-ops-listen", ports[1], "-management-listen", ports[5])
 		waitHealthy(t, c.ctx, name, c.client, c.east, c.eastProcess)
 	}
 	c.westProcess.stop()
@@ -104,6 +110,24 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 	}
 	awaitGauge(westOps, replicasGauge, 1)
 	awaitGauge(eastOps, supplierLeaseGauge, 1)
+	// Boundary hold and the worker publication become observable through
+	// independent readiness fences. Only an unavailable read is retryable.
+	waitFor(t, c.ctx, "West's first available tile publication with its boundary Ghost", func(ctx context.Context) error {
+		tiles, err := management.WithInstance(west.Incarnation).SpatialTiles(ctx, v1.TileQuery{
+			World: c.config.World, Space: c.config.Space, Worker: "west", Width: 1, Height: 1,
+		})
+		if errors.Is(err, v1.ErrUnavailable) {
+			return err
+		}
+		if err != nil {
+			t.Fatalf("unexpected West tile response: %v", err)
+		}
+		if tiles.Coverage != v1.TileCoverageWorker || tiles.ProjectedCount != 0 || len(tiles.Tiles) != 1 || tiles.Tiles[0].ProjectedCount != 0 {
+			t.Fatalf("West published a Ghost as an authoritative tile occupant: %+v", tiles)
+		}
+		return nil
+	})
+	t.Log("West has one actual boundary Ghost and zero published tile occupants")
 	caps, err := management.Capabilities(c.ctx)
 	if err != nil || !slices.Contains(caps.Diagnostics, "ghost.boundary.replicas") || !slices.Contains(caps.Queries, v1.BoundaryGhostQuery) {
 		t.Fatalf("missing boundary Ghost diagnostics capability: %+v, %v", caps.Diagnostics, err)
@@ -126,8 +150,76 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 			return fmt.Errorf("no matching sample for %s with value >= %d: %+v", name, minValue, samples)
 		})
 	}
+	if !slices.Contains(caps.Queries, v1.BoundaryGhostRegionsQuery) {
+		t.Fatal("Worker did not advertise its independently readable boundary regions")
+	}
+	awaitRegionCount := func(want uint64) {
+		t.Helper()
+		waitFor(t, c.ctx, "actual Worker boundary region publication", func(ctx context.Context) error {
+			result, err := management.WithInstance(caps.InstanceID).BoundaryGhostRegions(ctx, c.config.World, c.config.Space)
+			if err != nil {
+				return err
+			}
+			if len(result.Regions) != 1 || len(result.Sources) != 1 || result.Sources[0].Status != "complete" {
+				return fmt.Errorf("boundary coverage is not complete: %+v", result)
+			}
+			region := result.Regions[0]
+			if region.ReplicaCount == nil || *region.ReplicaCount != want || region.ReplicaWorker != "west" ||
+				region.SupplierWorker != "east" || region.SourceCell != "east" ||
+				region.Bounds.Min.X != 0 || region.Bounds.Max.X != c.config.BoundaryGhostMargin {
+				return fmt.Errorf("unexpected counted corridor: %+v", region)
+			}
+			return nil
+		})
+	}
+	awaitRegionCount(1)
+	if _, err := management.WithInstance("wrong-boundary-generation").BoundaryGhostRegions(c.ctx, c.config.World, c.config.Space); !errors.Is(err, v1.ErrNotFound) && !errors.Is(err, v1.ErrUnavailable) {
+		t.Fatalf("boundary region accepted a different instance: %v", err)
+	}
 	awaitManagedMetric("ghost.boundary.replicas", "replica", "gauge", 1)
 	awaitManagedMetric("ghost.boundary.strips", "strip", "gauge", 1)
+	waitFor(t, c.ctx, "received boundary application bytes match the exact supplier responses", func(ctx context.Context) error {
+		samples, err := management.Diagnostics(ctx, c.config.World, c.config.Space)
+		if err != nil {
+			return err
+		}
+		var bytes, responses uint64
+		for _, sample := range samples {
+			if sample.Scope != "west" || sample.InstanceID != west.Incarnation || sample.Type != "counter" {
+				continue
+			}
+			switch {
+			case sample.Name == "ghost.boundary.payload_bytes" && sample.Unit == "byte":
+				bytes, err = strconv.ParseUint(sample.Value, 10, 64)
+			case sample.Name == "ghost.boundary.payload_responses" && sample.Unit == "response":
+				responses, err = strconv.ParseUint(sample.Value, 10, 64)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if responses == 0 {
+			return fmt.Errorf("waiting for a decoded boundary reply")
+		}
+		tap.mu.Lock()
+		defer tap.mu.Unlock()
+		var observedResponses, observedBytes uint64
+		for _, reply := range tap.leased {
+			if reply.lease.Requester != requester || reply.lease.Supplier != supplier {
+				continue
+			}
+			observedBytes += uint64(reply.bodyBytes)
+			observedResponses++
+			if observedResponses == responses {
+				if observedBytes != bytes {
+					return fmt.Errorf("boundary Worker received %d bytes, supplier sent %d over %d replies", bytes, observedBytes, responses)
+				}
+				t.Logf("actual Worker recorded %d application bytes across %d supplier responses", bytes, responses)
+				return nil
+			}
+		}
+		return fmt.Errorf("only %d matching supplier responses for a %d-response counter", observedResponses, responses)
+	})
 	created := waitGhostEvent("ghost.created")
 	awaitReplica := func(wantPresent bool, viewVersion uint64) {
 		t.Helper()
@@ -174,7 +266,8 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 
 	const join = "native-boundary-ghost-gateway-token"
 	gatewayProc := startService(t, c.work, "gateway-boundary-ghost", buildGateway(t, c), "-listen", ports[2],
-		"-mesh", c.configPath, "-worlds", c.west, "-join-token", join, "-retain-remote-regions")
+		"-mesh", c.configPath, "-worlds", c.west, "-join-token", join, "-retain-remote-regions",
+		"-management-listen", ports[4], "-management-id", "boundary-gateway")
 	waitHealthy(t, c.ctx, "gateway using Worker boundary strips", c.client, gatewayEndpoint, gatewayProc)
 	var player gateway.JoinResponse
 	if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/join", join, profile.JoinRequest{
@@ -227,11 +320,100 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 		return nil
 	})
 	awaitManagedMetric("ghost.boundary.aoi_hits", "contribution", "counter", 1)
+	gatewayRead, err := v1.NewClient("http://"+ports[4], c.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sampled, err := gatewayRead.PlayerObserver(c.ctx, c.config.World, c.config.Space, player.Entity)
+	if err != nil || sampled.Membership == nil || sampled.Membership.WorkerRead == nil ||
+		sampled.Membership.WorkerRead.BoundaryContributions != 1 || sampled.Membership.WorkerRead.BoundaryCandidates != 1 ||
+		sampled.Membership.WorkerRead.CandidatePayloadBytes == 0 || sampled.Membership.WorkerRead.BoundaryMembers == nil ||
+		sampled.Membership.WorkerRead.ReplicaResponseBytes == nil || *sampled.Membership.WorkerRead.ReplicaResponseBytes != 0 ||
+		!slices.Equal(*sampled.Membership.WorkerRead.BoundaryMembers, []string{strconv.FormatUint(uint64(npc.Entity), 10)}) ||
+		!slices.Contains(sampled.Membership.Visible, strconv.FormatUint(uint64(npc.Entity), 10)) {
+		t.Fatalf("actual Gateway projection did not retain the used boundary read: %+v %v", sampled, err)
+	}
+	t.Log("A held boundary view served this actual player with zero foreground replica response bytes")
+	t.Logf("actual Gateway sampled %d boundary contribution and %d replica candidate in %d Worker response bytes",
+		sampled.Membership.WorkerRead.BoundaryContributions, sampled.Membership.WorkerRead.BoundaryCandidates,
+		sampled.Membership.WorkerRead.CandidatePayloadBytes)
 	waitObserverEvent("observer.created", "")
+	if os.Getenv("WF_STUDIO_BOUNDARY_ATTRIBUTION_BROWSER") == "1" {
+		runBoundaryAttributionBrowser(c, ports[3], ports[5], ports[4], player.Entity, npc.Entity, 0, "shows the actual player's attributed boundary Ghost")
+		var peerBacked gateway.JoinResponse
+		if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/join", join, profile.JoinRequest{
+			Name: "peer-backed-player", Position: foundation.Vec2{X: 10},
+		}, &peerBacked); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, c.ctx, "real second projection reads outside the held boundary strip", func(ctx context.Context) error {
+			var frame gateway.ObserveResponse
+			if err := mesh.Call(ctx, c.client, gatewayEndpoint, "/v1/observe", peerBacked.Token, gateway.ObserveRequest{}, &frame); err != nil {
+				return err
+			}
+			current, err := gatewayRead.PlayerObserver(ctx, c.config.World, c.config.Space, peerBacked.Entity)
+			if err != nil {
+				return err
+			}
+			member := current.Membership
+			if member == nil || member.Sequence != frame.PositionSequence || member.WorkerRead == nil ||
+				member.WorkerRead.ReplicaResponseBytes == nil || *member.WorkerRead.ReplicaResponseBytes == 0 {
+				return fmt.Errorf("second projection did not receive a real foreground replica response: %+v", member)
+			}
+			return nil
+		})
+		runBoundaryAttributionBrowser(c, ports[3], ports[5], ports[4], player.Entity, npc.Entity, peerBacked.Entity, "compares actual Player Observer replica read costs")
+		if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/leave", peerBacked.Token, mesh.Empty{}, nil); err != nil {
+			t.Fatal(err)
+		}
+	} else if os.Getenv("WF_STUDIO_BOUNDARY_PAYLOAD_BROWSER") == "1" {
+		runBoundaryAttributionBrowser(c, ports[3], ports[5], ports[4], player.Entity, npc.Entity, 0, "shows actual Worker boundary replication payload metrics")
+	}
 	if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/leave", player.Token, mesh.Empty{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitObserverEvent("observer.closed", "explicit_release")
+
+	var distant gateway.JoinResponse
+	if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/join", join, profile.JoinRequest{
+		Name: "outside-player-entry-region", Position: foundation.Vec2{X: -20},
+	}, &distant); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, c.ctx, "real boundary candidate stays outside the visible player region", func(ctx context.Context) error {
+		var placed struct {
+			gateway.ObserveResponse
+			Exclusions json.RawMessage `json:"exclusions"`
+		}
+		if err := mesh.Call(ctx, c.client, gatewayEndpoint, "/v1/observe", distant.Token, gateway.ObserveRequest{}, &placed); err != nil {
+			return err
+		}
+		if len(placed.Exclusions) != 0 {
+			return errors.New("management exclusion diagnostics leaked to the player")
+		}
+		sample, err := gatewayRead.PlayerObserver(ctx, c.config.World, c.config.Space, distant.Entity)
+		if err != nil {
+			return err
+		}
+		if sample.Membership == nil || sample.Membership.Revision != 1 || sample.Membership.Sequence != placed.PositionSequence {
+			return fmt.Errorf("actual retained membership is unavailable: %+v", sample.Membership)
+		}
+		read := sample.Membership.WorkerRead
+		if read == nil || read.BoundaryCandidates != 1 || read.BoundaryMembers == nil || len(*read.BoundaryMembers) != 0 ||
+			sample.Membership.Exclusions == nil || sample.Membership.Exclusions.OutsideEffectiveRegion != 1 ||
+			sample.Membership.Exclusions.VisibilityPolicy != 0 || sample.Membership.Exclusions.EntityLimit != 0 ||
+			slices.Contains(sample.Membership.Visible, strconv.FormatUint(uint64(npc.Entity), 10)) {
+			return fmt.Errorf("outside-entry candidate was not filtered from precise boundary membership: %+v", read)
+		}
+		return nil
+	})
+	if os.Getenv("WF_STUDIO_BOUNDARY_ATTRIBUTION_BROWSER") == "1" {
+		runBoundaryAttributionBrowser(c, ports[3], ports[5], ports[4], distant.Entity, npc.Entity, 0, "reports actual candidates excluded by the Runtime")
+	}
+	if err := mesh.Call(c.ctx, c.client, gatewayEndpoint, "/v1/leave", distant.Token, mesh.Empty{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Log("Actual Gateway attributed the near visible NPC to its boundary Ghost; a second projection excluded the same candidate outside its entry radius")
 
 	c.awaitCommand(c.east, moveRequest("ghost-delta", npc.Entity, 2))
 	waitFor(t, c.ctx, "same background lease delivers updated projection", func(context.Context) error {
@@ -266,6 +448,7 @@ func TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver(t *testing.T) {
 
 	removed := waitGhostEvent("ghost.removed")
 	awaitReplica(false, 0)
+	awaitRegionCount(0)
 	if ghostVersion(removed) != ghostVersion(updated) {
 		t.Fatalf("Ghost removal changed the last held public view version: %#v", removed)
 	}
@@ -336,4 +519,30 @@ func sawNativeBoundaryChange(tap *supplierReplicaTap, id string, supplier mesh.I
 		}
 	}
 	return false
+}
+
+func runBoundaryAttributionBrowser(c *authorityCluster, west, east, gateway string, player, replica, peerBacked foundation.EntityID, testName string) {
+	c.t.Helper()
+	root, origin := startStudioBrowserWorkspaceWithOptions(c, []string{west, east}, "-gateway-management", "http://"+gateway)
+	web := filepath.Join(root, "web/studio")
+	args := []string{"test", "--reporter=line", "--grep", testName}
+	if output := os.Getenv("WF_STUDIO_BOUNDARY_ATTRIBUTION_ARTIFACTS"); output != "" {
+		caseID := strconv.FormatUint(uint64(player), 10)
+		if peerBacked != 0 {
+			caseID += "-comparison"
+		}
+		args = append(args, "--output", filepath.Join(output, caseID))
+	}
+	browser := exec.CommandContext(c.ctx, "node", append([]string{filepath.Join(web, "node_modules/@playwright/test/cli.js")}, args...)...)
+	browser.Dir = web
+	browser.Env = append(os.Environ(), "WF_STUDIO_REGIONAL_REPLICA_ORIGIN="+origin,
+		"WF_STUDIO_REGIONAL_REPLICA_PLAYER="+strconv.FormatUint(uint64(player), 10),
+		"WF_STUDIO_REGIONAL_REPLICA_ENTITY="+strconv.FormatUint(uint64(replica), 10),
+		"WF_STUDIO_REGIONAL_REPLICA_CASE="+testName,
+		"WF_STUDIO_REGIONAL_REPLICA_COMPARE="+strconv.FormatUint(uint64(peerBacked), 10))
+	output, err := browser.CombinedOutput()
+	if err != nil {
+		c.t.Fatalf("real Chromium: %v\n%s", err, output)
+	}
+	c.t.Logf("real Chromium: %s", output)
 }

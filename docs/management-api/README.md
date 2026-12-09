@@ -17,6 +17,8 @@
 | GET | `/events/watch` | 版本化 NDJSON 原生事件订阅，按适配器能力启用 |
 | GET | `/traces/{traceId}` | 获取当前 Worker 保留的真实 Span，按适配器能力启用 |
 | GET | `/chunk/{x}/{y}` | 已保存地图 Chunk 的规范版本、载荷长度和来源 |
+| GET | `/spatial/chunks/{x}/{y}` | 受支持 Space 内实体的单 Chunk 实际计数 |
+| GET | `/spatial/chunks` | 受支持 Space 内同一采样的有界矩形 Chunk 计数 |
 | GET | `/entity/{id}` | 实体版本、空间和权威、公开组件及适配器提供的 Ghost、计时器与迁移元数据 |
 | GET | `/entity/{id}/ghosts` | 具备能力的 Worker 当前持有的实体边界 Ghost 元数据 |
 | GET | `/entity/{id}/receipt?command=...` | 已声明能力的持久 Worker 可按 v2 命令的原始 Command ID 读取真实回执 |
@@ -43,6 +45,20 @@ curl 'http://127.0.0.1:8092/management/v1/snapshot?world=example&space=overworld
 错误响应包括 `code` 和 `message`。若达到空间扫描预算则返回 HTTP 422。常规响应上限为 2 MiB。独立单次 Management 读使用两秒服务端期限。嵌入式空间写入持锁时，读取可按期限退出，响应 HTTP 504，正在执行的写入保留原事务语义。持久 Worker 的已发布投影读取也可在锁争用时按期限退出。调用方也可用 Go Context 提前取消。
 
 声明 `entity-boundary-ghosts` 的 Worker 提供精确实体的边界复制视图。读取复用已提交及尚未过期的邻接区域保留结果。响应包含保持副本的 Worker 和 Cell、实际供应源、Epoch 和公开视图版本。来源记录自身采样时间和覆盖状态。Studio 聚合逐个标记已配置来源的 `complete`、`partial`、`unsupported` 或 `unavailable`。单节点的完整状态仅覆盖其已配置边界条带。此读取不新建区域保留或玩家 AOI。实体规范状态仍由普通详情获得。
+
+声明 `chunk-population` 的进程内 Space 可调用 `GET /management/v1/spatial/chunks/{x}/{y}?world=W&space=S`。使用普通 Chunk 整数坐标，在统一空间索引读锁下采集落在该 Chunk 的逻辑实体。响应提供实际边界、Space 拓扑版本、采样时间与十进制计数。没有保存地图记录的空 Chunk 也可读。跨 Cell 空间索引使用同一总工作预算，超限或超时返回对应错误。此接口需要诊断权限。
+
+同一能力提供 `GET /management/v1/spatial/chunks?world=W&space=S&x=X&y=Y&width=N&height=M`。窗口最多 64 个 Chunk，按从低 Y 行开始、每行先低 X 的顺序返回。所有 Chunk 共用一次采样、一份拓扑版本与同一个候选扫描工作预算。越界、超预算和超时报告明确错误。
+
+The batched `/spatial/chunks` endpoint uses signed `x` and `y` as the origin. It returns up to 64 exact per-Chunk counts in row-major order from one topology sample. The entire window shares a query budget and requires diagnostics authorization.
+
+The optional `chunk-population` capability returns exact logical counts for physical map Chunks, including empty Chunks without map records. Local results reflect one live Space sample. Aligned durable Spaces with an enabled committed tile provider query the existing committed index at its matching level. They include both `storageCluster` and `storageRevision` as decimal strings. These results describe committed state, including when an assigned Worker is unreachable. Other durable layouts can continue to use the regular tile endpoints. The single-Chunk read is available through wfctl.
+
+持久 Space 在正式瓦片索引的某层与 Chunk 网格完全对齐时可声明该能力。物理 Chunk 使用二的幂大小、对齐的双轴边界，并要求实际提供方具备相应深度。持久响应额外返回十进制字符串 `storageCluster` 和 `storageRevision`。提交状态、采样时间与 Worker 连通性可分别判断。
+
+```bash
+wfctl chunks population -runtime http://127.0.0.1:8092 -world example -space overworld -grid=-2,1
+```
 
 声明 `chunk-metadata` 的进程内 Runtime 和持久 Worker 支持精确 Chunk 检查。请求显式选择 World 和 Space，路径包含有符号网格坐标。只有实际保存的地图记录有版本。未知坐标或无记录时返回 404，运行模式不支持时返回 501。读取使用规范地图存储，返回 `local-map-state` 或 `durable-map-state`、采样时间、十进制版本和字节数。载荷字节属于地图读写契约，无原始字节或写入能力随管理路由公开。
 
@@ -460,3 +476,261 @@ wfctl admin retarget-topology -runtime "$WF_MANAGEMENT_ORIGIN" \
   -confirm-change-id "$WF_CHANGE" -confirm-failed-worker "$WF_FAILED_WORKER" \
   -confirm-replacement-worker "$WF_REPLACEMENT_WORKER"
 ```
+
+## Spatial tiles
+
+`GET /management/v1/spatial/tiles?world=W&space=S&level=4&x=0&y=0&width=16&height=16`
+
+Discovers support through the `spatial-tiles` query and the Space's `spatialTileDepth`. World and Space are required. The default window is the root tile covering the Space. Each request returns up to 256 complete tiles at one level in row-major order. Counts are exact for an enabled single-process Space and its requested tile window. Replicas remain separate. `logicalCount` on the envelope covers the entire Space. Counts and revisions use decimal JSON strings. The response includes the instance, World, Space, Bounds, topology version, sample time and coverage. Revisions are scoped to the selected instance and Space. Requests support the standard instance fence, timeout and cancellation. Protected listeners require diagnostics permission and the principal's World / Space access.
+
+Worker listeners can enable this endpoint with `spatial_tile_depth`. Discovery uses `worker-spatial-tiles`. Pass `worker=W` to select a Worker publication. It returns `coverage: worker`, `consistency: worker-publication`, `projectedCount`, and one Worker source with its instance, publication sequence, tile revision and sample time. An empty Worker publication omits the zero `projectedCount`; it includes no logical World total.
+
+WorldFabric Studio exposes fixed-ownership Mesh aggregation through its scoped proxy. The reusable `v1.MergeFixedWorkerTiles` function combines independently sampled, disjoint Worker publications. `coverage: partial` returns the sum of observed sources and their names plus the missing Workers. `sampledAt` is the earliest source-reported sample time. The aggregate revision identifies a set of source revisions. Durable Workers still supply independent projection pages for per-Worker inspection.
+
+### Committed durable Space tiles
+
+Run one durable Worker with `-management-committed-tiles`, a configured `spatial_tile_depth` and its normal Management listener. Discover the `committed-spatial-tiles` query and pass `view=committed` to the finite or streaming endpoint. The CLI equivalent is `wfctl worlds overview -committed`; use `worlds tiles` for a bounded window and `worlds observe` for NDJSON. This view is scoped to a configured World and Space and cannot be combined with a Worker filter.
+
+Discover `committed-authority-spatial-tiles` to use `view=committed&authority=east`. The response echoes `authorityNode`, and both the Space and tile logical counts include only records whose committed authority is that node. A zero result means no committed records matched at that revision. The provider can be a different Worker. The filter applies to finite windows, coordinate pages and NDJSON subscriptions. Use `wfctl worlds overview -authority east` or add the same flag to `worlds tiles` and `worlds observe`. This flag selects the committed view and cannot be combined with Worker or kind filtering. The filter keeps the same diagnostics permission and World / Space restrictions.
+
+Discover `committed-spatial-tile-movers` for `view=committed&population=committed-movers`. Finite tiles, region reads, and NDJSON count live logical entities with nonzero effective committed velocity. The Space and tile counts use one storage revision, including position resolved from compact motion and excluding Ghost replicas. Routes without a stored velocity do not contribute. This population cannot be combined with Worker, kind, authority, or grouping selectors. Use `wfctl worlds overview -population committed-movers`, or the same flag with `worlds tiles` or `worlds observe`. The normal scoped diagnostics permission applies.
+
+For durable EventDriven Workers, `committed-spatial-tile-plan-movers` provides `view=committed&population=committed-position-movers`. It counts each live target with a queued position command once at its effective committed position. The sample uses one storage revision across finite tiles, region reads and NDJSON. Use `wfctl worlds overview -population committed-position-movers`. The established diagnostics permissions and query limits apply.
+
+If discovery includes `spatial-authority-counts`, `view=committed&group=authority` also returns the Space-wide `authorityCounts` array in the same sample. Each entry carries a `nodeId` and a decimal `count`. The values sum to `logicalCount`, with an empty array for an empty Space. The groups cover the Space independently of the tile window. This grouping applies to unfiltered committed reads only. It is available on finite, region and stream reads, with a bound of 512 configured authority nodes.
+
+If discovery includes `spatial-region-authority-counts`, use `view=committed&group=region-authority` for finite windows. The response sets `authorityCountsScope` to `tile-window`. The groups are counted over the complete tiles in the returned page at its sampled storage revision. An empty array means zero committed entities in that window. `logicalCount` still covers the unfiltered Space. Product cost is bounded by 8,192 authority-by-tile reads and the existing page and node limits. This grouping is unavailable on the watch endpoint. It can be used with the bounded region query and `wfctl worlds tiles -group-region-authority`. With a validated Cell layout, the same sample also returns `spatialWorkerCounts.workers`, grouped by the configured owner of each entity’s physical Cell. With sticky authority these populations can differ.
+
+When discovery includes `spatial-region-timer-counts`, a finite `view=committed&group=region-timers` tile or region query returns `regionalPersistentTimers` as a decimal string. The number counts committed pending timers on live target entities located in the returned tiles at the sampled revision. It may exceed the logical entity count. This grouping requires diagnostics access and is unavailable on the watch endpoint.
+
+
+
+If discovery includes `spatial-cell-counts`, a finite unfiltered committed root request accepts `view=committed&group=cell`. The optional `cellPopulations` list on the World Overview and requested list on the grouped root include the entire configured Cell roster within a limit of 64 Cells. Each row contains `cellId`, `spatialCount` and `authorityCount`. Both decimal-string count columns sum independently to the root `logicalCount`. Spatial counts follow effective positions, while authority counts follow committed placement. Target preparation and Ghost replicas contribute zero. Grouping is available on the finite root and uses the same diagnostic permission and scope restrictions. Unsupported grouping returns the standard unsupported error. World Overview still supports the total when the group is unavailable.
+
+受支持的本地和持久 Space 可在世界概览提供空间与权威 Cell 的独立计数。持久分组使用同一实际存储修订。客户可通过 Management Go Client 的 `WorldOverview` 或 `TileQuery.GroupCells`，以及 `wfctl worlds overview -all-spaces` 读取实际 JSON。
+
+A response with `consistency: committed-authority` represents one committed storage revision. `revision` carries the storage revision and `storageClusterId` identifies its lineage. Both use decimal JSON strings. `coverage: complete` describes the committed Space records. The named source identifies the process that materialized them. Worker availability and simulation progress have separate status. The Studio Mesh connection uses this view for full Space aggregation when offered by a configured source.
+
+The sample includes effective positions from compact motion pages at the same revision. The sampler processes at most 1,048,576 durable records, including tombstones. It uses bounded refreshes and can report unavailable during a freeze, rebuild or storage outage. Its observation timestamp is the start of the sample. See [ADR-021](../studio/decisions/ADR-021-durable-authority-spatial-tiles.md) for resource limits and deployment behavior.
+
+The committed materializer reports per-Worker counters `spatial.tiles.committed.cache_hits` and `spatial.tiles.committed.cache_misses`. A hit serves a usable retained sample. A miss waits for a refresh and can ultimately return an error. Invalid queries are rejected before either counter. The optional gauge `spatial.tiles.committed.materialization_delay` measures nanoseconds from reading a source sample to making that sample available. The optional `spatial.tiles.committed.revision_lag` gauge reports the latest validated Store revision selected by this materializer minus the published revision in the same lineage. It is measured in revisions and can include other writes in that Store. Zero means the materializer has caught up to its latest observed revision. A Worker without a usable publication omits both gauges. An incremental materializer also exposes `spatial.tiles.committed.last_changed_leaves`, the distinct leaf tiles affected by its latest change to placement, kind, or authority counts. The metric timestamp identifies the publication of that change. Cold reads and full rebuilds have no incremental leaf sample. Production diagnostics retain the existing scope and permission checks.
+
+持久化物化提供各 Worker 的缓存命中、缺失及物化延迟。缺失表示首读无法使用保留样本。延迟从源采样开始计至样本可用，单位为纳秒。可用样本缺失时不返回延迟。
+
+Single-process Space configurations can opt into synchronous index timing with `SpaceConfig.SpatialTileTiming`. The standalone managed example accepts `-management-tile-update-timing`. The resulting per-Space counters are `spatial.tiles.maintenance.operations` and `spatial.tiles.maintenance.elapsed`, in operations and nanoseconds. One operation measures one successful index update group. The metrics are absent for Spaces with timing disabled.
+
+For a region request, `spatial-tile-zoom` permits `zoom` in place of `level`. The positive finite hint is CSS pixels per world unit. The server chooses a level targeting at least 24 pixels on the shorter tile edge, clamped to the Space's current available depth. The response includes the selected `level` and supported `tileDepth`. Keep the hint, bounds and topology fixed when following `next`. Use `wfctl worlds tiles -bounds ... -zoom .5`. Fixed-window NDJSON uses an explicit level.
+
+### Spatial tile subscriptions
+
+`GET /management/v1/spatial/tiles/watch` accepts the same window and instance parameters. Discover it through `spatial-tile-stream`. Studio offers the same frames at `/studio/v1/spatial/tiles/watch`, scoped to the selected connection. Protected subscriptions require diagnostics permission.
+
+The response is NDJSON. Each frame contains `type`, `streamId`, decimal `sequence` and `page`. The first frame has sequence 1 and a complete tile window. A `delta` adds a decimal `base` equal to the previous sequence. Its tile array contains absolute replacements in row-major order, including counts that became zero. Its page-level metadata covers the full window and source sample, even when the tile array is empty. Topology or geometry changes require a full snapshot. A new Runtime instance ends a pinned subscription. Open a fresh stream after disconnect or a rejected sequence and apply its first snapshot.
+
+The server samples at most once per second per stream and keeps no replay history. It allows four concurrent streams per Management listener or Studio endpoint, with at most two per protected principal. Each page is limited to 256 tiles, each frame to 2 MiB, each read and write to two seconds, and each stream to 90 seconds. Cancellation releases the slot. Existing finite reads remain available.
+
+Use Go `Client.WatchSpatialTiles` for validated wire frames and reconstructed pages. To request a finite NDJSON sample from the CLI:
+
+```bash
+wfctl worlds observe -runtime http://127.0.0.1:17001 -level 4 -tiles-wide 16 -tiles-high 16 -frames 2 -timeout 5s
+```
+
+See [spatial aggregation](../studio/interactive-world-observation/spatial-aggregation.md).
+
+## Debug observer inspection
+
+`GET /management/v1/observers/debug?world=W&space=S` lists active Runtime Debug Observer IDs. Add `observer=ID` to request the defaults, effective configuration, configuration revision, anchor and last sampled membership of a specific observer. Discovery uses `debug-observers` and the Space's `debugObservers` flag. The endpoint reads the last committed sample with its timestamp. IDs and revisions are decimal JSON strings. The protected listener requires the diagnostics permission and World / Space access. The endpoint exposes temporary Debug Observers owned by the selected Runtime or Mesh Gateway. A managed cursor also includes its lease deadline.
+
+### Enabled Debug Observer density
+
+Use `GET /management/v1/observers/debug?world=W&space=S&density=true` when discovery advertises `debug-observer-density`. It returns the current topology revision, up to 64 configured Cells and retained sample timestamps. The per-Cell counts plus `unassigned` sum to `total`. Only active enabled Debug Observer centers contribute. Do not combine this mode with an Observer ID, a target, or a comparison. Existing diagnostics and scope restrictions apply.
+
+本地 Runtime 可查询已启用 Debug Observer 的独立保留中心。返回当前拓扑和各中心采样时间，并单列世界外中心。生产调用仍受诊断与 World、Space、实例权限约束。独立 Gateway 可通过实际 Mesh 路由拓扑定位其保留 Debug Observer 中心。Studio 配置 Gateway 作为依赖诊断源后可按源选择图层，每份报告归属指定 Gateway 实例。
+
+### Compare retained Runtime samples
+
+Backends advertising `debug-observer-comparison` accept two to four distinct decimal IDs as repeated `compare` arguments on the inspection endpoint. For example, call `GET /management/v1/observers/debug?instance=I&world=W&space=S&compare=1&compare=2`. Comparison and single-observer inspection are mutually exclusive. The existing diagnostics permission and instance, World and Space limits apply.
+
+`comparison.consistency` is `retained-observer-samples`. `oldestSampleAt` and `newestSampleAt` cover the independently retained samples. `sharedMembers` is their intersection, and each row's `difference` contains that row's member IDs outside the intersection. Rows follow request order. If any observer closes or its lease expires, the endpoint returns `not_found` for the whole request. Reading a comparison leaves the underlying samples unchanged.
+
+Each observer can include `diagnostics.membershipWindow` with the two actual sample times and membership enter/leave counts. The first sample has no window. Resync baselines do not add synthetic membership changes to those counts. `samplingDurationNs` is a decimal-string elapsed time for the Runtime sample, including membership reconciliation. `memberSource` reports `logical-entity-index` for these local Debug Observers. The Mesh Gateway uses `mesh-public-runtime-query` for authorized public Runtime region samples. Both sources provide sample elapsed time. A per-observer network metric is unavailable for these diagnostic cursors.
+
+### Inspect native Debug Observer history
+
+A Space advertising Debug Observers can expose `debug-observer-events` when its native journal is enabled. Use `debugObserver=ID` with `/management/v1/events` or `/management/v1/events/watch`. The filter selects one local Debug Observer in the requested instance, World and Space. The diagnostics permission is required on protected direct and Studio routes. The same event paging, resume cursor and gap semantics apply.
+
+In this scoped read, `observer.configuration.changed` includes `previousConfiguration`, `effectiveConfiguration`, `previouslyOverridden` and `overridden` alongside the accepted `configurationRevision`. The values come from the Runtime's accepted transition. A rejected operation reports its reason and the current revision. Unscoped event reads retain their existing payload. History is bounded by the Runtime journal and can include a closed Observer until those entries expire.
+
+## Debug observer control
+
+`POST /management/v1/observers/debug/control?instance=I&world=W&space=S` accepts a bounded JSON command. A listener serving a Runtime that opts in to managed Debug Observers exposes the `debug-observer` action only after explicit server enablement and a matching World and role grant over mTLS. For the standalone `worldd` example, use `-management-control -management-debug-observer-control` with the production TLS and access options. An Operator or Administrator entry must name `debug-observer` in its allowed control list.
+
+| Action | Fields beyond `action` | Runtime behavior |
+|---|---|---|
+| `create` | `requestId`, `target` or `position`, `configuration` | Starts one five-minute diagnostic lease. Retrying identical inputs returns the same active observer. |
+| `configure` | `id`, `expectedRevision`, `configuration` | Applies the complete override and returns actual membership changes. |
+| `reset` | `id`, `expectedRevision` | Restores the observer's creation defaults. |
+| `resync` | `id` | Reconciles a fresh membership snapshot with its current configuration. |
+| `remove` | `id`, `expectedRevision` | Closes the diagnostic observer and releases its quota. |
+
+IDs and revisions are decimal JSON strings. Leases belong to a single Runtime instance and Space. Operations on a stale revision return `conflict`. The creation key is retained for the active lease. A conflicting retry returns `conflict`. Readers and writers use the existing Management authorization, resource budgets and audit. This interface uses the Management inspection policy for temporary diagnostic observers. Player visibility continues to be managed through the game Profile.
+
+A Mesh `gatewayd` additionally requires `-management-debug-observer-max-extent`. This budget limits the radius or either rectangle half-extent including hysteresis. The same observer actions and `wfctl observers` commands apply. An entity anchor can follow authority across Workers on resampling. The host retains the last successful complete region sample. Data is sampled across the Mesh, and lease state ends on Gateway shutdown.
+
+启用跨 Worker 调试观察时，在 Mesh Gateway 的生产 mTLS Management 配置中显式授权 `debug-observer`，并设置 `-management-debug-observer-max-extent`。预算包含迟滞，租约有效期为五分钟并绑定进程、World 和 Space。重采样使用真实 Runtime，目标实体迁移后跟随新权威。观察者状态随 Gateway 生命周期回收。
+
+Production Studio can discover Observer reads from trusted `observerGateways` configured on a connection. Use authenticated Management client settings for the Gateway and a diagnostics credential. Studio selects the Gateway by node ID and process instance in the same World and Space. The Studio bridge grants reads to diagnostics principals. To enable temporary Debug Observer writes through Studio, configure a separate Gateway control token, a Studio certificate grant, and a private audit file. See the [Production Studio configuration](../studio/interactive-world-observation/observer-configuration.md#production-studio).
+
+Production Studio 可通过单个连接的 `observerGateways` 发现受信任的 mTLS Gateway。只读连接使用受限诊断凭据，按 World、Space、Gateway 节点和进程代际绑定。Viewer 不获得受保护的观察数据。显式授权 Studio 后，临时调试租约写入仍使用 Gateway 的正式 Management 接口。
+
+A backend advertising `debug-observer-periodic` accepts optional `configuration.updateIntervalMs`. Omission or zero selects manual sampling. Values from 250 to 5000 are accepted as whole milliseconds. The effective configuration and scoped native history include the accepted nonzero interval. The management lease registry schedules the same Runtime sampler after the previous sample finishes. Four continuously sampled leases are allowed per registry. Each scheduled read has at most 180 ms and cannot outlive its lease. An unsuccessful read preserves the last successful sample and its timestamp. Disabling, removing or expiring the lease stops future reads. These reads never renew leases. Changes use the same revision check and control rules as geometry edits.
+
+A managed periodic Observer can include `sampling`. It reports `scheduled`, `succeeded`, `timed_out` or `unavailable`. When present, `lastAttemptAt` is the completion time of the last reported attempt. The Observer's `sampledAt` still refers to the last successfully retained membership. A failed attempt does not advance the sampled time or configuration revision. Older clients may ignore the optional field.
+
+For CLI examples and Studio operation, see [Runtime Debug Observer](../studio/interactive-world-observation/observer-configuration.md).
+
+## Player Observer configuration
+
+`GET /management/v1/observers/player?instance=I&world=W&space=S&entity=ID` returns the joined player's actual Profile defaults, field overrides, effective configuration and revision. Discover support through `player-observer` and the Space's `playerObservers` flag. Protected reads require diagnostics permission. The result identifies the instance, World, Space and player entity. Credentials and diagnostics visibility follow the configured scope.
+
+`POST /management/v1/observers/player/control?instance=I&world=W&space=S` accepts the following commands.
+
+```json
+{"action":"configure","entityId":"1","expectedRevision":"1","override":{"radius":12,"hysteresis":0,"maxEntities":32}}
+```
+
+```json
+{"action":"reset","entityId":"1","expectedRevision":"2"}
+```
+
+Omitted fields in `configure` inherit Profile defaults. This command replaces the existing override. `reset` removes every override. Entity IDs and revisions are decimal JSON strings. A semantic no-op retains the current revision. An outdated revision returns `conflict`. The limited Profile rejects values outside its bounds and continues to enforce its existing visibility rules. Success returns the effective configuration accepted by the Runtime. It applies to future observation samples, and a sample already in progress may complete with its original revision.
+
+An authorized listener advertising `playerObserverRequestRetries: true` accepts an optional `requestId` on either command. Values contain 1–64 ASCII letters, digits, hyphens or underscores. During the same player session, repeating the most recent tagged request with the same original revision and override recovers its configuration with `replayed: true`, without advancing the revision or publishing another configuration change. Reusing that key with a different request returns `conflict`. A newer configuration invalidates the previous receipt. The Profile holds one receipt per player, and a new player session starts without one. Authorization, scope checks and request admission apply on each attempt. Legacy commands can omit the field and keep revision-only behavior.
+
+`playerObserverRequestRetries: true` 表示已获写权限的调用方可在 `configure` 或 `reset` 中提供可选 `requestId`。在当前玩家会话中，重复最近一次已标识的相同请求会收到 `replayed: true` 和已经接受的配置。每次重试均检查实例、作用域、权限和请求额度。提交更新的配置后，上一份凭据不可用于恢复旧写入。
+
+The direct Management listener requires a Runtime host to register an opt-in Profile in the relevant Space. It additionally requires production mTLS, `-management-control`, `-management-player-observer-control` and an explicit `configure-player-observer` grant for an Operator or Administrator. The Runtime host must bind the Profile before starting the Management listener. An unconfigured production listener remains read-only. The Studio Sandbox and explicitly authorized production Gateway connections can edit the same player configuration. Debug Observer control has a separate grant.
+
+`gatewayd` 可通过上述生产 mTLS 授权启用同一控制接口，并要求 `-management-player-observer-max-outer-radius` 为有限且容纳当前 Profile 默认外圈的显式上限。成员数使用 `-max-visible` 的约束。覆盖留在当前托管玩家的 Gateway 会话，支持同会话跨 Worker 权威迁移。下次真实游戏观察采用生效修订，配置操作本身不触发投影。
+
+`gatewayd` opts into the same production mTLS operation with the two control flags and an explicit finite `-management-player-observer-max-outer-radius` that includes the Profile default exit radius. The session's `-max-visible` caps the member limit. An override stays with its hosting Gateway session across Worker authority migration. The next gameplay observation uses the accepted revision. Scoped native history records configuration changes and policy rejections, with traces available to independently authorized readers.
+
+The entity-relative, circular MMO Observer keeps its revision and override for the lifetime of the joined player or Gateway session. The optional `configuration.samplingMode: "on-request"` identifies sampling on the next gameplay observation or resync. A Management read returns the available retained membership and does not initiate gameplay sampling. Older responses may omit this field. Use a separate Debug Observer for bounded periodic sampling in MMO or SLG. See [Player Observer configuration](../studio/interactive-world-observation/observer-configuration.md#玩家-observer).
+
+MMO 玩家观察通过真实游戏观察或重同步触发。`configuration.samplingMode` 为可选字段，`on-request` 表示按游戏请求采样。Management 查询读取已留存的成员。旧响应可省略此字段。SLG 使用独立 Debug Observer，支持在租约预算内配置周期采样。
+
+### Production Studio Player Observer control
+
+Studio can forward the existing v1 Player Observer control to an explicitly configured Gateway after separate mTLS principal authorization. The Studio endpoint requires `X-WorldFabric-Confirm-Player-Observer` with `sourceInstance/action/entityId/expectedRevision` and returns the effective Runtime configuration. The independent Gateway Management contract and its revision checks are unchanged. Operator audit history records operation status, applied revision and whether Management replayed an accepted receipt.
+
+### Retained Player Observer center density
+
+Call `GET /management/v1/observers/player/density?instance=I&world=W&space=S` or `wfctl observers player-density -runtime ORIGIN -world W -space S` when discovery advertises `player-observer-density`. The protected listener requires diagnostics and access to the requested scope. Local MMO and authorized Mesh Gateways expose up to 128 previously captured projection centers across up to 64 configured Cells. A Gateway response covers only its admitted sessions. `openSessions` equals `centers.total + unobservedSessions`. Busy, uncaptured, and unregistered overflow sessions contribute only to the open count. Closed projections are removed and the report contains no player identity. `centers` includes the topology revision, oldest and newest sample times, Cell counts and `unassigned`. Sources are independently retained and use no common simulation tick.
+
+本地 MMO 和启用玩家观测的 Mesh Gateway 支持按 Cell 汇总已保留的玩家观察投影中心。未采样、超出注册上限和当次不可读取的会话归入 `unobservedSessions`。结果包含各采样时间区间及拓扑版本。该接口仍受实例、World、Space 及诊断角色约束。
+
+### Regional Observer center density
+
+Backends advertising `observer-density-region` accept the optional `bounds=minX,minY,maxX,maxY` on both Debug density and Player density endpoints. With `bounds`, `centers.region` or `density.region` returns the exact closed World-coordinate rectangle and a count of retained enabled centers outside it. For Player density, `openSessions` equals the sum of in-region sampled centers, sampled centers outside the region, and `unobservedSessions`. `unassigned` still refers to in-region centers outside the configured Cell layout. The Diagnostics scope applies to the entire response. Both `wfctl observers density` and `wfctl observers player-density` accept `-bounds`.
+
+区域参数使用闭合矩形坐标。服务端过滤保留中心并返回实际统计范围。查询范围与拓扑、World、Space、实例和诊断权限同时绑定。
+
+### Native Player Observer history
+
+Discover `player-observer-events` when the Profile and Space publish to a native journal. Use `playerObserver=ID` on `/management/v1/events` or `/management/v1/events/watch` to select one player's Observer in the scoped World and Space. The ID is the joined player's decimal entity ID. An explicit diagnostics grant is required on protected Management and Studio listeners. This filter is separate from `debugObserver`, and requests combining both are invalid.
+
+Accepted native configuration changes include previous and effective AOI values and the accepted revision. Runtime rejections include the current revision and a reason. Unfiltered event reads carry event metadata while configuration details require the Observer filter. Actual player membership, creation, resync and closure use the same restricted history. Membership events carry the actual observer sample sequence, the configuration revision used to generate that sample, and the affected entity ID. The sample sequence and journal cursor serve independent purposes. A resync replaces the baseline and emits a resync event without reporting synthetic entries. The cursor, gap and retention semantics are the same as the local native stream. Resume after disconnect using the returned cursor. A Gateway that advertises this capability exposes committed player projection events. Set `worker` to the Gateway capability `nodeId`, and use its own instance scope for direct Management requests. Gateway events carry a per-session anonymous reference and the actual positional observation sequence. Configuration revisions are available on supported in-process Profile projections. The same diagnostics grant protects the scoped Gateway read on authenticated listeners.
+
+```bash
+wfctl events watch -player-observer 1 -pages 1 -runtime "$WF_MANAGEMENT_URL" \
+  -token-file "$WF_TOKEN_FILE" -ca-file "$WF_CA_FILE" -client-cert-file "$WF_CLIENT_CERT" \
+  -client-key-file "$WF_CLIENT_KEY" -instance "$WF_INSTANCE" -world "$WF_WORLD" -space "$WF_SPACE"
+```
+
+### Player observation Worker
+
+When available, `membership.workerRead.workerId` identifies the Worker that answered the accepted candidate query. A Gateway's scoped `playerObserver` history carries the same value as `payload.observationWorkerId` for its actual projection events. `sourceId` identifies the publishing Gateway. An entity's authority and any boundary replica supplier have separate semantics. The Worker field is optional across mixed-version and fallback paths. Read access follows the existing diagnostics and scope requirements.
+
+`membership.workerRead.workerId` 标识实际提供保留观测的 Worker。限定玩家的原生 AOI 历史在适用事件中返回对应的 `payload.observationWorkerId`。Gateway 发布源、边界 Ghost 来源和实体权威各自使用原有字段。旧版本或回退路径允许缺省。
+
+The optional decimal string `membership.workerRead.replicaResponseBytes` measures the application response bodies of peer replica requests that served this observation. It includes accepted snapshot pages. It excludes transport bytes, failed responses, release acknowledgements and background shared replication. A measured zero is reported as `"0"`, including when a held boundary view avoids this request's peer reads. Legacy Workers may omit the measurement.
+
+可选的十进制字符串 `membership.workerRead.replicaResponseBytes` 表示服务于本次观察的前台副本响应应用正文，包含实际接受的快照页。失败响应、释放确认、底层传输和后台共享复制独立计量。实际无前台副本读取时返回 `"0"`。旧 Worker 可以缺省。
+
+The optional `membership.exclusions` object comes from the completed MMO projection. Its unsigned counts are `outsideEffectiveRegion`, `visibilityPolicy`, and `entityLimit`. They are mutually exclusive selection stages over the candidates returned to the Profile. Omission means that the source does not report them. The existing diagnostics permission applies.
+
+可选的 `membership.exclusions` 包含实际 MMO 投影按生效区域、Profile 可见性策略和实体上限排除的候选数。三项互斥，统计范围是 Profile 本次接收的 Runtime 查询候选。没有相关诊断的来源可以省略该字段。沿用诊断读取权限。
+
+### Observer 操作关联 / Observer operation correlation
+
+显式限定且经授权的 Observer 历史可返回 `operationId`。Debug Observer 在同一次配置中直接产生的配置与成员事件共享此标识。接受、冲突和拒绝的不同尝试各有独立标识。独立玩家观测按采样所用的配置修订关联。事件范围外请求和限流拒绝在进入 Runtime 前处理。
+
+Authorized, Observer-scoped history may include `operationId`. A Debug Observer update shares one identifier across its synchronous configuration and membership events. Distinct accepted or rejected attempts receive distinct identifiers. Independent player samples remain associated by the configuration revision used. Requests rejected before reaching the Runtime follow the existing access and audit contracts.
+
+### 本地 Player Observer 配置 Trace / Local Player Observer configuration traces
+
+支持正式 Player Observer 控制的本地宿主可设置 `local.PlayerObserverBinding.RetainConfigurationTraces`，通过已有 `trace-query` 读取真实 Profile 配置 span。来源为 `source=local`、`role=runtime`，由宿主实例及注册 Space 定域。已有 Trace 读取权限、五分钟保留期及有界缓存继续适用。标准 Sandbox MMO 默认启用此功能。
+
+宿主可以显式在 `local.PlayerObserverBinding.Sample` 注册已运行的真实投影。具备诊断权限的客户端通过同一 GET 路径和 `player-observer-membership` 能力读取可选 `membership`。字段包括投影 ID、采样序号、采样所用修订、采样时间、处理耗时、按数值排序的成员 ID，以及本次实际加入、离开和是否重同步。配置宿主可在修订更新后仍返回上一次实际采样，客户端可通过修订判断。重同步返回完整基线，入退计数为零。读取最多 1,024 个成员，投影忙、未采样或超限时省略字段。观察读取不增加采样序号，不开放额外控制权限。
+
+Hosts can explicitly bind an existing Runtime projection with `local.PlayerObserverBinding.Sample`. Scoped diagnostics readers can discover `player-observer-membership` and retrieve the optional latest completed `membership` from the same GET route. Its revision and sample time identify the observed configuration. The capped read does not drive the projection. Resync reports a fresh baseline without transition counts.
+
+Gateway 的相同接口也支持正式玩家观察配置与最近已提交的成员样本。若 Gateway Profile 支持带有效配置的真实投影，返回 `player-observer-membership`。Gateway 采样在正常游戏投影完成后提交，仍领先于客户端 ACK。成员与真实游戏流共用同一集合，无需额外触发查询。重同步时提供完整基线。
+
+The same route on a compatible Gateway exposes the most recent committed player projection and the configuration used by it. This sample represents the server commit before client acknowledgement. The Gateway publishes the same projection identity and configuration revision in its native observation events.
+
+本地 MMO 和 Gateway 在同一投影的相邻有效样本上返回可选的 `membership.transitionFrom`。它是上次已提交样本的采样时间。与当前 `sampledAt` 的时间差表示本次实际 Enter 与 Leave 的观察窗口。首帧、重同步与不连续的投影省略此字段。旧读端可忽略该字段。
+
+On local MMO and Gateway, consecutive valid samples of the same projection can include `membership.transitionFrom`. This is the sampling time of the previous committed sample. Its interval to the current `sampledAt` is the scope of the actual Enter and Leave counts. Initial, resync and discontinuous samples omit the field. Older readers can ignore the field.
+
+
+Local hosts with Player Observer control can opt in using `local.PlayerObserverBinding.RetainConfigurationTraces`. The existing trace query returns real Profile configuration spans for `source=local`, `role=runtime`, scoped to the hosting instance and registered Space. The same trace read permissions and bounded five-minute retention apply. The standard Sandbox MMO enables the binding.
+
+### Spatial tiles by entity kind
+
+With the `spatial-tile-kinds` query capability, `spaces[].spatialTileKinds` lists the exact categories indexed by each Space. Use `?kind=npc` on the existing tile query or NDJSON watch route. The optional `entityKind` in each page names the category counted by `logicalCount`. Its revision is independent of the unfiltered aggregate and other categories. The existing diagnostics permission, exact instance pin, configured TLS access and per-principal budgets apply. Unconfigured categories and the current Mesh adapters return the standard unsupported error.
+
+单进程 Space 通过能力发现列出实际索引种类。可对 `/spatial/tiles` 或 `/spatial/tiles/watch` 追加 `kind=npc`，也可用 `wfctl worlds overview -kind npc`、`worlds tiles -kind npc` 或 `worlds observe -kind npc`。响应 `entityKind` 标示计数范围。未知种类不会被报告为空世界。保留现有诊断权限和查询配额。
+
+The optional `spaces[].playerObserverEventSources` lists native sources that support the scoped history route for that Space. A Studio connection can merge the attached Gateway sources after checking World, Space, node identity and generation. Protected listeners expose this field to diagnostics readers.
+
+### Coordinate regions and pagination / 坐标区域与分页
+
+Discover `spatial-tile-region` before querying `GET /management/v1/spatial/tiles` by world coordinates. Pass `bounds=minX,minY,maxX,maxY`, `level`, and an optional `limit` between 1 and 256. Each response contains the clipped `regionBounds`, the row-major `offset`, and the existing tile page fields. If it contains `next`, pass it as `offset` with the prior `topologyVersion` as `topology` and repeat the original scope, bounds, filters, level, and limit. A topology change produces a conflict and requires a fresh page. Boundaries are inclusive. Tile counts cover the complete intersecting tiles. `logicalCount` retains the existing source scope, and page revisions can change as the Runtime advances.
+
+先发现 `spatial-tile-region`，再使用世界坐标查询 `GET /management/v1/spatial/tiles`。通过 `bounds` 提供世界坐标，`limit` 的上限为 256。读取下一页时带上 `next`、上一页的拓扑版本和原查询范围。边缘瓦片保留完整计数，分页过程每页独立采样，拓扑改变时从第一页重新开始。该查询沿用瓦片诊断权限、服务端时限与页预算。
+
+```bash
+wfctl worlds tiles -level 4 -bounds 0,0,256000,128000 -tile-limit 8
+# Continue using -tile-offset and -tile-topology from the response.
+```
+
+### Scheduled mover tiles / 已调度移动实体瓦片
+
+Event-driven Spaces that enable the plan mover index advertise `spatial-tile-plan-movers` and `spaces[].spatialTilePlanMovers`. Use `population=scheduled-position-movers` with finite tiles, region queries, and the tile watch. A live logical entity contributes one count at its current position while it has a queued position command. The population has an independent revision and the scoped diagnostics permission. For CLI access, use `wfctl worlds overview -population scheduled-position-movers`.
+
+Fixed-tick hosts may opt in with `SpaceConfig.SpatialTileMovers`. Authorized callers discover `spatial-tile-movers` and `spaces[].spatialTileMovers`. Pass `population=scheduled-movers` to spatial tiles, bounds queries, or the NDJSON tile watch. The envelope carries the population and its exact Space total. Each tile counts live logical entities scheduled for nonzero velocity updates. Revisions are independent of the all-entity or kind views. A motion constraint can temporarily prevent a scheduled entity from moving. This population is exclusive of Worker, committed, and entity kind selectors.
+
+固定 Tick 宿主可以显式启用此索引。使用 `wfctl worlds overview -population scheduled-movers` 读取整个 Space，`worlds tiles` 与 `worlds observe` 支持同一筛选。返回本次调度集合、瓦片计数与独立修订。沿用分层观察权限、查询窗口和连接预算。未启用的 Space 和 Mesh 发布返回 Unsupported。
+
+### Boundary Ghost regions / 边界副本区域
+
+When a durable Worker advertises `boundary-ghost-regions`, `GET /management/v1/spatial/boundary-ghosts?world=W&space=S` reads the Worker-owned retained boundary strips with supplier identity, exact bounds, and the count of public replicas. A Worker reports at most eight selected strips. The optional decimal `replicaCount` is absent when the strip cannot be sampled. A present zero represents an empty sampled strip. The endpoint requires diagnostics permission and respects the existing World, Space, instance and timeout limits.
+
+Studio 在同名工具接口合并各实际 Worker 的区域和来源状态。每个 Worker 保留独立样本，副本数不纳入逻辑实体总数。接口只读取已持有区域，不创建新租约或改变玩家投影。
+
+### World population / 全 World 的逻辑实体计数
+
+`GET /management/v1/worlds/overview?world=W&instance=I` is a diagnostic route when capability discovery advertises `world-overview`. The route authenticates the entire World. Each row reports a Space's logical entities, bounds, topology version, sampling time, local pending command count, and open observer count. Fixed-tick Spaces additionally report the population scheduled for motion. Counts use decimal strings. The response names any Space that exceeded the per-source sampling budget and exposes the known subtotal. Space samples are independent.
+
+The optional decimal `scheduledMovers` field counts the local fixed-tick mobility roster. An EventDriven Space with the position-plan index reports `plannedMovers` as the number of live targets with at least one queued move. A committed sample with a complete supported Cell roster reports `plannedMovers` for the supported EventDriven observation mode, or `committedMovers` for logical entities with nonzero committed velocity. Both the grouped root and the resulting World Overview use the same committed revision. Missing fields indicate the sample has no corresponding count. Ghost replicas are excluded.
+
+事件驱动模式按存在待执行位置指令的逻辑实体计数，多个指令只计一个实体。已提交速度计数使用有效的持久位置记录。同一条 World Overview 数据在 `wfctl worlds overview -all-spaces` 中保留该字段。
+
+A local Space advertising `positioned-timer-population` can report decimal `positionedTimers` and each Cell's decimal `pendingTimers` in this response. The two levels describe the same sample. The total covers queued commands whose live targets can be located. `pendingCommands` covers the whole scheduler queue and can include entries for despawned targets. The route retains diagnostic authorization. A trusted reader selects a World using the existing instance fence.
+
+本地时间聚合按真实调度目标当前位置归入各 Cell，和权威、Ghost 及未来目的地分开。受 World Overview 的诊断权限限制。
+
+A committed sample with a complete Cell roster can include `workerId` on each Cell and `workerPopulations` on the Space. The Worker rows sum the two count columns for the owning Cells from that same sample. Each column sums to `logicalCount`. The rows express placements at a stored revision, and connection health stays separate.
+
+单进程 World 可以通过此正式接口与 `wfctl worlds overview -all-spaces` 读取最多 64 个 Space。默认 CLI overview 保持原有 Space 根瓦片语义。全 World 成功样本不依赖瓦片配置，诊断角色和 World 实例校验适用于该路由。

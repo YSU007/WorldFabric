@@ -24,6 +24,12 @@ const auditSchema = z.array(eventEnvelopeSchema.partial().extend({
   traceCapture: traceCaptureTargetSchema.optional(), captureStartedAt: z.iso.datetime().optional(), captureEndsAt: z.iso.datetime().optional(),
   recording: recordingTargetSchema.optional(), retarget: retargetTargetSchema.optional(),
   applyTopology: topologyApplyAuditSchema.optional(),
+  debugObserver: z.object({ source: z.string(), sourceInstance: z.string(), action: z.string(),
+    observerId: z.string().optional(), appliedObserverId: z.string().optional(), appliedRevision: z.string().optional(),
+  }).optional(),
+  playerObserver: z.object({
+    source: z.string(), action: z.enum(['configure', 'reset']), entityId: z.string(), expectedRevision: z.string(), appliedRevision: z.string().optional(),
+  }).optional(),
   outcome: z.enum(['committed', 'aborted', 'admitted', 'retired', 'drained', 'despawned', 'started', 'captured', 'retargeted', 'published']).optional(),
 })).max(64)
 const receiptSchema = targetSchema.extend({
@@ -39,8 +45,23 @@ function auditTarget(entry: z.infer<typeof auditSchema>[number]) {
   if (entry.drain) return `${entry.drain.sourceWorker} → ${entry.drain.targetWorker}`
   if (entry.despawn) return `#${entry.despawn.entityId} · ${entry.despawn.workerId}/${entry.despawn.cellId}`
   if (entry.traceCapture) return `${entry.traceCapture.workerId} · ${entry.traceCapture.durationSeconds} s`
+  if (entry.debugObserver) {
+    const debug = entry.debugObserver
+    const observer = debug.appliedObserverId ?? debug.observerId
+    return [debug.source, observer && '#' + observer, debug.appliedRevision && 'revision ' + debug.appliedRevision].filter(Boolean).join(' · ')
+  }
+  if (entry.playerObserver) {
+    const player = entry.playerObserver
+    return [player.source, '#' + player.entityId, 'revision ' + (player.appliedRevision ?? player.expectedRevision)].join(' · ')
+  }
   if (entry.recording) return `${entry.recording.workerId} · ${entry.recording.frames} frames`
   return entry.changeId
+}
+
+function auditAction(entry: z.infer<typeof auditSchema>[number]) {
+  if (entry.playerObserver) return 'Player Observer · ' + entry.playerObserver.action
+  if (entry.debugObserver) return 'Debug Observer · ' + entry.debugObserver.action
+  return entry.action
 }
 
 export function Administration({ connection, space, onNodes, onEvents, onReplay }: {
@@ -205,7 +226,7 @@ export function Administration({ connection, space, onNodes, onEvents, onReplay 
           const timestamp = entry.timestamp ?? entry.at
           return <tr key={entry.eventId ?? entry.at + '/' + index}>
             <td><time dateTime={timestamp}>{new Date(timestamp).toLocaleTimeString()}</time></td>
-            <td>{entry.principal}</td><td>{entry.action}</td>
+            <td>{entry.principal}</td><td>{auditAction(entry)}</td>
             <td>{auditTarget(entry)}</td>
             <td>{entry.outcome ?? (entry.status || 'Outcome unconfirmed')}</td>
           </tr>

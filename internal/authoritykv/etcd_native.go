@@ -9,11 +9,46 @@ import (
 )
 
 // nativeKVTransport is used only for exact linearizable reads and atomic
-// writes. Watch, lease RPCs, status, and range/prefix scans use the gateway.
+// writes. Snapshot pagers may also use nativeSnapshotRanges. Watch, lease
+// RPCs, and other scans use the HTTP gateway.
 type nativeKVTransport interface {
 	txn(context.Context, string, txnRequest, bool) (nativeTxnResponse, error)
 	close() error
 	requests() (exactReads, writes uint64)
+}
+
+type nativeSnapshotRanges interface {
+	snapshotRange(context.Context, string, rangeRequest) (rangeResponse, error)
+}
+
+func (e *Etcd) readSnapshotRange(ctx context.Context, request rangeRequest) (_ rangeResponse, readErr error) {
+	transport, ok := e.native.(nativeSnapshotRanges)
+	if !ok {
+		return e.readRange(ctx, request)
+	}
+	ctx, finish := telemetry.StartWorkerSpan(ctx, "storage.etcd.grpc.snapshot_range")
+	defer func() { finish(readErr) }()
+
+	start := e.next.Add(1) - 1
+	preferred := e.preferredReadIndex()
+	failures := []error{ErrUnavailable}
+	for i := range e.endpoints {
+		if err := ctx.Err(); err != nil {
+			return rangeResponse{}, err
+		}
+		page, err := transport.snapshotRange(ctx, e.preferredEndpoint(start, i, preferred), request)
+		if err == nil {
+			if validRange(page) {
+				return page, nil
+			}
+			err = ErrUnavailable
+		}
+		if errors.Is(err, ErrRejected) || errors.Is(err, errResponseLimit) {
+			return rangeResponse{}, err
+		}
+		failures = append(failures, err)
+	}
+	return rangeResponse{}, errors.Join(failures...)
 }
 
 type nativeTxnResponse struct {

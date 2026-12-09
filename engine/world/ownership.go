@@ -163,6 +163,7 @@ func (s *Space) TransferAuthority(ctx context.Context, id foundation.EntityID, e
 	if err != nil {
 		return Authority{}, err
 	}
+	s.updateAuthorityPopulation(expected.Cell, next.Cell)
 	p.owner, p.epoch = next.Cell, next.Epoch
 	s.refreshHauntsLocked(id, p, expected)
 	if s.lifecycle != nil {

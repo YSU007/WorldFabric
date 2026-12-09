@@ -24,6 +24,8 @@ type Cluster struct {
 	mu              sync.Mutex
 	cached          []v1.Capabilities
 	until           time.Time
+	tileMu          sync.Mutex
+	committedSample committedTileSource
 }
 
 func NewCluster(sources []v1.Backend) (*Cluster, error) {
@@ -154,12 +156,13 @@ func clusterCapabilities(roster []v1.Capabilities) v1.Capabilities {
 	out := roster[0]
 	out.Spaces = slices.Clone(out.Spaces)
 	out.Spaces[0].Cadence = "per Worker"
+	out.Spaces[0].ChunkPopulation = false
 	out.WorkerID, out.InstanceID = "", clusterID(roster)
 	out.EventSources = nil
 	out.EventTypes = v1.ObservedEventTypes()
 	out.Queries = slices.DeleteFunc(slices.Clone(out.Queries), func(q string) bool {
 		return q == "native-events" || q == "trace-query" || q == v1.ClusterTopologyQuery || q == "storage-status" ||
-			q == "worker-rpc-observations" || q == v1.WideViewportQuery || q == v1.BoundaryGhostQuery || q == v1.TimerEventQuery || q == v1.OperationReceiptQuery || q == v1.OperationEventQuery
+			q == "worker-rpc-observations" || q == v1.WorldOverviewQuery || q == v1.ChunkPopulationQuery || q == v1.WorkerSpatialTilesQuery || q == v1.SpatialTilesQuery || q == v1.CommittedSpatialTilesQuery || q == v1.AuthoritySpatialTilesQuery || q == v1.SpatialAuthorityCountsQuery || q == v1.SpatialRegionAuthorityCountsQuery || q == v1.SpatialRegionTimerCountsQuery || q == v1.CommittedSpatialTileMoversQuery || q == v1.CommittedSpatialTilePlanMoversQuery || q == v1.SpatialCellCountsQuery || q == v1.PositionedTimerPopulationQuery || q == v1.SpatialTileStreamQuery || q == v1.WideViewportQuery || q == v1.BoundaryGhostQuery || q == v1.BoundaryGhostRegionsQuery || q == v1.TimerEventQuery || q == v1.OperationReceiptQuery || q == v1.OperationEventQuery
 	})
 	for _, cap := range roster {
 		if !slices.Contains(cap.EventSources, cap.WorkerID) {
@@ -175,7 +178,7 @@ func clusterCapabilities(roster []v1.Capabilities) v1.Capabilities {
 	if len(out.EventSources) > 0 {
 		out.Queries = append(out.Queries, "native-events")
 	}
-	for _, capability := range []string{v1.OperationReceiptQuery, v1.OperationEventQuery, v1.TimerEventQuery, v1.BoundaryGhostQuery} {
+	for _, capability := range []string{v1.OperationReceiptQuery, v1.OperationEventQuery, v1.TimerEventQuery, v1.BoundaryGhostQuery, v1.BoundaryGhostRegionsQuery} {
 		if slices.ContainsFunc(roster, func(c v1.Capabilities) bool { return slices.Contains(c.Queries, capability) }) {
 			out.Queries = append(out.Queries, capability)
 		}
@@ -194,6 +197,84 @@ func clusterCapabilities(roster []v1.Capabilities) v1.Capabilities {
 	}
 	if slices.ContainsFunc(roster, func(c v1.Capabilities) bool { return slices.Contains(c.Queries, "storage-status") }) {
 		out.Queries = append(out.Queries, "storage-status")
+	}
+	depth := roster[0].Spaces[0].SpatialTileDepth
+	for _, cap := range roster {
+		if !slices.Contains(cap.Queries, v1.WorkerSpatialTilesQuery) {
+			depth = 0
+			break
+		}
+		depth = min(depth, cap.Spaces[0].SpatialTileDepth)
+	}
+	out.Spaces[0].SpatialTileDepth = depth
+	if depth != 0 {
+		out.Queries = append(out.Queries, v1.WorkerSpatialTilesQuery)
+		if out.Mode == "mesh" {
+			out.Queries = append(out.Queries, v1.SpatialTilesQuery)
+		}
+	}
+	if tileDepth := committedTileDepth(roster); out.Mode == "durable-mesh" && tileDepth > 0 {
+		out.Queries = append(out.Queries, v1.CommittedSpatialTilesQuery)
+		space := &out.Spaces[0]
+		if v1.SupportsCommittedChunkPopulation(space.Bounds, space.ChunkSize, tileDepth) {
+			space.ChunkPopulation = true
+			out.Queries = append(out.Queries, v1.ChunkPopulationQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.AuthoritySpatialTilesQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.AuthoritySpatialTilesQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.SpatialAuthorityCountsQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.SpatialAuthorityCountsQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.SpatialRegionAuthorityCountsQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.SpatialRegionAuthorityCountsQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.SpatialRegionTimerCountsQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.SpatialRegionTimerCountsQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.CommittedSpatialTileMoversQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.CommittedSpatialTileMoversQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.CommittedSpatialTilePlanMoversQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.CommittedSpatialTilePlanMoversQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.SpatialCellCountsQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.SpatialCellCountsQuery)
+		}
+		if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+			return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.SpatialCellCountsQuery) &&
+				slices.Contains(cap.Queries, v1.PositionedTimerPopulationQuery)
+		}) {
+			out.Queries = append(out.Queries, v1.PositionedTimerPopulationQuery)
+		}
+		if policy := committedTileKindPolicy(roster); len(policy) > 0 {
+			out.Queries = append(out.Queries, v1.CommittedSpatialTileKindCountsQuery)
+			if slices.ContainsFunc(roster, func(cap v1.Capabilities) bool {
+				return supportsCommittedTiles(cap) && slices.Contains(cap.Queries, v1.CommittedSpatialTileKindsQuery) &&
+					slices.Equal(policy, cap.Spaces[0].CommittedSpatialTileKinds)
+			}) {
+				out.Queries = append(out.Queries, v1.CommittedSpatialTileKindsQuery)
+			}
+			out.Spaces[0].CommittedSpatialTileKinds = slices.Clone(policy)
+		}
+		out.Spaces[0].SpatialTileDepth = tileDepth
+	}
+	if slices.Contains(out.Queries, v1.SpatialTilesQuery) || slices.Contains(out.Queries, v1.CommittedSpatialTilesQuery) {
+		out.Queries = append(out.Queries, v1.WorldOverviewQuery)
 	}
 	out.Limits = append(slices.Clone(out.Limits),
 		"Cluster observations combine separately timed Worker publications. Only configured sources are included.")

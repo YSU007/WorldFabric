@@ -46,6 +46,18 @@ type SpaceConfig struct {
 	TickInterval       time.Duration
 	Mode               simulation.Mode // Omitted uses fixed ticks.
 	EventLimit         int
+	// SpatialTileDepth enables exact Space-relative tile counts. Zero disables aggregation.
+	SpatialTileDepth uint8
+	// SpatialTileKinds materializes exact counts for the listed immutable entity kinds.
+	SpatialTileKinds []string
+	// SpatialTileMovers indexes logical entities scheduled for fixed-tick velocity updates.
+	SpatialTileMovers bool
+	// SpatialTilePlanMovers indexes live targets of queued position commands in event-driven Spaces.
+	SpatialTilePlanMovers bool
+	// SpatialTileTiming measures the elapsed cost of actual tile index mutations.
+	SpatialTileTiming bool
+	// DebugObserverLimit enables a bounded registry of session-local diagnostic observers.
+	DebugObserverLimit uint16
 	// CaptureLifecycle enables events for this Space when it is hosted as a
 	// partition of a larger Runtime. World creation is announced by Config.
 	CaptureLifecycle bool

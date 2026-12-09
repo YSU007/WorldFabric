@@ -1,0 +1,19 @@
+Go 1.27.1; Darwin arm64; etcd gRPC 3.7.1; two Workers; live Chromium
+native
+    committed_spatial_tiles_test.go:425: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (15.85s)
+    committed_spatial_tiles_test.go:735: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (16.62s)
+ok  	distributed_world_engine/tests/distributed	34.072s
+exit 0
+browser
+          ✓  1 tests/committed-spatial-tiles.spec.ts:5:1 › shows committed world tiles and preserves counts across a real Worker outage (15.8s)
+    committed_spatial_tiles_test.go:425: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (29.20s)
+ok  	distributed_world_engine/tests/distributed	29.769s
+exit 0
+contract
+ok  	distributed_world_engine/internal/authority	35.822s
+ok  	distributed_world_engine/management/v1	3.714s
+ok  	distributed_world_engine/internal/studio	69.198s
+exit 0

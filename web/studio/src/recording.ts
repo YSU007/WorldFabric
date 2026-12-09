@@ -1,11 +1,13 @@
 import { create } from 'zustand'
-import type { Connected, Space } from './protocol'
+import type { Connected, Space, SpatialTileFrame, SpatialTilePage } from './protocol'
 import { maxViewportEntities, scope } from './protocol'
-import { byteLimit, containerLimit, frameLimit, readRecording, telemetryLimit, writeRecording } from './recordingArchive'
+import { byteLimit, containerLimit, frameLimit, readRecording, recordedCamera, recordedObserver, telemetryLimit, writeRecording } from './recordingArchive'
 import type { Integrity, ObservationFrame, RecordedEntry, Recording } from './recordingArchive'
 import { useWorld } from './store'
+import { sameBounds, type TileWindow } from './spatialTileStream'
 import { collectRecordingTelemetry } from './recordingTelemetry'
 import type { RecordingTelemetry } from './recordingTelemetry'
+import type { ObserverHistory } from './nativeObservation'
 
 type RecordingState = { archive: Recording | null; running: boolean; reason: string; integrity: Integrity; displayScope?: string }
 export const useRecording = create<RecordingState>(() => ({
@@ -16,6 +18,8 @@ type ActiveRecording = {
   archive: Recording
   started: number
   bytes: number
+  includeCamera: boolean
+  observer?: ObserverHistory
   unsubscribe?: () => void
   stopTelemetry?: () => void
 }
@@ -40,14 +44,14 @@ export function clearRecordingOutside(displayScope: string | undefined) {
   useRecording.setState({ archive: null, integrity: 'session', displayScope: undefined })
 }
 
-export function startRecording(connection: Connected, space: Space) {
+export function startRecording(connection: Connected, space: Space, aggregate = false, observer?: ObserverHistory, includeCamera = false) {
   finishRecording()
   const archive: Recording = {
     version: 'v2', type: 'observation-recording', instanceId: connection.instanceId, worldId: connection.worldId,
     space, connectionId: connection.connectionId, startedAt: new Date().toISOString(), runtimeVersion: connection.engineVersion,
     profile: connection.profile, profileVersion: connection.profileVersion, apiVersion: connection.apiVersion, entries: [], telemetry: [],
   }
-  active = { archive, bytes: utf8.encode(JSON.stringify(archive)).byteLength, started: performance.now() }
+  active = { archive, includeCamera, observer, bytes: utf8.encode(JSON.stringify(archive)).byteLength, started: performance.now() }
   useRecording.setState({ archive, running: true, reason: '', integrity: 'session', displayScope: replayScope(connection, space) })
   active.unsubscribe = useWorld.subscribe((state) => {
     if (state.instanceId !== archive.instanceId || state.spaceId && state.spaceId !== space.id) {
@@ -56,7 +60,7 @@ export function startRecording(connection: Connected, space: Space) {
   })
 
   const state = useWorld.getState()
-  if (state.status === 'live' && state.instanceId === archive.instanceId && state.spaceId === space.id &&
+  if (!aggregate && state.status === 'live' && state.instanceId === archive.instanceId && state.spaceId === space.id &&
       state.topologyVersion === space.topologyVersion && state.streamId && state.sampledAt && state.entities.size <= maxViewportEntities) {
     append({
       elapsedMs: 0, receivedAt: new Date().toISOString(), partial: state.partial,
@@ -74,7 +78,7 @@ export function startRecording(connection: Connected, space: Space) {
   if (selected) {
     selected.stopTelemetry = collectRecordingTelemetry(connection, space, selected.started, (point) => {
       if (active === selected) appendTelemetry(point)
-    })
+    }, observer)
   }
 }
 
@@ -86,7 +90,8 @@ export function recordObservation(frame: ObservationFrame, instanceId: string, w
     return
   }
   if (archive.instanceId !== instanceId || archive.worldId !== worldId || archive.space.id !== spaceId) return
-  const prior = archive.entries.at(-1)?.frame
+  const last = archive.entries.at(-1)?.frame
+  const prior = last?.type !== 'spatial-tiles' ? last : undefined
   if (prior?.streamId === frame.streamId && BigInt(frame.sequence) <= BigInt(prior.sequence)) return
   if (frame.type === 'snapshot' && frame.snapshot.topologyVersion !== archive.space.topologyVersion) {
     finishRecording('Recording ended when the topology changed.')
@@ -98,6 +103,29 @@ export function recordObservation(frame: ObservationFrame, instanceId: string, w
   }
   append({
     elapsedMs: Math.round(performance.now() - started), receivedAt: new Date().toISOString(), frame,
+  })
+}
+
+export function recordSpatialTiles(window: TileWindow, page: SpatialTilePage, frame: SpatialTileFrame | undefined, connectionId?: string) {
+  if (!active) return
+  const { archive, started } = active
+  if (archive.connectionId !== connectionId) {
+    finishRecording('Recording ended when the connection changed.')
+    return
+  }
+  if (archive.instanceId !== page.instanceId || archive.worldId !== page.worldId || archive.space.id !== page.spaceId) return
+  if (archive.space.topologyVersion !== page.topologyVersion || !sameBounds(archive.space.bounds, page.worldBounds)) {
+    finishRecording('Recording ended when the topology changed.')
+    return
+  }
+  const previous = archive.entries.at(-1)?.frame
+  const continuous = frame && previous?.type === 'spatial-tiles' && previous.tileFrame.streamId === frame.streamId
+  const tileFrame = continuous && frame ? frame : {
+    type: 'snapshot' as const, page, streamId: frame?.streamId ?? crypto.randomUUID(), sequence: frame?.sequence ?? '1',
+  }
+  append({
+    elapsedMs: Math.round(performance.now() - started), receivedAt: new Date().toISOString(),
+    frame: { type: 'spatial-tiles', window, tileFrame },
   })
 }
 
@@ -117,14 +145,55 @@ function appendTelemetry(point: RecordingTelemetry) {
 function append(entry: RecordedEntry) {
   if (!active) return
   const { archive } = active
+  if (active.includeCamera) {
+    const { instanceId, viewCamera } = useWorld.getState()
+    if (instanceId === archive.instanceId && viewCamera?.spaceId === archive.space.id &&
+        viewCamera.topologyVersion === archive.space.topologyVersion) {
+      const camera = recordedCamera.safeParse(viewCamera.bounds)
+      if (camera.success) entry = { ...entry, camera: camera.data }
+    }
+  }
+  if (active.observer) {
+    const state = useWorld.getState()
+    if (state.instanceId === archive.instanceId && state.spaceId === archive.space.id &&
+        state.topologyVersion === archive.space.topologyVersion) {
+      const value = observerAt(state, active.observer)
+      if (value) {
+        const observer = recordedObserver.safeParse(value)
+        if (observer.success) entry = { ...entry, observer: observer.data }
+      }
+    }
+  }
   const bytes = utf8.encode(JSON.stringify(entry)).byteLength + (archive.entries.length ? 1 : 0)
   if (archive.entries.length === frameLimit || active.bytes + bytes > byteLimit || entry.elapsedMs > 86_400_000) {
     finishRecording('Recording reached its storage limit.')
     return
   }
   active.bytes += bytes
-  active.archive = { ...archive, entries: [...archive.entries, entry] }
+  active.archive = { ...archive, version: entry.frame.type === 'spatial-tiles' ? 'v3' : archive.version, entries: [...archive.entries, entry] }
   useRecording.setState({ archive: active.archive })
+}
+
+function observerAt(state: ReturnType<typeof useWorld.getState>, { kind, id, source }: ObserverHistory) {
+  const origin = source ? { id: source.id, instanceId: source.instanceId } : undefined
+  if (kind === 'debug') {
+    const debug = state.debugObserver
+    if (debug?.id !== id || state.debugObserverSource?.id !== source?.id ||
+        state.debugObserverSource?.instanceId !== source?.instanceId) return
+    return { ...debug.effective, kind, id, center: debug.center, revision: debug.revision,
+      sampledAt: debug.sampledAt, members: debug.membership, source: origin }
+  }
+  if (source) {
+    const player = state.selectedPlayerObservation
+    if (player?.entity !== id || player.source?.id !== source.id ||
+        player.source.instanceId !== source.instanceId || !player.sample.geometry) return
+    return { ...player.effective, shape: 'circle', enabled: true, kind, id, center: player.sample.geometry.center,
+      revision: player.sample.configurationRevision, sampledAt: player.sample.sampledAt, members: player.sample.visible, source: origin }
+  }
+  const player = state.playerView
+  if (player?.actor !== id || !player.aoi || !player.geometry) return
+  return { ...player.aoi.effective, shape: 'circle', enabled: true, kind, id, center: player.geometry.center,
+    revision: player.aoi.revision, sampledAt: player.sampledAt, members: player.visible.length <= 1024 ? player.visible.map(({ id }) => id) : undefined }
 }
 
 export async function importRecording(file: File, displayScope: string | undefined, signal: AbortSignal) {

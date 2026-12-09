@@ -1,0 +1,32 @@
+18:26  up 61 days,  4:11, 16 users, load averages: 4.45 5.25 7.04
+18:26  up 61 days,  4:11, 16 users, load averages: 4.41 5.23 7.03
+18:27  up 61 days,  4:11, 16 users, load averages: 4.14 5.16 6.99
+
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/world
+cpu: Apple M4
+BenchmarkScheduledPositionMoverIndex/disabled         	 2825928	       117.8 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3052626	       116.9 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3056858	       115.6 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3097220	       116.0 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3094107	       115.9 ns/op	     160 B/op	       1 allocs/op
+PASS
+ok  	distributed_world_engine/engine/world	2.985s
+
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/world
+cpu: Apple M4
+BenchmarkScheduledPositionMoverIndex/disabled         	 3013705	       119.6 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3011096	       120.1 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3017670	       119.4 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3007540	       119.6 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/disabled         	 3010300	       120.2 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/enabled          	 1624682	       222.1 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/enabled          	 1622103	       219.6 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/enabled          	 1624057	       223.1 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/enabled          	 1624270	       220.1 ns/op	     160 B/op	       1 allocs/op
+BenchmarkScheduledPositionMoverIndex/enabled          	 1632410	       221.9 ns/op	     160 B/op	       1 allocs/op
+PASS
+ok  	distributed_world_engine/engine/world	6.069s

@@ -1,0 +1,31 @@
+{
+  "worldEntities": 1000000,
+  "tiles": 256,
+  "worldBounds": {
+    "Min": {
+      "X": 0,
+      "Y": 0
+    },
+    "Max": {
+      "X": 1024000,
+      "Y": 512000
+    }
+  },
+  "fullTileSnapshot": {
+    "bytes": 27369,
+    "requestToBodyMs": 3.1000003814697266
+  },
+  "aggregateStream": {
+    "initialPayloadBytes": 27901,
+    "windowPayloadBytes": 1329
+  },
+  "cadence": {
+    "elapsedMs": 3010.40000038147,
+    "callbacks": 178
+  },
+  "heapBytes": 11676880,
+  "selection": {
+    "selectedDetailRequests": 0,
+    "totalDetailStreams": 0
+  }
+}

@@ -29,6 +29,11 @@ type EventCursor struct {
 	Dropped    uint64 `json:"dropped,string"`
 }
 
+const (
+	DebugObserverEventQuery  = "debug-observer-events"
+	PlayerObserverEventQuery = "player-observer-events"
+)
+
 type EventQuery struct {
 	World         foundation.WorldID
 	Space         foundation.SpaceID
@@ -45,6 +50,9 @@ type EventQuery struct {
 	OperationID   string
 	After         EventCursor
 	Limit         int
+
+	DebugObserverID      uint64
+	PlayerObserverEntity foundation.EntityID
 }
 
 type EventPage struct {
@@ -114,6 +122,15 @@ func ParseEventQuery(values url.Values) (EventQuery, error) {
 	} else if sequence != "" || dropped != "" {
 		return EventQuery{}, ErrBadQuery
 	}
+	query.DebugObserverID, err = exactEventObserver(values["debugObserver"])
+	if err != nil {
+		return EventQuery{}, err
+	}
+	player, err := exactEventObserver(values["playerObserver"])
+	if err != nil || player != 0 && query.DebugObserverID != 0 {
+		return EventQuery{}, ErrBadQuery
+	}
+	query.PlayerObserverEntity = foundation.EntityID(player)
 	if entity := values.Get("entity"); entity != "" {
 		id, err := strconv.ParseUint(entity, 10, 64)
 		if err != nil || id == 0 {
@@ -128,6 +145,20 @@ func ParseEventQuery(values url.Values) (EventQuery, error) {
 		}
 	}
 	return query, nil
+}
+
+func exactEventObserver(ids []string) (uint64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	if len(ids) != 1 || len(ids[0]) > 20 {
+		return 0, ErrBadQuery
+	}
+	id, err := strconv.ParseUint(ids[0], 10, 64)
+	if err != nil || id == 0 || strconv.FormatUint(id, 10) != ids[0] {
+		return 0, ErrBadQuery
+	}
+	return id, nil
 }
 
 func validHexID(value string) bool {
@@ -156,6 +187,12 @@ func eventQueryParams(q EventQuery) url.Values {
 	if q.Operation != "" || q.OperationID != "" {
 		values.Set("operation", string(q.Operation))
 		values.Set("operationId", q.OperationID)
+	}
+	if q.DebugObserverID != 0 {
+		values.Set("debugObserver", strconv.FormatUint(q.DebugObserverID, 10))
+	}
+	if q.PlayerObserverEntity != 0 {
+		values.Set("playerObserver", strconv.FormatUint(uint64(q.PlayerObserverEntity), 10))
 	}
 	if q.Entity != 0 {
 		values.Set("entity", strconv.FormatUint(uint64(q.Entity), 10))
@@ -216,6 +253,18 @@ func validEventPage(result EventPage, q EventQuery) bool {
 			(q.TimerID != "" && event.TimerID != q.TimerID) ||
 			(q.OperationID != "" && (event.Operation != q.Operation || event.OperationID != q.OperationID)) {
 			return false
+		}
+		if q.DebugObserverID != 0 {
+			payload, _ := event.Payload.(map[string]any)
+			if payload["scope"] != "debug" || payload["observerId"] != strconv.FormatUint(q.DebugObserverID, 10) {
+				return false
+			}
+		}
+		if q.PlayerObserverEntity != 0 {
+			payload, _ := event.Payload.(map[string]any)
+			if payload["scope"] != "player_projection" || payload["observerEntity"] != strconv.FormatUint(uint64(q.PlayerObserverEntity), 10) {
+				return false
+			}
 		}
 		previous = event.Sequence
 	}

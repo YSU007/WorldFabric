@@ -1,0 +1,194 @@
+[
+  {
+    "initial": {
+      "center": "0, 0",
+      "zoom": "1.00×"
+    },
+    "afterPhysical": {
+      "center": "-8.325215, 0",
+      "zoom": "1.00×"
+    },
+    "afterCharacter": {
+      "center": "-22.878738, 0",
+      "zoom": "1.00×"
+    },
+    "afterUnbound": {
+      "center": "-22.878738, 0",
+      "zoom": "1.00×"
+    },
+    "events": [
+      {
+        "phase": "physical",
+        "key": "q",
+        "code": "KeyA",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "physical",
+        "key": "q",
+        "code": "KeyA",
+        "released": true,
+        "trusted": true
+      },
+      {
+        "phase": "character",
+        "key": "a",
+        "code": "KeyQ",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "character",
+        "key": "a",
+        "code": "KeyQ",
+        "released": true,
+        "trusted": true
+      },
+      {
+        "phase": "unbound",
+        "key": "q",
+        "code": "KeyA",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "unbound",
+        "key": "q",
+        "code": "KeyA",
+        "released": true,
+        "trusted": true
+      }
+    ],
+    "driver": "X11 XTEST",
+    "browser": "156.0.8078.129"
+  },
+  {
+    "initial": {
+      "center": "0, 0",
+      "zoom": "1.00×"
+    },
+    "afterPhysical": {
+      "center": "-12.481581, 0",
+      "zoom": "1.00×"
+    },
+    "afterCharacter": {
+      "center": "-22.89122, 0",
+      "zoom": "1.00×"
+    },
+    "afterUnbound": {
+      "center": "-22.89122, 0",
+      "zoom": "1.00×"
+    },
+    "events": [
+      {
+        "phase": "physical",
+        "key": "q",
+        "code": "KeyA",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "physical",
+        "key": "q",
+        "code": "KeyA",
+        "released": true,
+        "trusted": true
+      },
+      {
+        "phase": "character",
+        "key": "a",
+        "code": "KeyQ",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "character",
+        "key": "a",
+        "code": "KeyQ",
+        "released": true,
+        "trusted": true
+      },
+      {
+        "phase": "unbound",
+        "key": "q",
+        "code": "KeyA",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "unbound",
+        "key": "q",
+        "code": "KeyA",
+        "released": true,
+        "trusted": true
+      }
+    ],
+    "driver": "X11 XTEST",
+    "browser": "156.0.8078.129"
+  },
+  {
+    "initial": {
+      "center": "0, 0",
+      "zoom": "1.00×"
+    },
+    "afterPhysical": {
+      "center": "-14.391263, 0",
+      "zoom": "1.00×"
+    },
+    "afterCharacter": {
+      "center": "-26.872844, 0",
+      "zoom": "1.00×"
+    },
+    "afterUnbound": {
+      "center": "-26.872844, 0",
+      "zoom": "1.00×"
+    },
+    "events": [
+      {
+        "phase": "physical",
+        "key": "q",
+        "code": "KeyA",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "physical",
+        "key": "q",
+        "code": "KeyA",
+        "released": true,
+        "trusted": true
+      },
+      {
+        "phase": "character",
+        "key": "a",
+        "code": "KeyQ",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "character",
+        "key": "a",
+        "code": "KeyQ",
+        "released": true,
+        "trusted": true
+      },
+      {
+        "phase": "unbound",
+        "key": "q",
+        "code": "KeyA",
+        "released": false,
+        "trusted": true
+      },
+      {
+        "phase": "unbound",
+        "key": "q",
+        "code": "KeyA",
+        "released": true,
+        "trusted": true
+      }
+    ],
+    "driver": "X11 XTEST",
+    "browser": "156.0.8078.129"
+  }
+]

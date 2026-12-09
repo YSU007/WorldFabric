@@ -1,10 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useWorldPopulation } from './WorldPopulation'
+import { recordReactCommit } from './renderMetrics'
+import { localDetailWindow, preferInitialTiles, useSpatialObservation, useSpatialPresentation, viewportPopulationBound, type SpatialPresentation } from './spatialObservation'
+import { actionHint, attachStudioInput, invokeAction, useActionGroup, useKeymap } from './interaction'
+import { StudioCommands } from './StudioCommands'
+import { lazy, Profiler, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useConnection, useViewportStream, type ConnectionIssue } from './connection'
 import { EntityList, Explorer, LayerPanel, supportedLayers } from './Explorer'
-import { coordinates, Inspector } from './Inspector'
+import { Inspector } from './Inspector'
 import { Playground, useScenarioObservation } from './Playground'
-import { APIError, connectionsSchema, isPermissionDenied, request, scope } from './protocol'
+import { tileMoverLabels, APIError, connectionsSchema, standardViewportEntities, isPermissionDenied, request, scope } from './protocol'
 import type { Connected, ManagementConnections, Space, ViewportMode } from './protocol'
 import { resetWorld, selectEntity, useWorld } from './store'
 import { Replay } from './Replay'
@@ -24,6 +29,11 @@ type Panel = 'events' | 'playground' | 'diagnostics' | 'topology' | 'tests' | 'r
   'chaos' | 'worker-recovery' | 'load' | 'large-world' | 'administration'
 
 function Studio() {
+  useEffect(() => {
+    const abort = new AbortController()
+    attachStudioInput(document, abort.signal)
+    return () => abort.abort()
+  }, [])
   const [target, setTarget] = useState('')
   const eventGenerations = useRef<EventGenerations>(undefined)
   const { connection, issue, refresh } = useConnection(target)
@@ -62,12 +72,16 @@ function Studio() {
     setSourcesLoading(true)
     setDirectoryAttempt((attempt) => attempt + 1)
   }
-  function selectConnection(id: string) {
+  function selectConnection(id: string, space = '') {
     eventGenerations.current = undefined
     resetWorld('')
-    setSpace('')
+    setSpace(space)
     setPanel('events')
     setTarget(id)
+  }
+  function selectWorldSpace(id: string, source?: string) {
+    if (source && source !== active?.connectionId) selectConnection(source, id)
+    else setSpace(id)
   }
   const unavailableTitle = issue?.status === 'permission denied' ? 'Permission denied' :
     issue?.status === 'unsupported' ? 'Unsupported management connection' :
@@ -77,7 +91,7 @@ function Studio() {
       sources={sources} sourcesError={sourcesError} sourcesLoading={production && sourcesLoading}
       retryDirectory={retryDirectory} target={target || active?.connectionId || sources[0]?.id || ''}
       selectConnection={selectConnection} selectSpace={setSpace} />
-    {active && space ? <Workspace key={key} connection={active} space={space} panel={panel} setPanel={setPanel} refresh={refresh} eventGenerations={eventGenerations} /> :
+    {active && space ? <Workspace key={key} connection={active} space={space} onSpace={selectWorldSpace} panel={panel} setPanel={setPanel} refresh={refresh} eventGenerations={eventGenerations} /> :
       <div className="disconnected">
         <section><div className="connection-icon">◎</div><h1>{unavailableTitle}</h1>
           {issue && <p className="warning" role="alert">{issue.message}</p>}
@@ -95,11 +109,13 @@ function TopBar({ active, space, mode, issue, sources, sourcesError, sourcesLoad
   active?: Connected; space?: Space; mode?: string; issue?: ConnectionIssue; sources: ManagementConnections; sourcesError: string;
   sourcesLoading: boolean; retryDirectory: () => void; target: string; selectConnection: (id: string) => void; selectSpace: (id: string) => void
 }) {
-  const status = useWorld((s) => s.status)
+  const status = useWorld((s) => s.spatialStatus ?? s.status)
+  const partial = useWorld((s) => s.spatialStatus === 'live' && s.spatialTiles?.coverage === 'partial' &&
+    s.spatialTiles.instanceId === active?.instanceId && s.spatialTiles.spaceId === space?.id)
   const label = issue?.status === 'permission denied' ? 'Permission denied' :
     issue?.status === 'unsupported' ? 'Unsupported connection' : issue?.status === 'error' ? 'Connection error' :
-    issue ? 'Disconnected' : !active ? 'Waiting for world' : status === 'live' ? 'Live connection' :
-    status === 'error' ? 'Stream error' : status.charAt(0).toUpperCase() + status.slice(1)
+    issue ? 'Disconnected' : !active ? 'Waiting for world' : partial ? 'Partial coverage' : status === 'live' ? 'Live connection' :
+    status === 'stale' ? 'Stale aggregates' : status === 'error' ? 'Stream error' : status.charAt(0).toUpperCase() + status.slice(1)
   return <header className="topbar">
     <div className="brand"><div className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></div>
       <h1>WorldFabric <span>Studio</span></h1></div>
@@ -120,7 +136,8 @@ function TopBar({ active, space, mode, issue, sources, sourcesError, sourcesLoad
       </select> : <b>—</b>}
       <span className="mode">{mode ?? 'Development'}</span>
     </div>
-    <div className="connection-status" role="status"><i className={status === 'live' && !issue ? 'dot live' : 'dot'} />{label}</div>
+    <StudioCommands />
+    <div className="connection-status" role="status"><i className={partial ? 'dot partial' : status === 'live' && !issue ? 'dot live' : 'dot'} />{label}</div>
   </header>
 }
 
@@ -162,15 +179,21 @@ function ResizePanel({ name, controlled, orientation, value, min, max, step, onC
     onLostPointerCapture={() => { drag.current = undefined }} />
 }
 
-function Workspace({ connection, space, panel, setPanel, refresh, eventGenerations }: {
-  connection: Connected; space: Space; panel: Panel; setPanel: (value: Panel) => void; refresh: () => void
+function Workspace({ connection, space, onSpace, panel, setPanel, refresh, eventGenerations }: {
+  connection: Connected; space: Space; onSpace: (id: string, source?: string) => void; panel: Panel; setPanel: (value: Panel) => void; refresh: () => void
   eventGenerations: RefObject<EventGenerations | undefined>
 }) {
   const [kind, setKind] = useState('')
   const [cell, setCell] = useState('')
   const [worker, setWorker] = useState('')
+  const [requestedAuthority, setAuthority] = useState('')
+  const [requestedMovers, setMovers] = useState(false)
   const [viewportMode, setViewportMode] = useState<ViewportMode>('standard')
+  const [lodPreference, setAutoLOD] = useState<boolean>()
+  const autoLOD = lodPreference ?? preferInitialTiles(space)
+  const [showLocalDetail, setLocalDetail] = useState(false)
   const workspace = useRef<HTMLDivElement>(null)
+  const statusCursor = useRef<HTMLSpanElement>(null)
   const [inspectorWidth, setInspectorWidth] = useState(300)
   const [dockShare, setDockShare] = useState(25)
   const [trace, setTrace] = useState<TraceSearch>({ by: 'trace', id: '' })
@@ -185,12 +208,12 @@ function Workspace({ connection, space, panel, setPanel, refresh, eventGeneratio
   const canUseWideViewport = hasEntities && connection.queries.includes('wide-viewport')
   const availableViewportMode = (viewportMode === 'wide' && canUseWideViewport) ||
     (viewportMode === 'expanded' && canExpandViewport) ? viewportMode : 'standard'
-  function inspectTrace(by: TraceSearch['by'], id: string) {
-    setTrace({ by, id })
+  function inspectTrace(by: TraceSearch['by'], id: string, observer?: TraceSearch['observer']) {
+    setTrace({ by, id, observer })
     setPanel('trace')
   }
-  function showEvents(value = '', field: EventFocus['field'] = '') {
-    setEventFocus({ value, field })
+  function showEvents(value = '', field: EventFocus['field'] = '', source?: EventFocus['source']) {
+    setEventFocus({ value, field, source })
     setPanel('events')
   }
   function showNode(id: string) {
@@ -198,36 +221,113 @@ function Workspace({ connection, space, panel, setPanel, refresh, eventGeneratio
     setPanel('topology')
   }
   const playerOnly = useWorld((s) => s.playerOnly)
-  const layers = supportedLayers(connection, space)
   const selectedPanel = playerOnly && panel !== 'playground' ? 'playground' : panel
-  const viewportStream = useViewportStream(connection, space, kind, cell, worker, !playerOnly, availableViewportMode)
-  useScenarioObservation(connection.scenario)
+  const [worldPopulationRequested, requestWorldPopulation] = useState(false)
+  const worldPopulation = useWorldPopulation(connection, space, worldPopulationRequested && !playerOnly)
+  const worldSpaces = connection.worldSpaceSources?.length ?? connection.spaces.length
+  const observationMeter = useMemo(() => {
+    let bytes = 0
+    let draws = 0
+    return {
+      add: (receivedBytes: number) => { bytes += receivedBytes },
+      draw: () => { draws++ },
+      read: () => ({ bytes, draws }),
+    }
+  }, [connection.connectionId, connection.instanceId, connection.worldId, space.id, playerOnly])
+  const committedTiles = !worker && connection.queries.includes('committed-spatial-tiles')
+  const tileWorker = committedTiles ? undefined : worker || connection.workerId
+  const supportsAutoLOD = !!space.spatialTileDepth && (committedTiles || (tileWorker
+    ? connection.queries.includes('worker-spatial-tiles')
+    : connection.queries.includes('spatial-tiles')))
+  const layers = supportedLayers(connection, space, supportsAutoLOD)
+  const tileKinds = committedTiles
+    ? connection.queries.includes('committed-spatial-tile-kinds') ? space.committedSpatialTileKinds : undefined
+    : !tileWorker && connection.queries.includes('spatial-tile-kinds') ? space.spatialTileKinds : undefined
+  const indexedKind = Boolean(kind && tileKinds?.includes(kind))
+  const canFilterAuthority = supportsAutoLOD && committedTiles && !playerOnly && !kind && !cell &&
+    connection.queries.includes('committed-authority-spatial-tiles')
+  const authority = canFilterAuthority && autoLOD ? requestedAuthority : ''
+  useEffect(() => {
+    if (!canFilterAuthority || !autoLOD) setAuthority('')
+  }, [canFilterAuthority, autoLOD])
+  const moverPopulation = committedTiles
+    ? connection.queries.includes('committed-spatial-tile-plan-movers') ? 'committed-position-movers'
+      : connection.queries.includes('committed-spatial-tile-movers') ? 'committed-movers' : undefined
+    : space.spatialTileMovers && connection.queries.includes('spatial-tile-movers') ? 'scheduled-movers'
+      : space.spatialTilePlanMovers && connection.queries.includes('spatial-tile-plan-movers') ? 'scheduled-position-movers' : undefined
+  const canFilterMovers = supportsAutoLOD && autoLOD && Boolean(moverPopulation) && !playerOnly && !kind && !cell && !authority
+  const movers = Boolean(canFilterMovers && requestedMovers)
+  useEffect(() => {
+    if (!canFilterMovers) setMovers(false)
+  }, [canFilterMovers])
+  const observation = useSpatialObservation(connection, space, supportsAutoLOD && autoLOD && !playerOnly && (!kind || indexedKind) && !cell,
+    availableViewportMode, observationMeter.add, tileWorker, committedTiles, kind, authority, movers ? moverPopulation : undefined)
+  const mixed = !authority && !movers && showLocalDetail && observation.aggregate
+  const localBounds = useMemo(() => localDetailWindow(observation.viewport ?? space.bounds, space.bounds, space.chunkSize),
+    [observation.viewport, space.bounds, space.chunkSize])
+  const population = mixed && localBounds && observation.page ? viewportPopulationBound(observation.page, localBounds) : undefined
+  const admitted = population !== undefined && population <= BigInt(standardViewportEntities)
+  const { ready: detailReady, ...viewportStream } = useViewportStream(connection, space, kind, cell, worker,
+    !playerOnly && (!observation.aggregate || admitted), availableViewportMode, admitted ? localBounds : undefined, observationMeter.add)
+  const detailStatus = useWorld((state) => state.status)
+  const localState: SpatialPresentation['localDetail'] = !mixed ? undefined : !observation.page ? 'loading' :
+    !admitted ? 'limited' : detailStatus === 'permission denied' ? 'permission denied' :
+    detailReady && detailStatus === 'live' ? 'live' : detailStatus === 'reconnecting' || detailStatus === 'error' ? 'disconnected' : 'loading'
+  const spatial = useSpatialPresentation(observation, detailReady, detailReady && detailStatus === 'live', localBounds, localState)
+  const pauseScenarioObservation = useScenarioObservation(connection.scenario)
+  const keymap = useKeymap()
+  const restricted = 'Leave Player view first.'
+  const sandboxOnly = 'Requires a Sandbox connection.'
+  useActionGroup({ handlers: {
+    'layer.spatial.movers.toggle': { run: () => setMovers((active) => !active),
+      unavailable: () => canFilterMovers ? undefined : 'Requires a Runtime mover index and an unfiltered Auto LOD view.' },
+    'layer.spatial.detail.toggle': { run: () => setLocalDetail((enabled) => !enabled),
+      unavailable: () => playerOnly ? restricted : authority || movers ? 'Clear the specialized aggregate view to open details.' :
+        !observation.aggregate ? 'Requires an active aggregate view.' : undefined },
+    'workspace.events.open': { run: () => showEvents(), unavailable: () => playerOnly ? restricted : undefined },
+    'workspace.trace.open': { run: () => setPanel('trace'), unavailable: () => playerOnly ? restricted : !canTrace ? 'Runtime trace retention is unavailable.' : undefined },
+    'workspace.playground.open': { run: () => setPanel('playground'), unavailable: () => connection.studioMode !== 'sandbox' ? sandboxOnly : undefined },
+    'workspace.diagnostics.open': { run: () => { setProfilerWorker(''); setPanel('diagnostics') },
+      unavailable: () => playerOnly ? restricted : !connection.diagnostics.length ? 'Runtime diagnostics are unavailable.' : undefined },
+    'workspace.topology.open': { run: () => showNode(''), unavailable: () => playerOnly ? restricted : !canInspectTopology ? 'Topology access is unavailable.' : undefined },
+    'workspace.tests.open': { run: () => setPanel('tests'), unavailable: () => playerOnly ? restricted : connection.studioMode !== 'sandbox' ? sandboxOnly : undefined },
+    'workspace.load.open': { run: () => { if (selectedPanel !== 'large-world') setPanel('load') },
+      unavailable: () => playerOnly ? restricted : connection.studioMode !== 'sandbox' ? sandboxOnly : undefined },
+    'workspace.chaos.open': { run: () => { if (selectedPanel !== 'worker-recovery') setPanel('chaos') },
+      unavailable: () => playerOnly ? restricted : !connection.experiments?.length ? 'No authorized experiments.' : undefined },
+    'workspace.replay.open': { run: () => setPanel('replay'), unavailable: () => playerOnly ? restricted : undefined },
+    'workspace.administration.open': { run: () => setPanel('administration'),
+      unavailable: () => playerOnly ? restricted : connection.studioMode !== 'production' ? 'Requires a Production connection.' : undefined },
+  } })
   return <>
     <div className="workspace" ref={workspace} style={{
       '--inspector-width': `${inspectorWidth}px`, '--dock-share': dockShare / 100,
     } as CSSProperties}>
       <aside className="sidebar" aria-label="Workspace navigation">
         <div className="sidebar-section"><h2>WORKSPACE</h2>
-          <button className="nav-item active" onClick={() => setPanel('events')}><span>◎</span> World Explorer</button>
+          <button className="nav-item active" disabled={playerOnly} onClick={() => invokeAction('workspace.events.open')} title={actionHint('workspace.events.open', keymap)}><span>◎</span> World Explorer</button>
           <button className="nav-item" disabled={connection.studioMode !== 'sandbox'} aria-pressed={panel === 'playground'}
-            onClick={() => setPanel('playground')}><span>◇</span> Playground</button>
+            onClick={() => invokeAction('workspace.playground.open')} title={actionHint('workspace.playground.open', keymap)}><span>◇</span> Playground</button>
           <button className="nav-item" disabled={playerOnly || !connection.diagnostics.length}
-            aria-pressed={panel === 'diagnostics'} onClick={() => { setProfilerWorker(''); setPanel('diagnostics') }}><span>≋</span> Profiler</button>
+            aria-pressed={panel === 'diagnostics'} onClick={() => invokeAction('workspace.diagnostics.open')} title={actionHint('workspace.diagnostics.open', keymap)}><span>≋</span> Profiler</button>
           <button className="nav-item" disabled={playerOnly || !canInspectTopology} aria-pressed={panel === 'topology'}
-            onClick={() => { setTopologyNode(''); setPanel('topology') }}><span>⧉</span> Cluster Explorer</button>
+            onClick={() => invokeAction('workspace.topology.open')} title={actionHint('workspace.topology.open', keymap)}><span>⧉</span> Cluster Explorer</button>
           {connection.studioMode === 'production' && <button className="nav-item" aria-pressed={panel === 'administration'}
-            onClick={() => setPanel('administration')}><span>⊞</span> World Administration</button>}
+            onClick={() => invokeAction('workspace.administration.open')} title={actionHint('workspace.administration.open', keymap)}><span>⊞</span> World Administration</button>}
         </div>
         {!playerOnly && <LayerPanel layers={layers} />}
-        <EntityList playerOnly={playerOnly} wide={availableViewportMode === 'wide'} />
+        {!spatial.aggregate && <EntityList playerOnly={playerOnly} wide={availableViewportMode === 'wide'} />}
       </aside>
-      <Explorer connection={connection} space={space} kind={kind} cell={cell} onKind={setKind} onCell={setCell}
-        viewportMode={availableViewportMode} onViewportMode={setViewportMode} canExpand={canExpandViewport} canUseWide={canUseWideViewport} />
+      <Explorer statusCursor={statusCursor} recordMapDraw={observationMeter.draw} worldPopulation={worldPopulation} requestWorldPopulation={requestWorldPopulation} connection={connection} space={space} onSpace={onSpace} kind={kind} tileKinds={tileKinds} indexedKind={indexedKind} cell={cell} onKind={setKind} onCell={setCell}
+        viewportMode={availableViewportMode} onViewportMode={setViewportMode} canExpand={canExpandViewport} canUseWide={canUseWideViewport}
+        supportsAutoLOD={supportsAutoLOD} autoLOD={autoLOD} onAutoLOD={setAutoLOD} spatial={spatial} localDetail={showLocalDetail}
+        canFilterMovers={Boolean(canFilterMovers)} movers={movers} authority={authority} onAuthority={canFilterAuthority ? setAuthority : undefined} />
       <div className="inspector-wrap">
         <ResizePanel name="Resize inspector" controlled="workspace-inspector" orientation="vertical"
           value={inspectorWidth} min={220} max={500} step={20} onChange={setInspectorWidth} />
         <div id="workspace-inspector" className="inspector-content">
-          <Inspector connection={connection} space={space} onEvents={(id) => showEvents(id, 'entityId')}
+          <Inspector connection={connection} space={space} allowObserverEditing={selectedPanel !== 'replay'} onEvents={(id) => showEvents(id, 'entityId')} onObserverEvents={(id, source) => showEvents(id, 'observerId', source)}
+            onPlayerObserverEvents={(id, source) => showEvents(id, 'playerObserver', source)}
             onTraces={canTrace ? (id) => inspectTrace('entity', id) : undefined} />
         </div>
       </div>
@@ -242,39 +342,43 @@ function Workspace({ connection, space, panel, setPanel, refresh, eventGeneratio
             return (grid.clientHeight - reserved) / 100
           }} />
         <div className="dock-tabs" aria-label="Observation panels">
-          <button aria-pressed={selectedPanel === 'events'} disabled={playerOnly} onClick={() => showEvents()}>Event Timeline</button>
+          <button aria-pressed={selectedPanel === 'events'} disabled={playerOnly} onClick={() => invokeAction('workspace.events.open')} title={actionHint('workspace.events.open', keymap)}>Event Timeline</button>
           <button aria-pressed={selectedPanel === 'trace'} disabled={playerOnly || !canTrace}
-            title={canTrace ? undefined : 'Connected Runtime has no trace retention'}
-            onClick={() => setPanel('trace')}>Trace Explorer</button>
+            title={canTrace ? actionHint('workspace.trace.open', keymap) : 'Connected Runtime has no trace retention'}
+            onClick={() => invokeAction('workspace.trace.open')}>Trace Explorer</button>
           <button aria-pressed={selectedPanel === 'playground'} disabled={connection.studioMode !== 'sandbox'}
-            onClick={() => setPanel('playground')}>Playground</button>
+            onClick={() => invokeAction('workspace.playground.open')} title={actionHint('workspace.playground.open', keymap)}>Playground</button>
           <button aria-pressed={selectedPanel === 'diagnostics'} disabled={playerOnly || !connection.diagnostics.length}
-            onClick={() => { setProfilerWorker(''); setPanel('diagnostics') }}>Diagnostics</button>
-          <button aria-pressed={selectedPanel === 'topology'} disabled={playerOnly || !canInspectTopology} onClick={() => { setTopologyNode(''); setPanel('topology') }}>Topology</button>
+            onClick={() => invokeAction('workspace.diagnostics.open')} title={actionHint('workspace.diagnostics.open', keymap)}>Diagnostics</button>
+          <button aria-pressed={selectedPanel === 'topology'} disabled={playerOnly || !canInspectTopology} onClick={() => invokeAction('workspace.topology.open')} title={actionHint('workspace.topology.open', keymap)}>Topology</button>
           {connection.studioMode === 'sandbox' && <>
-            <button aria-pressed={selectedPanel === 'tests'} disabled={playerOnly} onClick={() => setPanel('tests')}>Test Lab</button>
-            <button aria-pressed={selectedPanel === 'load' || selectedPanel === 'large-world'} disabled={playerOnly} onClick={() => { if (selectedPanel !== 'large-world') setPanel('load') }}>Load Lab</button>
+            <button aria-pressed={selectedPanel === 'tests'} disabled={playerOnly} onClick={() => invokeAction('workspace.tests.open')} title={actionHint('workspace.tests.open', keymap)}>Test Lab</button>
+            <button aria-pressed={selectedPanel === 'load' || selectedPanel === 'large-world'} disabled={playerOnly} onClick={() => invokeAction('workspace.load.open')} title={actionHint('workspace.load.open', keymap)}>Load Lab</button>
           </>}
           {!!connection.experiments?.length && <button aria-pressed={selectedPanel === 'chaos' || selectedPanel === 'worker-recovery'} disabled={playerOnly}
-            onClick={() => { if (selectedPanel !== 'worker-recovery') setPanel('chaos') }}>Chaos Lab</button>}
-          <button aria-pressed={selectedPanel === 'replay'} disabled={playerOnly} onClick={() => setPanel('replay')}>Replay</button>
+            onClick={() => invokeAction('workspace.chaos.open')} title={actionHint('workspace.chaos.open', keymap)}>Chaos Lab</button>}
+          <button aria-pressed={selectedPanel === 'replay'} disabled={playerOnly} onClick={() => invokeAction('workspace.replay.open')} title={actionHint('workspace.replay.open', keymap)}>Replay</button>
           <span>{connection.mode} <span className="slash">·</span> {connection.profile}</span>
         </div>
         <div className="dock-body" id="workspace-dock">
           {selectedPanel === 'administration' && <Administration connection={connection} space={space}
             onNodes={canInspectTopology ? () => { setTopologyNode(''); setPanel('topology') } : undefined}
             onEvents={showEvents} onReplay={() => setPanel('replay')} />}
-          {selectedPanel === 'events' && <Timeline connection={connection} space={space} focus={eventFocus} generations={eventGenerations} {...viewportStream}
-            onTrace={canTrace ? (id) => inspectTrace('trace', id) : undefined}
+          {selectedPanel === 'events' && <Timeline key={eventFocus.field === 'observerId' || eventFocus.field === 'playerObserver'
+            ? JSON.stringify(eventFocus) : 'all'}
+            connection={connection} space={space} focus={eventFocus} onClearObserver={() => showEvents()} generations={eventGenerations} {...viewportStream}
+            onTrace={canTrace ? (id) => inspectTrace('trace', id,
+              (eventFocus.field === 'observerId' || eventFocus.field === 'playerObserver') && eventFocus.source
+                ? { id: eventFocus.value, field: eventFocus.field, source: eventFocus.source } : undefined) : undefined}
             onNode={canReadTopology ? showNode : undefined} />}
-          {selectedPanel === 'trace' && <TraceExplorer key={trace.by + '/' + trace.id} connection={connection} space={space} initial={trace}
-            onEvents={(id) => showEvents(id, 'traceId')} onEntity={selectEntity} onNode={canReadTopology ? showNode : undefined} />}
-          {selectedPanel === 'playground' && <Playground mode={connection.studioMode} scenario={connection.scenario} onChange={refresh}
+          {selectedPanel === 'trace' && <TraceExplorer key={JSON.stringify(trace)} connection={connection} space={space} initial={trace}
+            onEvents={(id) => trace.observer ? showEvents(trace.observer.id, trace.observer.field, trace.observer.source) : showEvents(id, 'traceId')} onEntity={selectEntity} onNode={canReadTopology ? showNode : undefined} />}
+          {selectedPanel === 'playground' && <Playground mode={connection.studioMode} scenario={connection.scenario} onChange={refresh} onScenarioTransition={pauseScenarioObservation}
             onVerify={playerOnly ? undefined : () => setPanel('tests')}
             onWorkerRecovery={!playerOnly && connection.experiments?.includes('worker-crash-recovery') ?
               () => setPanel('worker-recovery') : undefined}
             onLargeWorld={!playerOnly && connection.studioMode === 'sandbox' ? () => setPanel('large-world') : undefined} />}
-          {selectedPanel === 'replay' && <Replay connection={connection} space={space} canRecord={availableViewportMode !== 'wide'} />}
+          {selectedPanel === 'replay' && <Replay connection={connection} space={space} canRecord={spatial.aggregate ? !!spatial.page && !spatial.stale : availableViewportMode !== 'wide'} aggregate={spatial.aggregate} />}
           {selectedPanel === 'tests' && <TestLab current={connection.scenario?.definition.id}
             onReplay={() => setPanel('replay')} />}
           {(selectedPanel === 'load' || selectedPanel === 'large-world') && connection.studioMode === 'sandbox' && <>
@@ -301,29 +405,92 @@ function Workspace({ connection, space, panel, setPanel, refresh, eventGeneratio
         </div>
       </section>
     </div>
-    <StatusBar workerCount={new Set(space.cells.flatMap((row) => row.worker ? [row.worker] : [])).size} />
+    <StatusBar cursor={statusCursor} worldPopulation={worldPopulation} worldSpaces={worldSpaces} authorizedWorld={connection.studioMode === 'production'} observationMeter={observationMeter} replay={selectedPanel === 'replay'} spatial={spatial} workerCount={new Set(space.cells.flatMap((row) => row.worker ? [row.worker] : [])).size} />
   </>
 }
 
-function StatusBar({ workerCount }: { workerCount: number }) {
+function StatusBar({ workerCount, replay, spatial, observationMeter, worldPopulation, worldSpaces, authorizedWorld, cursor }: {
+  workerCount: number; replay: boolean; spatial: SpatialPresentation; observationMeter: { read: () => { bytes: number; draws: number } }
+  worldPopulation: ReturnType<typeof useWorldPopulation>; worldSpaces: number; authorizedWorld: boolean
+  cursor: RefObject<HTMLSpanElement | null>
+}) {
   const count = useWorld((s) => s.entities.size)
   const tick = useWorld((s) => s.tick)
   const total = useWorld((s) => s.total)
   const countScope = useWorld((s) => s.countScope)
   const sampledAt = useWorld((s) => s.sampledAt)
-  const cursor = useWorld((s) => s.cursor)
   const status = useWorld((s) => s.status)
   const player = useWorld((s) => s.playerView)
   const playerOnly = useWorld((s) => s.playerOnly)
-  return <footer className="statusbar">
-    <span><i className={status === 'live' ? 'dot live' : 'dot'} /> {playerOnly ? 'Player view' : status === 'live' ? 'Synchronized' : sampledAt ? 'Stale data' : status}</span>
-    {playerOnly ? <span>Visible <b>{player?.visible.length ?? '—'}</b></span> : <>
+  const aoi = useWorld((s) => s.observerDraft !== null || s.playerAOIDraft !== null)
+  const playerControl = useWorld((s) => s.playerControl)
+  const tool = useWorld((s) => s.tool)
+  const { aggregate: overview, page: tiles, error, stale } = spatial
+  const partial = tiles?.coverage === 'partial'
+  const viewStatus = playerOnly ? 'Player view' : overview
+    ? stale ? 'Stale aggregate data' : error ? 'Aggregates unavailable' : partial ? 'Partial coverage' : tiles ? tiles.consistency === 'committed-authority' ? 'Committed sample' : 'Aggregate sample' : 'Awaiting aggregates'
+    : status === 'live' ? 'Synchronized' : sampledAt ? 'Stale data' : status
+  const visibleSampledAt = overview ? tiles?.sampledAt : sampledAt
+  const population = worldPopulation.overview
+  const completeSpace = worldSpaces === 1 && (overview
+    ? tiles?.coverage === 'complete' && !stale && !tiles.entityKind && !tiles.authorityNode && !tiles.population &&
+      (tiles.consistency === 'atomic-space' || tiles.consistency === 'committed-authority')
+    : status === 'live' && countScope === 'space')
+  const worldCount = population?.spaces.length ? population.knownLogicalCount :
+    completeSpace ? overview ? tiles?.logicalCount : total ?? undefined : undefined
+  const countLabel = population?.spaces.length && worldPopulation.failure
+    ? authorizedWorld ? 'Last authorized World sample' : 'Last World sample'
+    : population?.coverage === 'partial' ? authorizedWorld ? 'Known authorized World total' : 'Known World total'
+    : authorizedWorld ? 'Authorized World total' : 'World total'
+  return <footer className="statusbar" role="group" aria-label="World observation status">
+    <span data-testid="interaction-mode">{playerControl ? 'Player Control' : aoi ? 'AOI Edit' : playerOnly ? 'Player observation' : replay ? 'Replay workspace' : tool === 'select' ? 'Select' : 'Explore'}</span>
+    <span><i className={partial ? 'dot partial' : (overview ? Boolean(tiles) && !stale : status === 'live') ? 'dot live' : 'dot'} /> {viewStatus}</span>
+    {playerOnly ? <span>Visible <b>{player?.visible.length ?? '—'}</b></span> : overview ? tiles && <>
+      <span>LOD <b>{tiles.level}</b> · Tiles <b>{tiles.tiles.length}</b></span>
+      <span>{tiles.authorityNode ? 'Authority ' + tiles.authorityNode : tiles.population ? tileMoverLabels[tiles.population] : tiles.entityKind ? tiles.entityKind + ' observed' : tiles.coverage === 'worker' ? 'Published' : tiles.consistency === 'committed-authority' ? 'Committed' : 'Observed'} <b>{BigInt(tiles.projectedCount ?? tiles.logicalCount).toLocaleString()}</b></span>
+    </> : <>
       <span>Loaded <b>{count}</b></span>{total !== null && <span>{countScope === "worker-projection" ? "Worker published" : "Space total"} <b>{total}</b></span>}
       <span>Workers <b>{workerCount || 'local'}</b></span>{tick && <span>Tick <b>{sampledAt ? tick : '—'}</b></span>}
     </>}
-    {cursor && <span className="coords">XY <b>{coordinates(cursor)}</b></span>}
-    {!playerOnly && sampledAt && <time>{new Date(sampledAt).toLocaleTimeString()}</time>}
+    {!playerOnly && worldCount !== undefined && <span data-testid="status-world-population">{countLabel} <b>{BigInt(worldCount).toLocaleString()}</b></span>}
+    {!playerOnly && <ObservationRates read={observationMeter.read} />}
+    <span className="coords" ref={cursor} data-testid="status-map-cursor" hidden>XY <b /></span>
+    {!playerOnly && visibleSampledAt && <time>{new Date(visibleSampledAt).toLocaleTimeString()}</time>}
   </footer>
 }
 
-createRoot(document.getElementById('root')!).render(<Studio />)
+function ObservationRates({ read }: { read: () => { bytes: number; draws: number } }) {
+  const [sample, setSample] = useState<{ source: typeof read; bytes?: number; draws?: number }>()
+  useEffect(() => {
+    let previous = { bytes: 0, draws: 0 }
+    let started = performance.now()
+    const interval = setInterval(() => {
+      const total = read()
+      const sampled = performance.now()
+      if ((total.bytes > 0 || total.draws > 0) && sampled > started) {
+        const rate = 1000 / (sampled - started)
+        setSample({ source: read,
+          bytes: total.bytes > 0 ? Math.round((total.bytes - previous.bytes) * rate) : undefined,
+          draws: total.draws > 0 ? Math.round((total.draws - previous.draws) * rate) : undefined,
+        })
+      }
+      previous = total
+      started = sampled
+    }, 2000)
+    return () => clearInterval(interval)
+  }, [read])
+  const current = sample?.source === read ? sample : undefined
+  return <>
+    <span data-testid="observation-payload-rate" title="Received tile and detailed observation payload, after browser decoding. Excludes transport overhead.">
+      Observation <b>{current?.bytes === undefined ? '—' : current.bytes.toLocaleString() + ' B/s'}</b>
+    </span>
+    <span data-testid="map-draw-rate" title="Successful Pixi map draws from animation callbacks. Demand driven.">
+      Map draws <b>{current?.draws === undefined ? '—' : current.draws.toLocaleString() + '/s'}</b>
+    </span>
+  </>
+}
+
+const studio = <Studio />
+createRoot(document.getElementById('root')!).render(import.meta.env.MODE === 'studio-profile'
+  ? <Profiler id="Studio" onRender={recordReactCommit}>{studio}</Profiler>
+  : studio)

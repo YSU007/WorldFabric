@@ -1,12 +1,13 @@
 import contextlib
 import io
+import json
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from studio_acceptance import acceptance_report, main
+from studio_acceptance import acceptance_report, interactive_evidence_sections, main, verify_interactive_artifacts
 
 
 class StudioAcceptanceTest(unittest.TestCase):
@@ -103,6 +104,59 @@ class StudioAcceptanceTest(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()) as errors:
                 self.assertEqual(1, main())
         self.assertIn("incomplete verification evidence", errors.getvalue())
+
+
+class InteractiveAcceptanceTest(unittest.TestCase):
+    def test_duplicate_evidence_identifiers_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "duplicate interactive evidence section: E100"):
+            interactive_evidence_sections("## E100 first\nResult\n## E100 second\nOther result")
+
+    def test_archived_artifact_integrity(self):
+        temporary = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        docs = Path(__file__).resolve().parents[1] / "docs" / "studio"
+        directory = temporary / "interactive-world-observation"
+        shutil.copytree(docs / directory.name, directory)
+        self.assertGreater(verify_interactive_artifacts(temporary), 0)
+        manifest = directory / "evidence-manifest.json"
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        first = data["artifacts"][0]
+        artifact = directory / "evidence" / first["file"]
+        payload = artifact.read_bytes()
+        artifact.write_bytes(payload + b"x")
+        with self.assertRaisesRegex(ValueError, "artifact hash mismatch"):
+            verify_interactive_artifacts(temporary)
+        artifact.write_bytes(payload)
+        first["file"] = "../verification-evidence.md"
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "invalid or duplicate.*name"):
+            verify_interactive_artifacts(temporary)
+
+    def test_requires_contract_anchors_and_resolvable_evidence(self):
+        temporary = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        docs = Path(__file__).resolve().parents[1] / "docs" / "studio"
+        (temporary / "goals").mkdir()
+        contract = "goals/interactive-world-observation.md"
+        shutil.copyfile(docs / contract, temporary / contract)
+        subdir = "interactive-world-observation"
+        shutil.copytree(docs / subdir, temporary / subdir)
+        matrix = temporary / subdir / "acceptance-matrix.md"
+        report = acceptance_report(temporary, interactive=True)
+        self.assertGreater(report["requirementRows"], report["checklistTotal"])
+        self.assertGreater(report["checklist"]["Verified"], 0)
+
+        rows = matrix.read_text(encoding="utf-8").splitlines()
+        first = next(i for i, line in enumerate(rows) if line.startswith("| REQ-"))
+        matrix.write_text("\n".join(line for i, line in enumerate(rows) if i != first) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "missing structured requirement anchors"):
+            acceptance_report(temporary, interactive=True)
+
+        first_verified = next(i for i, line in enumerate(rows) if line.endswith(" | Verified |"))
+        columns = rows[first_verified].split(" | ")
+        columns[7] = "E999999"
+        rows[first_verified] = " | ".join(columns)
+        matrix.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "incomplete verification evidence"):
+            acceptance_report(temporary, interactive=True)
 
 
 if __name__ == "__main__":

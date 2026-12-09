@@ -3,6 +3,7 @@ import { diagnosticsReportSchema, isPermissionDenied, request, scope } from './p
 import type { Connected, Metric, Space } from './protocol'
 import { useWorld } from './store'
 import { BrowserRendering } from './BrowserRendering'
+import { hasLiveMap } from './renderMetrics'
 import { CellHeatmaps } from './CellHeatmaps'
 import { MetricEventWindow } from './MetricEventWindow'
 
@@ -16,6 +17,7 @@ const pressureMetrics = [
   { name: 'replica.egress.rate', label: 'Replica egress', display: 'B/s', scale: 1 },
   { name: 'replica.cache.entries', label: 'Cached replicas', display: '', scale: 1 },
   { name: 'ghost.boundary.replicas', label: 'Boundary Ghosts', display: '', scale: 1 },
+  { name: 'ghost.boundary.payload_rate', label: 'Boundary Ghost payload', display: 'B/s', scale: 1 },
 ] as const
 type PressureMetric = typeof pressureMetrics[number]['name']
 
@@ -34,7 +36,7 @@ export default function Diagnostics({ connection, space, worker, onTrace, onCell
   const [windowSeconds, setWindow] = useState(60)
   const [eventSource, setEventSource] = useState('')
   const [ranking, setRanking] = useState<PressureMetric>('tick.latest.lag')
-  const status = useWorld((s) => s.status)
+  const live = useWorld(hasLiveMap)
   const canReadMetrics = useRef(true)
   const chartRef = useRef<HTMLDivElement>(null)
   const chart = useRef<import('echarts/core').EChartsType | null>(null)
@@ -96,7 +98,7 @@ export default function Diagnostics({ connection, space, worker, onTrace, onCell
     if (pressureMetrics.some((entry) => entry.name === metric.name)) pressure.get(metric.scope)?.set(metric.name, metric)
   }
   const pressureColumns = pressureMetrics.filter((metric) =>
-    metric.name !== 'ghost.boundary.replicas' || connection.diagnostics.includes(metric.name) ||
+    !metric.name.startsWith('ghost.boundary.') || connection.diagnostics.includes(metric.name) ||
     metrics.some((sample) => sample.name === metric.name))
   const rankValue = (metric?: Metric) => metric && isFresh(metric, now) && Number.isFinite(Number(metric.value))
     ? Number(metric.value) : -Infinity
@@ -188,7 +190,7 @@ export default function Diagnostics({ connection, space, worker, onTrace, onCell
     }, { replaceMerge: ['series'] })
   }, [now, series, windowSeconds])
   return <div className="diagnostics">
-    <BrowserRendering live={status === 'live'} />
+    <BrowserRendering live={live} />
     <CellHeatmaps instance={connection.instanceId} space={space} onCell={onCell} />
     {loading && <p role="status" className="module-empty">Loading metric samples.</p>}
     {error && <p className="warning" role="alert">{error}</p>}
@@ -198,7 +200,7 @@ export default function Diagnostics({ connection, space, worker, onTrace, onCell
       {faultedWorkers.map((id) => <button type="button" key={id} onClick={() => onNode(id)}>Inspect node {id}</button>)}
     </div>}
     {metrics.some((m) => !isFresh(m, now)) && <p className="warning">Some metric samples are stale.</p>}
-    {status !== 'live' && metrics.length > 0 && <p className="warning">World observation is disconnected.</p>}
+    {!live && metrics.length > 0 && <p className="warning">World observation is disconnected.</p>}
     <div className="metric-options">
       {worker && <strong>{worker}</strong>}
       <select aria-label="Metric" value={name} onChange={(e) => setName(e.currentTarget.value)}>
@@ -243,6 +245,8 @@ export default function Diagnostics({ connection, space, worker, onTrace, onCell
     {!loading && name && !selected.length && <p className="module-empty">No samples for this metric.</p>}
     {selected.some((metric) => metric.source.startsWith('net.service_listener')) &&
       <p className="module-empty">Accepted Runtime service sockets · TLS records included when enabled</p>}
+    {name === 'ghost.boundary.payload_rate' && selected.length > 0 &&
+      <p className="module-empty">Shared Worker boundary replication · Supplier response bodies</p>}
     {historyError && <p role="status" className="module-empty">{historyError}</p>}
     {Number.isFinite(earliestSample) && <p className="module-empty">
       {plottedSampleCount} plotted samples · Earliest <time aria-label="Oldest plotted sample" dateTime={new Date(earliestSample).toISOString()}>{new Date(earliestSample).toLocaleTimeString()}</time>

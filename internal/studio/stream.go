@@ -157,6 +157,10 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	streamID := hex.EncodeToString(id[:])
+	traffic := &s.telemetry.traffic
+	meterScope := trafficScope{instance: values.Get("instance"), world: q.World, space: q.Space}
+	var meter *trafficStream
+	defer func() { traffic.close(meterScope, meter) }()
 	send := func(frame v1.Frame) error {
 		writeCtx, stop := context.WithTimeout(ctx, 2*time.Second)
 		defer stop()
@@ -168,7 +172,18 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		if len(data) > maxPayload {
 			return v1.ErrBudget
 		}
-		return conn.Write(writeCtx, websocket.MessageText, data)
+		if err := conn.Write(writeCtx, websocket.MessageText, data); err != nil {
+			return err
+		}
+		if frame.Type != "error" {
+			if meter == nil {
+				meter = traffic.open(meterScope, false)
+			}
+			if meter != nil {
+				meter.bytes.Add(uint64(len(data)))
+			}
+		}
+		return nil
 	}
 	fail := func(err error) {
 		failure := v1.Failure{Code: "unavailable", Message: "Management connection interrupted. Reconnecting."}
@@ -260,6 +275,9 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		err := s.productionSampling.read(queryCtx, func(ctx context.Context) error {
 			var err error
 			current, err = read(ctx, q)
+			if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+				traffic.cancelledRead(meterScope, false)
+			}
 			return err
 		})
 		done()

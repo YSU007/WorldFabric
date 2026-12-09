@@ -2,11 +2,14 @@ package distributed_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +22,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/runtimeevents"
+	"distributed_world_engine/internal/studio"
 	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -45,6 +49,14 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 	}
 	config, err := mesh.LoadConfig(configPath)
 	if err != nil {
+		t.Fatal(err)
+	}
+	config.SpatialTileDepth = 4
+	data, err = json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	coordinator, world := buildServices(t, ctx, root, work)
@@ -125,6 +137,45 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 	if westEntity.Entity == eastEntity.Entity {
 		t.Fatal("nodes reused an entity ID")
 	}
+	westAPI, err := v1.NewClient("http://"+nodeManagement["west"], client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tileCluster, err := studio.NewCluster([]v1.Backend{westAPI, eastAPI})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tileServer := httptest.NewServer(studio.New(ctx, tileCluster, nil, 200*time.Millisecond).Handler(http.NotFoundHandler()))
+	t.Cleanup(tileServer.Close)
+	tileCaps, err := tileCluster.Capabilities(ctx)
+	if err != nil || !slices.Contains(tileCaps.Queries, v1.SpatialTilesQuery) || !slices.Contains(tileCaps.Queries, v1.WorldOverviewQuery) {
+		t.Fatalf("fixed Mesh tile capability: %+v %v", tileCaps.Queries, err)
+	}
+	tileQuery := v1.TileQuery{World: config.World, Space: config.Space, Level: 2, Width: 4, Height: 4}
+	readTiles := func(c context.Context, instance string) (v1.SpatialTilePage, error) {
+		params := url.Values{"instance": {instance}, "world": {string(config.World)}, "space": {string(config.Space)},
+			"level": {"2"}, "width": {"4"}, "height": {"4"}}
+		req, err := http.NewRequestWithContext(c, http.MethodGet, tileServer.URL+"/studio/v1/spatial/tiles?"+params.Encode(), nil)
+		if err != nil {
+			return v1.SpatialTilePage{}, err
+		}
+		resp, err := tileServer.Client().Do(req)
+		if err != nil {
+			return v1.SpatialTilePage{}, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return v1.SpatialTilePage{}, fmt.Errorf("tile query: %s", resp.Status)
+		}
+		var page v1.SpatialTilePage
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&page); err != nil {
+			return v1.SpatialTilePage{}, err
+		}
+		if !page.Matches(tileQuery, instance) {
+			return v1.SpatialTilePage{}, fmt.Errorf("invalid fixed Mesh tile page: %+v", page)
+		}
+		return page, nil
+	}
 	directoryManagement, err := v1.NewClient("http://"+managementAddress, client)
 	if err != nil {
 		t.Fatal(err)
@@ -189,6 +240,47 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 			return checkWorld(probeCtx, endpoint, initial)
 		})
 	}
+	assertTileCounts := func(page v1.SpatialTilePage, expected map[foundation.EntityID]foundation.Vec2) {
+		t.Helper()
+		if page.LogicalCount != uint64(len(expected)) {
+			t.Fatalf("whole Space total = %d, want %d", page.LogicalCount, len(expected))
+		}
+		for _, tile := range page.Tiles {
+			var count uint64
+			for _, position := range expected {
+				if position.X >= tile.Bounds.Min.X && position.X < tile.Bounds.Max.X &&
+					position.Y >= tile.Bounds.Min.Y && position.Y < tile.Bounds.Max.Y {
+					count++
+				}
+			}
+			if tile.LogicalCount != count {
+				t.Fatalf("tile %d/%d = %d, want %d (bounds %+v)", tile.X, tile.Y, tile.LogicalCount, count, tile.Bounds)
+			}
+		}
+	}
+	complete, err := readTiles(ctx, tileCaps.InstanceID)
+	if err != nil || complete.Coverage != v1.TileCoverageComplete || len(complete.Sources) != 2 {
+		t.Fatalf("complete fixed-owner aggregate: %+v %v", complete, err)
+	}
+	assertTileCounts(complete, initial)
+	overview, overviewStatus, err := readStudioWorldOverview(ctx, tileServer, config.World, tileCaps.InstanceID)
+	if err != nil || overviewStatus != http.StatusOK || overview.KnownCount != 2 || overview.Coverage != v1.TileCoverageComplete ||
+		len(overview.Spaces) != 1 || overview.Spaces[0].Bounds != complete.WorldBounds ||
+		overview.Spaces[0].OpenObservers != nil || overview.Spaces[0].PendingCommands != nil {
+		t.Fatalf("fixed Mesh world overview: %+v status=%d %v", overview, overviewStatus, err)
+	}
+	if _, status, err := readStudioWorldOverview(ctx, tileServer, "other-world", tileCaps.InstanceID); err != nil || status != http.StatusForbidden {
+		t.Fatalf("incorrect World scope was accepted: status=%d %v", status, err)
+	}
+	if _, status, err := readStudioWorldOverview(ctx, tileServer, config.World, "other-instance"); err != nil || status != http.StatusNotFound {
+		t.Fatalf("incorrect instance scope was accepted: status=%d %v", status, err)
+	}
+
+	projected, err := eastAPI.WithInstance(eastCaps.InstanceID).SpatialTiles(ctx, tileQuery)
+	if err != nil || projected.LogicalCount != 0 || projected.ProjectedCount != 1 ||
+		projected.Consistency != v1.TileConsistencyPublication || projected.Sources[0].WorkerID != "east" {
+		t.Fatalf("direct Worker sample mixed the neighbor and local counts: %+v %v", projected, err)
+	}
 	move := func(target foundation.EntityID, x float64) entity.Command {
 		return entity.Command{Kind: entity.Move, Target: target, Vector: foundation.Vec2{X: x}}
 	}
@@ -241,6 +333,15 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 	if _, err := eastAPI.Entity(ctx, config.World, config.Space, temp.Entity); !errors.Is(err, v1.ErrNotFound) {
 		t.Fatalf("removed entity stayed inspectable: %v", err)
 	}
+
+	previousEvents, err := readEvents("", 0, initialEvents.Next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, ctx, "remote position revision across cache refresh", func(probeCtx context.Context) error {
+		return checkWorld(probeCtx, west, initial)
+	})
+
 	if os.Getenv("WF_STUDIO_EPHEMERAL_MESH") == "1" {
 		studioAddress := authorityAddresses(t, 1)[0]
 		studioOrigin := "http://" + studioAddress
@@ -248,9 +349,18 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 			"-runtime", "http://"+nodeManagement["west"], "-runtime", "http://"+nodeManagement["east"],
 			"-assets", filepath.Join(root, "web/studio/dist"))
 		waitForStudioCapabilities(t, ctx, client, studioOrigin)
+		failure := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.URL.Path != "/east-outage" {
+				http.NotFound(w, r)
+				return
+			}
+			eastProcess.stop()
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		defer failure.Close()
 		browser := exec.CommandContext(ctx, "npm", "--prefix", "web/studio", "run", "e2e")
 		browser.Dir = root
-		browser.Env = append(os.Environ(), "WF_STUDIO_EPHEMERAL_ORIGIN="+studioOrigin,
+		browser.Env = append(os.Environ(), "WF_STUDIO_EPHEMERAL_ORIGIN="+studioOrigin, "WF_STUDIO_EPHEMERAL_OUTAGE="+failure.URL+"/east-outage",
 			"WF_STUDIO_EPHEMERAL_ENTITY="+strconv.FormatUint(uint64(eastEntity.Entity), 10),
 			"WF_STUDIO_EPHEMERAL_VERSION="+strconv.FormatUint(uint64(moved.Version), 10))
 		if output, err := browser.CombinedOutput(); err != nil {
@@ -259,13 +369,6 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 			t.Logf("real ephemeral Chromium: %s", output)
 		}
 	}
-	previousEvents, err := readEvents("", 0, initialEvents.Next)
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, ctx, "remote position revision across cache refresh", func(probeCtx context.Context) error {
-		return checkWorld(probeCtx, west, initial)
-	})
 
 	eastProcess.stop()
 	waitFor(t, ctx, "west rejects an incomplete world after east is killed", func(probeCtx context.Context) error {
@@ -276,6 +379,24 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 		}
 		return fmt.Errorf("incomplete query returned views %v, error %v", views, err)
 	})
+	waitFor(t, ctx, "full roster expires while East is stopped", func(probeCtx context.Context) error {
+		if _, err := tileCluster.Capabilities(probeCtx); err == nil {
+			return fmt.Errorf("roster still answers with both Workers")
+		}
+		return nil
+	})
+	partial, err := readTiles(ctx, tileCaps.InstanceID)
+	if err != nil || partial.Coverage != v1.TileCoveragePartial || !slices.Equal(partial.MissingWorkers, []foundation.NodeID{"east"}) ||
+		len(partial.Sources) != 1 || partial.Sources[0].WorkerID != "west" {
+		t.Fatalf("unavailable Worker must have explicit missing coverage: %+v %v", partial, err)
+	}
+	assertTileCounts(partial, map[foundation.EntityID]foundation.Vec2{westEntity.Entity: {X: -8}})
+	overview, overviewStatus, err = readStudioWorldOverview(ctx, tileServer, config.World, tileCaps.InstanceID)
+	if err != nil || overviewStatus != http.StatusOK || overview.Coverage != v1.TileCoveragePartial ||
+		!slices.Equal(overview.MissingSpaces, []foundation.SpaceID{config.Space}) || len(overview.Spaces) != 0 {
+		t.Fatalf("fixed Mesh overview treated a partially observed Space as exact: %+v status=%d %v", overview, overviewStatus, err)
+	}
+	t.Logf("whole Space counted %d logical entities; during real East outage counted %d with missing %v", complete.LogicalCount, partial.LogicalCount, partial.MissingWorkers)
 	eastReplacementProcess := startWorker("east-replacement", "east", addresses[2], east)
 	replacementEvents, err := readEvents("", 0, previousEvents.Next)
 	if err != nil || !slices.Contains(replacementEvents.Gap, "generation_changed") || replacementEvents.Next.Generation == eastCaps.InstanceID ||
@@ -300,6 +421,21 @@ func TestMeshProcessesRecoverAfterWorkerRestart(t *testing.T) {
 		return checkWorld(probeCtx, west, map[foundation.EntityID]foundation.Vec2{
 			westEntity.Entity: {X: -8}, replacement.Entity: {X: 10},
 		})
+	})
+	waitFor(t, ctx, "Spatial tiles recover with a new source incarnation", func(probeCtx context.Context) error {
+		current, err := tileCluster.Capabilities(probeCtx)
+		if err != nil || current.InstanceID == tileCaps.InstanceID {
+			return fmt.Errorf("new tile roster: %w", err)
+		}
+		if _, err := readTiles(probeCtx, tileCaps.InstanceID); err == nil {
+			t.Fatal("old Studio session accepted a replacement Worker")
+		}
+		page, err := readTiles(probeCtx, current.InstanceID)
+		if err != nil || page.Coverage != v1.TileCoverageComplete || len(page.Sources) != 2 || page.LogicalCount != 2 {
+			return fmt.Errorf("expected reconciled tile coverage: %+v %w", page, err)
+		}
+		assertTileCounts(page, map[foundation.EntityID]foundation.Vec2{westEntity.Entity: {X: -8}, replacement.Entity: {X: 10}})
+		return nil
 	})
 
 	// Simulate a full restart with only the directory's ID high-water mark intact.
@@ -449,4 +585,28 @@ func startService(t *testing.T, work, name, executable string, args ...string) *
 func (p *serviceProcess) stop() {
 	_ = p.command.Process.Kill()
 	<-p.done
+}
+
+func readStudioWorldOverview(ctx context.Context, server *httptest.Server, world foundation.WorldID, instance string) (v1.WorldOverview, int, error) {
+	values := url.Values{"world": {string(world)}, "instance": {instance}}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/studio/v1/worlds/overview?"+values.Encode(), nil)
+	if err != nil {
+		return v1.WorldOverview{}, 0, err
+	}
+	response, err := server.Client().Do(request)
+	if err != nil {
+		return v1.WorldOverview{}, 0, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return v1.WorldOverview{}, response.StatusCode, nil
+	}
+	var overview v1.WorldOverview
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&overview); err != nil {
+		return overview, response.StatusCode, err
+	}
+	if !overview.Matches(world, instance) {
+		return overview, response.StatusCode, fmt.Errorf("invalid World overview: %+v", overview)
+	}
+	return overview, response.StatusCode, nil
 }

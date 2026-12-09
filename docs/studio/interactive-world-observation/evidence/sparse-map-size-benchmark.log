@@ -1,0 +1,30 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/world
+cpu: Apple M4
+BenchmarkSparseTileCostByMapSize/1000/create-and-seed         	     266	    952249 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/1000/create-and-seed         	     500	    342141 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/1000/create-and-seed         	     267	    478274 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/1000/read-all-256-tiles      	   10000	     17504 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/1000/read-all-256-tiles      	   10000	     14327 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/1000/read-all-256-tiles      	   10000	     11241 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/10000/create-and-seed        	     398	    268773 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/10000/create-and-seed        	     471	    392887 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/10000/create-and-seed        	     505	    284659 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/10000/read-all-256-tiles     	   10000	     11924 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/10000/read-all-256-tiles     	   10000	     10572 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/10000/read-all-256-tiles     	   10000	     13811 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/100000/create-and-seed       	     427	    290519 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/100000/create-and-seed       	     478	    287555 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/100000/create-and-seed       	     452	    237804 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/100000/read-all-256-tiles    	   15490	      7697 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/100000/read-all-256-tiles    	   10000	     15208 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/100000/read-all-256-tiles    	   10000	     11220 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/1000000/create-and-seed      	     501	    302370 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/1000000/create-and-seed      	     283	    418396 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/1000000/create-and-seed      	     519	    302961 ns/op	  143360 B/op	     611 allocs/op
+BenchmarkSparseTileCostByMapSize/1000000/read-all-256-tiles   	   11614	     11699 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/1000000/read-all-256-tiles   	   17046	     10746 ns/op	   12288 B/op	       1 allocs/op
+BenchmarkSparseTileCostByMapSize/1000000/read-all-256-tiles   	   12952	     12382 ns/op	   12288 B/op	       1 allocs/op
+PASS
+ok  	distributed_world_engine/engine/world	5.233s

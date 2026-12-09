@@ -15,7 +15,6 @@ import (
 type spaceLifecycle struct {
 	generation      string
 	events          runtimeevents.Journal
-	nextObserver    atomic.Uint64
 	profileCommands atomic.Bool
 }
 

@@ -108,7 +108,8 @@ func (f *ObservationFrame) Observe(ctx context.Context, id foundation.EntityID,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if f.game.player(id) == nil {
+	p := f.game.player(id)
+	if p == nil {
 		return nil, entity.ErrNotFound
 	}
 	player, found := f.view(id)
@@ -120,8 +121,8 @@ func (f *ObservationFrame) Observe(ctx context.Context, id foundation.EntityID,
 	if !validPlayerView(player, id) {
 		return nil, entity.ErrNotFound
 	}
-	conf := f.game.config
-	outer := conf.AOIRadius + conf.AOIHysteresis
+	settings := f.game.playerAOI(p).settings
+	outer := settings.Radius + settings.Hysteresis
 	region, err := interest.Circle(player.Position, outer)
 	if err != nil {
 		return nil, err
@@ -129,7 +130,7 @@ func (f *ObservationFrame) Observe(ctx context.Context, id foundation.EntityID,
 	box := region.Bounds()
 	indexedDefault := f.indexed != nil && f.game.defaultVisibility
 	visible := func(point spatial.Point, dist float64) (entity.View, bool) {
-		radius := conf.AOIRadius
+		radius := settings.Radius
 		if _, seen := previous[point.ID]; seen {
 			radius = outer
 		}
@@ -141,11 +142,11 @@ func (f *ObservationFrame) Observe(ctx context.Context, id foundation.EntityID,
 			return entity.View{}, found && defaultVisibleKind(kind)
 		}
 		target, found := f.view(point.ID)
-		return target, found && conf.Visibility(player, target)
+		return target, found && f.game.config.Visibility(player, target)
 	}
 
 	var views []entity.View
-	if limit := conf.AOIMaxEntities; limit == 0 {
+	if limit := settings.MaxEntities; limit == 0 {
 		f.tree.Visit(box, func(point spatial.Point) bool {
 			if target, ok := visible(point, distance(player.Position, point.Position)); ok {
 				if indexedDefault {

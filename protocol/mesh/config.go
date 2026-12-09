@@ -19,6 +19,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/engine/spatial"
 )
 
 const (
@@ -139,6 +140,10 @@ type Config struct {
 
 	// ReplicaSpatialIndex accelerates selective snapshots and replica resets.
 	ReplicaSpatialIndex bool `json:"replica_spatial_index,omitempty"`
+	// SpatialTileDepth maintains optional sparse counts in the Worker publication.
+	SpatialTileDepth uint8 `json:"spatial_tile_depth,omitempty"`
+	// CommittedSpatialTileKinds indexes these types in the optional durable tile observer.
+	CommittedSpatialTileKinds []string `json:"committed_spatial_tile_kinds,omitempty"`
 	// ReplicaQueryParallelism limits concurrent Cell pulls in stateless queries.
 	ReplicaQueryParallelism int `json:"replica_query_parallelism,omitempty"`
 	// ReplicaSupplierSnapshot enables full-world reads from explicitly configured sticky Workers.
@@ -371,6 +376,21 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 || c.ChunkCacheBytes < 0 || c.ChunkCacheBytes > maxChunkCacheBytes {
 		return nil, errors.New("invalid mesh configuration")
+	}
+	if c.SpatialTileDepth != 0 && !spatial.ValidTileGrid(c.Bounds, c.SpatialTileDepth) {
+		return nil, errors.New("spatial_tile_depth exceeds the supported bounds or depth")
+	}
+	if len(c.CommittedSpatialTileKinds) > 0 {
+		if c.SpatialTileDepth == 0 || len(c.CommittedSpatialTileKinds) > spatial.MaxTileKinds {
+			return nil, errors.New("committed_spatial_tile_kinds requires a bounded spatial_tile_depth")
+		}
+		seen := make(map[string]bool, len(c.CommittedSpatialTileKinds))
+		for _, kind := range c.CommittedSpatialTileKinds {
+			if seen[kind] || !spatial.ValidTileKind(kind) {
+				return nil, errors.New("committed_spatial_tile_kinds must contain distinct valid entity types")
+			}
+			seen[kind] = true
+		}
 	}
 	if c.BoundaryGhostMargin < 0 || math.IsNaN(c.BoundaryGhostMargin) || math.IsInf(c.BoundaryGhostMargin, 0) {
 		return nil, errors.New("boundary_ghost_margin must be finite and nonnegative")

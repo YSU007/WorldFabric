@@ -1,0 +1,61 @@
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep records Chromium frame cadence and heap --headed --repeat-each=2 --workers=1 --output=/private/tmp/wf-e327-presentation-artifacts
+[WebServer] 2026/12/08 21:27:49 INFO WorldFabric Studio listening url=http://127.0.0.1:8103 sandbox=false
+
+Running 2 tests using 1 worker
+
+(node:47310) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/render-benchmark.spec.ts:80:1 › records Chromium frame cadence and heap while observing a seeded live World (7.6s)
+(node:47517) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"worldEntities":100000,"snapshotEntities":10000,"movingDeltas":21,"callbacks":301,"heapBytes":84863272}
+  ✓  2 tests/render-benchmark.spec.ts:80:1 › records Chromium frame cadence and heap while observing a seeded live World (7.0s)
+
+
+  1) tests/render-benchmark.spec.ts:80:1 › records Chromium frame cadence and heap while observing a seeded live World
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 10000
+    Received: 5400
+
+    Call Log:
+    - Timeout 5000ms exceeded while waiting on the predicate
+
+      112 |   await expect.poll(() => totalEntities).toBe(worldEntities)
+      113 |   if (wide) {
+    > 114 |     await expect.poll(() => snapshotEntities).toBe(10_000)
+          |                                               ^
+      115 |     await expect(page.getByRole('heading', { name: 'VIEWPORT ENTITIES 10000' })).toBeVisible()
+      116 |     const pages = page.locator('[aria-label="Viewport entity pages"]')
+      117 |     await expect(pages.getByRole('button', { name: 'Previous' })).toBeDisabled()
+        at /private/tmp/worldfabric-e327.ZEAL9TGy/web/studio/tests/render-benchmark.spec.ts:114:47
+
+    Error Context: ../../../wf-e327-presentation-artifacts/render-benchmark-records-C-0bc3e-serving-a-seeded-live-World/error-context.md
+
+  1 failed
+    tests/render-benchmark.spec.ts:80:1 › records Chromium frame cadence and heap while observing a seeded live World
+  1 passed (28.2s)
+
+=== Final ===
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep records Chromium frame cadence and heap --headed --repeat-each=3 --workers=1 --output=/private/tmp/wf-e327-presentation-final-artifacts
+[WebServer] 2026/12/08 21:29:59 INFO WorldFabric Studio listening url=http://127.0.0.1:8103 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:51363) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"worldEntities":100000,"snapshotEntities":10000,"movingDeltas":21,"callbacks":301,"heapBytes":68497588}
+  ✓  1 tests/render-benchmark.spec.ts:87:1 › records Chromium frame cadence and heap while observing a seeded live World (7.7s)
+(node:51511) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"worldEntities":100000,"snapshotEntities":10000,"movingDeltas":21,"callbacks":301,"heapBytes":76280256}
+  ✓  2 tests/render-benchmark.spec.ts:87:1 › records Chromium frame cadence and heap while observing a seeded live World (6.8s)
+(node:51653) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"worldEntities":100000,"snapshotEntities":10000,"movingDeltas":21,"callbacks":301,"heapBytes":76219640}
+  ✓  3 tests/render-benchmark.spec.ts:87:1 › records Chromium frame cadence and heap while observing a seeded live World (6.9s)
+
+  3 passed (32.9s)

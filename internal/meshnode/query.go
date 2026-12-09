@@ -31,6 +31,12 @@ func (n *Node) querySelected(ctx context.Context, selection mesh.ReplicaRequest)
 }
 
 func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, observed *meshreplica.Observation) ([]entity.View, error) {
+	return n.queryRegionsMeasured(ctx, selection, observed, nil)
+}
+
+func (n *Node) queryRegionsMeasured(ctx context.Context, selection mesh.ReplicaRequest, observed *meshreplica.Observation,
+	diagnostics *mesh.ObservationReadDiagnostics,
+) ([]entity.View, error) {
 	n.load.inflight.Add(1)
 	defer n.load.inflight.Add(-1)
 	ctx, cancel := n.observationContext(ctx)
@@ -75,11 +81,26 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		leaseSupplier = err == nil
 	}
 	byID := make(map[foundation.EntityID]ghost.Replica)
-	merge := func(replica ghost.Replica) {
+	trackBoundary := diagnostics != nil && diagnostics.BoundaryMembers != nil
+	var boundaryWinners map[foundation.EntityID]struct{}
+	if trackBoundary {
+		boundaryWinners = make(map[foundation.EntityID]struct{})
+	}
+	merge := func(replica ghost.Replica, boundary bool) {
 		current, exists := byID[replica.View.ID]
 		if !exists || replica.Epoch > current.Epoch ||
 			(replica.Epoch == current.Epoch && replica.View.Version > current.View.Version) {
 			byID[replica.View.ID] = replica
+			if trackBoundary {
+				if !boundary {
+					delete(boundaryWinners, replica.View.ID)
+				} else if _, known := boundaryWinners[replica.View.ID]; known || len(boundaryWinners) < mesh.MaxObservationBoundaryMembers {
+					boundaryWinners[replica.View.ID] = struct{}{}
+				} else {
+					trackBoundary = false
+					diagnostics.BoundaryMembers = nil
+				}
+			}
 		}
 	}
 	if observed == nil && n.config.ReplicaQueryParallelism > 1 && len(candidates) > 1 {
@@ -100,7 +121,7 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 				return nil, membersErr
 			}
 			return n.queryRemoteReplicas(ctx, top, cell, members[owner], selection, nil, false)
-		}, merge)
+		}, func(replica ghost.Replica) { merge(replica, false) })
 		if err != nil {
 			return nil, err
 		}
@@ -109,6 +130,10 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		for _, cell := range candidates {
 			owner := top.byCell[cell].Node
 			var replicas []ghost.Replica
+			var prior uint32
+			if trackBoundary {
+				prior = diagnostics.BoundaryContributions
+			}
 			if owner == n.member.Node {
 				replicas, err = n.queryLocalReplicas(ctx, top, cell, selection, region)
 			} else {
@@ -118,13 +143,14 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 						return nil, err
 					}
 				}
-				replicas, err = n.queryRemoteReplicas(ctx, top, cell, members[owner], selection, observed, leaseSupplier)
+				replicas, err = n.queryRemoteReplicasMeasured(ctx, top, cell, members[owner], selection, observed, leaseSupplier, diagnostics)
 			}
 			if err != nil {
 				return nil, err
 			}
+			boundary := trackBoundary && diagnostics.BoundaryContributions > prior
 			for _, replica := range replicas {
-				merge(replica)
+				merge(replica, boundary)
 			}
 		}
 	}
@@ -147,6 +173,12 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 	results := make([]entity.View, 0, len(byID))
 	for _, replica := range byID {
 		results = append(results, replica.View)
+	}
+	if trackBoundary {
+		for id := range boundaryWinners {
+			diagnostics.BoundaryMembers = append(diagnostics.BoundaryMembers, id)
+		}
+		slices.Sort(diagnostics.BoundaryMembers)
 	}
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	n.load.aoiPairs.Store(int64(len(results)))
@@ -191,6 +223,12 @@ func (n *Node) queryLocalReplicas(ctx context.Context, top *meshTopology, cell f
 func (n *Node) queryRemoteReplicas(ctx context.Context, top *meshTopology, cell foundation.CellID, peer mesh.Member,
 	selection mesh.ReplicaRequest, observed *meshreplica.Observation, leaseSupplier bool,
 ) ([]ghost.Replica, error) {
+	return n.queryRemoteReplicasMeasured(ctx, top, cell, peer, selection, observed, leaseSupplier, nil)
+}
+
+func (n *Node) queryRemoteReplicasMeasured(ctx context.Context, top *meshTopology, cell foundation.CellID, peer mesh.Member,
+	selection mesh.ReplicaRequest, observed *meshreplica.Observation, leaseSupplier bool, diagnostics *mesh.ObservationReadDiagnostics,
+) ([]ghost.Replica, error) {
 	if peer.Node == "" || peer.Cell != cell {
 		return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
 	}
@@ -198,22 +236,31 @@ func (n *Node) queryRemoteReplicas(ctx context.Context, top *meshTopology, cell 
 	if leaseSupplier && n.boundaryGhosts != nil {
 		if strip, ok := n.boundaryGhosts.read(peer, top.byCell[cell].Bounds, regionSource, selection); ok {
 			n.boundaryGhosts.hits.Add(1)
+			if diagnostics != nil {
+				diagnostics.BoundaryContributions++
+				diagnostics.BoundaryCandidates += uint32(len(strip))
+			}
 			return strip, nil
 		}
 	}
 	fetch := func(ctx context.Context, leaseID string, validUntil int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 		request.TopologyVersion = top.value.Version
 		var frame mesh.ReplicaFrame
+		var size int
 		var err error
 		if leaseID == "" {
-			frame, err = n.remoteReplicaFrame(ctx, peer, request)
+			frame, size, err = n.remoteReplicaFrame(ctx, peer, request)
 		} else {
-			frame, err = n.remoteLeasedReplicaFrame(ctx, peer, regionSource, leaseID, validUntil, request)
+			frame, size, err = n.remoteLeasedReplicaFrame(ctx, peer, regionSource, leaseID, validUntil, request)
 		}
 		if err != nil {
 			return mesh.ReplicaFrame{}, err
 		}
-		return checkReplicaSource(peer, frame)
+		frame, err = checkReplicaSource(peer, frame)
+		if err == nil && diagnostics != nil {
+			diagnostics.ReplicaResponseBytes += uint64(size)
+		}
+		return frame, err
 	}
 	var replicas []ghost.Replica
 	var err error
@@ -337,29 +384,29 @@ func checkReplicaSource(peer mesh.Member, frame mesh.ReplicaFrame) (mesh.Replica
 	return frame, nil
 }
 
-func (n *Node) remoteReplicaFrame(ctx context.Context, peer mesh.Member, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+func (n *Node) remoteReplicaFrame(ctx context.Context, peer mesh.Member, request mesh.ReplicaRequest) (mesh.ReplicaFrame, int, error) {
 	var frame mesh.ReplicaFrame
-	err := mesh.Call(ctx, n.http, peer.Endpoint, "/internal/v1/replica", n.config.Secret, request, &frame)
+	size, err := mesh.CallReplica(ctx, n.http, peer.Endpoint, n.config.Secret, request, &frame)
 	if !mesh.ResponseLimited(err) {
-		return frame, err
+		return frame, size, err
 	}
 	return n.remoteReplicaPages(ctx, peer, request, err)
 }
 
-func (n *Node) remoteReplicaPages(ctx context.Context, peer mesh.Member, request mesh.ReplicaRequest, responseLimit error) (mesh.ReplicaFrame, error) {
+func (n *Node) remoteReplicaPages(ctx context.Context, peer mesh.Member, request mesh.ReplicaRequest, responseLimit error) (mesh.ReplicaFrame, int, error) {
 	first := mesh.ReplicaPageRequest{ReplicaRequest: request}
-	page, pageErr := mesh.ReadObservation[mesh.ReplicaChange](ctx, n.http, peer.Endpoint, mesh.ReplicaPagePath, n.config.Secret, first)
+	page, size, pageErr := mesh.ReadMeasuredObservation[mesh.ReplicaChange](ctx, n.http, peer.Endpoint, mesh.ReplicaPagePath, n.config.Secret, first)
 	if mesh.ObservationUnsupported(pageErr) {
-		return mesh.ReplicaFrame{}, responseLimit
+		return mesh.ReplicaFrame{}, 0, responseLimit
 	}
 	if pageErr != nil {
-		return mesh.ReplicaFrame{}, pageErr
+		return mesh.ReplicaFrame{}, 0, pageErr
 	}
 	if page.Replica == nil || page.TopologyVersion != request.TopologyVersion {
-		return mesh.ReplicaFrame{}, ErrTopologyChanging
+		return mesh.ReplicaFrame{}, 0, ErrTopologyChanging
 	}
 	v := page.Replica
-	return mesh.ReplicaFrame{Generation: v.Generation, Base: v.Base, Sequence: v.Sequence, Reset: v.Reset, Changes: page.Items}, nil
+	return mesh.ReplicaFrame{Generation: v.Generation, Base: v.Base, Sequence: v.Sequence, Reset: v.Reset, Changes: page.Items}, size, nil
 }
 
 type peerSnapshot struct {

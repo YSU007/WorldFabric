@@ -1,0 +1,6 @@
+=== RUN   TestGatewayControlsActualCrossWorkerPlayerObserverOverMutualTLS
+    gateway_observer_control_test.go:316: Production mTLS kept the Observation Worker scoped to authorized diagnostics; West answered for the East-owned player
+    gateway_observer_control_test.go:374: Actual dual Worker Gateway configuration and migration: revision 1 → 2 → 3 → 4, changed=3 rejected=3, scope=overworld
+--- PASS: TestGatewayControlsActualCrossWorkerPlayerObserverOverMutualTLS (10.56s)
+PASS
+ok  	distributed_world_engine/tests/distributed	12.819s

@@ -362,3 +362,65 @@ test('verifies a normal durable handoff with original stages and Trace in Test L
   await lab.getByRole('link', { name: 'Export JUnit' }).click()
   expect((await download).suggestedFilename()).toContain('.xml')
 })
+
+test('verifies an actual Debug Observer configuration across Worker handoff through Test Lab', async ({ page }, info) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Test Lab' }).click()
+  const lab = page.getByRole('region', { name: 'Test Lab' })
+  const scenario = 'debug-observer-cross-worker-handoff'
+  await lab.getByLabel('Test scenario').selectOption('experiment:' + scenario)
+  const run = lab.getByRole('button', { name: 'Run assertions' })
+  await expect(run).toBeDisabled()
+  await lab.getByRole('checkbox', { name: 'Confirm migration in a new isolated Runtime' }).check()
+  await run.click()
+  await expect(lab.getByRole('status')).toHaveText(/Passed/, { timeout: 35_000 })
+  await lab.getByText('Runtime evidence', { exact: true }).click()
+  const events = lab.getByRole('list', { name: 'Captured native events' })
+  await expect(events).toContainText('observer.configuration.changed')
+  await expect(events).toContainText('observer.closed')
+  await expect(events).toContainText('aoi.enter')
+  await expect(lab.getByRole('list', { name: 'Scenario measurements' })).toContainText('observer.configuration.revision')
+  await page.screenshot({ path: info.outputPath('debug-observer-worker-handoff.png'), fullPage: true })
+  const ready = page.waitForEvent('download')
+  await lab.getByRole('button', { name: 'Export JSON' }).click()
+  const report = JSON.parse(await readFile((await (await ready).path())!, 'utf8'))
+  expect(report).toMatchObject({ scenario, status: 'passed', auditRecorded: true, evidence: {
+    measurements: expect.arrayContaining([
+      expect.objectContaining({ name: 'observer.configuration.revision', value: '3' }),
+      expect.objectContaining({ name: 'observer.membership.logical', value: '1' }),
+      expect.objectContaining({ name: 'authority.handoff.epoch', value: '2' }),
+      expect.objectContaining({ name: 'spatial.tiles.source.authority', value: 'west' }),
+      expect.objectContaining({ name: 'spatial.tiles.committed.authority', value: 'east' }),
+    ]),
+    traces: [expect.objectContaining({ traceId: expect.stringMatching(/^[0-9a-f]{32}$/) })],
+  } })
+})
+
+test('checks actual fixed Mesh coverage through a Worker restart in Test Lab', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Test Lab' }).click()
+  const lab = page.getByRole('region', { name: 'Test Lab' })
+  const scenario = 'fixed-mesh-spatial-coverage'
+  await lab.getByLabel('Test scenario').selectOption('experiment:' + scenario)
+  const run = lab.getByRole('button', { name: 'Run assertions' })
+  await expect(run).toBeDisabled()
+  await lab.getByRole('checkbox', { name: 'Confirm fault experiment in a new isolated Runtime' }).check()
+  await run.click()
+  await expect(lab.getByRole('status')).toHaveText(/Passed/, { timeout: 35_000 })
+  await lab.getByText('Runtime evidence', { exact: true }).click()
+  const measurements = lab.getByRole('list', { name: 'Scenario measurements' })
+  await expect(measurements).toContainText('partial.coverage')
+  await expect(measurements).toContainText('restored.coverage')
+  const ready = page.waitForEvent('download')
+  await lab.getByRole('button', { name: 'Export JSON' }).click()
+  const report = JSON.parse(await readFile((await (await ready).path())!, 'utf8'))
+  expect(report).toMatchObject({ scenario, status: 'passed', auditRecorded: true, evidence: {
+    measurements: expect.arrayContaining([
+      expect.objectContaining({ name: 'complete.coverage', value: 'complete' }),
+      expect.objectContaining({ name: 'partial.coverage', value: 'partial' }),
+      expect.objectContaining({ name: 'partial.logicalCount', value: '1' }),
+      expect.objectContaining({ name: 'restored.logicalCount', value: '2' }),
+      expect.objectContaining({ name: 'restored.coverage', value: 'complete' }),
+    ]),
+  } })
+})

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="project-player-aoi" tests="7" failures="0" skipped="0" time="0.001167">
+  <testsuite name="project-player-aoi" tests="7" failures="0" skipped="0" time="0.001167" timestamp="2026-12-08T05:55:49.721959Z">
+    <testcase classname="project-player-aoi" name="initialize" time="0.000806"></testcase>
+    <testcase classname="project-player-aoi" name="capabilities" time="0.000048"></testcase>
+    <testcase classname="project-player-aoi" name="initial-actor" time="0.000046"></testcase>
+    <testcase classname="project-player-aoi" name="observation-baseline" time="0.000125"></testcase>
+    <testcase classname="project-player-aoi" name="project-apply-overrides" time="0.000037"></testcase>
+    <testcase classname="project-player-aoi" name="project-check-effective-aoi" time="0.000005"></testcase>
+    <testcase classname="project-player-aoi" name="cleanup" time="0.000083"></testcase>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,1821 @@
+{
+  "mode": "full-layered",
+  "suite": "E322",
+  "directory": "/private/tmp/worldfabric-e322-linux.TAlQPmA3",
+  "hostLoad": [
+    "0.00 0.00 0.00 1/329 32",
+    "3.46 0.86 0.29 1/331 2187",
+    "3.98 1.20 0.42 2/331 2483",
+    "5.06 1.68 0.60 3/331 2879",
+    "6.53 2.30 0.83 2/331 3530",
+    "9.26 3.25 1.19 1/332 4031",
+    "10.08 4.08 1.54 1/330 4451",
+    "11.92 5.21 2.01 1/330 4747"
+  ],
+  "arms": [
+    {
+      "trial": "A-runtime-only",
+      "phase": "runtime-only",
+      "exitCode": 0,
+      "started": "2026-12-08T12:41:59Z",
+      "finished": "2026-12-08T12:42:32Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 11759211,
+          "p95": 41975913,
+          "p99": 267035101,
+          "p99_9": 272458326,
+          "max": 274404806
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 7241578,
+          "p95": 32521435,
+          "p99": 62598637,
+          "p99_9": 71545817,
+          "max": 71545817
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 2741048,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.612267553675736,
+          "success_hz": 19.612267553675736,
+          "failures": 0,
+          "coverage": 0.95093542595,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 306
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.955618814999999
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2617879720
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.062564139
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 2.134253196
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.42856908499999996
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.301439814
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 151.894415552
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 19.61438062279264,
+          "success_hz": 19.61438062279264,
+          "failures": 0,
+          "coverage": 0.9508329811,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 343
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.422698687
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2538896312
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.061028726
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 2.294533672
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.393187599
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.44854053099999996
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.05995668
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 19.615698014246966,
+          "success_hz": 19.615698014246966,
+          "failures": 0,
+          "coverage": 0.9507691231,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 335
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.428108318
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2543818952
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.052518867
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.983420655
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.36160600400000004
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.291846314
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.031464368
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 19.615388781257924,
+          "success_hz": 19.615388781257924,
+          "failures": 0,
+          "coverage": 0.9507841118,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 345
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.6301358729999995
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2604519696
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.071640406
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 2.210941693
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.48468249099999994
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.296081558
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.255390464
+            }
+          }
+        }
+      },
+      "reportSha256": "849aaf31c13b9d29b75b7d3b70fbafea142a94d778887ae706970bb9754962e4"
+    },
+    {
+      "trial": "A-management-idle",
+      "phase": "management-idle",
+      "exitCode": 0,
+      "started": "2026-12-08T12:42:32Z",
+      "finished": "2026-12-08T12:42:56Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 6631864,
+          "p95": 31028544,
+          "p99": 63928609,
+          "p99_9": 72131365,
+          "max": 72174032
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 23272419,
+          "p95": 35987348,
+          "p99": 38836462,
+          "p99_9": 40506772,
+          "max": 40506772
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 4499396,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.918129179800818,
+          "success_hz": 19.918129179800818,
+          "failures": 0,
+          "coverage": 0.9513945727,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 309
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.4264706259999995
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2665109480
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.05892369
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.901193557
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.38193433000000004
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.262327259
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 151.952882208
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 19.916919722452153,
+          "success_hz": 19.916919722452153,
+          "failures": 0,
+          "coverage": 0.95145234625,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 347
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.431970742000001
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2581137280
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.060704419
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.7761331439999999
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.388650467
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.235487945
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 151.977159136
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 19.96891504052265,
+          "success_hz": 19.96891504052265,
+          "failures": 0,
+          "coverage": 0.95147883405,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 337
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.422795751000001
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2591720432
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.062237778
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.796080905
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.390379709
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.26271164599999997
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.334308336
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 19.915570350387046,
+          "success_hz": 19.915570350387046,
+          "failures": 0,
+          "coverage": 0.95151681155,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 344
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 7.176542873
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2648522424
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.054282176
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.7732527969999998
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.369991226
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.236374006
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.040815824
+            }
+          }
+        }
+      },
+      "reportSha256": "05da593a45cc1a4bc2667a9ce41d8bddb91230c3eaec87f106a8047aa2a56a01"
+    },
+    {
+      "trial": "A-management-active",
+      "phase": "management-active",
+      "exitCode": 0,
+      "started": "2026-12-08T12:42:56Z",
+      "finished": "2026-12-08T12:43:21Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 30978169,
+          "p95": 69660754,
+          "p99": 98539150,
+          "p99_9": 103163826,
+          "max": 103614456
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 38492042,
+          "p95": 63959318,
+          "p99": 192525627,
+          "p99_9": 193067550,
+          "max": 193067550
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 35155976,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 19.456082423830033,
+          "success_hz": 19.456082423830033,
+          "failures": 0,
+          "coverage": 0.9508594586,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 311
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 13.087894657
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2735843808
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.122747093
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.254825335
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.8348028729999999
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.370262391
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.350498184
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 19.456865716282074,
+          "success_hz": 19.456865716282074,
+          "failures": 0,
+          "coverage": 0.950821179,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 354
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 12.864331500999999
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2706819992
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.102352383
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.10628876
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.690529608
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.374032251
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.00288241599998
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 19.459916079211837,
+          "success_hz": 19.459916079211837,
+          "failures": 0,
+          "coverage": 0.95067213675,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 343
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 12.377778439
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2711210008
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.142266538
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.455593838
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.9714760509999999
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.410710316
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.302180656
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 19.463617669468103,
+          "success_hz": 19.463617669468103,
+          "failures": 0,
+          "coverage": 0.95049133795,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 350
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 12.577399179
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2719928696
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.12565056200000002
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.315323577
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.800416853
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.396760877
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 151.958482272
+            }
+          }
+        }
+      },
+      "reportSha256": "8d0cce2eb61248400f84f22160ceeea442a266097646f89f9c11947ac90459fd",
+      "management": {
+        "workloadStartNs": 1796733781009737691,
+        "windowStartNs": 1796733781032154851,
+        "elapsedNs": 20029947204,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "workers": 4,
+        "completePolls": 81,
+        "changingPolls": 80,
+        "peakVisible": 2431,
+        "responseBytes": 37544267,
+        "p50Ns": 16917892,
+        "p95Ns": 36149559,
+        "p99Ns": 94682400
+      }
+    },
+    {
+      "trial": "A-studio-live",
+      "phase": "studio-live",
+      "exitCode": 0,
+      "started": "2026-12-08T12:43:21Z",
+      "finished": "2026-12-08T12:43:47Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 23716090,
+          "p95": 88333748,
+          "p99": 273820382,
+          "p99_9": 373173834,
+          "max": 373561088
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 49754080,
+          "p95": 118290489,
+          "p99": 147281054,
+          "p99_9": 148582610,
+          "max": 148582610
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 35267328,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 17.85761223643902,
+          "success_hz": 17.85761223643902,
+          "failures": 0,
+          "coverage": 0.90157630185,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 272
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 14.107627246
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2397924184
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.09991291500000002
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.6404509349999996
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.6489059399999999
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.575573126
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 144.269403312
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 17.690518679076202,
+          "success_hz": 17.690518679076202,
+          "failures": 0,
+          "coverage": 0.90161290855,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 309
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 14.271833516
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2353727464
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.13762265999999998
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.7781224860000004
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.8872896670000001
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.463992984
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 144.059112368
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 17.912011857172455,
+          "success_hz": 17.912011857172455,
+          "failures": 0,
+          "coverage": 0.9016295952,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 300
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 14.47113146
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2379599064
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.120846604
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.7915553509999995
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.792016171
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.524742329
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 144.145986648
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 17.746525039996364,
+          "success_hz": 17.746525039996364,
+          "failures": 0,
+          "coverage": 0.90158495615,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 307
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 14.159548754
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2372072928
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.11970683100000001
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 3.7252407940000003
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.733805767
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.535918308
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 144.452688968
+            }
+          }
+        }
+      },
+      "reportSha256": "a9a3793f28c0d33a9f6d0970aefc9db183619e1c96ad3a1178086613ebcbd1ad",
+      "studio": {
+        "version": "v1",
+        "viewport": "wide",
+        "workloadStartNs": 1796733806978507846,
+        "windowStartNs": 1796733806999478823,
+        "elapsedNs": 20021504154,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "consumers": [
+          {
+            "snapshots": 1,
+            "deltas": 79,
+            "changedDeltas": 79,
+            "partialFrames": 0,
+            "peakVisible": 2431,
+            "payloadBytes": 567073,
+            "socketReceivedBytes": 567623,
+            "socketSentBytes": 370,
+            "compactMoves": 0,
+            "p50SampleLagNs": 29147316,
+            "p95SampleLagNs": 43226218,
+            "p99SampleLagNs": 190426979,
+            "upgradeLatencyNs": 788217
+          }
+        ]
+      }
+    },
+    {
+      "trial": "B-studio-live",
+      "phase": "studio-live",
+      "exitCode": 0,
+      "started": "2026-12-08T12:43:47Z",
+      "finished": "2026-12-08T12:44:13Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 51859270,
+          "p95": 119076748,
+          "p99": 166292385,
+          "p99_9": 308783511,
+          "max": 330445996
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 57521081,
+          "p95": 111944379,
+          "p99": 148239189,
+          "p99_9": 155857438,
+          "max": 155857438
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 5518918,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 14.397402178906598,
+          "success_hz": 14.397402178906598,
+          "failures": 0,
+          "coverage": 0.95156055445,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 239
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 18.002299154
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2079972352
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.13979459
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 5.357529117
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.862108932
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.016690554
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.16174484
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 14.502596232314248,
+          "success_hz": 14.502596232314248,
+          "failures": 0,
+          "coverage": 0.95155376175,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 273
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 16.988420548
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2081518296
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.126739867
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.82934676
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.836583794
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.826061452
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 151.991357456
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 14.819448459683645,
+          "success_hz": 14.819448459683645,
+          "failures": 0,
+          "coverage": 0.95145241325,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 271
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 17.800987997
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2125398472
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.13629524499999998
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.6850248059999995
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.898652337
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.7876921269999999
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.513736632
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 14.504614428138744,
+          "success_hz": 14.504614428138744,
+          "failures": 0,
+          "coverage": 0.951421361,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 265
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 16.138448361
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2077592904
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.160950556
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.943270761
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.03195552
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.811814865
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.162486992
+            }
+          }
+        }
+      },
+      "reportSha256": "3fae24c5559b346cc0c43ff93e1d03e7d08082c795d3f98f4c66ceb21a6242df",
+      "studio": {
+        "version": "v1",
+        "viewport": "wide",
+        "workloadStartNs": 1796733833151915635,
+        "windowStartNs": 1796733833171495138,
+        "elapsedNs": 20014197506,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "consumers": [
+          {
+            "snapshots": 1,
+            "deltas": 79,
+            "changedDeltas": 78,
+            "partialFrames": 0,
+            "peakVisible": 2431,
+            "payloadBytes": 566502,
+            "socketReceivedBytes": 567052,
+            "socketSentBytes": 370,
+            "compactMoves": 0,
+            "p50SampleLagNs": 37018617,
+            "p95SampleLagNs": 57737834,
+            "p99SampleLagNs": 98062104,
+            "upgradeLatencyNs": 2361234
+          }
+        ]
+      }
+    },
+    {
+      "trial": "B-management-active",
+      "phase": "management-active",
+      "exitCode": 1,
+      "started": "2026-12-08T12:44:13Z",
+      "finished": "2026-12-08T12:44:46Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 82195787,
+          "p95": 214873088,
+          "p99": 276158872,
+          "p99_9": 302700005,
+          "max": 318081795
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 93755253,
+          "p95": 248573750,
+          "p99": 373449701,
+          "p99_9": 390823295,
+          "max": 390823295
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 4,
+        "max_start_lag_ns": 214031518,
+        "max_allowed_start_lag_ms": null,
+        "failures": [
+          "4 of 40 rounds overran their assigned slots"
+        ],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 10.145049145561439,
+          "success_hz": 10.145049145561439,
+          "failures": 0,
+          "coverage": 0.95120288345,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 173
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 18.739828612
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 1516788168
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.12678646799999999
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 5.259985368000001
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.8464468089999999
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.063742046
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.037123312
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 10.304980545420973,
+          "success_hz": 10.304980545420973,
+          "failures": 0,
+          "coverage": 0.95099645815,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 196
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 18.083168143
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 1532336616
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.170940309
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 5.698380216
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.18315565
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.9607531790000001
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.11925151999998
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 10.042345682597466,
+          "success_hz": 10.042345682597466,
+          "failures": 0,
+          "coverage": 0.95097303975,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 196
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 18.10920316
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 1506463240
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.15008560199999998
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 5.565640199000001
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.992665006
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.043673005
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.506066208
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 10.042575432823796,
+          "success_hz": 10.042575432823796,
+          "failures": 0,
+          "coverage": 0.95095128375,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 193
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 17.12550869
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 1492813928
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.175601128
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 5.199274971
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 1.168249311
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.8549511700000001
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.52605092800002
+            }
+          }
+        }
+      },
+      "reportSha256": "e436e445667ffaf6295c9d781daa86aefc618eb95c20da0a763f2bcedac317d6",
+      "management": {
+        "workloadStartNs": 1796733865556901804,
+        "windowStartNs": 1796733865567115955,
+        "elapsedNs": 20142579232,
+        "bounds": {
+          "Min": {
+            "X": 1024,
+            "Y": 1024
+          },
+          "Max": {
+            "X": 3072,
+            "Y": 3072
+          }
+        },
+        "workers": 4,
+        "completePolls": 80,
+        "changingPolls": 77,
+        "peakVisible": 2431,
+        "responseBytes": 37080672,
+        "p50Ns": 52171241,
+        "p95Ns": 132687760,
+        "p99Ns": 208981502
+      }
+    },
+    {
+      "trial": "B-management-idle",
+      "phase": "management-idle",
+      "exitCode": 0,
+      "started": "2026-12-08T12:44:46Z",
+      "finished": "2026-12-08T12:45:21Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 41693094,
+          "p95": 83295939,
+          "p99": 112359164,
+          "p99_9": 181558338,
+          "max": 181779085
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 57639666,
+          "p95": 86060609,
+          "p99": 91768822,
+          "p99_9": 108882712,
+          "max": 108882712
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 4653289,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 16.497148596322223,
+          "success_hz": 16.497148596322223,
+          "failures": 0,
+          "coverage": 0.9516796135,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 260
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 17.710395701000003
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2216187264
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.10228106000000001
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.760698022
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.641494529
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.8980876200000001
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.32922065600002
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 16.91912075837471,
+          "success_hz": 16.91912075837471,
+          "failures": 0,
+          "coverage": 0.95158609185,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 294
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 16.784127048000002
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2199084888
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.11907641400000002
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.5980073610000005
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.699801756
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.716296989
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.089129952
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 16.86580319366792,
+          "success_hz": 16.86580319366792,
+          "failures": 0,
+          "coverage": 0.95162974545,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 290
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 17.125952014
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2201753808
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.12531702500000003
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.759140659
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.817325116
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.80538276
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.378937304
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 16.759842119273618,
+          "success_hz": 16.759842119273618,
+          "failures": 0,
+          "coverage": 0.9516796093,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 300
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 16.830343022999998
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2235638720
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.114732745
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.79265343
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.786938341
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.8489502520000001
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.125548456
+            }
+          }
+        }
+      },
+      "reportSha256": "33b9a264041cba2584744d8225de111082df699a1e51d302354bc684a38bedf4"
+    },
+    {
+      "trial": "B-runtime-only",
+      "phase": "runtime-only",
+      "exitCode": 0,
+      "started": "2026-12-08T12:45:21Z",
+      "finished": "2026-12-08T12:45:48Z",
+      "input": {
+        "attempts": 1280,
+        "errors": 0,
+        "successful_per_second": 64,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 45140296,
+          "p95": 80822514,
+          "p99": 108188596,
+          "p99_9": 116651688,
+          "max": 116695771
+        }
+      },
+      "observe": {
+        "attempts": 320,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 52143075,
+          "p95": 89999347,
+          "p99": 142026923,
+          "p99_9": 150505848,
+          "max": 150505848
+        }
+      },
+      "botSchedule": {
+        "round_interval_ns": 500000000,
+        "duration_requested_ns": 20000000000,
+        "rounds_requested": 40,
+        "rounds_completed": 40,
+        "started": 40,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 3860714,
+        "max_allowed_start_lag_ms": null,
+        "failures": [],
+        "expected_input_attempts": 1280,
+        "input_attempts": 1280
+      },
+      "workers": {
+        "node-0": {
+          "attempt_hz": 17.668839484998074,
+          "success_hz": 17.668839484998074,
+          "failures": 0,
+          "coverage": 0.95082645435,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 278
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 16.658872515
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2371694152
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.110103524
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.268101088
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.726381562
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.60648879
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.008652392
+            }
+          }
+        },
+        "node-1": {
+          "attempt_hz": 18.143216597691794,
+          "success_hz": 18.143216597691794,
+          "failures": 0,
+          "coverage": 0.9507685645,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 315
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 15.797640148
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2346581552
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.144496544
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.455439329
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.958418225
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.713227172
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.060276352
+            }
+          }
+        },
+        "node-2": {
+          "attempt_hz": 18.09191878427234,
+          "success_hz": 18.09191878427234,
+          "failures": 0,
+          "coverage": 0.95070070815,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 310
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 16.287724689
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2352156440
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.11658619400000002
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.171166119
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.796186303
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.652395009
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 152.189166584
+            }
+          }
+        },
+        "node-3": {
+          "attempt_hz": 17.722052340904362,
+          "success_hz": 17.722052340904362,
+          "failures": 0,
+          "coverage": 0.95079281315,
+          "go_runtime": {
+            "gc_cycles": {
+              "status": "measured",
+              "delta": 309
+            },
+            "user_cpu_seconds": {
+              "status": "measured",
+              "delta": 16.128173574999998
+            },
+            "heap_allocated_bytes": {
+              "status": "measured",
+              "delta": 2358600488
+            },
+            "gc_pause_wall_seconds": {
+              "status": "measured",
+              "delta": 0.09719761300000002
+            },
+            "gc_cpu_seconds": {
+              "status": "measured",
+              "delta": 4.265376204
+            },
+            "gc_pause_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.668264855
+            },
+            "gc_idle_mark_cpu_seconds": {
+              "status": "measured",
+              "delta": 0.7660372169999999
+            },
+            "available_cpu_seconds": {
+              "status": "measured",
+              "delta": 151.737572456
+            }
+          }
+        }
+      },
+      "reportSha256": "30e67ff343987a79c78a94460976e28e33768e3185d2bd0c0801b9065eba5714"
+    }
+  ]
+}

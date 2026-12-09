@@ -89,7 +89,7 @@ func (t *Telemetry) startWorkerSpan(ctx context.Context, name string, parent spa
 func workerOperation(name string) bool {
 	switch name {
 	case "world.tick", "world.tick.sample", "world.tick.motion_batch", "world.tick.entity_jobs", "world.tick.publish",
-		"world.event_poll", "gateway.observe.projection",
+		"world.event_poll", "gateway.observe.projection", "mmo.observer.configure", "gateway.debug_observer.control",
 		"world.handoff", "world.handoff.batch", "world.handoff.reconcile", "authority.transaction",
 		"storage.etcd.http.range", "storage.etcd.http.read_txn", "storage.etcd.http.write_txn",
 		"storage.etcd.grpc.read_txn", "storage.etcd.grpc.write_txn":

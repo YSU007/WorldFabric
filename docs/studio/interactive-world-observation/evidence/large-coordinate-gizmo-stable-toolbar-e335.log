@@ -1,0 +1,211 @@
+=== Pointer event reproduction ===
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep preserves a real AOI drag in a million-unit world --repeat-each=6 --workers=1 --reporter=list --output /private/tmp/wf-e335-repro-artifacts
+[WebServer] 2026/12/08 22:25:35 INFO WorldFabric Studio listening url=http://127.0.0.1:19707 sandbox=true
+[WebServer] 2026/12/08 22:25:38 INFO management listener ready address=127.0.0.1:19709
+[WebServer] 2026/12/08 22:25:38 INFO WorldFabric Studio listening url=http://127.0.0.1:19708 sandbox=false
+
+Running 6 tests using 1 worker
+
+(node:92339) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:25:41 INFO studio scenario loaded scenario=mmo-large-coordinate instance=bff2db0af367a06f3af3c3510a98b5a5
+[WebServer] 2026/12/08 22:25:42 INFO studio sandbox observer control instance=bff2db0af367a06f3af3c3510a98b5a5 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:25:44 INFO studio sandbox observer control instance=bff2db0af367a06f3af3c3510a98b5a5 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:25:45 INFO studio sandbox observer control instance=bff2db0af367a06f3af3c3510a98b5a5 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:25:46 INFO studio scenario stopped instance=bff2db0af367a06f3af3c3510a98b5a5
+  ✓  1 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (6.0s)
+(node:92469) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:25:47 INFO studio scenario loaded scenario=mmo-large-coordinate instance=f5311f783dfdd85a38ca1261f86b7a2f
+[WebServer] 2026/12/08 22:25:48 INFO studio sandbox observer control instance=f5311f783dfdd85a38ca1261f86b7a2f world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:25:54 INFO studio scenario stopped instance=f5311f783dfdd85a38ca1261f86b7a2f
+  ✘  2 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (8.5s)
+(node:92660) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:25:55 INFO studio scenario loaded scenario=mmo-large-coordinate instance=bcbe247bc85c48ae35981a62fdc2f181
+[WebServer] 2026/12/08 22:25:57 INFO studio sandbox observer control instance=bcbe247bc85c48ae35981a62fdc2f181 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:25:59 INFO studio sandbox observer control instance=bcbe247bc85c48ae35981a62fdc2f181 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:00 INFO studio sandbox observer control instance=bcbe247bc85c48ae35981a62fdc2f181 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:01 INFO studio scenario stopped instance=bcbe247bc85c48ae35981a62fdc2f181
+  ✓  3 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.9s)
+(node:92770) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:26:02 INFO studio scenario loaded scenario=mmo-large-coordinate instance=587a3962301cf28da01f952613d7b0de
+[WebServer] 2026/12/08 22:26:04 INFO studio sandbox observer control instance=587a3962301cf28da01f952613d7b0de world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:26:06 INFO studio sandbox observer control instance=587a3962301cf28da01f952613d7b0de world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:07 INFO studio sandbox observer control instance=587a3962301cf28da01f952613d7b0de world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:08 INFO studio scenario stopped instance=587a3962301cf28da01f952613d7b0de
+  ✓  4 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (6.3s)
+(node:93187) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:26:09 INFO studio scenario loaded scenario=mmo-large-coordinate instance=8d3f15f3692ae15daf9c5da9b3e35ae0
+[WebServer] 2026/12/08 22:26:10 INFO studio sandbox observer control instance=8d3f15f3692ae15daf9c5da9b3e35ae0 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:26:12 INFO studio sandbox observer control instance=8d3f15f3692ae15daf9c5da9b3e35ae0 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:13 INFO studio sandbox observer control instance=8d3f15f3692ae15daf9c5da9b3e35ae0 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:14 INFO studio scenario stopped instance=8d3f15f3692ae15daf9c5da9b3e35ae0
+  ✓  5 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.5s)
+(node:93237) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:26:15 INFO studio scenario loaded scenario=mmo-large-coordinate instance=3ac0756862ad6a1b7d8e14b16c4f11f6
+[WebServer] 2026/12/08 22:26:16 INFO studio sandbox observer control instance=3ac0756862ad6a1b7d8e14b16c4f11f6 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:26:18 INFO studio sandbox observer control instance=3ac0756862ad6a1b7d8e14b16c4f11f6 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:19 INFO studio sandbox observer control instance=3ac0756862ad6a1b7d8e14b16c4f11f6 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:26:20 INFO studio scenario stopped instance=3ac0756862ad6a1b7d8e14b16c4f11f6
+  ✓  6 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.8s)
+
+
+  1) tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 3
+    Received:   12
+
+    Call Log:
+    - Timeout 5000ms exceeded while waiting on the predicate
+
+      4461 |       (window as unknown as { attemptedGizmo: unknown[] }).attemptedGizmo), null, 2) + '\n')
+      4462 |     // Check that the preview changes before the drag is released.
+    > 4463 |     await expect.poll(async () => Number(await radius.inputValue())).toBeLessThan(3)
+           |                                                                      ^
+      4464 |     await page.mouse.up()
+      4465 |     await expect.poll(async () => Number(await radius.inputValue())).toBeLessThan(3)
+      4466 |     expect(Number(await radius.inputValue())).toBeGreaterThan(1)
+        at /private/tmp/worldfabric-e335.pkWhuwSQ/web/studio/tests/live.spec.ts:4463:70
+
+    Error Context: ../../../wf-e335-repro-artifacts/live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat1/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../wf-e335-repro-artifacts/live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat1/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../wf-e335-repro-artifacts/live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset-repeat1/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset
+  5 passed (47.9s)
+
+=== Stable toolbar ===
+npm notice run worldfabric-studio@0.1.0 build
+npm notice run tsc --noEmit && vite build
+vite v7.3.8 building client environment for production...
+transforming...
+node_modules/zod/v4/core/regexes.js (74:0): A comment
+
+"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
+ * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
+ * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
+
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+node_modules/zod/v4/core/util.js (400:0): A comment
+
+"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle."
+
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1533 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.49 kB │ gzip:   0.30 kB
+dist/assets/index-C3oyUEeA.css                           31.40 kB │ gzip:   7.70 kB
+dist/assets/Filter-DLH9-j-B.js                            0.91 kB │ gzip:   0.48 kB
+dist/assets/createSeriesData-B640Y4q9.js                  3.20 kB │ gzip:   1.29 kB
+dist/assets/core-Cl4ex45K.js                              4.95 kB │ gzip:   2.22 kB
+dist/assets/getTexelRangeRects-QQK9y_bX.js               11.49 kB │ gzip:   3.02 kB
+dist/assets/webworkerAll-CmpZdCxe.js                     15.62 kB │ gzip:   4.85 kB
+dist/assets/CanvasRenderer-Cmd3poSN.js                   17.92 kB │ gzip:   6.01 kB
+dist/assets/Diagnostics-CuOQuMrc.js                      20.51 kB │ gzip:   7.04 kB
+dist/assets/renderers-BKVyQhzn.js                        33.95 kB │ gzip:  13.29 kB
+dist/assets/browserAll-qIMZreWT.js                       44.05 kB │ gzip:  11.44 kB
+dist/assets/RenderTargetSystem-DjErH0Ko.js               54.51 kB │ gzip:  15.01 kB
+dist/assets/WebGPURenderer-Bp_qYzP1.js                   61.54 kB │ gzip:  17.62 kB
+dist/assets/WebGLRenderer-m-wok5O9.js                    76.96 kB │ gzip:  21.08 kB
+dist/assets/customGraphicKeyframeAnimation-COx69kSU.js  145.46 kB │ gzip:  50.15 kB
+dist/assets/graphic-R8uiGKS2.js                         150.44 kB │ gzip:  50.70 kB
+dist/assets/Axis-GW37faYu.js                            246.93 kB │ gzip:  86.27 kB
+dist/assets/components-DtYRc5AL.js                      261.11 kB │ gzip:  83.75 kB
+dist/assets/charts-DXheZXXd.js                          261.13 kB │ gzip:  86.45 kB
+dist/assets/renderer-TbJclO0R.js                        320.52 kB │ gzip: 101.16 kB
+dist/assets/index-ozd1IfpP.js                           704.69 kB │ gzip: 205.86 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.94s
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep preserves a real AOI drag in a million-unit world --repeat-each=8 --workers=1 --reporter=list --output /private/tmp/wf-e335-fixed-artifacts
+[WebServer] 2026/12/08 22:28:24 INFO WorldFabric Studio listening url=http://127.0.0.1:19717 sandbox=true
+[WebServer] 2026/12/08 22:28:24 INFO management listener ready address=127.0.0.1:19719
+[WebServer] 2026/12/08 22:28:25 INFO WorldFabric Studio listening url=http://127.0.0.1:19718 sandbox=false
+
+Running 8 tests using 1 worker
+
+(node:95628) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:28:27 INFO studio scenario loaded scenario=mmo-large-coordinate instance=93acd73838fd6c59e1fbc64e33dfb46a
+[WebServer] 2026/12/08 22:28:29 INFO studio sandbox observer control instance=93acd73838fd6c59e1fbc64e33dfb46a world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:28:30 INFO studio sandbox observer control instance=93acd73838fd6c59e1fbc64e33dfb46a world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:31 INFO studio sandbox observer control instance=93acd73838fd6c59e1fbc64e33dfb46a world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:32 INFO studio scenario stopped instance=93acd73838fd6c59e1fbc64e33dfb46a
+  ✓  1 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.8s)
+(node:95690) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:28:33 INFO studio scenario loaded scenario=mmo-large-coordinate instance=4f4f4830c771c12b6d8073683c569b20
+[WebServer] 2026/12/08 22:28:35 INFO studio sandbox observer control instance=4f4f4830c771c12b6d8073683c569b20 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:28:36 INFO studio sandbox observer control instance=4f4f4830c771c12b6d8073683c569b20 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:38 INFO studio sandbox observer control instance=4f4f4830c771c12b6d8073683c569b20 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:39 INFO studio scenario stopped instance=4f4f4830c771c12b6d8073683c569b20
+  ✓  2 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (6.6s)
+(node:95792) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:28:40 INFO studio scenario loaded scenario=mmo-large-coordinate instance=f2313b353a710502ef2efe8679a9eb33
+[WebServer] 2026/12/08 22:28:42 INFO studio sandbox observer control instance=f2313b353a710502ef2efe8679a9eb33 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:28:43 INFO studio sandbox observer control instance=f2313b353a710502ef2efe8679a9eb33 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:44 INFO studio sandbox observer control instance=f2313b353a710502ef2efe8679a9eb33 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:45 INFO studio scenario stopped instance=f2313b353a710502ef2efe8679a9eb33
+  ✓  3 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.9s)
+(node:95853) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:28:46 INFO studio scenario loaded scenario=mmo-large-coordinate instance=bf5801d2aa0849a9c465b80d1aac0f28
+[WebServer] 2026/12/08 22:28:48 INFO studio sandbox observer control instance=bf5801d2aa0849a9c465b80d1aac0f28 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:28:50 INFO studio sandbox observer control instance=bf5801d2aa0849a9c465b80d1aac0f28 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:51 INFO studio sandbox observer control instance=bf5801d2aa0849a9c465b80d1aac0f28 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:51 INFO studio scenario stopped instance=bf5801d2aa0849a9c465b80d1aac0f28
+  ✓  4 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.9s)
+(node:95940) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:28:52 INFO studio scenario loaded scenario=mmo-large-coordinate instance=dde1795658e68f8e2e8ceac288b11c46
+[WebServer] 2026/12/08 22:28:54 INFO studio sandbox observer control instance=dde1795658e68f8e2e8ceac288b11c46 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:28:55 INFO studio sandbox observer control instance=dde1795658e68f8e2e8ceac288b11c46 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:56 INFO studio sandbox observer control instance=dde1795658e68f8e2e8ceac288b11c46 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:28:57 INFO studio scenario stopped instance=dde1795658e68f8e2e8ceac288b11c46
+  ✓  5 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.3s)
+(node:95999) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:28:58 INFO studio scenario loaded scenario=mmo-large-coordinate instance=a605d7337b64e35d1a1a05ad38c9b6e5
+[WebServer] 2026/12/08 22:29:00 INFO studio sandbox observer control instance=a605d7337b64e35d1a1a05ad38c9b6e5 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:29:01 INFO studio sandbox observer control instance=a605d7337b64e35d1a1a05ad38c9b6e5 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:29:02 INFO studio sandbox observer control instance=a605d7337b64e35d1a1a05ad38c9b6e5 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:29:03 INFO studio scenario stopped instance=a605d7337b64e35d1a1a05ad38c9b6e5
+  ✓  6 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (5.4s)
+(node:96045) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:29:04 INFO studio scenario loaded scenario=mmo-large-coordinate instance=86ac2920e69542c66cfa4de8de538828
+[WebServer] 2026/12/08 22:29:06 INFO studio sandbox observer control instance=86ac2920e69542c66cfa4de8de538828 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:29:07 INFO studio sandbox observer control instance=86ac2920e69542c66cfa4de8de538828 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:29:08 INFO studio sandbox observer control instance=86ac2920e69542c66cfa4de8de538828 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:29:09 INFO studio scenario stopped instance=86ac2920e69542c66cfa4de8de538828
+  ✓  7 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (6.2s)
+(node:96138) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 22:29:11 INFO studio scenario loaded scenario=mmo-large-coordinate instance=119f99d521eab068345c8fae69554ed7
+[WebServer] 2026/12/08 22:29:13 INFO studio sandbox observer control instance=119f99d521eab068345c8fae69554ed7 world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 22:29:14 INFO studio sandbox observer control instance=119f99d521eab068345c8fae69554ed7 world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 22:29:16 INFO studio sandbox observer control instance=119f99d521eab068345c8fae69554ed7 world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 22:29:17 INFO studio scenario stopped instance=119f99d521eab068345c8fae69554ed7
+  ✓  8 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (6.9s)
+
+  8 passed (53.4s)

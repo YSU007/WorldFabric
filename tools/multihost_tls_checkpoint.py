@@ -163,9 +163,15 @@ def exercise(source, target, scratch, result):
     timeline["replacement_workers_started"] = time.monotonic_ns()
     result["restored_namespaces"] = namespaces(target, new, target_audit)
     source_ns, restored_ns = (result[label] for label in ("source_namespaces", "restored_namespaces"))
-    for field in ("container_id", "sandbox_id", "network_namespace", "address"):
+    for field in ("container_id", "sandbox_id", "address"):
         require(not {row[field] for row in source_ns.values()} & {row[field] for row in restored_ns.values()},
                 f"source and restored namespaces share {field}")
+    # Linux may reuse the inode of a destroyed namespace. Compare kernel
+    # namespace identities while the source audit and restored roles are live.
+    audit_ns = source.namespaces({"audit": source_audit})["audit"]["network_namespace"]
+    require(audit_ns == source_ns["audit"]["network_namespace"] and
+            audit_ns not in {row["network_namespace"] for row in restored_ns.values()},
+            "the live source audit namespace changed or is shared with a restored role")
     result["new_write"] = probe(target, "resume", "--floor", str(floor["reserved_floor"]), "--retained", str(first["entity"]))
     timeline["replacement_write_observed"] = time.monotonic_ns()
     result["elapsed_to_new_write_ns"] = timeline["replacement_write_observed"] - timeline["source_shutdown_confirmed"]

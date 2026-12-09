@@ -87,7 +87,7 @@ func CaptureObservation(ctx context.Context, source v1.Backend, query v1.Query, 
 			delta := v1.CompareWithEventLimit(previous, snapshot, stream, &eventSequence, 256)
 			frame.Type, frame.Base, frame.Delta = "delta", uint64(i), &delta
 		}
-		entry := observationEntry{ElapsedMS: int(at.Sub(started).Milliseconds()), ReceivedAt: at.UTC(), Frame: frame}
+		entry := observationEntry{ElapsedMS: int(at.Sub(started).Milliseconds()), ReceivedAt: at.UTC(), Frame: archiveFrame{Frame: frame}}
 		wire, err := json.Marshal(entry)
 		if err != nil {
 			return nil, err

@@ -21,15 +21,18 @@ type Authority struct {
 }
 
 type cell struct {
-	id     foundation.CellID
-	bounds foundation.Bounds
-	real   spatial.Index // canonical positions indexed in this Cell
-	ghosts *ghost.Table
+	id                                     foundation.CellID
+	bounds                                 foundation.Bounds
+	real                                   spatial.Index // canonical positions indexed in this Cell
+	ghosts                                 *ghost.Table
+	spatialPopulation, authorityPopulation uint64
+	pendingTimers                          uint64
 }
 
 type placement struct {
 	record         *entity.Record
 	spatialCell    *cell
+	spatialTile    spatial.TileAddress
 	owner          foundation.CellID
 	epoch          foundation.Epoch
 	haunts         []foundation.CellID // sorted cell IDs carrying a replica
@@ -123,7 +126,33 @@ func (s *Space) moveLocked(p *placement, command entity.Command) error {
 			return errors.Join(err, to.real.Remove(id), from.real.Insert(id, old))
 		}
 	}
+	if from != to {
+		from.spatialPopulation--
+		to.spatialPopulation++
+		timers := s.positionedTimers[id]
+		from.pendingTimers -= timers
+		to.pendingTimers += timers
+	}
+	s.updateAuthorityPopulation(before.Cell, next.Cell)
 	p.spatialCell, p.owner, p.epoch = to, next.Cell, next.Epoch
+	if s.tiles != nil {
+		leaf := s.tiles.Leaf(p.record.Position())
+		if leaf != p.spatialTile {
+			start := s.beginTileMaintenance()
+			s.tiles.Move(p.spatialTile, leaf)
+			if index := s.tilesByKind[p.record.Kind()]; index != nil {
+				index.Move(p.spatialTile, leaf)
+			}
+			if s.moverTiles != nil && s.moving[id] != nil {
+				s.moverTiles.Move(p.spatialTile, leaf)
+			}
+			if s.plannedMoves[id] != 0 {
+				s.planMoverTiles.Move(p.spatialTile, leaf)
+			}
+			s.recordTileMaintenanceLocked(start)
+			p.spatialTile = leaf
+		}
+	}
 	s.refreshHauntsLocked(id, p, before)
 	if s.lifecycle != nil {
 		if from != to {

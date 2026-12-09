@@ -1,0 +1,36 @@
+=== RUN   TestProductionCommittedKindTilesRequireScopedDiagnostics
+    committed_spatial_tile_security_test.go:166: Actual boundary corridor changed from one public replica to unavailable when the supplier stopped
+    committed_spatial_tile_security_test.go:167: Actual durable type data was readable only with the scoped Developer credential; neither unauthorized client received an observation frame
+    committed_spatial_tile_security_test.go:168: Both regional population distributions required scoped diagnostics; Viewer and other-World Developer returned forbidden
+--- PASS: TestProductionCommittedKindTilesRequireScopedDiagnostics (4.84s)
+=== RUN   TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+    committed_spatial_tiles_test.go:82: committed cache first miss, retained hit; last materialization 1959750 ns
+    committed_spatial_tiles_test.go:259: committed move measurement: event=a55dae3e086a00f06a3dd43bf8445d39:13 migration=d3e9321aa711ca5253b400149587bb85 revision=15 gate_release_to_client=949.569916ms native_event_to_client=934.032ms
+    committed_spatial_tiles_test.go:326: real committed tile Chromium: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test --output /private/tmp/wf-e287-committed-movers-replay-artifacts/TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage
+        
+        Running 3 tests using 1 worker
+        
+        (node:57529) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:7:1 › shows committed world tiles and preserves counts across a real Worker outage (15.9s)
+          -  2 tests/committed-spatial-tiles.spec.ts:216:1 › observes the entire committed large Space without detailed entity traffic
+          -  3 tests/committed-spatial-tiles.spec.ts:290:1 › samples sustained observation in two browsers on a durable Mesh
+        
+          2 skipped
+          1 passed (16.6s)
+    committed_spatial_tiles_test.go:366: committed World overview retained 1 logical entities at revision 15 during East outage
+    committed_spatial_tiles_test.go:425: exact regional authority at committed revision 16: East tile window east=1, empty tile window=0, whole Space=2
+    committed_spatial_tiles_test.go:434: Same-revision kind counts kept the single subject through Ready, commit and East outage, then added one unconfigured type
+    committed_spatial_tiles_test.go:435: Authority distribution was empty before spawn and counted East=1 West=1 in a later same-revision sample
+    committed_spatial_tiles_test.go:436: Verified Worker projections; committed authority West=1 East=0 at Ready and West=0 East=1 after commit; East=1 during its outage; the West source served East filtered range and delta
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (26.53s)
+=== RUN   TestCommittedSpatialTilesReadEffectiveCompactMotion
+    committed_spatial_tiles_test.go:749: exact regional committed revision 68: configured Tile Cell Worker east=1, sticky authority west=1
+    committed_spatial_tiles_test.go:760: Verified the committed tile, kind and Cell census follow effective compact motion while the base record and authority remain West
+    committed_spatial_tiles_test.go:786: regional timer indexed at real East position and not in West, committed revision 129
+    committed_spatial_tiles_test.go:816: real timer settlement observed as zero in East, committed revision 271
+    committed_spatial_tiles_test.go:854: actual stop moved the committed mover population 1 to 0, streamed revision 273
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (19.40s)
+PASS
+ok  	distributed_world_engine/tests/distributed	52.429s

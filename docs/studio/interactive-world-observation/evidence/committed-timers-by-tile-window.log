@@ -1,0 +1,17 @@
+2026-12-08 • Apple M4 Darwin arm64 • Go 1.27.1 • native etcd 3.7.1 • real Workers and Chromium
+ok  	distributed_world_engine/engine/spatial	0.878s
+ok  	distributed_world_engine/internal/authority	4.023s
+ok  	distributed_world_engine/management/v1	2.684s
+exit 0
+✓  1 tests/committed-spatial-tiles.spec.ts:5:1 › shows committed world tiles and preserves counts across a real Worker outage (15.5s)
+--- PASS: TestCommittedSpatialTilesKeepOneEntityAcrossHandoffAndOutage (33.02s)
+committed_spatial_tiles_test.go:772: regional timer indexed at real East position and not in West, committed revision 129
+committed_spatial_tiles_test.go:802: real timer settlement observed as zero in East, committed revision 270
+--- PASS: TestCommittedSpatialTilesReadEffectiveCompactMotion (18.76s)
+ok  	distributed_world_engine/tests/distributed	52.519s
+exit 0
+ok  	distributed_world_engine/engine/spatial	2.350s
+ok  	distributed_world_engine/internal/authority	67.093s
+ok  	distributed_world_engine/internal/managementhttp	1.831s
+ok  	distributed_world_engine/management/v1	4.468s
+exit 0

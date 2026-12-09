@@ -12,18 +12,21 @@ import (
 )
 
 func replay(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "record" && args[0] != "verify") {
-		fmt.Fprintln(stderr, "Usage: wfctl replay <record|verify> [options]")
+	if len(args) == 0 || (args[0] != "record" && args[0] != "verify" && args[0] != "execute") {
+		fmt.Fprintln(stderr, "Usage: wfctl replay <record|verify|execute> [options]")
 		return 2
 	}
 	flags := flag.NewFlagSet("wfctl replay "+args[0], flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	var seed int64
 	var path string
-	if args[0] == "record" {
+	switch args[0] {
+	case "record":
 		flags.Int64Var(&seed, "seed", 1, "layout seed for the cross-Cell timer scenario")
+		fallthrough
+	case "execute":
 		flags.StringVar(&path, "plan", "", "fixed-tick simulation input plan JSON path (or - for stdin)")
-	} else {
+	case "verify":
 		flags.StringVar(&path, "file", "", "simulation archive JSON path (or - for stdin)")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
@@ -71,6 +74,17 @@ func replay(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return failResult(stderr, err)
 		}
 		return printJSON(stdout, stderr, archive)
+	}
+	if args[0] == "execute" {
+		plan, err := recording.ReadSimulationPlan(input)
+		if err != nil {
+			return failResult(stderr, err)
+		}
+		result, err := recording.ExecuteSimulationInputs(ctx, plan)
+		if err != nil {
+			return failResult(stderr, err)
+		}
+		return printJSON(stdout, stderr, result)
 	}
 	archive, err := recording.ReadSimulation(input)
 	if err != nil {

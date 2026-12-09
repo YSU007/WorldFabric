@@ -1,0 +1,27 @@
+{
+  "observers": [
+    {
+      "entity": "2",
+      "bodyBytes": "0",
+      "visibleGhosts": 1,
+      "membership": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "entity": "3",
+      "bodyBytes": "436",
+      "visibleGhosts": 0,
+      "membership": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  ],
+  "common": [
+    "1",
+    "2"
+  ]
+}

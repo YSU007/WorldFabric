@@ -2,6 +2,49 @@
   "schemaVersion": "v1",
   "cases": [
     {
+      "id": "project-debug-observer",
+      "name": "Declared Debug Observer configuration",
+      "base": "mmo-seamless",
+      "description": "Verify scoped Debug Observer membership, revision, resync and cleanup.",
+      "tags": ["mmo", "aoi", "debug-observer"],
+      "steps": [
+        {"id": "open", "kind": "create-debug-observer", "debugObserver": {"alias": "survey", "target": "actor", "configuration": {"shape": "circle", "radius": 1, "hysteresis": 0, "offset": {"X": 0, "Y": 0}, "maxEntities": 8, "enabled": true}}},
+        {"id": "initial", "kind": "assert-debug-observer", "debugObserver": {"alias": "survey"}, "members": ["1"]},
+        {"id": "adjust", "kind": "configure-debug-observer", "debugObserver": {"alias": "survey", "configuration": {"shape": "rectangle", "width": 16, "height": 8, "hysteresis": 1, "offset": {"X": 0, "Y": 0}, "maxEntities": 8, "enabled": true}}},
+        {"id": "wider", "kind": "assert-debug-observer", "debugObserver": {"alias": "survey"}, "members": ["1", "2"]},
+        {"id": "defaults", "kind": "reset-debug-observer", "debugObserver": {"alias": "survey"}},
+        {"id": "resync", "kind": "resync-debug-observer", "debugObserver": {"alias": "survey"}},
+        {"id": "after-resync", "kind": "assert-debug-observer", "debugObserver": {"alias": "survey"}, "members": ["1"]},
+        {"id": "close", "kind": "remove-debug-observer", "debugObserver": {"alias": "survey"}}
+      ]
+    },
+    {
+      "id": "project-periodic-debug-observer",
+      "name": "Periodic Debug Observer across a Cell boundary",
+      "base": "mmo-seamless",
+      "tags": ["mmo", "aoi", "debug-observer"],
+      "steps": [
+        {"id": "start-survey", "kind": "create-debug-observer", "debugObserver": {"alias": "scout-site", "position": {"X": -8, "Y": 0}, "configuration": {"shape": "circle", "radius": 2, "hysteresis": 0, "offset": {"X": 0, "Y": 0}, "maxEntities": 8, "enabled": true, "updateIntervalMs": 250}}},
+        {"id": "check-starting-member", "kind": "assert-debug-observer", "debugObserver": {"alias": "scout-site"}, "members": ["1"]},
+        {"id": "move-scout", "kind": "input", "vector": {"X": 12, "Y": 0}},
+        {"id": "await-empty-survey", "kind": "await-debug-membership", "debugObserver": {"alias": "scout-site"}, "timeoutMs": 3500, "members": []},
+        {"id": "await-east", "kind": "await-spatial", "cell": "east"},
+        {"id": "close-survey", "kind": "remove-debug-observer", "debugObserver": {"alias": "scout-site"}}
+      ]
+    },
+    {
+      "id": "project-tile-revision",
+      "name": "Tile revision after spatial ownership changes",
+      "base": "mmo-seamless",
+      "steps": [
+        {"id": "before-tiles", "kind": "record-tile-revision", "entityKind": "player"},
+        {"id": "cross-tile", "kind": "input", "vector": {"X": 12, "Y": 0}},
+        {"id": "wait-for-crossing", "kind": "await-spatial", "cell": "east"},
+        {"id": "after-tiles", "kind": "assert-tile-revision", "entityKind": "player", "tileBaseline": "before-tiles"},
+        {"id": "world-total", "kind": "assert-world-tiles", "entityKind": "player", "entityCount": "1"}
+      ]
+    },
+    {
       "id": "project-east-crossing",
       "name": "Project eastward crossing",
       "description": "Verify that the seeded MMO scout advances its authority Epoch when crossing east.",
@@ -55,6 +98,25 @@
         {"id": "move-east-slowly", "kind": "input", "vector": {"X": 1.25, "Y": 0}},
         {"id": "await-slow-crossing", "kind": "await-spatial", "cell": "east", "timeoutMs": 12000},
         {"id": "east-authority", "kind": "assert-authority", "cell": "east", "epoch": "advanced"}
+      ]
+    },
+    {
+      "id": "project-observer-and-tiles",
+      "name": "Project observer and tiles",
+      "base": "mmo-seamless",
+      "configuration": {"spatialTileDepth": 4},
+      "steps": [
+        {"id": "shrink-player-view", "kind": "configure-player-aoi", "playerAOI": {"radius": 2, "hysteresis": 0}},
+        {"id": "check-actual-self", "kind": "assert-player-membership", "members": ["1"]},
+        {"id": "check-effective", "kind": "assert-player-aoi", "effectiveAOI": {"radius": 2, "hysteresis": 0, "maxEntities": 64}},
+        {"id": "check-entire-space", "kind": "assert-world-tiles", "entityCount": "6"},
+        {"id": "check-player-tiles", "kind": "assert-world-tiles", "entityKind": "player", "entityCount": "1"},
+        {"id": "check-npc-tiles", "kind": "assert-world-tiles", "entityKind": "npc", "entityCount": "5"},
+        {"id": "restore-profile", "kind": "reset-player-aoi"},
+        {"id": "check-restored-view", "kind": "assert-player-membership", "members": ["1", "2", "4"]},
+        {"id": "shrink-for-movement", "kind": "configure-player-aoi", "playerAOI": {"radius": 2, "hysteresis": 0}},
+        {"id": "move-toward-guard", "kind": "input", "vector": {"X": 2, "Y": 0}},
+        {"id": "await-guard", "kind": "await-player-membership", "members": ["1", "2"], "timeoutMs": 2000}
       ]
     },
     {

@@ -19,13 +19,18 @@ const resultSchema = z.object({
     expected: checkpoint, actual: checkpoint,
   }).optional(),
 })
+const executionSchema = z.object({
+  mode: z.literal('input-reexecution'), runtime: z.literal('fixed-tick-local'),
+  executedSteps: z.number().int().positive(), finalDigest: z.string(),
+})
 type Archive = z.infer<typeof archiveSchema>
 type Result = z.infer<typeof resultSchema>
+type Execution = z.infer<typeof executionSchema>
 
 export function SimulationReplay() {
   const [seed, setSeed] = useState('1')
   const [archive, setArchive] = useState<Archive>()
-  const [result, setResult] = useState<Result>()
+  const [result, setResult] = useState<Result | Execution>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const active = useRef<AbortController | null>(null)
@@ -35,8 +40,8 @@ export function SimulationReplay() {
     active.current = null
   }, [])
 
-  async function run(action: 'record' | 'verify') {
-    if (action === 'verify' && !archive) return
+  async function run(action: 'record' | 'verify' | 'execute') {
+    if (action !== 'record' && !archive) return
     const controller = new AbortController()
     active.current = controller
     setPending(true)
@@ -45,13 +50,15 @@ export function SimulationReplay() {
     try {
       const init = {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify(action === 'record' ? { seed } : archive),
+        body: JSON.stringify(action === 'record' ? { seed } : action === 'execute' ? archive?.plan : archive),
       }
       if (action === 'record') {
         const next = await request('/replay/simulation/record', archiveSchema, init)
         if (active.current === controller) setArchive(next)
       } else {
-        const next = await request('/replay/simulation/verify', resultSchema, init)
+        const next = action === 'verify'
+          ? await request('/replay/simulation/verify', resultSchema, init)
+          : await request('/replay/simulation/execute', executionSchema, init)
         if (active.current === controller) setResult(next)
       }
     } catch (err) {
@@ -94,7 +101,8 @@ export function SimulationReplay() {
     <div className="play-controls">
       <label>Seed <input value={seed} onChange={(event) => setSeed(event.currentTarget.value)} disabled={pending} /></label>
       <button disabled={pending || !/^-?\d{1,19}$/.test(seed)} onClick={() => void run('record')}>Record fixed-Tick scenario</button>
-      <button className="primary" disabled={pending || !archive} onClick={() => void run('verify')}>Re-execute inputs</button>
+      <button className="primary" disabled={pending || !archive} onClick={() => void run('verify')}>Verify determinism</button>
+      <button disabled={pending || !archive} onClick={() => void run('execute')}>Re-execute inputs</button>
       {archive && <button disabled={pending} onClick={download}>Export simulation log</button>}
       <label className="import-recording">Import simulation log <input type="file" accept=".json,application/json" disabled={pending}
         onChange={(event) => {
@@ -114,7 +122,11 @@ export function SimulationReplay() {
             {event.cell && ' · ' + event.cell}{event.timerId && ' · Timer ' + event.timerId}</li>))}</ul>
       </details>
     </>}
-    {result && <>
+    {result && 'mode' in result && <>
+      <p role="status">Input re-execution · {result.executedSteps} inputs executed</p>
+      <p>Actual state digest <code>{result.finalDigest}</code></p>
+    </>}
+    {result && 'matched' in result && <>
       <p role="status" className={result.matched ? 'ok' : 'warning'}>{result.matched ? 'Simulation matched' : 'Simulation diverged'}
         {' · '}{result.executedSteps} inputs executed</p>
       <p>Actual state digest <code>{result.finalDigest}</code></p>

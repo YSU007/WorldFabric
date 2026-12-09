@@ -1,0 +1,3314 @@
+{
+  "schemaVersion": "v1",
+  "browser": "159.0.8154.6",
+  "requestedSeconds": 300,
+  "exploration": true,
+  "resourceMetrics": true,
+  "alternateWorlds": true,
+  "gpu": {
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+    "driver": "Apple",
+    "compositing": "enabled",
+    "rasterization": "enabled"
+  },
+  "elapsedMs": 302299,
+  "saturatedRecordingFrames": 240,
+  "samples": [
+    {
+      "elapsedMs": 63959,
+      "heapUsedBytes": 12539400,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100319232,
+          "renderer": 205881344,
+          "GPU": 102940672
+        }
+      },
+      "webGL": {
+        "created": 3,
+        "lost": 2,
+        "lostMap": 1,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 2,
+      "canvases": 0,
+      "startupMs": 466,
+      "reconnectMs": 860,
+      "recordFrames": 6,
+      "observedSnapshots": 4,
+      "observedDeltas": 37,
+      "reconnects": 1
+    },
+    {
+      "elapsedMs": 66296,
+      "heapUsedBytes": 12022556,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100384768,
+          "renderer": 206176256,
+          "GPU": 103727104
+        }
+      },
+      "webGL": {
+        "created": 4,
+        "lost": 3,
+        "lostMap": 2,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 2,
+      "canvases": 0,
+      "startupMs": 114,
+      "reconnectMs": 863,
+      "recordFrames": 6,
+      "observedSnapshots": 7,
+      "observedDeltas": 39,
+      "reconnects": 2
+    },
+    {
+      "elapsedMs": 69329,
+      "heapUsedBytes": 12363296,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100384768,
+          "renderer": 207765504,
+          "GPU": 105234432
+        }
+      },
+      "webGL": {
+        "created": 5,
+        "lost": 4,
+        "lostMap": 3,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 4,
+      "canvases": 0,
+      "startupMs": 125,
+      "reconnectMs": 862,
+      "recordFrames": 6,
+      "observedSnapshots": 11,
+      "observedDeltas": 41,
+      "reconnects": 3
+    },
+    {
+      "elapsedMs": 71691,
+      "heapUsedBytes": 12484092,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100433920,
+          "renderer": 208158720,
+          "GPU": 105463808
+        }
+      },
+      "webGL": {
+        "created": 6,
+        "lost": 5,
+        "lostMap": 4,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 4,
+      "canvases": 0,
+      "startupMs": 124,
+      "reconnectMs": 860,
+      "recordFrames": 6,
+      "observedSnapshots": 14,
+      "observedDeltas": 43,
+      "reconnects": 4
+    },
+    {
+      "elapsedMs": 74763,
+      "heapUsedBytes": 12800076,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100483072,
+          "renderer": 208633856,
+          "GPU": 105545728
+        }
+      },
+      "webGL": {
+        "created": 7,
+        "lost": 6,
+        "lostMap": 5,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 6,
+      "canvases": 0,
+      "startupMs": 110,
+      "reconnectMs": 865,
+      "recordFrames": 6,
+      "observedSnapshots": 18,
+      "observedDeltas": 45,
+      "reconnects": 5
+    },
+    {
+      "elapsedMs": 77113,
+      "heapUsedBytes": 12854572,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100499456,
+          "renderer": 209092608,
+          "GPU": 105889792
+        }
+      },
+      "webGL": {
+        "created": 8,
+        "lost": 7,
+        "lostMap": 6,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 6,
+      "canvases": 0,
+      "startupMs": 127,
+      "reconnectMs": 862,
+      "recordFrames": 6,
+      "observedSnapshots": 21,
+      "observedDeltas": 47,
+      "reconnects": 6
+    },
+    {
+      "elapsedMs": 80191,
+      "heapUsedBytes": 12880368,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100499456,
+          "renderer": 209338368,
+          "GPU": 105889792
+        }
+      },
+      "webGL": {
+        "created": 9,
+        "lost": 8,
+        "lostMap": 7,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 8,
+      "canvases": 0,
+      "startupMs": 123,
+      "reconnectMs": 863,
+      "recordFrames": 6,
+      "observedSnapshots": 25,
+      "observedDeltas": 49,
+      "reconnects": 7
+    },
+    {
+      "elapsedMs": 82507,
+      "heapUsedBytes": 12934488,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100564992,
+          "renderer": 210157568,
+          "GPU": 105955328
+        }
+      },
+      "webGL": {
+        "created": 10,
+        "lost": 9,
+        "lostMap": 8,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 8,
+      "canvases": 0,
+      "startupMs": 113,
+      "reconnectMs": 859,
+      "recordFrames": 6,
+      "observedSnapshots": 28,
+      "observedDeltas": 51,
+      "reconnects": 8
+    },
+    {
+      "elapsedMs": 85467,
+      "heapUsedBytes": 13408724,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100630528,
+          "renderer": 210976768,
+          "GPU": 106004480
+        }
+      },
+      "webGL": {
+        "created": 11,
+        "lost": 10,
+        "lostMap": 9,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 10,
+      "canvases": 0,
+      "startupMs": 109,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 32,
+      "observedDeltas": 53,
+      "reconnects": 9
+    },
+    {
+      "elapsedMs": 87729,
+      "heapUsedBytes": 13437292,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100630528,
+          "renderer": 211337216,
+          "GPU": 106381312
+        }
+      },
+      "webGL": {
+        "created": 12,
+        "lost": 11,
+        "lostMap": 10,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 10,
+      "canvases": 0,
+      "startupMs": 118,
+      "reconnectMs": 857,
+      "recordFrames": 5,
+      "observedSnapshots": 35,
+      "observedDeltas": 55,
+      "reconnects": 10
+    },
+    {
+      "elapsedMs": 90808,
+      "heapUsedBytes": 13487592,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100630528,
+          "renderer": 211910656,
+          "GPU": 106151936
+        }
+      },
+      "webGL": {
+        "created": 13,
+        "lost": 12,
+        "lostMap": 11,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 12,
+      "canvases": 0,
+      "startupMs": 122,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 40,
+      "observedDeltas": 57,
+      "reconnects": 11
+    },
+    {
+      "elapsedMs": 93082,
+      "heapUsedBytes": 13510104,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100679680,
+          "renderer": 212058112,
+          "GPU": 106217472
+        }
+      },
+      "webGL": {
+        "created": 14,
+        "lost": 13,
+        "lostMap": 12,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 12,
+      "canvases": 0,
+      "startupMs": 110,
+      "reconnectMs": 859,
+      "recordFrames": 5,
+      "observedSnapshots": 43,
+      "observedDeltas": 59,
+      "reconnects": 12
+    },
+    {
+      "elapsedMs": 96163,
+      "heapUsedBytes": 13539536,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100630528,
+          "renderer": 212860928,
+          "GPU": 104873984
+        }
+      },
+      "webGL": {
+        "created": 15,
+        "lost": 14,
+        "lostMap": 13,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 14,
+      "canvases": 0,
+      "startupMs": 118,
+      "reconnectMs": 859,
+      "recordFrames": 5,
+      "observedSnapshots": 48,
+      "observedDeltas": 61,
+      "reconnects": 13
+    },
+    {
+      "elapsedMs": 98449,
+      "heapUsedBytes": 13560700,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100630528,
+          "renderer": 213352448,
+          "GPU": 106037248
+        }
+      },
+      "webGL": {
+        "created": 16,
+        "lost": 15,
+        "lostMap": 14,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 14,
+      "canvases": 0,
+      "startupMs": 123,
+      "reconnectMs": 859,
+      "recordFrames": 5,
+      "observedSnapshots": 51,
+      "observedDeltas": 63,
+      "reconnects": 14
+    },
+    {
+      "elapsedMs": 101430,
+      "heapUsedBytes": 13578648,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100630528,
+          "renderer": 213778432,
+          "GPU": 106283008
+        }
+      },
+      "webGL": {
+        "created": 17,
+        "lost": 16,
+        "lostMap": 15,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 16,
+      "canvases": 0,
+      "startupMs": 121,
+      "reconnectMs": 856,
+      "recordFrames": 5,
+      "observedSnapshots": 55,
+      "observedDeltas": 65,
+      "reconnects": 15
+    },
+    {
+      "elapsedMs": 103700,
+      "heapUsedBytes": 13582524,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100646912,
+          "renderer": 213942272,
+          "GPU": 106283008
+        }
+      },
+      "webGL": {
+        "created": 18,
+        "lost": 17,
+        "lostMap": 16,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 16,
+      "canvases": 0,
+      "startupMs": 120,
+      "reconnectMs": 859,
+      "recordFrames": 5,
+      "observedSnapshots": 58,
+      "observedDeltas": 67,
+      "reconnects": 16
+    },
+    {
+      "elapsedMs": 106808,
+      "heapUsedBytes": 13691144,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100646912,
+          "renderer": 216399872,
+          "GPU": 106496000
+        }
+      },
+      "webGL": {
+        "created": 19,
+        "lost": 18,
+        "lostMap": 17,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 18,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 63,
+      "observedDeltas": 69,
+      "reconnects": 17
+    },
+    {
+      "elapsedMs": 109142,
+      "heapUsedBytes": 13713876,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100646912,
+          "renderer": 216662016,
+          "GPU": 106545152
+        }
+      },
+      "webGL": {
+        "created": 20,
+        "lost": 19,
+        "lostMap": 18,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 18,
+      "canvases": 0,
+      "startupMs": 110,
+      "reconnectMs": 862,
+      "recordFrames": 6,
+      "observedSnapshots": 66,
+      "observedDeltas": 71,
+      "reconnects": 18
+    },
+    {
+      "elapsedMs": 112209,
+      "heapUsedBytes": 13761948,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100728832,
+          "renderer": 217022464,
+          "GPU": 106561536
+        }
+      },
+      "webGL": {
+        "created": 21,
+        "lost": 20,
+        "lostMap": 19,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 20,
+      "canvases": 0,
+      "startupMs": 107,
+      "reconnectMs": 863,
+      "recordFrames": 6,
+      "observedSnapshots": 70,
+      "observedDeltas": 73,
+      "reconnects": 19
+    },
+    {
+      "elapsedMs": 114530,
+      "heapUsedBytes": 13756468,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100728832,
+          "renderer": 217038848,
+          "GPU": 106676224
+        }
+      },
+      "webGL": {
+        "created": 22,
+        "lost": 21,
+        "lostMap": 20,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 20,
+      "canvases": 0,
+      "startupMs": 109,
+      "reconnectMs": 862,
+      "recordFrames": 6,
+      "observedSnapshots": 73,
+      "observedDeltas": 75,
+      "reconnects": 20
+    },
+    {
+      "elapsedMs": 117612,
+      "heapUsedBytes": 13786092,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100728832,
+          "renderer": 217645056,
+          "GPU": 106659840
+        }
+      },
+      "webGL": {
+        "created": 23,
+        "lost": 22,
+        "lostMap": 21,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 22,
+      "canvases": 0,
+      "startupMs": 121,
+      "reconnectMs": 865,
+      "recordFrames": 6,
+      "observedSnapshots": 77,
+      "observedDeltas": 77,
+      "reconnects": 21
+    },
+    {
+      "elapsedMs": 119927,
+      "heapUsedBytes": 13791124,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100761600,
+          "renderer": 217743360,
+          "GPU": 107020288
+        }
+      },
+      "webGL": {
+        "created": 24,
+        "lost": 23,
+        "lostMap": 22,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 22,
+      "canvases": 0,
+      "startupMs": 120,
+      "reconnectMs": 866,
+      "recordFrames": 6,
+      "observedSnapshots": 80,
+      "observedDeltas": 79,
+      "reconnects": 22
+    },
+    {
+      "elapsedMs": 122991,
+      "heapUsedBytes": 13801044,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100761600,
+          "renderer": 218202112,
+          "GPU": 107085824
+        }
+      },
+      "webGL": {
+        "created": 25,
+        "lost": 24,
+        "lostMap": 23,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 24,
+      "canvases": 0,
+      "startupMs": 124,
+      "reconnectMs": 866,
+      "recordFrames": 6,
+      "observedSnapshots": 84,
+      "observedDeltas": 81,
+      "reconnects": 23
+    },
+    {
+      "elapsedMs": 125322,
+      "heapUsedBytes": 13837544,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100761600,
+          "renderer": 218513408,
+          "GPU": 107184128
+        }
+      },
+      "webGL": {
+        "created": 26,
+        "lost": 25,
+        "lostMap": 24,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 24,
+      "canvases": 0,
+      "startupMs": 106,
+      "reconnectMs": 859,
+      "recordFrames": 6,
+      "observedSnapshots": 87,
+      "observedDeltas": 83,
+      "reconnects": 24
+    },
+    {
+      "elapsedMs": 128394,
+      "heapUsedBytes": 13846472,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100761600,
+          "renderer": 219136000,
+          "GPU": 107216896
+        }
+      },
+      "webGL": {
+        "created": 27,
+        "lost": 26,
+        "lostMap": 25,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 26,
+      "canvases": 0,
+      "startupMs": 116,
+      "reconnectMs": 863,
+      "recordFrames": 6,
+      "observedSnapshots": 91,
+      "observedDeltas": 85,
+      "reconnects": 25
+    },
+    {
+      "elapsedMs": 130714,
+      "heapUsedBytes": 13849544,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100777984,
+          "renderer": 219430912,
+          "GPU": 107331584
+        }
+      },
+      "webGL": {
+        "created": 28,
+        "lost": 27,
+        "lostMap": 26,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 26,
+      "canvases": 0,
+      "startupMs": 124,
+      "reconnectMs": 860,
+      "recordFrames": 5,
+      "observedSnapshots": 94,
+      "observedDeltas": 87,
+      "reconnects": 26
+    },
+    {
+      "elapsedMs": 133763,
+      "heapUsedBytes": 13855208,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100777984,
+          "renderer": 219578368,
+          "GPU": 107331584
+        }
+      },
+      "webGL": {
+        "created": 29,
+        "lost": 28,
+        "lostMap": 27,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 28,
+      "canvases": 0,
+      "startupMs": 116,
+      "reconnectMs": 855,
+      "recordFrames": 5,
+      "observedSnapshots": 98,
+      "observedDeltas": 89,
+      "reconnects": 27
+    },
+    {
+      "elapsedMs": 136098,
+      "heapUsedBytes": 13858196,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100777984,
+          "renderer": 219856896,
+          "GPU": 107429888
+        }
+      },
+      "webGL": {
+        "created": 30,
+        "lost": 29,
+        "lostMap": 28,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 28,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 858,
+      "recordFrames": 6,
+      "observedSnapshots": 101,
+      "observedDeltas": 91,
+      "reconnects": 28
+    },
+    {
+      "elapsedMs": 139197,
+      "heapUsedBytes": 13858356,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100827136,
+          "renderer": 220266496,
+          "GPU": 107446272
+        }
+      },
+      "webGL": {
+        "created": 31,
+        "lost": 30,
+        "lostMap": 29,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 30,
+      "canvases": 0,
+      "startupMs": 118,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 106,
+      "observedDeltas": 93,
+      "reconnects": 29
+    },
+    {
+      "elapsedMs": 141465,
+      "heapUsedBytes": 13863444,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 100827136,
+          "renderer": 220315648,
+          "GPU": 106463232
+        }
+      },
+      "webGL": {
+        "created": 32,
+        "lost": 31,
+        "lostMap": 30,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 30,
+      "canvases": 0,
+      "startupMs": 118,
+      "reconnectMs": 856,
+      "recordFrames": 5,
+      "observedSnapshots": 109,
+      "observedDeltas": 95,
+      "reconnects": 30
+    },
+    {
+      "elapsedMs": 144636,
+      "heapUsedBytes": 13878640,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90767360,
+          "renderer": 191725568,
+          "GPU": 88309760
+        }
+      },
+      "webGL": {
+        "created": 33,
+        "lost": 32,
+        "lostMap": 31,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 32,
+      "canvases": 0,
+      "startupMs": 116,
+      "reconnectMs": 862,
+      "recordFrames": 5,
+      "observedSnapshots": 114,
+      "observedDeltas": 97,
+      "reconnects": 31
+    },
+    {
+      "elapsedMs": 146932,
+      "heapUsedBytes": 13877652,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90767360,
+          "renderer": 192135168,
+          "GPU": 88342528
+        }
+      },
+      "webGL": {
+        "created": 34,
+        "lost": 33,
+        "lostMap": 32,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 32,
+      "canvases": 0,
+      "startupMs": 113,
+      "reconnectMs": 859,
+      "recordFrames": 6,
+      "observedSnapshots": 117,
+      "observedDeltas": 99,
+      "reconnects": 32
+    },
+    {
+      "elapsedMs": 150058,
+      "heapUsedBytes": 13893932,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90816512,
+          "renderer": 192643072,
+          "GPU": 88457216
+        }
+      },
+      "webGL": {
+        "created": 35,
+        "lost": 34,
+        "lostMap": 33,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 34,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 857,
+      "recordFrames": 5,
+      "observedSnapshots": 122,
+      "observedDeltas": 101,
+      "reconnects": 33
+    },
+    {
+      "elapsedMs": 152347,
+      "heapUsedBytes": 13906972,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90816512,
+          "renderer": 192937984,
+          "GPU": 88522752
+        }
+      },
+      "webGL": {
+        "created": 36,
+        "lost": 35,
+        "lostMap": 34,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 34,
+      "canvases": 0,
+      "startupMs": 129,
+      "reconnectMs": 860,
+      "recordFrames": 5,
+      "observedSnapshots": 125,
+      "observedDeltas": 103,
+      "reconnects": 34
+    },
+    {
+      "elapsedMs": 155413,
+      "heapUsedBytes": 13912508,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90816512,
+          "renderer": 193298432,
+          "GPU": 88653824
+        }
+      },
+      "webGL": {
+        "created": 37,
+        "lost": 36,
+        "lostMap": 35,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 36,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 130,
+      "observedDeltas": 105,
+      "reconnects": 35
+    },
+    {
+      "elapsedMs": 157682,
+      "heapUsedBytes": 13910404,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90832896,
+          "renderer": 193478656,
+          "GPU": 88391680
+        }
+      },
+      "webGL": {
+        "created": 38,
+        "lost": 37,
+        "lostMap": 36,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 36,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 856,
+      "recordFrames": 5,
+      "observedSnapshots": 133,
+      "observedDeltas": 107,
+      "reconnects": 36
+    },
+    {
+      "elapsedMs": 160749,
+      "heapUsedBytes": 13913644,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90832896,
+          "renderer": 193937408,
+          "GPU": 88588288
+        }
+      },
+      "webGL": {
+        "created": 39,
+        "lost": 38,
+        "lostMap": 37,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 38,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 857,
+      "recordFrames": 5,
+      "observedSnapshots": 138,
+      "observedDeltas": 109,
+      "reconnects": 37
+    },
+    {
+      "elapsedMs": 163017,
+      "heapUsedBytes": 13922916,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90832896,
+          "renderer": 194134016,
+          "GPU": 88637440
+        }
+      },
+      "webGL": {
+        "created": 40,
+        "lost": 39,
+        "lostMap": 38,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 38,
+      "canvases": 0,
+      "startupMs": 116,
+      "reconnectMs": 859,
+      "recordFrames": 5,
+      "observedSnapshots": 141,
+      "observedDeltas": 111,
+      "reconnects": 38
+    },
+    {
+      "elapsedMs": 166120,
+      "heapUsedBytes": 13925548,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90849280,
+          "renderer": 194527232,
+          "GPU": 88539136
+        }
+      },
+      "webGL": {
+        "created": 41,
+        "lost": 40,
+        "lostMap": 39,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 40,
+      "canvases": 0,
+      "startupMs": 112,
+      "reconnectMs": 855,
+      "recordFrames": 5,
+      "observedSnapshots": 146,
+      "observedDeltas": 113,
+      "reconnects": 39
+    },
+    {
+      "elapsedMs": 168401,
+      "heapUsedBytes": 13935092,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90849280,
+          "renderer": 194707456,
+          "GPU": 88555520
+        }
+      },
+      "webGL": {
+        "created": 42,
+        "lost": 41,
+        "lostMap": 40,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 40,
+      "canvases": 0,
+      "startupMs": 113,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 149,
+      "observedDeltas": 115,
+      "reconnects": 40
+    },
+    {
+      "elapsedMs": 171369,
+      "heapUsedBytes": 13938948,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90849280,
+          "renderer": 195231744,
+          "GPU": 87883776
+        }
+      },
+      "webGL": {
+        "created": 43,
+        "lost": 42,
+        "lostMap": 41,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 42,
+      "canvases": 0,
+      "startupMs": 115,
+      "reconnectMs": 855,
+      "recordFrames": 5,
+      "observedSnapshots": 153,
+      "observedDeltas": 117,
+      "reconnects": 41
+    },
+    {
+      "elapsedMs": 173640,
+      "heapUsedBytes": 13940924,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90849280,
+          "renderer": 194691072,
+          "GPU": 88621056
+        }
+      },
+      "webGL": {
+        "created": 44,
+        "lost": 43,
+        "lostMap": 42,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 42,
+      "canvases": 0,
+      "startupMs": 112,
+      "reconnectMs": 857,
+      "recordFrames": 5,
+      "observedSnapshots": 156,
+      "observedDeltas": 119,
+      "reconnects": 42
+    },
+    {
+      "elapsedMs": 176646,
+      "heapUsedBytes": 13963796,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90849280,
+          "renderer": 195198976,
+          "GPU": 88653824
+        }
+      },
+      "webGL": {
+        "created": 45,
+        "lost": 44,
+        "lostMap": 43,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 44,
+      "canvases": 0,
+      "startupMs": 122,
+      "reconnectMs": 858,
+      "recordFrames": 6,
+      "observedSnapshots": 160,
+      "observedDeltas": 121,
+      "reconnects": 43
+    },
+    {
+      "elapsedMs": 178958,
+      "heapUsedBytes": 13976252,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90849280,
+          "renderer": 195444736,
+          "GPU": 88817664
+        }
+      },
+      "webGL": {
+        "created": 46,
+        "lost": 45,
+        "lostMap": 44,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 44,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 862,
+      "recordFrames": 6,
+      "observedSnapshots": 163,
+      "observedDeltas": 123,
+      "reconnects": 44
+    },
+    {
+      "elapsedMs": 182012,
+      "heapUsedBytes": 13981444,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90849280,
+          "renderer": 195903488,
+          "GPU": 88768512
+        }
+      },
+      "webGL": {
+        "created": 47,
+        "lost": 46,
+        "lostMap": 45,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 46,
+      "canvases": 0,
+      "startupMs": 128,
+      "reconnectMs": 865,
+      "recordFrames": 6,
+      "observedSnapshots": 167,
+      "observedDeltas": 125,
+      "reconnects": 45
+    },
+    {
+      "elapsedMs": 184329,
+      "heapUsedBytes": 13978884,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90865664,
+          "renderer": 196263936,
+          "GPU": 88915968
+        }
+      },
+      "webGL": {
+        "created": 48,
+        "lost": 47,
+        "lostMap": 46,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 46,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 867,
+      "recordFrames": 6,
+      "observedSnapshots": 170,
+      "observedDeltas": 127,
+      "reconnects": 46
+    },
+    {
+      "elapsedMs": 187452,
+      "heapUsedBytes": 13984520,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90865664,
+          "renderer": 196739072,
+          "GPU": 89014272
+        }
+      },
+      "webGL": {
+        "created": 49,
+        "lost": 48,
+        "lostMap": 47,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 48,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 859,
+      "recordFrames": 6,
+      "observedSnapshots": 175,
+      "observedDeltas": 129,
+      "reconnects": 47
+    },
+    {
+      "elapsedMs": 189779,
+      "heapUsedBytes": 13981484,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 90865664,
+          "renderer": 196820992,
+          "GPU": 89260032
+        }
+      },
+      "webGL": {
+        "created": 50,
+        "lost": 49,
+        "lostMap": 48,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 48,
+      "canvases": 0,
+      "startupMs": 111,
+      "reconnectMs": 860,
+      "recordFrames": 6,
+      "observedSnapshots": 178,
+      "observedDeltas": 131,
+      "reconnects": 48
+    },
+    {
+      "elapsedMs": 192941,
+      "heapUsedBytes": 13984236,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91078656,
+          "renderer": 197197824,
+          "GPU": 89276416
+        }
+      },
+      "webGL": {
+        "created": 51,
+        "lost": 50,
+        "lostMap": 49,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 50,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 864,
+      "recordFrames": 6,
+      "observedSnapshots": 183,
+      "observedDeltas": 133,
+      "reconnects": 49
+    },
+    {
+      "elapsedMs": 195325,
+      "heapUsedBytes": 13980324,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91078656,
+          "renderer": 197509120,
+          "GPU": 89325568
+        }
+      },
+      "webGL": {
+        "created": 52,
+        "lost": 51,
+        "lostMap": 50,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 50,
+      "canvases": 0,
+      "startupMs": 124,
+      "reconnectMs": 865,
+      "recordFrames": 6,
+      "observedSnapshots": 186,
+      "observedDeltas": 135,
+      "reconnects": 50
+    },
+    {
+      "elapsedMs": 198443,
+      "heapUsedBytes": 13984480,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91078656,
+          "renderer": 197722112,
+          "GPU": 89358336
+        }
+      },
+      "webGL": {
+        "created": 53,
+        "lost": 52,
+        "lostMap": 51,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 52,
+      "canvases": 0,
+      "startupMs": 127,
+      "reconnectMs": 860,
+      "recordFrames": 6,
+      "observedSnapshots": 191,
+      "observedDeltas": 137,
+      "reconnects": 51
+    },
+    {
+      "elapsedMs": 200733,
+      "heapUsedBytes": 13982244,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91078656,
+          "renderer": 198115328,
+          "GPU": 89407488
+        }
+      },
+      "webGL": {
+        "created": 54,
+        "lost": 53,
+        "lostMap": 52,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 52,
+      "canvases": 0,
+      "startupMs": 124,
+      "reconnectMs": 864,
+      "recordFrames": 5,
+      "observedSnapshots": 194,
+      "observedDeltas": 139,
+      "reconnects": 52
+    },
+    {
+      "elapsedMs": 203807,
+      "heapUsedBytes": 13991228,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91144192,
+          "renderer": 198508544,
+          "GPU": 89358336
+        }
+      },
+      "webGL": {
+        "created": 55,
+        "lost": 54,
+        "lostMap": 53,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 54,
+      "canvases": 0,
+      "startupMs": 114,
+      "reconnectMs": 864,
+      "recordFrames": 6,
+      "observedSnapshots": 198,
+      "observedDeltas": 141,
+      "reconnects": 53
+    },
+    {
+      "elapsedMs": 206234,
+      "heapUsedBytes": 13988308,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91160576,
+          "renderer": 198475776,
+          "GPU": 88096768
+        }
+      },
+      "webGL": {
+        "created": 56,
+        "lost": 55,
+        "lostMap": 54,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 54,
+      "canvases": 0,
+      "startupMs": 123,
+      "reconnectMs": 859,
+      "recordFrames": 6,
+      "observedSnapshots": 201,
+      "observedDeltas": 143,
+      "reconnects": 54
+    },
+    {
+      "elapsedMs": 210018,
+      "heapUsedBytes": 13991704,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91226112,
+          "renderer": 198623232,
+          "GPU": 89096192
+        }
+      },
+      "webGL": {
+        "created": 57,
+        "lost": 56,
+        "lostMap": 55,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 56,
+      "canvases": 0,
+      "startupMs": 203,
+      "reconnectMs": 871,
+      "recordFrames": 5,
+      "observedSnapshots": 206,
+      "observedDeltas": 145,
+      "reconnects": 55
+    },
+    {
+      "elapsedMs": 212618,
+      "heapUsedBytes": 14000080,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91045888,
+          "renderer": 194953216,
+          "GPU": 87343104
+        }
+      },
+      "webGL": {
+        "created": 58,
+        "lost": 57,
+        "lostMap": 56,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 56,
+      "canvases": 0,
+      "startupMs": 135,
+      "reconnectMs": 872,
+      "recordFrames": 6,
+      "observedSnapshots": 209,
+      "observedDeltas": 147,
+      "reconnects": 56
+    },
+    {
+      "elapsedMs": 215724,
+      "heapUsedBytes": 14016236,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91013120,
+          "renderer": 195428352,
+          "GPU": 88653824
+        }
+      },
+      "webGL": {
+        "created": 59,
+        "lost": 58,
+        "lostMap": 57,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 58,
+      "canvases": 0,
+      "startupMs": 131,
+      "reconnectMs": 857,
+      "recordFrames": 5,
+      "observedSnapshots": 213,
+      "observedDeltas": 149,
+      "reconnects": 57
+    },
+    {
+      "elapsedMs": 218049,
+      "heapUsedBytes": 14015040,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91013120,
+          "renderer": 195624960,
+          "GPU": 88866816
+        }
+      },
+      "webGL": {
+        "created": 60,
+        "lost": 59,
+        "lostMap": 58,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 58,
+      "canvases": 0,
+      "startupMs": 122,
+      "reconnectMs": 860,
+      "recordFrames": 6,
+      "observedSnapshots": 216,
+      "observedDeltas": 151,
+      "reconnects": 58
+    },
+    {
+      "elapsedMs": 221126,
+      "heapUsedBytes": 14017444,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91095040,
+          "renderer": 196034560,
+          "GPU": 88915968
+        }
+      },
+      "webGL": {
+        "created": 61,
+        "lost": 60,
+        "lostMap": 59,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 60,
+      "canvases": 0,
+      "startupMs": 114,
+      "reconnectMs": 862,
+      "recordFrames": 6,
+      "observedSnapshots": 221,
+      "observedDeltas": 153,
+      "reconnects": 59
+    },
+    {
+      "elapsedMs": 223413,
+      "heapUsedBytes": 14017344,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91095040,
+          "renderer": 196624384,
+          "GPU": 88866816
+        }
+      },
+      "webGL": {
+        "created": 62,
+        "lost": 61,
+        "lostMap": 60,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 60,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 224,
+      "observedDeltas": 155,
+      "reconnects": 60
+    },
+    {
+      "elapsedMs": 226506,
+      "heapUsedBytes": 14022372,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91095040,
+          "renderer": 196935680,
+          "GPU": 89079808
+        }
+      },
+      "webGL": {
+        "created": 63,
+        "lost": 62,
+        "lostMap": 61,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 62,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 855,
+      "recordFrames": 5,
+      "observedSnapshots": 229,
+      "observedDeltas": 157,
+      "reconnects": 61
+    },
+    {
+      "elapsedMs": 228794,
+      "heapUsedBytes": 14026892,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91095040,
+          "renderer": 197197824,
+          "GPU": 89112576
+        }
+      },
+      "webGL": {
+        "created": 64,
+        "lost": 63,
+        "lostMap": 62,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 62,
+      "canvases": 0,
+      "startupMs": 119,
+      "reconnectMs": 861,
+      "recordFrames": 6,
+      "observedSnapshots": 232,
+      "observedDeltas": 159,
+      "reconnects": 62
+    },
+    {
+      "elapsedMs": 231859,
+      "heapUsedBytes": 14039324,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 91389952,
+          "renderer": 197558272,
+          "GPU": 89145344
+        }
+      },
+      "webGL": {
+        "created": 65,
+        "lost": 64,
+        "lostMap": 63,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 64,
+      "canvases": 0,
+      "startupMs": 115,
+      "reconnectMs": 861,
+      "recordFrames": 6,
+      "observedSnapshots": 236,
+      "observedDeltas": 161,
+      "reconnects": 63
+    },
+    {
+      "elapsedMs": 234546,
+      "heapUsedBytes": 13989264,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 86671360,
+          "renderer": 181370880,
+          "GPU": 81756160
+        }
+      },
+      "webGL": {
+        "created": 66,
+        "lost": 65,
+        "lostMap": 64,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 64,
+      "canvases": 0,
+      "startupMs": 117,
+      "reconnectMs": 904,
+      "recordFrames": 6,
+      "observedSnapshots": 239,
+      "observedDeltas": 163,
+      "reconnects": 64
+    },
+    {
+      "elapsedMs": 237645,
+      "heapUsedBytes": 13990344,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87195648,
+          "renderer": 187793408,
+          "GPU": 85868544
+        }
+      },
+      "webGL": {
+        "created": 67,
+        "lost": 66,
+        "lostMap": 65,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 66,
+      "canvases": 0,
+      "startupMs": 124,
+      "reconnectMs": 856,
+      "recordFrames": 5,
+      "observedSnapshots": 244,
+      "observedDeltas": 165,
+      "reconnects": 65
+    },
+    {
+      "elapsedMs": 239916,
+      "heapUsedBytes": 13990224,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87556096,
+          "renderer": 188432384,
+          "GPU": 86163456
+        }
+      },
+      "webGL": {
+        "created": 68,
+        "lost": 67,
+        "lostMap": 66,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 66,
+      "canvases": 0,
+      "startupMs": 115,
+      "reconnectMs": 856,
+      "recordFrames": 5,
+      "observedSnapshots": 247,
+      "observedDeltas": 167,
+      "reconnects": 66
+    },
+    {
+      "elapsedMs": 243237,
+      "heapUsedBytes": 13999464,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87982080,
+          "renderer": 189087744,
+          "GPU": 86278144
+        }
+      },
+      "webGL": {
+        "created": 69,
+        "lost": 68,
+        "lostMap": 67,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 68,
+      "canvases": 0,
+      "startupMs": 112,
+      "reconnectMs": 861,
+      "recordFrames": 6,
+      "observedSnapshots": 252,
+      "observedDeltas": 169,
+      "reconnects": 67
+    },
+    {
+      "elapsedMs": 245868,
+      "heapUsedBytes": 14009172,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87916544,
+          "renderer": 188383232,
+          "GPU": 85147648
+        }
+      },
+      "webGL": {
+        "created": 70,
+        "lost": 69,
+        "lostMap": 68,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 68,
+      "canvases": 0,
+      "startupMs": 191,
+      "reconnectMs": 862,
+      "recordFrames": 5,
+      "observedSnapshots": 255,
+      "observedDeltas": 171,
+      "reconnects": 68
+    },
+    {
+      "elapsedMs": 249034,
+      "heapUsedBytes": 14018584,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87867392,
+          "renderer": 188891136,
+          "GPU": 86294528
+        }
+      },
+      "webGL": {
+        "created": 71,
+        "lost": 70,
+        "lostMap": 69,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 70,
+      "canvases": 0,
+      "startupMs": 118,
+      "reconnectMs": 855,
+      "recordFrames": 6,
+      "observedSnapshots": 259,
+      "observedDeltas": 173,
+      "reconnects": 69
+    },
+    {
+      "elapsedMs": 251613,
+      "heapUsedBytes": 14015288,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87818240,
+          "renderer": 188465152,
+          "GPU": 84951040
+        }
+      },
+      "webGL": {
+        "created": 72,
+        "lost": 71,
+        "lostMap": 70,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 70,
+      "canvases": 0,
+      "startupMs": 158,
+      "reconnectMs": 858,
+      "recordFrames": 6,
+      "observedSnapshots": 262,
+      "observedDeltas": 175,
+      "reconnects": 70
+    },
+    {
+      "elapsedMs": 254661,
+      "heapUsedBytes": 14030204,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87932928,
+          "renderer": 189972480,
+          "GPU": 86425600
+        }
+      },
+      "webGL": {
+        "created": 73,
+        "lost": 72,
+        "lostMap": 71,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 72,
+      "canvases": 0,
+      "startupMs": 139,
+      "reconnectMs": 855,
+      "recordFrames": 5,
+      "observedSnapshots": 266,
+      "observedDeltas": 177,
+      "reconnects": 71
+    },
+    {
+      "elapsedMs": 256965,
+      "heapUsedBytes": 14027680,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87932928,
+          "renderer": 190464000,
+          "GPU": 86687744
+        }
+      },
+      "webGL": {
+        "created": 74,
+        "lost": 73,
+        "lostMap": 72,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 72,
+      "canvases": 0,
+      "startupMs": 115,
+      "reconnectMs": 857,
+      "recordFrames": 6,
+      "observedSnapshots": 269,
+      "observedDeltas": 179,
+      "reconnects": 72
+    },
+    {
+      "elapsedMs": 260063,
+      "heapUsedBytes": 14037740,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87932928,
+          "renderer": 191332352,
+          "GPU": 86622208
+        }
+      },
+      "webGL": {
+        "created": 75,
+        "lost": 74,
+        "lostMap": 73,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 74,
+      "canvases": 0,
+      "startupMs": 111,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 274,
+      "observedDeltas": 181,
+      "reconnects": 73
+    },
+    {
+      "elapsedMs": 262396,
+      "heapUsedBytes": 14037972,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 88047616,
+          "renderer": 191299584,
+          "GPU": 85377024
+        }
+      },
+      "webGL": {
+        "created": 76,
+        "lost": 75,
+        "lostMap": 74,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 74,
+      "canvases": 0,
+      "startupMs": 110,
+      "reconnectMs": 852,
+      "recordFrames": 5,
+      "observedSnapshots": 277,
+      "observedDeltas": 183,
+      "reconnects": 74
+    },
+    {
+      "elapsedMs": 265467,
+      "heapUsedBytes": 14043000,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 88064000,
+          "renderer": 192004096,
+          "GPU": 86392832
+        }
+      },
+      "webGL": {
+        "created": 77,
+        "lost": 76,
+        "lostMap": 75,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 76,
+      "canvases": 0,
+      "startupMs": 114,
+      "reconnectMs": 859,
+      "recordFrames": 6,
+      "observedSnapshots": 281,
+      "observedDeltas": 185,
+      "reconnects": 75
+    },
+    {
+      "elapsedMs": 267764,
+      "heapUsedBytes": 14038416,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 88064000,
+          "renderer": 192266240,
+          "GPU": 85557248
+        }
+      },
+      "webGL": {
+        "created": 78,
+        "lost": 77,
+        "lostMap": 76,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 76,
+      "canvases": 0,
+      "startupMs": 108,
+      "reconnectMs": 853,
+      "recordFrames": 5,
+      "observedSnapshots": 284,
+      "observedDeltas": 187,
+      "reconnects": 76
+    },
+    {
+      "elapsedMs": 270899,
+      "heapUsedBytes": 14042224,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 88080384,
+          "renderer": 192987136,
+          "GPU": 86638592
+        }
+      },
+      "webGL": {
+        "created": 79,
+        "lost": 78,
+        "lostMap": 77,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 78,
+      "canvases": 0,
+      "startupMs": 111,
+      "reconnectMs": 855,
+      "recordFrames": 5,
+      "observedSnapshots": 289,
+      "observedDeltas": 189,
+      "reconnects": 77
+    },
+    {
+      "elapsedMs": 273285,
+      "heapUsedBytes": 14039336,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87916544,
+          "renderer": 192937984,
+          "GPU": 86278144
+        }
+      },
+      "webGL": {
+        "created": 80,
+        "lost": 79,
+        "lostMap": 78,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 78,
+      "canvases": 0,
+      "startupMs": 127,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 292,
+      "observedDeltas": 191,
+      "reconnects": 78
+    },
+    {
+      "elapsedMs": 276406,
+      "heapUsedBytes": 14040716,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87965696,
+          "renderer": 193478656,
+          "GPU": 85704704
+        }
+      },
+      "webGL": {
+        "created": 81,
+        "lost": 80,
+        "lostMap": 79,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 80,
+      "canvases": 0,
+      "startupMs": 125,
+      "reconnectMs": 856,
+      "recordFrames": 5,
+      "observedSnapshots": 297,
+      "observedDeltas": 193,
+      "reconnects": 79
+    },
+    {
+      "elapsedMs": 278707,
+      "heapUsedBytes": 14036016,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87949312,
+          "renderer": 193560576,
+          "GPU": 86851584
+        }
+      },
+      "webGL": {
+        "created": 82,
+        "lost": 81,
+        "lostMap": 80,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 80,
+      "canvases": 0,
+      "startupMs": 118,
+      "reconnectMs": 858,
+      "recordFrames": 5,
+      "observedSnapshots": 300,
+      "observedDeltas": 195,
+      "reconnects": 80
+    },
+    {
+      "elapsedMs": 281886,
+      "heapUsedBytes": 14039120,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87965696,
+          "renderer": 193773568,
+          "GPU": 86867968
+        }
+      },
+      "webGL": {
+        "created": 83,
+        "lost": 82,
+        "lostMap": 81,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 82,
+      "canvases": 0,
+      "startupMs": 131,
+      "reconnectMs": 857,
+      "recordFrames": 5,
+      "observedSnapshots": 305,
+      "observedDeltas": 197,
+      "reconnects": 81
+    },
+    {
+      "elapsedMs": 284255,
+      "heapUsedBytes": 14048296,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87900160,
+          "renderer": 193200128,
+          "GPU": 86589440
+        }
+      },
+      "webGL": {
+        "created": 84,
+        "lost": 83,
+        "lostMap": 82,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 82,
+      "canvases": 0,
+      "startupMs": 126,
+      "reconnectMs": 858,
+      "recordFrames": 6,
+      "observedSnapshots": 308,
+      "observedDeltas": 199,
+      "reconnects": 82
+    },
+    {
+      "elapsedMs": 287469,
+      "heapUsedBytes": 14057512,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87834624,
+          "renderer": 191807488,
+          "GPU": 84885504
+        }
+      },
+      "webGL": {
+        "created": 85,
+        "lost": 84,
+        "lostMap": 83,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 84,
+      "canvases": 0,
+      "startupMs": 129,
+      "reconnectMs": 859,
+      "recordFrames": 6,
+      "observedSnapshots": 312,
+      "observedDeltas": 201,
+      "reconnects": 83
+    },
+    {
+      "elapsedMs": 290102,
+      "heapUsedBytes": 14057280,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87490560,
+          "renderer": 191692800,
+          "GPU": 85901312
+        }
+      },
+      "webGL": {
+        "created": 86,
+        "lost": 85,
+        "lostMap": 84,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 84,
+      "canvases": 0,
+      "startupMs": 140,
+      "reconnectMs": 860,
+      "recordFrames": 6,
+      "observedSnapshots": 315,
+      "observedDeltas": 203,
+      "reconnects": 84
+    },
+    {
+      "elapsedMs": 293743,
+      "heapUsedBytes": 14063556,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87212032,
+          "renderer": 190955520,
+          "GPU": 84344832
+        }
+      },
+      "webGL": {
+        "created": 87,
+        "lost": 86,
+        "lostMap": 85,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 86,
+      "canvases": 0,
+      "startupMs": 146,
+      "reconnectMs": 858,
+      "recordFrames": 7,
+      "observedSnapshots": 320,
+      "observedDeltas": 206,
+      "reconnects": 85
+    },
+    {
+      "elapsedMs": 297242,
+      "heapUsedBytes": 14059800,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-aoi-ghost",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87277568,
+          "renderer": 190218240,
+          "GPU": 84377600
+        }
+      },
+      "webGL": {
+        "created": 88,
+        "lost": 87,
+        "lostMap": 86,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 86,
+      "canvases": 0,
+      "startupMs": 167,
+      "reconnectMs": 878,
+      "recordFrames": 5,
+      "observedSnapshots": 323,
+      "observedDeltas": 208,
+      "reconnects": 86
+    },
+    {
+      "elapsedMs": 302287,
+      "heapUsedBytes": 14074524,
+      "documents": 1,
+      "nodes": 135,
+      "world": "mmo-seamless",
+      "processMemory": {
+        "state": "sampled",
+        "processCount": 3,
+        "omittedProcesses": 0,
+        "rssBytes": {
+          "browser": 87539712,
+          "renderer": 189775872,
+          "GPU": 84017152
+        }
+      },
+      "webGL": {
+        "created": 89,
+        "lost": 88,
+        "lostMap": 87,
+        "droppedSamples": 0,
+        "live": 1,
+        "liveMap": 0
+      },
+      "jsEventListeners": 186,
+      "openWebSockets": 0,
+      "openAggregateStreams": 0,
+      "openedAggregateStreams": 88,
+      "canvases": 0,
+      "startupMs": 274,
+      "reconnectMs": 870,
+      "recordFrames": 5,
+      "observedSnapshots": 329,
+      "observedDeltas": 211,
+      "reconnects": 87
+    }
+  ],
+  "browserErrors": [],
+  "socketEvents": [
+    {
+      "state": "created",
+      "instance": "e93a8427e1078974e3ac64a41538af75",
+      "elapsedMs": 288067
+    },
+    {
+      "state": "closed",
+      "instance": "e93a8427e1078974e3ac64a41538af75",
+      "elapsedMs": 288324
+    },
+    {
+      "state": "created",
+      "instance": "e93a8427e1078974e3ac64a41538af75",
+      "elapsedMs": 288727
+    },
+    {
+      "state": "closed",
+      "instance": "e93a8427e1078974e3ac64a41538af75",
+      "elapsedMs": 289948
+    },
+    {
+      "state": "created",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 290196
+    },
+    {
+      "state": "closed",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 290309
+    },
+    {
+      "state": "created",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 290744
+    },
+    {
+      "state": "closed",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 290914
+    },
+    {
+      "state": "created",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 291200
+    },
+    {
+      "state": "closed",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 291396
+    },
+    {
+      "state": "created",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 291531
+    },
+    {
+      "state": "closed",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 291854
+    },
+    {
+      "state": "created",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 292253
+    },
+    {
+      "state": "closed",
+      "instance": "741b76859520b5455acc3620a5f9b806",
+      "elapsedMs": 293618
+    },
+    {
+      "state": "created",
+      "instance": "a0125cb482aa6e8fe897c6c4079b49a4",
+      "elapsedMs": 293865
+    },
+    {
+      "state": "closed",
+      "instance": "a0125cb482aa6e8fe897c6c4079b49a4",
+      "elapsedMs": 293977
+    },
+    {
+      "state": "created",
+      "instance": "a0125cb482aa6e8fe897c6c4079b49a4",
+      "elapsedMs": 294105
+    },
+    {
+      "state": "closed",
+      "instance": "a0125cb482aa6e8fe897c6c4079b49a4",
+      "elapsedMs": 295159
+    },
+    {
+      "state": "created",
+      "instance": "a0125cb482aa6e8fe897c6c4079b49a4",
+      "elapsedMs": 295546
+    },
+    {
+      "state": "closed",
+      "instance": "a0125cb482aa6e8fe897c6c4079b49a4",
+      "elapsedMs": 296964
+    },
+    {
+      "state": "created",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 297367
+    },
+    {
+      "state": "closed",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 297523
+    },
+    {
+      "state": "created",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 297754
+    },
+    {
+      "state": "closed",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 297800
+    },
+    {
+      "state": "created",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 298218
+    },
+    {
+      "state": "closed",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 298423
+    },
+    {
+      "state": "created",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 298711
+    },
+    {
+      "state": "closed",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 298996
+    },
+    {
+      "state": "created",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 299285
+    },
+    {
+      "state": "closed",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 300292
+    },
+    {
+      "state": "created",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 300682
+    },
+    {
+      "state": "closed",
+      "instance": "2f002161f8ee54cd887ce427587efdd7",
+      "elapsedMs": 301993
+    }
+  ],
+  "httpErrors": {}
+}

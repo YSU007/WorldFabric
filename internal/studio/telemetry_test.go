@@ -94,14 +94,18 @@ func TestWorkerRatesKeepExactDeltasAndOmitMismatchedSamples(t *testing.T) {
 		return v1.Metric{Name: name, Scope: "east", Source: "meshnode.worker", Unit: unit, Type: "counter",
 			InstanceID: "worker-incarnation", SampledAt: start, Value: value}
 	}
-	before := []v1.Metric{newCounter("rpc.attempts", "call", "9007199254740993"), newCounter("replica.bytes", "byte", "256")}
+	before := []v1.Metric{newCounter("rpc.attempts", "call", "9007199254740993"), newCounter("replica.bytes", "byte", "256"),
+		newCounter("ghost.boundary.payload_bytes", "byte", "9007199254740995")}
 	rpc, replica := before[0], before[1]
 	rpc.Value, rpc.SampledAt = "9007199254740997", start.Add(2*time.Second)
 	replica.Value, replica.SampledAt = "1024", start.Add(2*time.Second)
-	rates := diagnosticRates(before, []v1.Metric{rpc, replica})
-	if len(rates) != 2 || rates[0].Name != "rpc.authority.rate" || rates[0].Value != "2" ||
+	boundary := before[2]
+	boundary.Value, boundary.SampledAt = "9007199254741251", start.Add(2*time.Second)
+	rates := diagnosticRates(before, []v1.Metric{rpc, replica, boundary})
+	if len(rates) != 3 || rates[0].Name != "rpc.authority.rate" || rates[0].Value != "2" ||
 		rates[1].Name != "replica.egress.rate" || rates[1].Value != "384" ||
-		rates[0].InstanceID != rpc.InstanceID || rates[1].Unit != "byte/second" {
+		rates[2].Name != "ghost.boundary.payload_rate" || rates[2].Value != "128" ||
+		rates[0].InstanceID != rpc.InstanceID || rates[1].Unit != "byte/second" || rates[2].Unit != "byte/second" {
 		t.Fatalf("unexpected accepted pair: %+v", rates)
 	}
 	for _, mismatch := range []struct {

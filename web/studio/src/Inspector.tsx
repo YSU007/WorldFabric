@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { APIError, boundaryGhostsSchema, detailSchema, isPermissionDenied, receiptSchema, request, scope } from './protocol'
-import type { BoundaryGhostReport, Connected, Receipt, Space, Vec } from './protocol'
+import type { BoundaryGhostReport, Connected, PlayerObserverSource, Receipt, Space, Vec } from './protocol'
 import { selectEntity, useWorld } from './store'
+import { DebugObserverPanel } from './DebugObserverPanel'
+import { PlayerObserverPanel } from './PlayerObserverPanel'
+import { ObserverComparisonPanel } from './ObserverComparisonPanel'
+import { actionHint, invokeAction, useActionGroup, useKeymap } from './interaction'
 
 export const coordinates = (p: Vec) => `${p.X.toFixed(2)}, ${p.Y.toFixed(2)}`
 function componentText(value: string) {
@@ -97,12 +101,13 @@ function BoundaryGhostLookup({ entityId, query }: { entityId: string; query: str
   </section>
 }
 
-export function Inspector({ connection, space, onEvents, onTraces }: {
-  connection: Connected; space: Space; onEvents?: (id: string) => void; onTraces?: (id: string) => void
+export function Inspector({ connection, space, onEvents, onObserverEvents, onPlayerObserverEvents, onTraces, allowObserverEditing }: {
+  connection: Connected; space: Space; onEvents?: (id: string) => void; onObserverEvents?: (id: string, source?: PlayerObserverSource) => void; onPlayerObserverEvents?: (id: string, source?: PlayerObserverSource) => void; onTraces?: (id: string) => void; allowObserverEditing: boolean
 }) {
   const selection = useWorld((s) => s.selected)
   const detail = useWorld((s) => s.detail)
   const playerOnly = useWorld((s) => s.playerOnly)
+  const observerEditing = useWorld((s) => Boolean(s.observerDraft || s.playerAOIDraft || s.observerWritePending))
   const player = useWorld((s) => s.playerView)
   const troop = useWorld((s) => s.troop)
   const [search, setSearch] = useState('')
@@ -116,30 +121,87 @@ export function Inspector({ connection, space, onEvents, onTraces }: {
     const entityId = selection
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    const active = () => {
+      const state = useWorld.getState()
+      return !abort.signal.aborted && !state.playerOnly && state.instanceId === connection.instanceId && state.selected === entityId
+    }
     async function inspect() {
+      const deadline = AbortSignal.timeout(3000)
+      const signal = AbortSignal.any([abort.signal, deadline])
       try {
-        const next = await request(`/entity/${entityId}?${query}`, detailSchema, { signal: abort.signal })
-        if (abort.signal.aborted) return
+        const next = await request(`/entity/${entityId}?${query}`, detailSchema, { signal })
+        if (!active()) return
         if (next.id !== entityId) throw new APIError('invalid_response', 'Inspection returned a different Entity ID.')
-        useWorld.setState({ detail: next })
+        useWorld.setState({ detail: next, detailLive: true })
         setIssue(undefined)
         if (locating) { useWorld.setState({ locate: next.position }); setLocating(false) }
       } catch (error) {
-        if (abort.signal.aborted) return
+        if (!active()) return
         const invalid = isPermissionDenied(error) ||
-          (error instanceof APIError && ['not_found', 'unsupported', 'invalid_response'].includes(error.code))
-        if (invalid) useWorld.setState({ detail: null, locate: null, follow: false })
-        setIssue({ entityId, message: error instanceof Error ? error.message : 'Entity inspection unavailable.',
-          stale: !invalid && useWorld.getState().detail?.id === entityId })
+          (!deadline.aborted && error instanceof APIError && ['not_found', 'unsupported', 'invalid_response'].includes(error.code))
+        useWorld.setState(invalid ? { detail: null, detailLive: false, locate: null, follow: false } : { detailLive: false })
+        const message = deadline.aborted ? 'Entity inspection timed out.' :
+          error instanceof Error ? error.message : 'Entity inspection unavailable.'
+        setIssue({ entityId, message, stale: !invalid && useWorld.getState().detail?.id === entityId })
       }
       timer = setTimeout(inspect, 450)
     }
     void inspect()
     return () => { abort.abort(); clearTimeout(timer) }
-  }, [selection, query, playerOnly, locating])
+  }, [selection, query, connection.instanceId, playerOnly, locating])
 
   const detailIssue = issue?.entityId === selection ? issue : undefined
-  return <aside className="inspector" aria-label="Entity Inspector">
+  const playerObserverEntity = playerOnly ? player?.actor : detail?.kind === 'player' ? detail.id : undefined
+  const [chosenObserverSource, chooseObserverSource] = useState<{ scope: string; id: string }>()
+  const localObserver = space.playerObservers && connection.queries.includes('player-observer')
+  const observerSources = playerOnly ? [] : space.playerObserverSources ?? []
+  const observerScope = JSON.stringify([connection.instanceId, space.id])
+  const chosen = chosenObserverSource?.scope === observerScope ? chosenObserverSource.id : undefined
+  const observerSource = observerSources.find(({ id }) => id === chosen) ?? (localObserver ? undefined : observerSources[0])
+  const [chosenDebugSource, chooseDebugSource] = useState<{ scope: string; id: string }>()
+  const localDebug = space.debugObservers && connection.queries.includes('debug-observers')
+  const debugSources = playerOnly ? [] : space.debugObserverSources ?? []
+  const selectedDebugID = chosenDebugSource?.scope === observerScope ? chosenDebugSource.id : undefined
+  const debugSource = debugSources.find(({ id }) => id === selectedDebugID) ?? (localDebug ? undefined : debugSources[0])
+  const debugObservers = Boolean(localDebug || debugSource)
+  const nativeDebugComparison = debugObservers && connection.queries.includes('debug-observer-comparison')
+  const canComparePlayers = (space.playerObservers && connection.queries.includes('player-observer-membership')) ||
+    observerSources.length > 0
+  const playerObserverPanel = playerObserverEntity && (localObserver || observerSource) && <>
+    {observerSources.length + (localObserver ? 1 : 0) > 1 &&
+      <label className="player-observer-source">Player Observer source
+        <select value={observerSource?.id ?? ''} onChange={(e) => chooseObserverSource({ scope: observerScope, id: e.currentTarget.value })}>
+          {localObserver && <option value="">World Runtime</option>}
+          {observerSources.map(({ id }) => <option key={id} value={id}>{id}</option>)}
+        </select>
+      </label>}
+    <PlayerObserverPanel key={JSON.stringify([connection.instanceId, space.id, playerObserverEntity, observerSource?.instanceId])}
+      connection={connection} space={space} entity={playerObserverEntity} source={observerSource} allowEditing={allowObserverEditing}
+      onHistory={!playerOnly && onPlayerObserverEvents && connection.queries.includes('player-observer-events')
+        ? () => onPlayerObserverEvents(playerObserverEntity, observerSource) : undefined} />
+  </>
+  const panel = useRef<HTMLElement>(null)
+  const finder = useRef<HTMLInputElement>(null)
+  const selectedDetail = useRef<HTMLDivElement>(null)
+  const keymap = useKeymap()
+  const inspectionUnavailable = () => !detail || playerOnly ? 'Select an inspectable entity first.' : undefined
+  useActionGroup({
+    focused: (element) => Boolean(element && panel.current?.contains(element)),
+    focus: () => finder.current?.focus(),
+    handlers: {
+      'inspector.search.focus': { run: () => finder.current?.focus(), unavailable: () => playerOnly ? 'Entity lookup is unavailable in Player View.' : undefined },
+      'inspector.events.open': { run: () => { if (detail) onEvents?.(detail.id) },
+        unavailable: () => inspectionUnavailable() ?? (!onEvents ? 'Event navigation is unavailable.' : undefined) },
+    },
+  })
+  useActionGroup({
+    focused: (element) => Boolean(element?.matches('canvas[data-studio-map]') && !observerEditing),
+    focus: () => selectedDetail.current?.focus(),
+    handlers: {
+      'selection.inspect': { run: () => selectedDetail.current?.focus(), unavailable: inspectionUnavailable },
+    },
+  })
+  return <aside ref={panel} className="inspector" aria-label="Entity Inspector">
     <div className="panel-title"><span className="section-icon">◫</span> Inspector</div>
     {!playerOnly && <form className="find-entity" onSubmit={(e) => {
       e.preventDefault()
@@ -151,7 +213,8 @@ export function Inspector({ connection, space, onEvents, onTraces }: {
       setLocating(true)
       selectEntity(BigInt(search).toString())
     }}>
-      <input value={search} onChange={(e) => setSearch(e.currentTarget.value)} aria-label="Entity ID" placeholder="Find entity by ID" />
+      <input ref={finder} title={actionHint('inspector.search.focus', keymap)} value={search}
+        onChange={(e) => setSearch(e.currentTarget.value)} aria-label="Entity ID" placeholder="Find entity by ID" />
       <button type="submit">Find</button>
     </form>}
     {playerOnly ? <div className="inspector-body"><h2>{player?.bounds ? 'PLAYER FOG VIEW' : 'PLAYER AOI'}</h2>
@@ -161,15 +224,35 @@ export function Inspector({ connection, space, onEvents, onTraces }: {
         <dt>Observation</dt><dd>{player.sequence}</dd>
         <dt>Entered</dt><dd>{player.entered.map((id) => '#' + id).join(', ') || '—'}</dd>
         <dt>Left</dt><dd>{player.left.map((id) => '#' + id).join(', ') || '—'}</dd></dl> : <p className="muted">Waiting for player observation.</p>}
+      {playerObserverPanel}
     </div> : <div className="inspector-body">
       {findError && <p className="warning" role="alert">{findError}</p>}
       {detailIssue && <p className="warning" role="alert">{detailIssue.message}
         {detailIssue.stale && <> Showing the last successful inspection.</>}</p>}
       {!detail && !selection && <div className="empty-detail"><span>⊙</span><h3>No entity selected</h3><p>Select a map marker or inspect an Entity ID.</p></div>}
       {!detail && selection && !detailIssue && <p className="muted" role="status">Loading entity #{selection}…</p>}
-      {detail && <><div className="entity-heading"><i /><div><b>{detail.kind}</b><small>Entity #{detail.id}</small></div></div>
-        {onEvents && <button type="button" onClick={() => onEvents(detail.id)}>Find entity events</button>}
+      {debugObservers && <>
+        {debugSources.length + (localDebug ? 1 : 0) > 1 &&
+          <label className="player-observer-source">Debug Observer source
+            <select value={debugSource?.id ?? ''} onChange={(event) => chooseDebugSource({ scope: observerScope, id: event.currentTarget.value })}>
+              {localDebug && <option value="">World Runtime</option>}
+              {debugSources.map(({ id }) => <option key={id} value={id}>{id}</option>)}
+            </select>
+          </label>}
+        <DebugObserverPanel key={JSON.stringify([observerScope, debugSource?.instanceId])}
+          connection={connection} space={space} source={debugSource} observerSource={observerSource}
+          onEvents={onObserverEvents && (!debugSource || debugSource.history) ? (id) => onObserverEvents(id, debugSource) : undefined} allowEditing={allowObserverEditing} />
+      </>}
+      {!nativeDebugComparison && canComparePlayers && <ObserverComparisonPanel key={query} query={query}
+        instance={connection.instanceId} world={connection.worldId} space={space.id} ids={[]} blocked={observerEditing}
+        player={playerObserverEntity && (localObserver || observerSource) ? { entityId: playerObserverEntity, source: observerSource } : undefined} />}
+      {detail && <><div ref={selectedDetail} tabIndex={-1} className="entity-heading" role="group" aria-label="Selected entity details"><i /><div><b>{detail.kind}</b><small>Entity #{detail.id}</small></div></div>
+        {onEvents && <button type="button" onClick={() => invokeAction('inspector.events.open')}
+          title={actionHint('inspector.events.open', keymap)}>Find entity events</button>}
         {onTraces && <button type="button" onClick={() => onTraces(detail.id)}>Find entity traces</button>}
+        {playerObserverPanel}
+        {!playerObserverPanel && playerObserverEntity && !!space.playerObserverEventSources?.length && onPlayerObserverEvents &&
+          <button type="button" onClick={() => onPlayerObserverEvents(playerObserverEntity)}>Open Player Observer history</button>}
         <details open><summary>Transform</summary><dl>
           <dt>World</dt><dd>{connection.worldId}</dd>
           <dt>Position</dt><dd data-testid="entity-position">{coordinates(detail.position)}</dd>

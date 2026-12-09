@@ -290,7 +290,38 @@ func BenchmarkStableAOI(b *testing.B) {
 }
 
 func BenchmarkTick1024Movers(b *testing.B) {
-	s := setup(b)
+	benchmarkTick1024Movers(b, setup(b))
+}
+
+func BenchmarkTick1024MoversWithSpatialTiles(b *testing.B) {
+	cfg := config("map", "cell")
+	cfg.SpatialTileDepth = 6
+	kernel, err := world.New(world.Config{ID: "earth", Spaces: []world.SpaceConfig{cfg}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	space, _ := kernel.Space("map")
+	benchmarkTick1024Movers(b, space)
+}
+
+func BenchmarkTick1024MoversWithSpatialKindTiles(b *testing.B) {
+	cfg := config("map", "cell")
+	cfg.SpatialTileDepth = 6
+	cfg.SpatialTileKinds = []string{"npc", "player"}
+	kernel, err := world.New(world.Config{ID: "earth", Spaces: []world.SpaceConfig{cfg}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	space, _ := kernel.Space("map")
+	benchmarkTick1024Movers(b, space)
+	b.StopTimer()
+	page, err := space.InspectSpatialTileKind(context.Background(), world.SpatialTileRange{Width: 1, Height: 1}, "npc")
+	if err != nil || page.EntityCount != 1024 || page.Tiles[0].Entities != 1024 {
+		b.Fatalf("benchmark must preserve exact logical totals: %+v / %v", page, err)
+	}
+}
+
+func benchmarkTick1024Movers(b *testing.B, s *world.Space) {
 	ctx := context.Background()
 	ids := make([]foundation.EntityID, 1024)
 	for i := range ids {
@@ -316,5 +347,39 @@ func BenchmarkTick1024Movers(b *testing.B) {
 		if err != nil || len(result.MotionErrors) != 0 {
 			b.Fatalf("tick = %+v, %v", result, err)
 		}
+	}
+}
+
+func BenchmarkTick1024MoversWithSpatialMoverAndKindTiles(b *testing.B) {
+	benchmarkMoverAndKindTileMaintenance(b, false)
+}
+
+func BenchmarkTick1024MoversWithMeasuredTileMaintenance(b *testing.B) {
+	benchmarkMoverAndKindTileMaintenance(b, true)
+}
+
+func benchmarkMoverAndKindTileMaintenance(b *testing.B, timing bool) {
+	b.Helper()
+	cfg := config("map", "cell")
+	cfg.SpatialTileDepth = 6
+	cfg.SpatialTileKinds = []string{"npc", "player"}
+	cfg.SpatialTileMovers = true
+	cfg.SpatialTileTiming = timing
+	kernel, err := world.New(world.Config{ID: "earth", Spaces: []world.SpaceConfig{cfg}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	space, _ := kernel.Space("map")
+	benchmarkTick1024Movers(b, space)
+	b.StopTimer()
+	if timing {
+		diagnostics, err := space.InspectDiagnostics()
+		if err != nil || diagnostics.TileMaintenance.Operations == 0 || diagnostics.TileMaintenance.ElapsedNS == 0 {
+			b.Fatalf("benchmark did not measure real tile maintenance: %+v / %v", diagnostics.TileMaintenance, err)
+		}
+	}
+	page, err := space.InspectSpatialMoverTiles(context.Background(), world.SpatialTileRange{Width: 1, Height: 1})
+	if err != nil || page.EntityCount != 1024 || page.Tiles[0].Entities != 1024 {
+		b.Fatalf("benchmark lost scheduled movers: %+v / %v", page, err)
 	}
 }

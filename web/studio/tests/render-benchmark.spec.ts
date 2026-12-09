@@ -1,58 +1,62 @@
 import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
-import { promisify } from 'node:util'
 import { test, expect, type CDPSession, type Page, type WebSocket } from '@playwright/test'
+import { browserProcessMemory } from './browserProcessMemory'
+
+const execute = promisify(execFile)
 
 const worldEntities = Number(process.env.WF_STUDIO_BENCH_ENTITIES ?? '1000')
 const expanded = process.env.WF_STUDIO_BENCH_EXPANDED === '1'
 const wide = process.env.WF_STUDIO_BENCH_WIDE === '1'
 const recordingMode = process.env.WF_STUDIO_BENCH_RECORDING
 
-const compositorTrace = process.env.WF_STUDIO_BENCH_COMPOSITOR === '1'
+const presentationTrace = process.env.WF_STUDIO_BENCH_PRESENTATION === '1'
+const compositorTrace = presentationTrace || process.env.WF_STUDIO_BENCH_COMPOSITOR === '1'
+const presentationStage = 'Display::FrameDisplayed'
 const compositorStages = ['Display::DrawAndSwap', 'RasterTask', 'SkiaOutputSurfaceImplOnGpu::SwapBuffers'] as const
-
-const execute = promisify(execFile)
-
-async function browserProcessMemory(cdp: CDPSession) {
-  if (!['darwin', 'linux'].includes(process.platform)) return undefined
-  const { processInfo } = await cdp.send('SystemInfo.getProcessInfo')
-  const processes = processInfo.filter(({ type, id }) => ['browser', 'renderer', 'GPU'].includes(type)
-    && Number.isSafeInteger(id) && id > 0)
-  if (processes.length === 0 || processes.length > 32) throw new Error('Missing or unbounded Chromium process list.')
-  const { stdout } = await execute('ps', ['-p', processes.map(({ id }) => id).join(','), '-o', 'pid=', '-o', 'rss='],
-    { timeout: 2000, maxBuffer: 16 * 1024 })
-  const rss = new Map(stdout.trim().split('\n').map((line) => {
-    const [pid, residentKiB] = line.trim().split(/\s+/).map(Number)
-    return [pid, residentKiB * 1024] as const
-  }))
-  return processes.map(({ type, id }) => ({ type, pid: id, rssBytes: rss.get(id) }))
-}
 
 async function startCompositorTrace(cdp: CDPSession) {
   const durations = new Map<string, number[]>(compositorStages.map((name) => [name, []]))
+  const displayedTimestamps = new Set<number>()
   const completed = new Promise<boolean>((resolve) => cdp.once('Tracing.tracingComplete', ({ dataLossOccurred }) => {
     resolve(dataLossOccurred)
   }))
   cdp.on('Tracing.dataCollected', ({ value }) => {
     for (const event of value) {
       if (event.ph === 'X' && typeof event.dur === 'number' && event.dur > 0) durations.get(event.name)?.push(event.dur)
+      if (presentationTrace && event.name === presentationStage && typeof event.ts === 'number' && event.ts > 0) {
+        displayedTimestamps.add(event.ts)
+      }
     }
   })
   await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: {
     recordMode: 'recordUntilFull', traceBufferSizeInKb: 8192,
-    enableArgumentFilter: true, includedCategories: ['benchmark', 'cc', 'viz', 'gpu'],
+    enableArgumentFilter: true, includedCategories: ['benchmark', 'cc', 'viz', 'gpu',
+      ...(presentationTrace ? ['disabled-by-default-display.framedisplayed'] : [])],
   } })
   return async () => {
     await cdp.send('Tracing.end')
     expect(await completed, 'Chromium compositor trace must cover the entire sample').toBe(false)
     expect(durations.get('Display::DrawAndSwap')!.length, 'Chromium completed compositor draws').toBeGreaterThan(3)
-    return compositorStages.map((name) => {
+    const stages = compositorStages.map((name) => {
       const values = durations.get(name)!
       const sorted = [...values].sort((a, b) => a - b)
       return { name, timed: values.length, durationsUs: values,
         durationP95Us: sorted.length ? sorted[Math.ceil(sorted.length * .95) - 1] : undefined }
     })
+    const timestampsUs = [...displayedTimestamps].sort((a, b) => a - b)
+    if (presentationTrace) expect(timestampsUs.length, 'Chromium display feedback was not collected').toBeGreaterThan(3)
+    const intervalsUs = timestampsUs.slice(1).map((timestamp, index) => timestamp - timestampsUs[index])
+    const sortedIntervals = [...intervalsUs].sort((a, b) => a - b)
+    const elapsedUs = intervalsUs.length ? timestampsUs.at(-1)! - timestampsUs[0] : 0
+    const presentation = elapsedUs > 0 ? {
+      source: presentationStage, timestampsUs, intervalsUs,
+      elapsedUs, samplesPerSecond: intervalsUs.length * 1e6 / elapsedUs,
+      intervalP95Us: sortedIntervals[Math.ceil(sortedIntervals.length * .95) - 1],
+    } : undefined
+    return { stages, presentation }
   }
 }
 
@@ -66,10 +70,17 @@ async function positionViewport(page: Page) {
   await page.getByRole('button', { name: 'Find', exact: true }).click()
   await expect(page.getByText('Entity #' + actor, { exact: true })).toBeVisible()
   await expect(page.getByTestId('authority-cell')).toHaveText('bench-cell')
-  const target = await canvas.boundingBox()
-  expect(target).toBeTruthy()
-  await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2)
-  await page.mouse.wheel(0, -Math.log(wide ? 3.4 : worldEntities / (expanded ? 700 : 285)) / 0.0013)
+  if (wide && presentationTrace) {
+    await canvas.press('Home')
+    await expect(page.getByTestId('map-camera-zoom')).toHaveText('1.00×')
+    await canvas.press('F')
+    for (let step = 0; step < 5; step++) await canvas.press('=')
+  } else {
+    const target = await canvas.boundingBox()
+    expect(target).toBeTruthy()
+    await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2)
+    await page.mouse.wheel(0, -Math.log(wide ? 3.4 : worldEntities / (expanded ? 700 : 285)) / 0.0013)
+  }
   if (wide) await page.getByLabel('Viewport entity limit').selectOption('wide')
 }
 
@@ -170,7 +181,7 @@ test('records Chromium frame cadence and heap while observing a seeded live Worl
     requestAnimationFrame(observe)
   }), recordingMode === 'off' || recordingMode === 'on' ? 3000 : 5000)
   const after = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]))
-  const compositor = await stopCompositor?.()
+  const traced = await stopCompositor?.()
   const processMemoryAfter = await browserProcessMemory(gpuSession)
   await gpuSession.detach()
   await cdp.detach()
@@ -217,6 +228,14 @@ test('records Chromium frame cadence and heap while observing a seeded live Worl
     await page.getByRole('button', { name: /Profiler/ }).click()
     await page.getByText('Browser rendering', { exact: true }).click()
     await page.getByRole('button', { name: 'Measure browser rendering' }).click()
+    const forcedTaskFloor = process.env.WF_STUDIO_BENCH_LONG_TASK_PROBE === '1'
+      ? await page.evaluate(() => new Promise<number>((resolve) => {
+        setTimeout(() => {
+          const start = performance.now()
+          while (performance.now() - start < 80) { /* Bounded test task executed on the browser main thread. */ }
+          resolve(Math.floor(performance.now() - start))
+        }, 0)
+      })) : undefined
     const exportMetrics = page.getByRole('button', { name: 'Export browser metrics' })
     await expect(exportMetrics).toBeVisible({ timeout: 10_000 })
     const pending = page.waitForEvent('download')
@@ -226,6 +245,12 @@ test('records Chromium frame cadence and heap while observing a seeded live Worl
     const metrics = JSON.parse(await readFile(reportFile!, 'utf8'))
     expect(metrics.renderSubmissions).toBeGreaterThan(3)
     expect(metrics.paintCpuP95Ms).toBeGreaterThan(0)
+    expect(metrics.mainThreadLongTasks?.count).toBeGreaterThanOrEqual(0)
+    expect(metrics.mainThreadLongTasks?.totalMs).toBeGreaterThanOrEqual(metrics.mainThreadLongTasks?.maxMs)
+    if (forcedTaskFloor !== undefined) {
+      expect(metrics.mainThreadLongTasks.count).toBeGreaterThan(0)
+      expect(metrics.mainThreadLongTasks.maxMs).toBeGreaterThanOrEqual(forcedTaskFloor)
+    }
     expect(metrics.browserFrameCallbacks).toBeGreaterThan(metrics.renderSubmissions)
     if (wide) expect(metrics.maxVisibleEntities).toBe(10_000)
     else expect(metrics.maxVisibleEntities).toBeGreaterThan(expanded ? 999 : 0)
@@ -239,7 +264,8 @@ test('records Chromium frame cadence and heap while observing a seeded live Worl
     websocket: { snapshotPayloadBytes, windowPayloadBytes, payloadBytesPerSecond: windowPayloadBytes * 1000 / window.elapsedMs },
     frameCadence: window, heap: { beforeBytes: before.JSHeapUsedSize, afterBytes: after.JSHeapUsedSize },
     mainThread: { taskSeconds: after.TaskDuration - before.TaskDuration, layoutSeconds: after.LayoutDuration - before.LayoutDuration },
-    renderer, compositor, gpu, processMemory: { before: processMemoryBefore, after: processMemoryAfter },
+    renderer, compositor: traced?.stages, presentation: traced?.presentation, gpu,
+    processMemory: { before: processMemoryBefore, after: processMemoryAfter },
     recordingMode, recording: recordingResult,
   }
   const json = JSON.stringify(report, null, 2)
@@ -328,6 +354,25 @@ test('submits visible live entities in indexed WebGL batches', async ({ page }, 
   const map = page.locator('canvas[aria-label="Live world map"]')
   await expect(map).toHaveAttribute('data-render-mode', 'detail')
   await expect(page.getByRole('heading', { name: 'VIEWPORT ENTITIES 10000' })).toBeVisible()
+  const labelToggle = page.getByRole('checkbox', { name: 'Entity labels', exact: true })
+  await labelToggle.check()
+  await expect(map).toHaveAttribute('data-entity-labels', '1')
+  await map.press('Escape')
+  await expect(map).not.toHaveAttribute('data-entity-labels', /.*/)
+  await labelToggle.uncheck()
+  const selectedDetailIDs = new Set<string>()
+  page.on('request', (request) => {
+    const match = new URL(request.url()).pathname.match(/^\/studio\/v1\/entity\/(\d+)$/)
+    if (match) selectedDetailIDs.add(match[1])
+  })
+  const primary = await page.evaluate(() => navigator.platform.includes('Mac') ? 'Meta' : 'Control')
+  await map.press(primary + '+a')
+  const selection = page.getByText('512 selected', { exact: true })
+  await expect(selection).toBeVisible()
+  const selected = Number.parseInt((await selection.textContent())!, 10)
+  await expect.poll(() => selectedDetailIDs.size).toBe(1)
+  await map.press('Escape')
+  await expect(selection).toHaveCount(0)
   await page.getByLabel('Authority rings', { exact: true }).uncheck()
   await page.getByLabel('Chunk grid', { exact: true }).uncheck()
   await page.getByLabel('Cell boundaries', { exact: true }).uncheck()
@@ -361,7 +406,8 @@ test('submits visible live entities in indexed WebGL batches', async ({ page }, 
   expect(visible.largest).toBeGreaterThanOrEqual(60_000)
   expect(hidden.largest).toBeLessThan(visible.largest / 4)
   if (process.env.WF_STUDIO_BENCH_GPU === 'metal') expect(visible.renderer).toContain('Metal')
-  const json = JSON.stringify({ entities: 10_000, visible, hidden })
+  const json = JSON.stringify({ entities: 10_000, selection: { selected, distinctDetailEntities: selectedDetailIDs.size }, visible, hidden })
+  expect(selectedDetailIDs.size).toBe(1)
   await writeFile(testInfo.outputPath('webgl-submissions.json'), json)
   console.log(json)
 })

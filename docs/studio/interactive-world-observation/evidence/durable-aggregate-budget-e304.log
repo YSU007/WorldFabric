@@ -1,0 +1,39 @@
+=== RUN   TestLargeCommittedSpatialTilesCoverPersistentSpace
+    large_committed_spatial_tiles_test.go:114: acknowledged 100000 entities at persistent revision 4176 after 26.038499708s
+    large_committed_spatial_tiles_test.go:127: both actual Worker projections reached sealed revision 4176 in 755.483667ms
+    large_committed_spatial_tiles_test.go:151: compact projection verified 391 entities in the reference viewport, 50000 in the West Worker publication
+    large_committed_spatial_tiles_test.go:209: scope mesh-demo/overworld, 1024000x512000 world, two persistent Workers, revision 4176, 100000 entities and 256 tiles (27875 JSON bytes); spawn=26.038725875s, Worker projection wait=755.483667ms, cold query=1.676663833s
+    large_committed_spatial_tiles_test.go:213: large committed tile browser: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test --grep observes the entire committed large Space|samples sustained observation in two browsers --workers 1 --output /private/tmp/wf-e304-ready-256-artifacts
+
+        Running 2 tests using 1 worker
+
+        (node:33251) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:235:1 › observes the entire committed large Space without detailed entity traffic (5.3s)
+          ✓  2 tests/committed-spatial-tiles.spec.ts:309:1 › samples sustained observation in two browsers on a durable Mesh (4.6m)
+
+          2 passed (4.7m)
+--- PASS: TestLargeCommittedSpatialTilesCoverPersistentSpace (315.05s)
+PASS
+ok  	distributed_world_engine/tests/distributed	315.940s
+
+=== RUN   TestLargeCommittedSpatialTilesCoverPersistentSpace
+    large_committed_spatial_tiles_test.go:114: acknowledged 100000 entities at persistent revision 4176 after 28.652490833s
+    large_committed_spatial_tiles_test.go:127: both actual Worker projections reached sealed revision 4176 in 504.57675ms
+    large_committed_spatial_tiles_test.go:151: compact projection verified 391 entities in the reference viewport, 50000 in the West Worker publication
+    large_committed_spatial_tiles_test.go:209: scope mesh-demo/overworld, 1024000x512000 world, two persistent Workers, revision 4176, 100000 entities and 256 tiles (27875 JSON bytes); spawn=28.652682625s, Worker projection wait=504.57675ms, cold query=1.767578459s
+    large_committed_spatial_tiles_test.go:213: large committed tile browser: npm notice run worldfabric-studio@0.1.0 e2e
+        npm notice run playwright test --grep observes the entire committed large Space|samples sustained observation in two browsers --workers 1 --output /private/tmp/wf-e304-ready-8-artifacts
+
+        Running 2 tests using 1 worker
+
+        (node:36540) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+          ✓  1 tests/committed-spatial-tiles.spec.ts:235:1 › observes the entire committed large Space without detailed entity traffic (5.3s)
+          ✓  2 tests/committed-spatial-tiles.spec.ts:309:1 › samples sustained observation in two browsers on a durable Mesh (4.6m)
+
+          2 passed (4.7m)
+--- PASS: TestLargeCommittedSpatialTilesCoverPersistentSpace (316.33s)
+PASS
+ok  	distributed_world_engine/tests/distributed	316.962s

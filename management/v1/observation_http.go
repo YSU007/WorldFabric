@@ -17,13 +17,12 @@ func serveObservation(w http.ResponseWriter, r *http.Request, backend Backend) {
 		WriteError(w, ErrBadQuery)
 		return
 	}
-	var seed [16]byte
-	if _, err := rand.Read(seed[:]); err != nil {
+	streamID, err := newObservationStreamID()
+	if err != nil {
 		WriteError(w, err)
 		return
 	}
 	ctx := r.Context()
-	streamID := hex.EncodeToString(seed[:])
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 	var previous Snapshot
@@ -71,4 +70,10 @@ func serveObservation(w http.ResponseWriter, r *http.Request, backend Backend) {
 		case <-ticker.C:
 		}
 	}
+}
+
+func newObservationStreamID() (string, error) {
+	var seed [16]byte
+	_, err := rand.Read(seed[:])
+	return hex.EncodeToString(seed[:]), err
 }

@@ -588,9 +588,30 @@ func dispatchGeometryUntilPublication(c *authorityCluster, ctx context.Context, 
 	gate.armed.Store(true)
 	done := make(chan geometryApplyResult, 1)
 	go func() {
-		var value mesh.Topology
-		err := mesh.Call(ctx, admin, endpoint, "/v3/topology", c.config.AdminToken, plan, &value)
-		done <- geometryApplyResult{value, err}
+		retry := time.NewTicker(25 * time.Millisecond)
+		defer retry.Stop()
+		for {
+			var value mesh.Topology
+			err := mesh.Call(ctx, admin, endpoint, "/v3/topology", c.config.AdminToken, plan, &value)
+			if !httpStatus(err, http.StatusServiceUnavailable) {
+				done <- geometryApplyResult{value, err}
+				return
+			}
+			// A transient proxy read can fail before the publication fault.
+			// Re-submit the same durable operation only while the gate is untouched.
+			select {
+			case <-gate.reached:
+				done <- geometryApplyResult{value, err}
+				return
+			default:
+			}
+			select {
+			case <-ctx.Done():
+				done <- geometryApplyResult{err: ctx.Err()}
+				return
+			case <-retry.C:
+			}
+		}
 	}()
 	select {
 	case <-gate.reached:

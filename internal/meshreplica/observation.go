@@ -404,6 +404,16 @@ func (c *ObservationCache) FreshEntity(observer string, source RegionSource, ret
 	return row.Clone(), found, true
 }
 
+// FreshRectangleCount reports the retained row count without reading the
+// individual replicas. Zero with ready=true represents a sampled empty hold.
+func (c *ObservationCache) FreshRectangleCount(observer string, source RegionSource, retained foundation.Bounds) (int, bool) {
+	view := c.freshRectangleView(observer, source, retained)
+	if view == nil {
+		return 0, false
+	}
+	return len(view.views), true
+}
+
 func (c *ObservationCache) freshRectangleView(observer string, source RegionSource, retained foundation.Bounds) *regionView {
 	key := selectedRegionKey(source.Key, mesh.ReplicaRequest{Bounds: retained})
 	c.mu.Lock()

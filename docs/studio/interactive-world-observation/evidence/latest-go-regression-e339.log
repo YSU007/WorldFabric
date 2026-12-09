@@ -1,0 +1,71 @@
+=== 2026-12-08T14:39:55Z short-race ===
+ok  	distributed_world_engine/cmd/bot	2.040s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	1.611s
+?   	distributed_world_engine/cmd/studiod	[no test files]
+ok  	distributed_world_engine/cmd/wfctl	12.785s
+ok  	distributed_world_engine/cmd/worldctl	1.657s
+ok  	distributed_world_engine/cmd/worldd	2.150s
+ok  	distributed_world_engine/engine/balance	3.619s
+ok  	distributed_world_engine/engine/entity	2.712s
+ok  	distributed_world_engine/engine/foundation	3.193s
+ok  	distributed_world_engine/engine/ghost	4.355s
+ok  	distributed_world_engine/engine/interest	3.740s
+ok  	distributed_world_engine/engine/movement	4.118s
+ok  	distributed_world_engine/engine/partition	4.167s
+ok  	distributed_world_engine/engine/profile	4.141s
+ok  	distributed_world_engine/engine/simulation	4.616s
+ok  	distributed_world_engine/engine/spatial	4.982s
+ok  	distributed_world_engine/engine/world	5.334s
+?   	distributed_world_engine/examples/beacon_profile	[no test files]
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	5.457s
+ok  	distributed_world_engine/internal/authority	26.458s
+ok  	distributed_world_engine/internal/authoritykv	16.540s
+?   	distributed_world_engine/internal/ctxlock	[no test files]
+ok  	distributed_world_engine/internal/gateway	5.785s
+?   	distributed_world_engine/internal/localhttp	[no test files]
+ok  	distributed_world_engine/internal/managementhttp	5.762s
+ok  	distributed_world_engine/internal/meshdir	5.860s
+ok  	distributed_world_engine/internal/meshnode	24.288s
+ok  	distributed_world_engine/internal/meshreplica	5.677s
+ok  	distributed_world_engine/internal/ops	5.560s
+?   	distributed_world_engine/internal/processusage	[no test files]
+ok  	distributed_world_engine/internal/profilemesh	10.303s
+ok  	distributed_world_engine/internal/runtimeevents	3.671s
+ok  	distributed_world_engine/internal/studio	70.177s
+ok  	distributed_world_engine/internal/telemetry	3.664s
+?   	distributed_world_engine/internal/testtls	[no test files]
+ok  	distributed_world_engine/internal/transporttls	4.110s
+ok  	distributed_world_engine/internal/workload	4.565s
+?   	distributed_world_engine/management/coordinator	[no test files]
+?   	distributed_world_engine/management/gateway	[no test files]
+ok  	distributed_world_engine/management/internal/debugobs	4.951s
+?   	distributed_world_engine/management/internal/eventread	[no test files]
+ok  	distributed_world_engine/management/internal/processmetrics	3.310s
+?   	distributed_world_engine/management/internal/traceread	[no test files]
+ok  	distributed_world_engine/management/local	21.560s
+ok  	distributed_world_engine/management/observationarchive	3.076s
+ok  	distributed_world_engine/management/v1	4.093s
+?   	distributed_world_engine/management/worker	[no test files]
+ok  	distributed_world_engine/profiles/mmo	2.189s
+ok  	distributed_world_engine/profiles/slg	2.391s
+ok  	distributed_world_engine/protocol/mesh	2.483s
+ok  	distributed_world_engine/recording	2.382s
+ok  	distributed_world_engine/scenario	2.118s
+ok  	distributed_world_engine/scenario/load	15.902s
+ok  	distributed_world_engine/scenario/sandbox	2.226s
+ok  	distributed_world_engine/scenario/standard	21.950s
+ok  	distributed_world_engine/tests/chaos	4.174s
+ok  	distributed_world_engine/tests/distributed	3.653s
+ok  	distributed_world_engine/tests/integration	5.001s
+ok  	distributed_world_engine/tools/loadedrecovery	3.806s
+short-race 0
+
+=== 2026-12-08T14:41:28Z vet ===
+vet 0
+
+=== 2026-12-08T14:41:32Z architecture ===
+{"dependencyCounts": {"./cmd/studiod": 256, "./cmd/wfctl": 256, "./scenario/standard": 234, "Management adapters": 239, "Runtime daemons": 255, "Runtime libraries": 228}, "violations": []}
+architecture 0

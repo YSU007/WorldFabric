@@ -1,0 +1,54 @@
+--- a/engine/world/inspection.go
++++ b/engine/world/inspection.go
+@@ -27 +27 @@
+-	MaxWideViewport       = 10_000
++	MaxWideViewport       = 25_000
+--- a/management/v1/wide_viewport.go
++++ b/management/v1/wide_viewport.go
+@@ -16 +16 @@
+-	MaxWideViewport   = 10_000
++	MaxWideViewport   = 25_000
+--- a/scenario/load/load.go
++++ b/scenario/load/load.go
+@@ -148,2 +148,2 @@
+-	if (c.Visible != 100 && c.Visible != 1000 && c.Visible != 10000) ||
+-		c.Visible > c.Entities || c.Movers < 0 || c.Movers > min(c.Entities, 10000) ||
++	if (c.Visible != 100 && c.Visible != 1000 && c.Visible != 10000 && c.Visible != 25000) ||
++		c.Visible > c.Entities || c.Movers < 0 || c.Movers > min(c.Entities, 25000) ||
+@@ -356,2 +356,2 @@
+-		case i < 10_000:
+-			pos = foundation.Vec2{X: float64(i%100) + 0.25 + random.Float64()/2, Y: float64(i/100) + 0.25 + random.Float64()/2}
++		case i < 25_000:
++			pos = foundation.Vec2{X: float64(i%200) + 0.25 + random.Float64()/2, Y: float64(i/200) + 0.25 + random.Float64()/2}
+@@ -359 +359 @@
+-			outer := i - 10_000
++			outer := i - 25_000
+--- a/web/studio/src/protocol.ts
++++ b/web/studio/src/protocol.ts
+@@ -300 +300 @@
+-export const maxWideViewportEntities = 10_000
++export const maxWideViewportEntities = 25_000
+--- a/web/studio/tests/render-benchmark.spec.ts
++++ b/web/studio/tests/render-benchmark.spec.ts
+@@ -68 +68 @@
+-  const actor = wide ? '4950' : '350'
++  const actor = wide ? '12701' : '350'
+@@ -82 +82 @@
+-    await page.mouse.wheel(0, -Math.log(wide ? 3.4 : worldEntities / (expanded ? 700 : 285)) / 0.0013)
++    await page.mouse.wheel(0, -Math.log(wide ? 2.6 : worldEntities / (expanded ? 700 : 285)) / 0.0013)
+@@ -109,0 +110,4 @@
++        if (wide) console.log('ISOLATED_WIDE_VIEWPORT', JSON.stringify({
++          count: snapshotEntities, totalEntities, bytes, bounds: params.get('bounds'),
++          limit: params.get('limit'), next: frame.snapshot.next ?? null,
++        }))
+@@ -121,2 +125,2 @@
+-    await expect.poll(() => snapshotEntities).toBe(10_000)
+-    await expect(page.getByRole('heading', { name: 'VIEWPORT ENTITIES 10000' })).toBeVisible()
++    await expect.poll(() => snapshotEntities).toBe(25_000)
++    await expect(page.getByRole('heading', { name: 'VIEWPORT ENTITIES 25000' })).toBeVisible()
+@@ -195 +199 @@
+-    expect(compactMoves).toBe(10_000 * movingDeltas)
++    expect(compactMoves).toBe(25_000 * movingDeltas)
+@@ -255 +259 @@
+-    if (wide) expect(metrics.maxVisibleEntities).toBe(10_000)
++    if (wide) expect(metrics.maxVisibleEntities).toBe(25_000)

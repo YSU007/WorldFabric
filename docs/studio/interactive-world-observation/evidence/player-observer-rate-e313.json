@@ -1,0 +1,80 @@
+[
+  {
+    "transition": {
+      "projectionId": "0abaf4a26e934af0bdda2d2da7c7ae5d",
+      "sequence": "16",
+      "configurationRevision": "2",
+      "sampledAt": "2026-12-08T12:04:18.983537Z",
+      "captureDurationNs": "25459",
+      "transitionFrom": "2026-12-08T12:04:18.894168Z",
+      "geometry": {
+        "center": {
+          "X": -8,
+          "Y": 0
+        },
+        "radius": 2,
+        "exitRadius": 2
+      },
+      "visible": [
+        "1"
+      ],
+      "entered": 0,
+      "left": 2,
+      "reset": false
+    },
+    "elapsed": 89,
+    "expectedRate": "0.0 / 22.5 per s"
+  },
+  {
+    "transition": {
+      "projectionId": "fdf77cf071895c201bc938eb261c21c7",
+      "sequence": "13",
+      "configurationRevision": "2",
+      "sampledAt": "2026-12-08T12:04:28.698124Z",
+      "captureDurationNs": "18583",
+      "transitionFrom": "2026-12-08T12:04:28.387207Z",
+      "geometry": {
+        "center": {
+          "X": -8,
+          "Y": 0
+        },
+        "radius": 2,
+        "exitRadius": 2
+      },
+      "visible": [
+        "1"
+      ],
+      "entered": 0,
+      "left": 2,
+      "reset": false
+    },
+    "elapsed": 311,
+    "expectedRate": "0.0 / 6.4 per s"
+  },
+  {
+    "transition": {
+      "projectionId": "06ada392e74619e62b1782fd012144e2",
+      "sequence": "13",
+      "configurationRevision": "2",
+      "sampledAt": "2026-12-08T12:04:38.00909Z",
+      "captureDurationNs": "43250",
+      "transitionFrom": "2026-12-08T12:04:37.940074Z",
+      "geometry": {
+        "center": {
+          "X": -8,
+          "Y": 0
+        },
+        "radius": 2,
+        "exitRadius": 2
+      },
+      "visible": [
+        "1"
+      ],
+      "entered": 0,
+      "left": 2,
+      "reset": false
+    },
+    "elapsed": 69,
+    "expectedRate": "0.0 / 29.0 per s"
+  }
+]

@@ -55,12 +55,15 @@ type Config struct {
 	// AOIMaxEntities caps an observation after range and visibility checks.
 	// Zero leaves the result unlimited.
 	AOIMaxEntities int
-	MaxSpeed       float64
-	NPCSpeed       float64
-	NPCRadius      float64
-	AttackRange    float64
-	AttackDamage   uint64
-	MaxHealth      uint64
+	// PlayerAOILimits opts this host into per-player configuration through
+	// an independently authorized control surface.
+	PlayerAOILimits *profile.PlayerAOILimits
+	MaxSpeed        float64
+	NPCSpeed        float64
+	NPCRadius       float64
+	AttackRange     float64
+	AttackDamage    uint64
+	MaxHealth       uint64
 	// StrikeHistory bounds the retained operation ledger for one joined player.
 	StrikeHistory int
 	// RequireConditionedStrikes requires authoritative source settlement.
@@ -94,12 +97,21 @@ type Game struct {
 	tick    uint64
 	pending *tickPlan
 	running atomic.Bool
+
+	playerObserversMu  sync.RWMutex
+	playerObservers    map[*PlayerObservation]struct{}
+	untrackedObservers uint64
+
+	playerAOIUpdates    atomic.Uint64
+	playerAOIRejections atomic.Uint64
 }
 
 type player struct {
-	mu      sync.Mutex
-	left    bool
-	strikes map[string]strikeReceipt
+	aoi        atomic.Pointer[playerAOIState]
+	aoiRequest *playerAOIReceipt
+	mu         sync.Mutex
+	left       bool
+	strikes    map[string]strikeReceipt
 }
 
 var _ profile.PlayerGame = (*Game)(nil)
@@ -107,6 +119,13 @@ var _ profile.PlayerGame = (*Game)(nil)
 func New(runtime profile.Runtime, conf Config) (*Game, error) {
 	if runtime == nil || !conf.valid() {
 		return nil, ErrConfig
+	}
+	if conf.PlayerAOILimits != nil {
+		limits := *conf.PlayerAOILimits
+		if !validMeasure(limits.MaxOuterRadius) || !fitsPlayerAOILimits(conf.defaultPlayerAOI(), limits) {
+			return nil, ErrConfig
+		}
+		conf.PlayerAOILimits = &limits
 	}
 	useDefaultVisibility := conf.Visibility == nil
 	if useDefaultVisibility {

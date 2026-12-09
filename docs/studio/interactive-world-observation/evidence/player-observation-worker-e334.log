@@ -1,0 +1,40 @@
+=== contract ===
+ok  	distributed_world_engine/protocol/mesh	1.817s
+
+=== go ===
+ok  	distributed_world_engine/protocol/mesh	1.412s
+ok  	distributed_world_engine/engine/profile	0.689s
+ok  	distributed_world_engine/internal/gateway	1.328s
+ok  	distributed_world_engine/internal/meshnode	7.538s
+ok  	distributed_world_engine/management/v1	2.776s
+
+=== distributed ===
+=== RUN   TestGatewayProducesNativeAuthorizedAOIEvents
+    gateway_observation_events_test.go:269: Gateway source remained gateway-aoi; scoped cross-Worker player observations identified West as the request-serving Worker
+    gateway_observation_events_test.go:371: real Gateway recorded one first baseline, resync and explicit close, and one baseline and idle close; the unobserved session emitted no lifecycle
+--- PASS: TestGatewayProducesNativeAuthorizedAOIEvents (16.67s)
+PASS
+ok  	distributed_world_engine/tests/distributed	17.384s
+
+=== browser-verified ===
+=== RUN   TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver
+    boundary_ghosts_test.go:129: West has one actual boundary Ghost and zero published tile occupants
+    boundary_ghosts_test.go:216: actual Worker recorded 347 application bytes across 2 supplier responses
+    boundary_ghosts_test.go:334: actual Gateway sampled 1 boundary contribution and 1 replica candidate in 231 Worker response bytes
+    boundary_ghosts_test.go:339: real Chromium:
+        Running 1 test using 1 worker
+
+        (node:86074) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+        (Use `node --trace-warnings ...` to show where the warning was created)
+
+        [1/1] tests/regional-replica.spec.ts:28:1 › shows the actual player's attributed boundary Ghost
+          1 passed (7.3s)
+    boundary_ghosts_test.go:374: Actual Gateway attributed the near visible NPC to its boundary Ghost; a second projection excluded the same candidate outside its entry radius
+    boundary_ghosts_test.go:459: witnessed automatic pre-observer hold, Gateway consumption, delta, removal, topology fencing, restart and explicit release
+--- PASS: TestNativeWorkerOwnsBoundaryGhostBeforeAnyObserver (20.08s)
+=== RUN   TestGatewayProducesNativeAuthorizedAOIEvents
+    gateway_observation_events_test.go:269: Gateway source remained gateway-aoi; scoped cross-Worker player observations identified West as the request-serving Worker
+    gateway_observation_events_test.go:371: real Gateway recorded one first baseline, resync and explicit close, and one baseline and idle close; the unobserved session emitted no lifecycle
+--- PASS: TestGatewayProducesNativeAuthorizedAOIEvents (13.31s)
+PASS
+ok  	distributed_world_engine/tests/distributed	33.964s

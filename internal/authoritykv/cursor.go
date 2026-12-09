@@ -59,7 +59,16 @@ type SnapshotPager interface {
 	ReadSnapshotPage(ctx context.Context, prefix, after string, revision int64, limit int) (SnapshotPage, error)
 }
 
-var _ SnapshotPager = (*Etcd)(nil)
+// SnapshotWindowPager reads a bounded half-open interval at an already
+// selected revision. Disjoint windows can be read independently.
+type SnapshotWindowPager interface {
+	ReadSnapshotWindow(context.Context, ReadWindow, int64) (SnapshotPage, error)
+}
+
+var (
+	_ SnapshotPager       = (*Etcd)(nil)
+	_ SnapshotWindowPager = (*Etcd)(nil)
+)
 
 func (e *Etcd) ReadPage(ctx context.Context, prefix, after string, limit int) ([]Value, bool, error) {
 	page, err := e.ReadSnapshotPage(ctx, prefix, after, 0, limit)
@@ -79,9 +88,21 @@ func (e *Etcd) ReadSnapshotPage(ctx context.Context, prefix, after string, revis
 	}
 	// etcd's default order is ascending by key. Explicit sorting can force
 	// older versions to load the whole remaining range before applying Limit.
-	request := rangeRequest{Key: start, End: prefixEnd(prefix), Revision: revision, Limit: limit}
+	return e.readSnapshotPage(ctx, rangeRequest{Key: start, End: prefixEnd(prefix), Revision: revision, Limit: limit})
+}
+
+func (e *Etcd) ReadSnapshotWindow(ctx context.Context, window ReadWindow, revision int64) (SnapshotPage, error) {
+	if window.Start == "" || window.Start >= window.End || window.Limit < 1 || window.Limit > maxRangePageSize || revision <= 0 {
+		return SnapshotPage{}, ErrInvalid
+	}
+	return e.readSnapshotPage(ctx, rangeRequest{Key: []byte(window.Start), End: []byte(window.End), Revision: revision, Limit: window.Limit})
+}
+
+func (e *Etcd) readSnapshotPage(ctx context.Context, request rangeRequest) (SnapshotPage, error) {
+	revision := request.Revision
+	start, end := string(request.Key), string(request.End)
 	for {
-		page, err := e.readRange(ctx, request)
+		page, err := e.readSnapshotRange(ctx, request)
 		if errors.Is(err, errResponseLimit) && request.Limit > 1 {
 			request.Limit /= 2
 			continue
@@ -96,10 +117,10 @@ func (e *Etcd) ReadSnapshotPage(ctx context.Context, prefix, after string, revis
 			return SnapshotPage{}, fmt.Errorf("%w: invalid etcd cursor page", ErrUnavailable)
 		}
 		result := make([]Value, 0, len(page.Values))
-		previous := after
+		var previous string
 		for _, value := range page.Values {
 			key := string(value.Key)
-			if key <= previous || !strings.HasPrefix(key, prefix) || value.Revision > revision {
+			if key < start || end != "\x00" && key >= end || key <= previous || value.Revision > revision {
 				return SnapshotPage{}, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
 			}
 			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision, LeaseID: value.LeaseID})

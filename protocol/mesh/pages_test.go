@@ -2,7 +2,9 @@ package mesh
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,5 +101,48 @@ func TestReadObservationCancellationReleasesServerState(t *testing.T) {
 	}
 	if err := <-done; !errors.Is(err, context.Canceled) || !released.Load() {
 		t.Fatalf("canceled fetch returned %v; cursor released=%t", err, released.Load())
+	}
+}
+
+func TestMeasuredObservationCountsAcceptedPagesWithoutRelease(t *testing.T) {
+	cursor := strings.Repeat("c", 32)
+	pages := []ObservationPage[uint64]{
+		{Cursor: cursor, Pages: 2, TopologyVersion: 9, Items: []uint64{1, 2}},
+		{Cursor: cursor, Index: 1, Pages: 2, TopologyVersion: 9, Items: []uint64{3}},
+	}
+	var sent atomic.Int64
+	var released atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request PageCursor
+		if Decode(w, r, &request) != nil {
+			return
+		}
+		if request.Release {
+			released.Store(true)
+			_, _ = io.WriteString(w, `{"released":true}`)
+			return
+		}
+		if request.Index > 1 {
+			t.Errorf("invalid page index %d", request.Index)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		body, err := json.Marshal(pages[request.Index])
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		n, err := w.Write(body)
+		if err != nil {
+			t.Error(err)
+		}
+		sent.Add(int64(n))
+	}))
+	defer server.Close()
+	page, size, err := ReadMeasuredObservation[uint64](context.Background(), server.Client(), server.URL,
+		QueryPagePath, "fixture-key", PageCursor{})
+	if err != nil || size <= 0 || int64(size) != sent.Load() || !released.Load() || len(page.Items) != 3 {
+		t.Fatalf("measured pages %+v, bytes %d, sent %d, released %t: %v", page, size, sent.Load(), released.Load(), err)
 	}
 }

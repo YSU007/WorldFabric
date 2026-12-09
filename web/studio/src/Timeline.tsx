@@ -1,19 +1,21 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { eventSeverity, failureReason, handoffStage, readNativePage } from './nativeObservation'
-import type { Cursor } from './nativeObservation'
-import { isPermissionDenied } from './protocol'
-import type { Connected, RuntimeEvent, Space } from './protocol'
+import type { PlayerObserverSource } from './protocol'
+import type { Cursor, ObserverHistory } from './nativeObservation'
+import { debugObserverConfigurationSchema, isPermissionDenied } from './protocol'
+import type { Connected, DebugObserverConfiguration, RuntimeEvent, Space } from './protocol'
 import { selectEntity, useWorld } from './store'
+import { actionHint, invokeAction, useActionGroup, useKeymap } from './interaction'
 
 type TimelineEvent = RuntimeEvent & { collectedAt?: string; receivedAt?: string }
 export type EventGenerations = { scope: string; instanceId: string; sources: Map<string, string> }
 
 const scopes = {
   entityId: 'Entity', sourceId: 'Source', workerId: 'Worker', cellId: 'Cell', worldId: 'World', commandId: 'Command',
-  migrationId: 'Migration', traceId: 'Trace', correlationId: 'Correlation', timerId: 'Timer', operationId: 'Operation', replicaRef: 'Replica hold',
+  migrationId: 'Migration', traceId: 'Trace', correlationId: 'Correlation', timerId: 'Timer', operationId: 'Operation', replicaRef: 'Replica hold', observerId: 'Debug Observer', playerObserver: 'Player Observer',
 } as const
 type Scope = keyof typeof scopes
-export type EventFocus = { value: string; field: Scope | '' }
+export type EventFocus = { value: string; field: Scope | ''; source?: PlayerObserverSource }
 const identifierFields = Object.keys(scopes) as Scope[]
 
 function payloadString(event: TimelineEvent, field: string) {
@@ -24,23 +26,65 @@ function payloadString(event: TimelineEvent, field: string) {
 }
 
 function eventIdentifier(event: TimelineEvent, field: Scope) {
+  if (field === 'observerId') return payloadString(event, 'scope') === 'debug' ? payloadString(event, field) : undefined
+  if (field === 'playerObserver') return payloadString(event, 'scope') === 'player_projection' ? payloadString(event, 'observerEntity') : undefined
   if (field === 'replicaRef') return payloadString(event, field)
   if (field === 'timerId') return event.timerId ?? payloadString(event, field)
   return event[field]
 }
 
+function ObserverConfigurationDetails({ title, configuration, overridden, source }: {
+  title: string; configuration: DebugObserverConfiguration; overridden: boolean; source: string
+}) {
+  return <section aria-label={title}>
+    <h3>{title}</h3>
+    <dl className="event-details">
+      <dt>Shape</dt><dd>{configuration.shape === 'circle' ? `Circle · radius ${configuration.radius}` :
+        `Rectangle · ${configuration.width} × ${configuration.height}`}</dd>
+      <dt>Hysteresis</dt><dd>{configuration.hysteresis}</dd>
+      <dt>Offset</dt><dd>{configuration.offset.X}, {configuration.offset.Y}</dd>
+      <dt>Membership limit</dt><dd>{configuration.maxEntities}</dd>
+      {!!configuration.updateIntervalMs && <><dt>Update interval</dt><dd>{configuration.updateIntervalMs} ms</dd></>}
+      <dt>Status</dt><dd>{configuration.enabled ? 'Enabled' : 'Disabled'}</dd>
+      <dt>Source</dt><dd>{overridden ? 'Observer override' : source}</dd>
+    </dl>
+  </section>
+}
+
+export function ObserverConfigurationChange({ event, defaults }: { event: RuntimeEvent; defaults: string }) {
+  if (!event.payload || typeof event.payload !== 'object') return null
+  const payload = event.payload as Record<string, unknown>
+  const previous = debugObserverConfigurationSchema.safeParse(payload.previousConfiguration)
+  const effective = debugObserverConfigurationSchema.safeParse(payload.effectiveConfiguration)
+  if (!previous.success || !effective.success || typeof payload.previouslyOverridden !== 'boolean' ||
+      typeof payload.overridden !== 'boolean') return null
+  return <div className="observer-configuration-change">
+    <ObserverConfigurationDetails title="Previous AOI" configuration={previous.data} overridden={payload.previouslyOverridden} source={defaults} />
+    <ObserverConfigurationDetails title="Effective AOI" configuration={effective.data} overridden={payload.overridden} source={defaults} />
+  </div>
+}
+
 const origins = { 'native.runtime': 'Runtime', 'sample.derived': 'Sample-derived' } as const
 const eventClasses = { lifecycle: 'Lifecycle', diagnostic: 'Diagnostic', observation: 'Observation' } as const
 
-function useNativeEvents(connection: Connected, space: Space, generations: RefObject<EventGenerations | undefined>) {
+function useNativeEvents(connection: Connected, space: Space, generations: RefObject<EventGenerations | undefined>, observer?: ObserverHistory, source?: PlayerObserverSource) {
   const [events, setEvents] = useState<TimelineEvent[]>([])
   const [status, setStatus] = useState({ gaps: [] as string[], unavailable: [] as string[], denied: [] as string[], loading: true })
   const { instanceId, worldId, connectionId } = connection
   const spaceId = space.id
-  const sourceKey = JSON.stringify(connection.eventSources ?? [])
-  const supported = !!connection.eventSources?.length
+  const observerKind = observer?.kind
+  const observerID = observer?.id
+  const scopedSources = observerKind === 'player' ? space.playerObserverEventSources : undefined
+  const expectedSource = source?.id
+  const expectedGeneration = observerKind === 'player' ? source?.instanceId : undefined
+  const observerSourceInstance = observerKind ? source?.instanceId : undefined
+  const eventSources = observerSourceInstance && expectedSource ? [expectedSource] :
+    scopedSources?.length ? scopedSources : connection.eventSources ?? []
+  const sourceKey = JSON.stringify(eventSources)
+  const scopedSourceIdentity = !!scopedSources?.length
+  const supported = eventSources.length > 0
   // Attached connections are fixed. Scope the last source generations to their registration, World and Space.
-  const generationScope = supported && connection.studioMode !== 'sandbox' ? JSON.stringify([connectionId, worldId, spaceId]) : ''
+  const generationScope = supported && !observerKind && connection.studioMode !== 'sandbox' ? JSON.stringify([connectionId, worldId, spaceId]) : ''
 
   useEffect(() => {
     if (!supported) return
@@ -68,13 +112,16 @@ function useNativeEvents(connection: Connected, space: Space, generations: RefOb
     let timer: ReturnType<typeof setTimeout>
     async function poll() {
       const pages = await Promise.allSettled(sources.map(async (worker) => {
-        return readNativePage({ instanceId, worldId, spaceId, connectionId }, worker, cursors.get(worker), abort.signal)
+        const observerSource = observerSourceInstance ? { id: worker, instanceId: observerSourceInstance } : undefined
+        return readNativePage({ instanceId, worldId, spaceId, connectionId, scopedSourceIdentity, observerSource }, worker, cursors.get(worker), abort.signal, 128,
+          observerKind && observerID ? { kind: observerKind, id: observerID } : undefined)
       }))
       if (abort.signal.aborted) return
       const receivedAt = new Date().toISOString()
       const rows: TimelineEvent[] = []
       const unavailable: string[] = []
       const denied: string[] = []
+      const staleSources: string[] = []
       let more = false
       pages.forEach((result, index) => {
         const worker = sources[index]
@@ -92,14 +139,19 @@ function useNativeEvents(connection: Connected, space: Space, generations: RefOb
           return
         }
         const page = result.value
+        if (expectedGeneration && expectedGeneration !== page.next.generation) {
+          unavailable.push(worker)
+          staleSources.push(worker)
+          return
+        }
         cursors.set(worker, page.next)
         if (generationScope) current.sources.set(worker, page.next.generation)
         for (const gap of page.gap ?? []) gaps.add(worker + ' · ' + gap.replaceAll('_', ' '))
         rows.push(...page.events.map((event) => ({ ...event, collectedAt: page.collectedAt, receivedAt })))
         more ||= page.more
       })
-      if (rows.length || denied.length) setEvents((previous) => {
-        const retained = previous.filter((event) => !denied.includes(event.sourceId))
+      if (rows.length || denied.length || staleSources.length) setEvents((previous) => {
+        const retained = previous.filter((event) => !denied.includes(event.sourceId) && !staleSources.includes(event.sourceId))
         const merged = new Map(retained.map((event) => [event.eventId, event]))
         for (const row of rows) merged.set(row.eventId, row)
         return Array.from(merged.values()).slice(-512)
@@ -112,13 +164,13 @@ function useNativeEvents(connection: Connected, space: Space, generations: RefOb
       abort.abort()
       clearTimeout(timer)
     }
-  }, [instanceId, worldId, spaceId, sourceKey, supported, connectionId, generationScope, generations])
+  }, [instanceId, worldId, spaceId, sourceKey, supported, connectionId, generationScope, generations, observerKind, observerID, scopedSourceIdentity, expectedGeneration, observerSourceInstance])
 
   return { events, ...status, supported }
 }
 
-export function Timeline({ connection, space, focus, onTrace, onNode, resyncViewport, resyncStatus, generations }: {
-  connection: Connected; space: Space; focus: EventFocus; onTrace?: (id: string) => void; onNode?: (id: string) => void
+export function Timeline({ connection, space, focus, onClearObserver, onTrace, onNode, resyncViewport, resyncStatus, generations }: {
+  connection: Connected; space: Space; focus: EventFocus; onClearObserver?: () => void; onTrace?: (id: string) => void; onNode?: (id: string) => void
   generations: RefObject<EventGenerations | undefined>
   resyncViewport?: () => void; resyncStatus?: 'pending' | 'complete' | 'failed'
 }) {
@@ -126,10 +178,15 @@ export function Timeline({ connection, space, focus, onTrace, onNode, resyncView
   const drops = useWorld((s) => s.eventDrops)
   const viewportDrops = useWorld((s) => s.viewportEventDrops)
   const selected = useWorld((s) => s.selected)
-  const native = useNativeEvents(connection, space, generations)
+  const observer = focus.field === 'observerId' && connection.queries.includes('debug-observer-events')
+    ? { kind: 'debug' as const, id: focus.value }
+    : focus.field === 'playerObserver' && connection.queries.includes('player-observer-events')
+      ? { kind: 'player' as const, id: focus.value }
+      : undefined
+  const native = useNativeEvents(connection, space, generations, observer, focus.source)
   const [paused, pause] = useState<TimelineEvent[]>()
   const hasNativeLocalTimers = native.supported && connection.mode === 'in-process' && connection.eventTypes.includes('timer.fired')
-  const sampled = hasNativeLocalTimers ? received.filter((event) => !event.type.startsWith('timer.')) : received
+  const sampled = observer ? [] : hasNativeLocalTimers ? received.filter((event) => !event.type.startsWith('timer.')) : received
   const combined: TimelineEvent[] = [...sampled, ...native.events].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
   const [type, setType] = useState('')
   const [filter, setFilter] = useState(focus.value)
@@ -139,6 +196,10 @@ export function Timeline({ connection, space, focus, onTrace, onNode, resyncView
   const [severity, setSeverity] = useState('')
   const [entityOnly, setEntityOnly] = useState(false)
   const [minutes, setMinutes] = useState('0')
+  const panel = useRef<HTMLElement>(null)
+  const filterInput = useRef<HTMLInputElement>(null)
+  const lastFocused = useRef<string>('')
+  const keymap = useKeymap()
   useEffect(() => {
     setFilter(focus.value)
     setField(focus.field)
@@ -171,6 +232,24 @@ export function Timeline({ connection, space, focus, onTrace, onNode, resyncView
     (!query || (field ? (field === 'cellId' ? matchesCell(event, query) : eventIdentifier(event, field) === query) :
       [...identifierFields.map((key) => eventIdentifier(event, key)), ...(event.relatedCells ?? [])].some((key) => key?.includes(query)))),
   )
+  function focusEvent(direction: number) {
+    const rows = [...panel.current?.querySelectorAll<HTMLElement>('.event > summary') ?? []]
+    if (!rows.length) return
+    const index = rows.findIndex((row) => row.dataset.eventId === lastFocused.current)
+    const next = index < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, index + direction))
+    rows[next].focus()
+  }
+  const noEvents = () => shown.length ? undefined : 'There are no retained events matching the filter.'
+  const noFilter = () => observer ? 'The identifier is fixed for the selected Observer.' : undefined
+  useActionGroup({
+    focused: (element) => Boolean(element && panel.current?.contains(element)),
+    focus: () => panel.current?.focus(),
+    handlers: {
+      'timeline.previous': { run: () => focusEvent(-1), unavailable: noEvents },
+      'timeline.next': { run: () => focusEvent(1), unavailable: noEvents },
+      'timeline.filter.focus': { run: () => filterInput.current?.focus(), unavailable: noFilter },
+    },
+  })
   function exportEvents() {
     const file = new Blob([JSON.stringify(shown, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(file)
@@ -183,17 +262,21 @@ export function Timeline({ connection, space, focus, onTrace, onNode, resyncView
   const eventsLoading = native.supported && native.loading
   const eventCoverageAvailable = !native.denied.length && !native.unavailable.length
 
-  return <section className="timeline" aria-label="Event Timeline">
+  return <section ref={panel} tabIndex={-1} className="timeline" aria-label="Event Timeline">
+    {observer && <div className="timeline-filters">
+      <strong>{observer.kind === 'debug' ? 'Debug' : 'Player'} Observer #{observer.id} history</strong>
+      <button type="button" onClick={onClearObserver}>Show all events</button>
+    </div>}
     <div className="timeline-filters">
       <select aria-label="Event type" value={type} onChange={(e) => setType(e.currentTarget.value)}>
         <option value="">All events</option>
         {[...new Set([...connection.eventTypes, ...events.map((event) => event.type)])].map((kind) => <option key={kind}>{kind}</option>)}
       </select>
-      <select aria-label="Event scope field" value={field} onChange={(event) => setField(event.currentTarget.value as Scope | '')}>
+      <select aria-label="Event scope field" disabled={Boolean(observer)} value={field} onChange={(event) => setField(event.currentTarget.value as Scope | '')}>
         <option value="">Any identifier</option>
         {Object.entries(scopes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
-      <input aria-label="Event scope filter" placeholder="Find identifier" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
+      <input ref={filterInput} title={actionHint('timeline.filter.focus', keymap)} aria-label="Event scope filter" disabled={Boolean(observer)} placeholder="Find identifier" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
       <select aria-label="Event origin" value={origin} onChange={(event) => setOrigin(event.currentTarget.value)}>
         <option value="">All origins</option>
         {Object.entries(origins).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -212,6 +295,10 @@ export function Timeline({ connection, space, focus, onTrace, onNode, resyncView
       <label><input type="checkbox" checked={entityOnly} disabled={!selected}
         onChange={(e) => setEntityOnly(e.currentTarget.checked)} /> Selected entity</label>
       <button onClick={() => pause(paused ? undefined : combined)}>{paused ? 'Resume feed' : 'Pause feed'}</button>
+      <button type="button" disabled={!shown.length} title={actionHint('timeline.previous', keymap)}
+        onClick={() => invokeAction('timeline.previous')}>Previous event</button>
+      <button type="button" disabled={!shown.length} title={actionHint('timeline.next', keymap)}
+        onClick={() => invokeAction('timeline.next')}>Next event</button>
       <button disabled={!shown.length} onClick={exportEvents}>Export events</button>
     </div>
     {eventsLoading && <p className="module-empty" role="status">Connecting to Runtime event sources.</p>}
@@ -244,7 +331,7 @@ export function Timeline({ connection, space, focus, onTrace, onNode, resyncView
         const supplier = event.type.startsWith('ghost.') ? payloadString(event, 'supplierWorker') : undefined
         const node = availableNodes.has(event.sourceId) ? event.sourceId : event.workerId
         return <details className="event" key={event.eventId}>
-          <summary><time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString()}</time>
+          <summary data-event-id={event.eventId} onFocus={() => { lastFocused.current = event.eventId }}><time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString()}</time>
             <span className={event.type.includes('authority') ? 'event-authority' : ''}>{event.type}{handoffStage(event) && ' · ' + handoffStage(event)}</span>
             <span>{origins[event.eventOrigin as keyof typeof origins] ?? 'Unspecified'}</span>
             <span>{event.workerId ?? event.cellId ?? event.sourceId}</span>
@@ -276,6 +363,9 @@ export function Timeline({ connection, space, focus, onTrace, onNode, resyncView
           {event.entityId && <button onClick={() => selectEntity(event.entityId!)}>Inspect entity</button>}
           {node && onNode && <button onClick={() => onNode(node)}>Inspect node</button>}
           {event.traceId && onTrace && <button onClick={() => onTrace(event.traceId!)}>Inspect trace</button>}
+          {observer && event.type === 'observer.configuration.changed' && event.payload !== null &&
+            typeof event.payload === 'object' &&
+            <ObserverConfigurationChange event={event} defaults={observer.kind === 'player' ? 'Profile defaults' : 'Creation defaults'} />}
           <pre>{JSON.stringify(event, null, 2)}</pre>
         </details>
       })}

@@ -1,0 +1,39 @@
+=== RUN   TestSandboxReplayRunsTheRealFixedTickRuntime
+--- PASS: TestSandboxReplayRunsTheRealFixedTickRuntime (0.01s)
+=== RUN   TestSandboxReplayRunsTheRealFixedTickRuntime
+--- PASS: TestSandboxReplayRunsTheRealFixedTickRuntime (0.00s)
+PASS
+ok  	distributed_world_engine/internal/studio	1.526s
+=== RUN   TestWfctlReplayRecordsExplicitInputsInRuntimeOrder
+--- PASS: TestWfctlReplayRecordsExplicitInputsInRuntimeOrder (0.01s)
+=== RUN   TestWfctlReplayRecordsExplicitInputsInRuntimeOrder
+--- PASS: TestWfctlReplayRecordsExplicitInputsInRuntimeOrder (0.01s)
+PASS
+ok  	distributed_world_engine/cmd/wfctl	1.995s
+
+
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --grep re-executes an actual fixed-Tick simulation --workers=1 --repeat-each=3 --output=/private/tmp/wf-e347-replay-artifacts
+[WebServer] 2026/12/08 23:42:20 INFO WorldFabric Studio listening url=http://127.0.0.1:18785 sandbox=true
+[WebServer] 2026/12/08 23:42:23 INFO management listener ready address=127.0.0.1:18787
+[WebServer] 2026/12/08 23:42:24 INFO WorldFabric Studio listening url=http://127.0.0.1:18786 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:63910) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:42:26 INFO studio scenario loaded scenario=mmo-seamless instance=c1c6b0426f90713f714a82d934538690
+[WebServer] 2026/12/08 23:42:31 INFO studio scenario stopped instance=c1c6b0426f90713f714a82d934538690
+  ✓  1 tests/live.spec.ts:892:1 › re-executes an actual fixed-Tick simulation and identifies input divergence (5.5s)
+(node:64003) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:42:33 INFO studio scenario loaded scenario=mmo-seamless instance=5c27deabee19413fcbfb184cba9f3df4
+[WebServer] 2026/12/08 23:42:36 INFO studio scenario stopped instance=5c27deabee19413fcbfb184cba9f3df4
+  ✓  2 tests/live.spec.ts:892:1 › re-executes an actual fixed-Tick simulation and identifies input divergence (4.8s)
+(node:64051) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 23:42:38 INFO studio scenario loaded scenario=mmo-seamless instance=8587e34cc4015b343474027f4f5f6fd7
+[WebServer] 2026/12/08 23:42:42 INFO studio scenario stopped instance=8587e34cc4015b343474027f4f5f6fd7
+  ✓  3 tests/live.spec.ts:892:1 › re-executes an actual fixed-Tick simulation and identifies input divergence (5.3s)
+
+  3 passed (24.2s)

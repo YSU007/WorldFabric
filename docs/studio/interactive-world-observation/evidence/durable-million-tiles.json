@@ -1,0 +1,22 @@
+{
+  "total": 1000000,
+  "tiles": 256,
+  "coverage": "complete",
+  "revision": "41676",
+  "storageCluster": "5917372805144164116",
+  "worldBounds": {
+    "Min": {
+      "X": -512000,
+      "Y": -256000
+    },
+    "Max": {
+      "X": 512000,
+      "Y": 256000
+    }
+  },
+  "snapshotBytes": 28135,
+  "streamBytes": 30455,
+  "activeDetails": 0,
+  "initialDetailConnections": 0,
+  "detailConnections": 0
+}

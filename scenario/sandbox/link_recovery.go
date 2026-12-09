@@ -34,7 +34,7 @@ func (r *linkRun) execution() scenario.Execution {
 	return scenario.Execution{
 		Steps: []scenario.Step{
 			{ID: "environment", Name: "start isolated Workers and the registered East command link", Kind: scenario.Setup,
-				Execute: func(ctx context.Context) error { return r.startLinked(ctx, true) }},
+				Execute: func(ctx context.Context) error { return r.startLinked(ctx, true, 0) }},
 			{ID: "target", Name: "create an East entity through its real Worker", Kind: scenario.Setup, Execute: r.targetEast},
 			{ID: "delay", Name: "delay the routed command and verify its real reply", Kind: scenario.Command, Execute: r.delay},
 			{ID: "interrupt", Name: "interrupt the routed command without stopping either Worker", Kind: scenario.Command, Execute: r.disconnect},

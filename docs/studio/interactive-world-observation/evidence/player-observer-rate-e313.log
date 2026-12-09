@@ -1,0 +1,69 @@
+=== local ===
+=== RUN   TestPlayerObservationPublishesTheActualMembershipRevision
+--- PASS: TestPlayerObservationPublishesTheActualMembershipRevision (0.01s)
+=== RUN   TestPlayerObserverRetriesUseOneActualConfigurationDecision
+--- PASS: TestPlayerObserverRetriesUseOneActualConfigurationDecision (0.00s)
+=== RUN   TestPlayerObservationPublishesTheActualMembershipRevision
+--- PASS: TestPlayerObservationPublishesTheActualMembershipRevision (0.01s)
+=== RUN   TestPlayerObserverRetriesUseOneActualConfigurationDecision
+--- PASS: TestPlayerObserverRetriesUseOneActualConfigurationDecision (0.00s)
+PASS
+ok  	distributed_world_engine/profiles/mmo	1.495s
+=== RUN   TestWfctlPlayerObserverManagementOverMutualTLS
+--- PASS: TestWfctlPlayerObserverManagementOverMutualTLS (1.29s)
+=== RUN   TestWfctlPlayerObserverManagementOverMutualTLS
+--- PASS: TestWfctlPlayerObserverManagementOverMutualTLS (1.29s)
+PASS
+ok  	distributed_world_engine/cmd/wfctl	4.200s
+testing: warning: no tests to run
+PASS
+ok  	distributed_world_engine/management/v1	1.522s [no tests to run]
+
+=== mesh ===
+=== RUN   TestGatewayControlsActualCrossWorkerPlayerObserverOverMutualTLS
+    gateway_observer_control_test.go:348: Actual dual Worker Gateway configuration and migration: revision 1 → 2 → 3 → 4, changed=3 rejected=3, scope=overworld
+--- PASS: TestGatewayControlsActualCrossWorkerPlayerObserverOverMutualTLS (20.38s)
+PASS
+ok  	distributed_world_engine/tests/distributed	22.335s
+
+=== browser ===
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 3 --output /private/tmp/wf-e313-rate-artifacts --grep compares real Debug Observers and isolates the player view
+[WebServer] 2026/12/08 20:03:58 INFO WorldFabric Studio listening url=http://127.0.0.1:19077 sandbox=true
+[WebServer] 2026/12/08 20:04:02 INFO management listener ready address=127.0.0.1:19079
+[WebServer] 2026/12/08 20:04:04 INFO WorldFabric Studio listening url=http://127.0.0.1:19078 sandbox=false
+
+Running 3 tests using 1 worker
+
+(node:91244) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 20:04:10 INFO studio scenario loaded scenario=mmo-seamless instance=3b32836df0799d3fe1d4aed3c034a820
+[WebServer] 2026/12/08 20:04:14 INFO studio sandbox observer control instance=3b32836df0799d3fe1d4aed3c034a820 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 20:04:14 INFO studio sandbox observer control instance=3b32836df0799d3fe1d4aed3c034a820 world=mmo-seamless space=overworld observer=2 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 20:04:16 INFO studio sandbox observer control instance=3b32836df0799d3fe1d4aed3c034a820 world=mmo-seamless space=overworld observer=2 expected_revision=0 action=resync accepted=true
+[WebServer] 2026/12/08 20:04:18 INFO studio sandbox player observer control instance=3b32836df0799d3fe1d4aed3c034a820 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 20:04:19 INFO studio sandbox player observer control instance=3b32836df0799d3fe1d4aed3c034a820 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=reset applied_revision=3 accepted=true
+[WebServer] 2026/12/08 20:04:19 INFO studio scenario stopped instance=3b32836df0799d3fe1d4aed3c034a820
+  ✓  1 tests/live.spec.ts:3350:1 › compares real Debug Observers and isolates the player view (11.7s)
+(node:91460) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 20:04:22 INFO studio scenario loaded scenario=mmo-seamless instance=571fe9b3c4261c94f5d0472503a5a232
+[WebServer] 2026/12/08 20:04:25 INFO studio sandbox observer control instance=571fe9b3c4261c94f5d0472503a5a232 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 20:04:25 INFO studio sandbox observer control instance=571fe9b3c4261c94f5d0472503a5a232 world=mmo-seamless space=overworld observer=2 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 20:04:26 INFO studio sandbox observer control instance=571fe9b3c4261c94f5d0472503a5a232 world=mmo-seamless space=overworld observer=2 expected_revision=0 action=resync accepted=true
+[WebServer] 2026/12/08 20:04:28 INFO studio sandbox player observer control instance=571fe9b3c4261c94f5d0472503a5a232 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 20:04:28 INFO studio sandbox player observer control instance=571fe9b3c4261c94f5d0472503a5a232 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=reset applied_revision=3 accepted=true
+[WebServer] 2026/12/08 20:04:29 INFO studio scenario stopped instance=571fe9b3c4261c94f5d0472503a5a232
+  ✓  2 tests/live.spec.ts:3350:1 › compares real Debug Observers and isolates the player view (8.5s)
+(node:91606) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 20:04:30 INFO studio scenario loaded scenario=mmo-seamless instance=49e00e4896ac829a6eb2ee3ae5181fe7
+[WebServer] 2026/12/08 20:04:34 INFO studio sandbox observer control instance=49e00e4896ac829a6eb2ee3ae5181fe7 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 20:04:34 INFO studio sandbox observer control instance=49e00e4896ac829a6eb2ee3ae5181fe7 world=mmo-seamless space=overworld observer=2 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 20:04:36 INFO studio sandbox observer control instance=49e00e4896ac829a6eb2ee3ae5181fe7 world=mmo-seamless space=overworld observer=2 expected_revision=0 action=resync accepted=true
+[WebServer] 2026/12/08 20:04:38 INFO studio sandbox player observer control instance=49e00e4896ac829a6eb2ee3ae5181fe7 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 20:04:38 INFO studio sandbox player observer control instance=49e00e4896ac829a6eb2ee3ae5181fe7 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=reset applied_revision=3 accepted=true
+[WebServer] 2026/12/08 20:04:38 INFO studio scenario stopped instance=49e00e4896ac829a6eb2ee3ae5181fe7
+  ✓  3 tests/live.spec.ts:3350:1 › compares real Debug Observers and isolates the player view (8.4s)
+
+  3 passed (49.5s)

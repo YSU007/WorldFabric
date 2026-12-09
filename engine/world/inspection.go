@@ -263,13 +263,16 @@ func (s *Space) inspectEntities(ctx context.Context, q EntitySelection, limit, b
 }
 
 type SpaceDiagnostics struct {
-	Tick          foundation.TickID
-	SimTime       foundation.SimTime
-	EntityCount   int
-	TimerCount    int
-	GhostCount    int
-	OpenObservers int64
-	SampledAt     time.Time
+	Tick               foundation.TickID
+	SimTime            foundation.SimTime
+	EntityCount        int
+	TimerCount         int
+	GhostCount         int
+	OpenObservers      int64
+	DebugObservers     DebugObserverDiagnostics
+	ActiveSpatialTiles int
+	TileMaintenance    SpatialTileMaintenance
+	SampledAt          time.Time
 }
 
 func (s *Space) InspectDiagnostics() (SpaceDiagnostics, error) {
@@ -287,6 +290,12 @@ func (s *Space) InspectDiagnosticsContext(ctx context.Context) (SpaceDiagnostics
 	out := SpaceDiagnostics{
 		Tick: s.tick, SimTime: s.now, EntityCount: len(s.entities),
 		TimerCount: s.events.Len(), OpenObservers: s.openObservers.Load(), SampledAt: time.Now().UTC(),
+		DebugObservers: DebugObserverDiagnostics{Open: s.debugMetrics.open.Load(),
+			ConfigurationUpdates: s.debugMetrics.updates.Load(), ConfigurationRejections: s.debugMetrics.rejects.Load()},
+	}
+	if s.tiles != nil {
+		out.ActiveSpatialTiles = s.tiles.ActiveTiles()
+		out.TileMaintenance = s.tileMaintenance
 	}
 	for _, c := range s.cells {
 		if c.ghosts != nil {

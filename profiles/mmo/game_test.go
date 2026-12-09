@@ -19,7 +19,7 @@ var worldBounds = foundation.Bounds{
 	Min: foundation.Vec2{X: -20, Y: -20}, Max: foundation.Vec2{X: 20, Y: 20},
 }
 
-func localWorld(t *testing.T, tick time.Duration, options ...profile.LocalOption) (*world.Space, *profile.Local) {
+func localWorld(t testing.TB, tick time.Duration, options ...profile.LocalOption) (*world.Space, *profile.Local) {
 	t.Helper()
 	west, east := worldBounds, worldBounds
 	west.Max.X, east.Min.X = 0, 0
@@ -49,7 +49,7 @@ func mmoConfig() mmo.Config {
 	return cfg
 }
 
-func createGame(t *testing.T, runtime profile.Runtime, cfg mmo.Config) *mmo.Game {
+func createGame(t testing.TB, runtime profile.Runtime, cfg mmo.Config) *mmo.Game {
 	t.Helper()
 	g, err := mmo.New(runtime, cfg)
 	if err != nil {
@@ -58,7 +58,7 @@ func createGame(t *testing.T, runtime profile.Runtime, cfg mmo.Config) *mmo.Game
 	return g
 }
 
-func join(t *testing.T, game *mmo.Game, name string, pos foundation.Vec2) foundation.EntityID {
+func join(t testing.TB, game *mmo.Game, name string, pos foundation.Vec2) foundation.EntityID {
 	t.Helper()
 	id, err := game.Join(context.Background(), profile.JoinRequest{Name: name, Position: pos})
 	if err != nil {
@@ -67,7 +67,7 @@ func join(t *testing.T, game *mmo.Game, name string, pos foundation.Vec2) founda
 	return id
 }
 
-func addNPC(t *testing.T, game *mmo.Game, name string, pos foundation.Vec2) foundation.EntityID {
+func addNPC(t testing.TB, game *mmo.Game, name string, pos foundation.Vec2) foundation.EntityID {
 	t.Helper()
 	id, err := game.AddNPC(context.Background(), name, pos)
 	if err != nil {

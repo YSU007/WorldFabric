@@ -80,7 +80,7 @@ func TestLeasedReplicaClientFallbackPreservesProofErrors(t *testing.T) {
 			defer server.Close()
 			east.Endpoint = server.URL
 			node := &Node{member: west, http: server.Client(), config: mesh.Config{World: "world", Space: "space", Secret: secret}}
-			frame, err := node.remoteLeasedReplicaFrame(context.Background(), east, source, leaseID, deadline, selection)
+			frame, size, err := node.remoteLeasedReplicaFrame(context.Background(), east, source, leaseID, deadline, selection)
 			switch {
 			case tc.stale:
 				if !errors.Is(err, meshreplica.ErrObservationStale) {
@@ -91,7 +91,7 @@ func TestLeasedReplicaClientFallbackPreservesProofErrors(t *testing.T) {
 					t.Fatal(err)
 				}
 			case tc.status == http.StatusOK || tc.wantHop != "":
-				if err != nil || frame.Generation != east.Incarnation {
+				if err != nil || size <= 0 || frame.Generation != east.Incarnation {
 					t.Fatalf("expected frame, got %+v %v", frame, err)
 				}
 			default:

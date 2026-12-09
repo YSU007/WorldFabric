@@ -1,0 +1,73 @@
+ok  	distributed_world_engine/engine/world	1.449s
+
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/management/coordinator	[no test files]
+?   	distributed_world_engine/management/gateway	[no test files]
+ok  	distributed_world_engine/management/internal/debugobs	1.433s
+?   	distributed_world_engine/management/internal/eventread	[no test files]
+ok  	distributed_world_engine/management/internal/processmetrics	0.545s
+?   	distributed_world_engine/management/internal/traceread	[no test files]
+ok  	distributed_world_engine/management/local	18.845s
+ok  	distributed_world_engine/management/observationarchive	1.415s
+ok  	distributed_world_engine/management/v1	3.609s
+?   	distributed_world_engine/management/worker	[no test files]
+ok  	distributed_world_engine/internal/studio	68.457s
+ok  	distributed_world_engine/internal/managementhttp	0.481s
+ok  	distributed_world_engine/scenario/standard	19.521s
+ok  	distributed_world_engine/cmd/wfctl	8.207s
+
+=== RUN   TestWfctlReadsActualSLGPlannedMoverTiles
+2026/12/08 18:21:21 INFO studio scenario loaded scenario=slg-sticky instance=fa754e800a835fe06ff7caee7a912d3d
+2026/12/08 18:21:21 INFO studio scenario command instance=fa754e800a835fe06ff7caee7a912d3d action=march command_id=planned-mover-march accepted=true error=<nil>
+2026/12/08 18:21:21 INFO studio scenario command instance=fa754e800a835fe06ff7caee7a912d3d action=pause command_id=planned-mover-pause accepted=true error=<nil>
+2026/12/08 18:21:21 INFO studio scenario stopped instance=fa754e800a835fe06ff7caee7a912d3d
+--- PASS: TestWfctlReadsActualSLGPlannedMoverTiles (0.01s)
+=== RUN   TestWfctlReadsActualSLGPlannedMoverTiles
+2026/12/08 18:21:21 INFO studio scenario loaded scenario=slg-sticky instance=3d023c2fbc2bc01e3b5ebf14fd1c0299
+2026/12/08 18:21:21 INFO studio scenario command instance=3d023c2fbc2bc01e3b5ebf14fd1c0299 action=march command_id=planned-mover-march accepted=true error=<nil>
+2026/12/08 18:21:21 INFO studio scenario command instance=3d023c2fbc2bc01e3b5ebf14fd1c0299 action=pause command_id=planned-mover-pause accepted=true error=<nil>
+2026/12/08 18:21:21 INFO studio scenario stopped instance=3d023c2fbc2bc01e3b5ebf14fd1c0299
+--- PASS: TestWfctlReadsActualSLGPlannedMoverTiles (0.01s)
+PASS
+ok  	distributed_world_engine/cmd/wfctl	1.567s
+
+=== RUN   TestProtectedManagementRestrictsPlannedMoverTiles
+2026/12/08 18:24:24 INFO management access operation=capabilities principal=viewer world=plans instance=863bec226adad647019a10e8118721c0 status=200
+2026/12/08 18:24:24 INFO management access operation=capabilities principal=developer world=plans instance=863bec226adad647019a10e8118721c0 status=200
+2026/12/08 18:24:24 INFO management access operation=spatial-tiles principal=viewer world="" instance="" status=403
+2026/12/08 18:24:24 INFO management access operation=spatial-tiles principal=other-scope world=plans instance=863bec226adad647019a10e8118721c0 status=403
+2026/12/08 18:24:24 INFO management access operation=spatial-tiles principal=developer world=plans instance=863bec226adad647019a10e8118721c0 status=200
+2026/12/08 18:24:24 http: TLS handshake error from 127.0.0.1:52459: write tcp 127.0.0.1:52457->127.0.0.1:52459: use of closed network connection
+--- PASS: TestProtectedManagementRestrictsPlannedMoverTiles (0.02s)
+=== RUN   TestProtectedManagementRestrictsPlannedMoverTiles
+2026/12/08 18:24:24 INFO management access operation=capabilities principal=viewer world=plans instance=b4d62c745e0938ead486d2d31265304e status=200
+2026/12/08 18:24:24 INFO management access operation=capabilities principal=developer world=plans instance=b4d62c745e0938ead486d2d31265304e status=200
+2026/12/08 18:24:24 INFO management access operation=spatial-tiles principal=viewer world="" instance="" status=403
+2026/12/08 18:24:24 INFO management access operation=spatial-tiles principal=other-scope world=plans instance=b4d62c745e0938ead486d2d31265304e status=403
+2026/12/08 18:24:24 INFO management access operation=spatial-tiles principal=developer world=plans instance=b4d62c745e0938ead486d2d31265304e status=200
+--- PASS: TestProtectedManagementRestrictsPlannedMoverTiles (0.01s)
+PASS
+ok  	distributed_world_engine/internal/managementhttp	1.753s
+
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 2 --output /private/tmp/wf-e298-recording-verified-artifacts --grep shows the live SLG timer hotspots
+[WebServer] 2026/12/08 18:24:26 INFO WorldFabric Studio listening url=http://127.0.0.1:62450 sandbox=true
+[WebServer] 2026/12/08 18:24:26 INFO management listener ready address=127.0.0.1:62452
+[WebServer] 2026/12/08 18:24:26 INFO WorldFabric Studio listening url=http://127.0.0.1:62451 sandbox=false
+
+Running 2 tests using 1 worker
+
+(node:6948) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 18:24:28 INFO studio scenario loaded scenario=slg-sticky instance=e87a66b58949b7851cd34c8c0ceb2f1b
+[WebServer] 2026/12/08 18:24:31 INFO studio scenario command instance=e87a66b58949b7851cd34c8c0ceb2f1b action=march command_id=47e2f808-b6b4-44e0-adad-850b5f56b9dd accepted=true error=<nil>
+[WebServer] 2026/12/08 18:24:36 INFO studio scenario stopped instance=e87a66b58949b7851cd34c8c0ceb2f1b
+  ✓  1 tests/live.spec.ts:250:1 › shows the live SLG timer hotspots from authoritative queued work (8.4s)
+(node:7017) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 2026/12/08 18:24:36 INFO studio scenario loaded scenario=slg-sticky instance=9ebf86a9ceae7cf67deb83ae0e9ae1a8
+[WebServer] 2026/12/08 18:24:40 INFO studio scenario command instance=9ebf86a9ceae7cf67deb83ae0e9ae1a8 action=march command_id=fbf59440-4d1c-476f-8c1f-4edcf67533ec accepted=true error=<nil>
+[WebServer] 2026/12/08 18:24:45 INFO studio scenario stopped instance=9ebf86a9ceae7cf67deb83ae0e9ae1a8
+  ✓  2 tests/live.spec.ts:250:1 › shows the live SLG timer hotspots from authoritative queued work (8.5s)
+
+  2 passed (19.3s)

@@ -1,21 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import { isPermissionDenied, request, scope, topologyReportSchema } from './protocol'
+import { useEffect, useRef } from 'react'
+import { scope } from './protocol'
+import { nodeConnectionLabel, readinessLabel, useTopologyReport } from './topologyReport'
 import { StorageStatus } from './StorageStatus'
-import type { Connected, Space, TopologyReport } from './protocol'
+import type { Connected, Space } from './protocol'
 
 const routingLabel = { 'entity-authority': 'Entity authority routing', 'mesh-ingress': 'Mesh ingress routing' }
-
-const connectionLabel = {
-  connected: 'Connected', unavailable: 'Unreachable', unsupported: 'Unsupported',
-  unobserved: 'No management endpoint', identity_changed: 'Worker generation changed',
-}
 
 export function ClusterExplorer({ connection, space, cell, worker, focusedNode, onCell, onWorker, onEvents, onProfiler }: {
   connection: Connected; space: Space; cell: string; worker: string; focusedNode: string;
   onCell: (id: string) => void; onWorker: (id: string) => void; onEvents: (id: string) => void; onProfiler: (id: string) => void;
 }) {
-  const [report, setReport] = useState<TopologyReport>()
-  const [error, setError] = useState('')
+  const supported = connection.queries.includes('cluster-topology')
+  const { report, error } = useTopologyReport(scope(connection, space).toString(), supported)
   const focus = useRef<HTMLElement>(null)
   const focusAvailable = report?.nodes.some((node) => node.id === focusedNode) ?? false
   useEffect(() => {
@@ -24,34 +20,6 @@ export function ClusterExplorer({ connection, space, cell, worker, focusedNode, 
       focus.current?.scrollIntoView({ block: 'nearest' })
     }
   }, [focusAvailable, focusedNode])
-  const supported = connection.queries.includes('cluster-topology')
-  const query = scope(connection, space).toString()
-  useEffect(() => {
-    if (!supported) return
-    const abort = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
-    async function poll() {
-      try {
-        const next = await request('/topology?' + query, topologyReportSchema, { signal: abort.signal })
-        const expected = new URLSearchParams(query)
-        if (next.worldId !== expected.get('world') || next.spaceId !== expected.get('space')) {
-          throw new Error('Topology response has a different scope.')
-        }
-        if (abort.signal.aborted) return
-        setReport(next)
-        setError('')
-      } catch (err) {
-        if (!abort.signal.aborted) {
-          if (isPermissionDenied(err)) setReport(undefined)
-          setError(err instanceof Error ? err.message : 'Topology unavailable.')
-        }
-      }
-      if (!abort.signal.aborted) timer = setTimeout(poll, 2000)
-    }
-    void poll()
-    return () => { abort.abort(); clearTimeout(timer) }
-  }, [query, supported])
-
   const cells = report?.cells ?? space.cells
   const roleName = { worker: 'Worker', standby: 'Worker', gateway: 'Gateway', coordinator: 'Coordinator', unknown: 'Node' }
   const assignmentLabels = { durable: 'Runtime assignments', configured: 'Configured assignments',
@@ -66,13 +34,13 @@ export function ClusterExplorer({ connection, space, cell, worker, focusedNode, 
         aria-current={node.id === focusedNode ? true : undefined} tabIndex={node.id === focusedNode ? -1 : undefined}
         ref={node.id === focusedNode ? focus : undefined}>
         <strong>{node.id}{node.role === 'standby' && ' · Standby'}</strong>
-        <span>{connectionLabel[node.connection]}</span>
+        <span>{nodeConnectionLabel[node.connection]}</span>
         {node.routingMode && <span>{routingLabel[node.routingMode]}</span>}
         {node.ingressHealth && <span>
           Mesh ingress reachable {node.ingressHealth.reachable}/{node.ingressHealth.probed}
           {node.ingressHealth.probed < node.ingressHealth.configured && <> · {node.ingressHealth.configured} configured</>}
         </span>}
-        <span>{node.ready === true ? 'Ready' : node.ready === false ? 'Not ready' : 'Readiness unavailable'}</span>
+        <span>{readinessLabel(node.ready)}</span>
         {node.engineVersion && <small title={node.engineVersion}>{node.engineVersion.slice(0, 12)}</small>}
         {node.sampledAt && <time dateTime={node.sampledAt}>
           {node.connection === 'unavailable' && 'Last seen '}{new Date(node.sampledAt).toLocaleTimeString()}

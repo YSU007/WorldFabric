@@ -22,8 +22,9 @@ type DiagnosticSource struct {
 // independent world source. World-state queries continue to use that source.
 type DiagnosticGroup struct {
 	v1.Backend
-	configured []DiagnosticSource
-	observed   *dependentObservations
+	configured          []DiagnosticSource
+	observed            *dependentObservations
+	observerMetricsOnly bool
 }
 
 type dependentObservations struct {
@@ -174,9 +175,20 @@ func (g *DiagnosticGroup) Capabilities(ctx context.Context) (v1.Capabilities, er
 	cap.EventTypes = slices.Clone(cap.EventTypes)
 	cap.Queries = slices.Clone(cap.Queries)
 	cap.Diagnostics = slices.Clone(cap.Diagnostics)
+	cap.Spaces = slices.Clone(cap.Spaces)
 	for _, component := range components {
 		if slices.Contains(component.cap.EventSources, component.cap.NodeID) {
 			cap.EventSources = append(cap.EventSources, component.cap.NodeID)
+			if slices.Contains(component.cap.Queries, v1.PlayerObserverEventQuery) {
+				for i := range cap.Spaces {
+					if cap.Spaces[i].ID == component.cap.Spaces[0].ID {
+						cap.Spaces[i].PlayerObserverEventSources = append(slices.Clone(cap.Spaces[i].PlayerObserverEventSources), component.cap.NodeID)
+					}
+				}
+				if !slices.Contains(cap.Queries, v1.PlayerObserverEventQuery) {
+					cap.Queries = append(cap.Queries, v1.PlayerObserverEventQuery)
+				}
+			}
 			for _, kind := range component.cap.EventTypes {
 				if !slices.Contains(cap.EventTypes, kind) {
 					cap.EventTypes = append(cap.EventTypes, kind)
@@ -186,6 +198,7 @@ func (g *DiagnosticGroup) Capabilities(ctx context.Context) (v1.Capabilities, er
 				cap.Queries = append(cap.Queries, "native-events")
 			}
 		}
+		addObserverSource(&cap, component.cap, false, false)
 		if slices.Contains(component.cap.Queries, "trace-query") && !slices.Contains(cap.Queries, "trace-query") {
 			cap.Queries = append(cap.Queries, "trace-query")
 		}
@@ -196,6 +209,165 @@ func (g *DiagnosticGroup) Capabilities(ctx context.Context) (v1.Capabilities, er
 		}
 	}
 	return cap, ctx.Err()
+}
+
+func addObserverSource(cap *v1.Capabilities, component v1.Capabilities, debugWritable, playerWritable bool) {
+	if component.NodeRole != "gateway" || component.InstanceID == "" || len(component.Spaces) != 1 {
+		return
+	}
+	published := component.Spaces[0]
+	debug := published.DebugObservers && slices.Contains(component.Queries, v1.DebugObserversQuery)
+	player := published.PlayerObservers && slices.Contains(component.Queries, v1.PlayerObserverQuery)
+	if !debug && !player {
+		return
+	}
+	identity := v1.ObserverSource{ID: component.NodeID, InstanceID: component.InstanceID}
+	for i := range cap.Spaces {
+		space := &cap.Spaces[i]
+		if space.ID != published.ID {
+			continue
+		}
+		if debug {
+			debugSource := identity
+			debugSource.CanConfigure = debugWritable
+			debugSource.History = slices.Contains(component.Queries, v1.DebugObserverEventQuery)
+			debugSource.Density = slices.Contains(component.Queries, v1.DebugObserverDensityQuery)
+			debugSource.DensityRegion = debugSource.Density && slices.Contains(component.Queries, v1.ObserverDensityRegionQuery)
+			space.DebugObserverSources = append(slices.Clone(space.DebugObserverSources), debugSource)
+			for _, query := range []string{v1.DebugObserversQuery, v1.DebugObserverDensityQuery, v1.DebugObserverPeriodicQuery, v1.DebugObserverTargetQuery, v1.DebugObserverComparisonQuery, v1.DebugObserverEventQuery} {
+				if slices.Contains(component.Queries, query) && !slices.Contains(cap.Queries, query) {
+					cap.Queries = append(cap.Queries, query)
+				}
+			}
+		}
+		if slices.Contains(component.Queries, v1.ObserverDensityRegionQuery) && !slices.Contains(cap.Queries, v1.ObserverDensityRegionQuery) {
+			cap.Queries = append(cap.Queries, v1.ObserverDensityRegionQuery)
+		}
+		if player {
+			playerSource := identity
+			playerSource.CanConfigure = playerWritable
+			playerSource.History = slices.Contains(component.Queries, v1.PlayerObserverEventQuery) &&
+				slices.Contains(component.EventSources, component.NodeID)
+			if playerSource.History {
+				if !slices.Contains(space.PlayerObserverEventSources, component.NodeID) {
+					space.PlayerObserverEventSources = append(slices.Clone(space.PlayerObserverEventSources), component.NodeID)
+				}
+				if !slices.Contains(cap.Queries, v1.PlayerObserverEventQuery) {
+					cap.Queries = append(cap.Queries, v1.PlayerObserverEventQuery)
+				}
+			}
+			playerSource.Density = slices.Contains(component.Queries, v1.PlayerObserverDensityQuery)
+			playerSource.DensityRegion = playerSource.Density && slices.Contains(component.Queries, v1.ObserverDensityRegionQuery)
+			space.PlayerObserverSources = append(slices.Clone(space.PlayerObserverSources), playerSource)
+			if playerSource.Density && !slices.Contains(cap.Queries, v1.PlayerObserverDensityQuery) {
+				cap.Queries = append(cap.Queries, v1.PlayerObserverDensityQuery)
+			}
+		}
+	}
+}
+
+type observerSource struct {
+	v1.Backend
+	instance string
+}
+
+func (s observerSource) PlayerObserver(ctx context.Context, world foundation.WorldID, space foundation.SpaceID, id foundation.EntityID) (v1.PlayerObserver, error) {
+	reader, ok := s.Backend.(v1.PlayerObserverReader)
+	if !ok {
+		return v1.PlayerObserver{}, v1.ErrUnsupported
+	}
+	result, err := reader.PlayerObserver(ctx, world, space, id)
+	if err == nil && (result.InstanceID != s.instance || result.WorldID != world || result.SpaceID != space || result.Configuration.Entity != id) {
+		return v1.PlayerObserver{}, v1.ErrUnavailable
+	}
+	return result, err
+}
+
+func (s observerSource) PlayerObserverDensity(ctx context.Context, world foundation.WorldID, space foundation.SpaceID) (v1.PlayerObserverDensity, error) {
+	reader, ok := s.Backend.(v1.PlayerObserverDensityReader)
+	if !ok {
+		return v1.PlayerObserverDensity{}, v1.ErrUnsupported
+	}
+	result, err := reader.PlayerObserverDensity(ctx, world, space)
+	if err == nil && (result.InstanceID != s.instance || result.WorldID != world || result.SpaceID != space) {
+		return v1.PlayerObserverDensity{}, v1.ErrUnavailable
+	}
+	return result, err
+}
+
+func (s observerSource) PlayerObserverDensityInRegion(ctx context.Context, world foundation.WorldID, space foundation.SpaceID, region foundation.Bounds) (v1.PlayerObserverDensity, error) {
+	reader, ok := s.Backend.(v1.PlayerObserverDensityRegionReader)
+	if !ok {
+		return v1.PlayerObserverDensity{}, v1.ErrUnsupported
+	}
+	result, err := reader.PlayerObserverDensityInRegion(ctx, world, space, region)
+	if err == nil && (result.InstanceID != s.instance || result.WorldID != world || result.SpaceID != space) {
+		return v1.PlayerObserverDensity{}, v1.ErrUnavailable
+	}
+	return result, err
+}
+
+func (s observerSource) DebugObservers(ctx context.Context, query v1.DebugObserverQuery) (v1.DebugObserverResult, error) {
+	reader, ok := s.Backend.(v1.DebugObserverReader)
+	if !ok {
+		return v1.DebugObserverResult{}, v1.ErrUnsupported
+	}
+	result, err := reader.DebugObservers(ctx, query)
+	if err == nil && !result.Matches(query, s.instance) {
+		return v1.DebugObserverResult{}, v1.ErrUnavailable
+	}
+	return result, err
+}
+
+func (s observerSource) Events(ctx context.Context, query v1.EventQuery) (v1.EventPage, error) {
+	reader, ok := s.Backend.(v1.EventReader)
+	if !ok || (query.DebugObserverID == 0) == (query.PlayerObserverEntity == 0) || query.Worker == "" {
+		return v1.EventPage{}, v1.ErrUnsupported
+	}
+	page, err := reader.Events(ctx, query)
+	if err == nil && (page.SourceID != string(query.Worker) || slices.ContainsFunc(page.Events, func(event v1.Event) bool {
+		return event.InstanceID != s.instance || event.WorldID != query.World || event.SpaceID != query.Space
+	})) {
+		return v1.EventPage{}, v1.ErrUnavailable
+	}
+	return page, err
+}
+
+func (s observerSource) Trace(ctx context.Context, query v1.TraceQuery) (v1.TraceReport, error) {
+	reader, ok := s.Backend.(v1.TraceReader)
+	if !ok || query.Source == "" {
+		return v1.TraceReport{}, v1.ErrUnsupported
+	}
+	report, err := reader.Trace(ctx, query)
+	if err == nil && (len(report.Sources) != 1 || report.Sources[0].SourceID != query.Source || report.Sources[0].Generation != s.instance) {
+		return v1.TraceReport{}, v1.ErrUnavailable
+	}
+	return report, err
+}
+
+func (g *DiagnosticGroup) observerSource(ctx context.Context, wid foundation.WorldID, sid foundation.SpaceID,
+	id foundation.NodeID, instance, query string,
+) (v1.Backend, error) {
+	sources, err := g.worldSources(ctx, wid, sid)
+	if err != nil {
+		return nil, err
+	}
+	for _, source := range sources {
+		if source.cap.NodeID != id || source.cap.InstanceID != instance {
+			continue
+		}
+		space := source.cap.Spaces[0]
+		if source.cap.NodeRole != "gateway" || !slices.Contains(source.cap.Queries, query) ||
+			(query == v1.PlayerObserverQuery || query == v1.PlayerObserverDensityQuery) && !space.PlayerObservers || (query == v1.DebugObserversQuery || query == v1.DebugObserverEventQuery || query == v1.DebugObserverDensityQuery) && !space.DebugObservers {
+			return nil, v1.ErrUnsupported
+		}
+		backend := source.backend
+		if remote, ok := backend.(*v1.Client); ok {
+			backend = remote.WithInstance(instance)
+		}
+		return observerSource{Backend: backend, instance: instance}, nil
+	}
+	return nil, v1.ErrNotFound
 }
 
 func (g *DiagnosticGroup) Viewport(ctx context.Context, query v1.Query) (v1.Snapshot, error) {
@@ -239,8 +411,19 @@ func (g *DiagnosticGroup) Events(ctx context.Context, query v1.EventQuery) (v1.E
 	for _, component := range sources {
 		reader, ok := component.backend.(v1.EventReader)
 		if ok && component.cap.NodeID == query.Worker && slices.Contains(component.cap.EventSources, component.cap.NodeID) {
+			if query.PlayerObserverEntity != 0 && !slices.Contains(component.cap.Queries, v1.PlayerObserverEventQuery) {
+				return v1.EventPage{}, v1.ErrUnsupported
+			}
+			if client, ok := reader.(*v1.Client); ok {
+				reader = client.WithInstance(component.cap.InstanceID)
+			}
 			page, err := reader.Events(ctx, query)
 			if err == nil && (page.SourceID != string(query.Worker) || page.Next.Generation != component.cap.InstanceID) {
+				return v1.EventPage{}, v1.ErrUnavailable
+			}
+			if err == nil && query.PlayerObserverEntity != 0 && slices.ContainsFunc(page.Events, func(event v1.Event) bool {
+				return event.InstanceID != component.cap.InstanceID
+			}) {
 				return v1.EventPage{}, v1.ErrUnavailable
 			}
 			return page, err
@@ -261,18 +444,35 @@ func (g *DiagnosticGroup) Diagnostics(ctx context.Context, world foundation.Worl
 	out := slices.Clone(metrics)
 	for _, source := range sources {
 		probe, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
-		values, err := source.backend.Diagnostics(probe, world, space)
+		backend := source.backend
+		if remote, ok := backend.(*v1.Client); ok {
+			backend = remote.WithInstance(source.cap.InstanceID)
+		}
+		values, err := backend.Diagnostics(probe, world, space)
 		cancel()
 		if err != nil {
 			continue
 		}
 		for _, item := range values {
-			if item.Scope == string(source.cap.NodeID) && item.InstanceID == source.cap.InstanceID {
-				out = append(out, item)
+			if item.Scope != string(source.cap.NodeID) || item.InstanceID != source.cap.InstanceID || item.SampledAt.IsZero() {
+				continue
 			}
+			if g.observerMetricsOnly && (item.Source != "gateway.debug_observer" || !isDebugObserverMetric(item.Name)) {
+				continue
+			}
+			out = append(out, item)
 		}
 	}
 	return out, ctx.Err()
+}
+
+func isDebugObserverMetric(name string) bool {
+	switch name {
+	case v1.DebugObserversOpenMetric, v1.DebugObserverUpdatesMetric, v1.DebugObserverRejectionsMetric:
+		return true
+	default:
+		return false
+	}
 }
 
 func (g *DiagnosticGroup) Receipt(ctx context.Context, world foundation.WorldID, space foundation.SpaceID,
@@ -418,4 +618,12 @@ func (g *DiagnosticGroup) topology(ctx context.Context, instance string,
 	}
 	topology.CollectedAt = time.Now().UTC()
 	return topology, ctx.Err()
+}
+
+func (g *DiagnosticGroup) BoundaryGhostRegions(ctx context.Context, world foundation.WorldID, space foundation.SpaceID) (v1.BoundaryGhostRegions, error) {
+	reader, ok := g.Backend.(v1.BoundaryGhostRegionReader)
+	if !ok {
+		return v1.BoundaryGhostRegions{}, v1.ErrUnsupported
+	}
+	return reader.BoundaryGhostRegions(ctx, world, space)
 }

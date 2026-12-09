@@ -92,7 +92,17 @@ func missingMetricWorkers(source v1.Backend, metrics []v1.Metric) []foundation.N
 
 func (s *Server) diagnosticSource(r *http.Request) (v1.Backend, error) {
 	state, backend := s.active()
-	if s.productionConnection != "" || state.InstanceID != "" {
+	if s.productionConnection != "" {
+		source, err := s.selected(r)
+		if err != nil || s.productionObserverSources == nil {
+			return source, err
+		}
+		group := *s.productionObserverSources
+		group.Backend = source
+		group.observerMetricsOnly = true
+		return &group, nil
+	}
+	if state.InstanceID != "" {
 		return s.selected(r)
 	}
 	cluster, _ := backend.(*Cluster)

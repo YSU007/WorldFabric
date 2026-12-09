@@ -1,0 +1,17 @@
+{
+  "observer": "2",
+  "workerRead": {
+    "workerId": "west",
+    "boundaryContributions": 1,
+    "boundaryCandidates": 1,
+    "candidatePayloadBytes": 231,
+    "boundaryMembers": [
+      "1"
+    ],
+    "replicaResponseBytes": "0"
+  },
+  "visible": [
+    "1",
+    "2"
+  ]
+}

@@ -30,13 +30,32 @@ type boundaryGhosts struct {
 	closed  atomic.Bool
 	hits    atomic.Uint64
 	failed  atomic.Uint64
+	traffic boundaryGhostTraffic
+}
+
+type boundaryGhostTraffic struct {
+	mu               sync.Mutex
+	bytes, responses uint64
+}
+
+func (t *boundaryGhostTraffic) received(bytes int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.bytes += uint64(bytes)
+	t.responses++
+}
+
+func (t *boundaryGhostTraffic) sample() (bytes, responses uint64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.bytes, t.responses
 }
 
 type boundaryGhostSnapshot struct {
 	strips    map[foundation.CellID]boundaryGhostHold
 	sampledAt time.Time
 	revision  int64
-	expected  int
+	bands     []boundaryBand
 }
 
 type boundaryBand struct {
@@ -131,7 +150,7 @@ func (n *Node) refreshBoundaryGhosts(ctx context.Context, slots *[maxBoundaryNei
 	}
 	workers.Wait()
 	next := &boundaryGhostSnapshot{
-		strips: make(map[foundation.CellID]boundaryGhostHold, len(bands)), revision: top.revision, expected: len(bands),
+		strips: make(map[foundation.CellID]boundaryGhostHold, len(bands)), revision: top.revision, bands: bands,
 	}
 	if n.topology.Load() == top && !b.closed.Load() {
 		for _, hold := range available {
@@ -185,10 +204,11 @@ func (n *Node) pullBoundaryGhost(ctx context.Context, top *meshTopology, band bo
 				return mesh.ReplicaFrame{}, meshreplica.ErrObservationStale
 			}
 			req.TopologyVersion = source.Version
-			frame, err := n.requestLeasedReplicaFrame(ctx, peer, source, leaseID, until, req)
+			frame, size, err := n.requestLeasedReplicaFrame(ctx, peer, source, leaseID, until, req)
 			if err != nil {
 				return mesh.ReplicaFrame{}, err
 			}
+			n.boundaryGhosts.traffic.received(size)
 			return checkReplicaSource(peer, frame)
 		})
 	if err != nil {
@@ -292,6 +312,9 @@ func (b *boundaryGhosts) writeMetrics(out io.Writer) {
 	}
 	gauge("dwe_world_boundary_ghost_strips", "Admitted remote strips from the last completed boundary refresh.", strips)
 	gauge("dwe_world_boundary_ghost_replicas", "Public Ghost rows admitted in the last completed boundary refresh.", replicas)
+	bytes, responses := b.traffic.sample()
+	fmt.Fprintf(out, "# HELP dwe_world_boundary_ghost_payload_bytes_total Received application body bytes from decoded boundary supplier replies.\n# TYPE dwe_world_boundary_ghost_payload_bytes_total counter\ndwe_world_boundary_ghost_payload_bytes_total %d\n", bytes)
+	fmt.Fprintf(out, "# HELP dwe_world_boundary_ghost_payload_responses_total Decoded replies to Worker-owned boundary supplier reads.\n# TYPE dwe_world_boundary_ghost_payload_responses_total counter\ndwe_world_boundary_ghost_payload_responses_total %d\n", responses)
 	fmt.Fprintf(out, "# HELP dwe_world_boundary_ghost_aoi_hits_total Remote contributions served from a fresh Worker-owned strip.\n# TYPE dwe_world_boundary_ghost_aoi_hits_total counter\ndwe_world_boundary_ghost_aoi_hits_total %d\n", b.hits.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_boundary_ghost_refresh_failures_total Boundary discovery or supplier refresh failures.\n# TYPE dwe_world_boundary_ghost_refresh_failures_total counter\ndwe_world_boundary_ghost_refresh_failures_total %d\n", b.failed.Load())
 }

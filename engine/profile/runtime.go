@@ -41,9 +41,25 @@ type SnapshotRuntime interface {
 // Observer belongs to one trusted session. The runtime may keep an opaque
 // routing hint here. The session serializes updates and release.
 type Observer struct {
-	ID     string
-	Serial uint64
-	Route  string
+	ID           string
+	Serial       uint64
+	Route        string
+	MeasureReads bool
+	LastRead     ObserverReadDiagnostics
+}
+
+// ObserverReadDiagnostics describes the accepted Worker candidate read before
+// profile visibility and entity limits are applied. A zero payload is absent.
+type ObserverReadDiagnostics struct {
+	// Worker served the accepted candidate request for this projection.
+	Worker                foundation.NodeID
+	BoundaryContributions uint32
+	BoundaryCandidates    uint32
+	CandidatePayloadBytes uint32
+	ReplicaResponseBytes  uint64
+	ReplicaBytesMeasured  bool
+	// BoundaryMembers is nil when exact attribution is unavailable.
+	BoundaryMembers []foundation.EntityID
 }
 
 // ObservationRuntime optionally retains a remote region for a session.

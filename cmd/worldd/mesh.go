@@ -43,10 +43,14 @@ func run(args []string) error {
 	storeTLS.BindStore(flags)
 	peerCA := flags.String("peer-ca-file", "", "PEM trust roots for HTTPS mesh peers")
 	exampleWorldID := flags.String("example-world", "", "World ID for the standalone managed example (default example)")
+	exampleLargeMap := flags.Bool("example-large-map", false, "use a large sparse map with signed coordinate offsets in the standalone managed example")
+	exampleMapSize := flags.Int("example-map-size", 0, "side length in world units for the standalone managed square example (64–1000000)")
 	managementListen := flags.String("management-listen", "", "serve the WorldFabric management API on a Management address (loopback by default)")
 	var managementSettings managementhttp.Settings
 	managementSettings.Bind(flags)
 	managementEvents := flags.Bool("management-events", true, "capture bounded native events when the Management API is enabled")
+	managementTileTiming := flags.Bool("management-tile-update-timing", false, "measure actual spatial tile mutation work in the standalone managed Runtime")
+	managementCommittedTiles := flags.Bool("management-committed-tiles", false, "serve opt-in global committed tile snapshots from a durable Worker")
 	managementTraces := flags.Bool("management-traces", false, "retain bounded local traces for the Management API")
 	managedTraceWindow := flags.Bool("management-trace-window", false, "permit authorized bounded local trace capture windows")
 	managementMotion := flags.Bool("management-motion-events", false, "publish acknowledged fixed-tick motion summaries in the Management event journal")
@@ -66,6 +70,18 @@ func run(args []string) error {
 	}
 	if *exampleWorldID != "" && (*configPath != "" || *managementListen == "") {
 		return errors.New("-example-world requires -management-listen without -mesh")
+	}
+	if *exampleLargeMap && (*configPath != "" || *managementListen == "") {
+		return errors.New("-example-large-map requires standalone -management-listen without -mesh")
+	}
+	if *exampleMapSize != 0 && (*configPath != "" || *managementListen == "" || *exampleLargeMap || *exampleMapSize < 64 || *exampleMapSize > 1_000_000) {
+		return errors.New("-example-map-size requires standalone -management-listen, a size from 64 to 1000000, and no -example-large-map")
+	}
+	if *managementTileTiming && (*configPath != "" || *managementListen == "") {
+		return errors.New("-management-tile-update-timing requires standalone -management-listen without -mesh")
+	}
+	if *managementCommittedTiles && (*configPath == "" || *managementListen == "") {
+		return errors.New("-management-committed-tiles requires -mesh and -management-listen")
 	}
 	if *managementTraces && (*configPath == "" || *managementListen == "") {
 		return errors.New("-management-traces requires -mesh and -management-listen")
@@ -116,7 +132,7 @@ func run(args []string) error {
 			if *exampleWorldID != "" {
 				id = foundation.WorldID(*exampleWorldID)
 			}
-			return serveManagedWorld(ctx, *managementListen, id, managementSettings, *managementEvents)
+			return serveManagedWorld(ctx, *managementListen, id, managementSettings, *managementEvents, *exampleLargeMap, *exampleMapSize, *managementTileTiming)
 		}
 		return demo(ctx, os.Stdout)
 	}
@@ -127,6 +143,9 @@ func run(args []string) error {
 	}
 	if *storeURL != "" {
 		config.StoreEndpoints = strings.Split(*storeURL, ",")
+	}
+	if *managementCommittedTiles && (len(config.StoreEndpoints) == 0 || config.SpatialTileDepth == 0) {
+		return errors.New("-management-committed-tiles requires durable storage and spatial_tile_depth")
 	}
 	if len(selectedMotion) != 0 && len(config.StoreEndpoints) == 0 {
 		return errors.New("-management-motion-entities requires durable storage")
@@ -213,7 +232,16 @@ func run(args []string) error {
 			return errors.New("-management-motion-entities requires durable fixed or hybrid motion")
 		}
 		node.EnableStorageTiming()
-		management, err := managementSettings.Open(*managementListen, worker.NewWithTraceSupport(node, capture))
+		backend := worker.NewWithTraceSupport(node, capture)
+		if *managementCommittedTiles {
+			stopTiles, err := backend.EnableCommittedTiles(ctx)
+			if err != nil {
+				ops.CloseOnExit(node.Close)
+				return err
+			}
+			defer ops.CloseOnExit(stopTiles)
+		}
+		management, err := managementSettings.Open(*managementListen, backend)
 		if err != nil {
 			ops.CloseOnExit(node.Close)
 			return err

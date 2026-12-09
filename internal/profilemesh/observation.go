@@ -1,6 +1,7 @@
 package profilemesh
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -77,11 +78,18 @@ func (r *Runtime) queryObserved(ctx context.Context, observer *profile.Observer,
 ) ([]entity.View, error) {
 	var results []entity.View
 	var ingress string
+	observer.LastRead = profile.ObserverReadDiagnostics{}
 	oldIngress := observer.Route
 	first := max(0, slices.Index(r.endpoints, oldIngress))
 	err := r.eachEndpoint(ctx, first, func(endpoint string) error {
 		var views []entity.View
-		err := mesh.Call(ctx, r.guardClient, endpoint, path, r.internal, request, &views)
+		var diagnostics mesh.ObservationReadDiagnostics
+		var err error
+		if observer.MeasureReads {
+			diagnostics, err = mesh.CallObservedWithDiagnostics(ctx, r.guardClient, endpoint, path, r.internal, request, &views)
+		} else {
+			err = mesh.Call(ctx, r.guardClient, endpoint, path, r.internal, request, &views)
+		}
 		if err != nil {
 			var status *mesh.HTTPError
 			if mesh.ResponseLimited(err) || errors.As(err, &status) &&
@@ -93,6 +101,15 @@ func (r *Runtime) queryObserved(ctx context.Context, observer *profile.Observer,
 			return err
 		}
 		results, ingress = views, endpoint
+		for _, id := range diagnostics.BoundaryMembers {
+			if _, found := slices.BinarySearchFunc(views, id, func(view entity.View, id foundation.EntityID) int {
+				return cmp.Compare(view.ID, id)
+			}); !found {
+				diagnostics.BoundaryMembers = nil
+				break
+			}
+		}
+		observer.LastRead = profile.ObserverReadDiagnostics(diagnostics)
 		return nil
 	})
 	if err != nil {

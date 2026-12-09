@@ -27,6 +27,7 @@ type projectInitialState struct {
 type projectConfiguration struct {
 	MMORadius *float64 `json:"mmoAOIRadius,omitempty"`
 	SLGSpeed  *float64 `json:"slgMarchSpeed,omitempty"`
+	TileDepth uint8    `json:"spatialTileDepth,omitempty"`
 }
 
 func (d projectCase) validSettings(profile string) bool {
@@ -44,7 +45,7 @@ func (d projectCase) validSettings(profile string) bool {
 		return false
 	}
 	config := d.Configuration
-	return (config.MMORadius == nil || profile == "mmo" && *config.MMORadius >= 2 && *config.MMORadius <= 32) &&
+	return config.TileDepth <= 8 && (config.MMORadius == nil || profile == "mmo" && *config.MMORadius >= 2 && *config.MMORadius <= 32) &&
 		(config.SLGSpeed == nil || profile == "slg" && *config.SLGSpeed >= 1 && *config.SLGSpeed <= 32)
 }
 

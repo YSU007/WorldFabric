@@ -71,7 +71,7 @@ func (r *Runner) Events(instance string) (ScenarioEvents, error) {
 		s.timerSequence++
 		event := v1.Event{
 			SchemaVersion: v1.Version, ID: s.InstanceID + ":timer:" + payload["timerId"], Type: kind, EventOrigin: v1.NativeRuntimeEvent, EventClass: class, InstanceID: s.InstanceID,
-			WorldID: foundation.WorldID(s.Definition.ID), SpaceID: s.spaceID, SourceID: s.InstanceID, SourceGeneration: s.InstanceID,
+			WorldID: foundation.WorldID(s.Definition.ID), SpaceID: s.space.ID(), SourceID: s.InstanceID, SourceGeneration: s.InstanceID,
 			Sequence: s.timerSequence, Timestamp: e.at, EntityID: e.result.Target, Payload: payload,
 		}
 		if len(s.timers.history) == timerHistoryLimit {

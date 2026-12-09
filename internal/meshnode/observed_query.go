@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -148,7 +149,14 @@ func (n *Node) serveObservedSelection(w http.ResponseWriter, r *http.Request, op
 		return
 	}
 	defer attempt.Abort()
-	views, err := n.queryRegions(r.Context(), selection, attempt)
+	var diagnostics *mesh.ObservationReadDiagnostics
+	if r.Header.Get(mesh.ObservationDiagnosticsHeader) == "1" {
+		diagnostics = new(mesh.ObservationReadDiagnostics)
+		if r.Header.Get(mesh.ObservationAttributionHeader) == "1" {
+			diagnostics.BoundaryMembers = []foundation.EntityID{}
+		}
+	}
+	views, err := n.queryRegionsMeasured(r.Context(), selection, attempt, diagnostics)
 	if err != nil {
 		writeObservedError(w, err)
 		return
@@ -161,6 +169,13 @@ func (n *Node) serveObservedSelection(w http.ResponseWriter, r *http.Request, op
 	if err := attempt.Commit(r.Context(), n.currentObservedSource); err != nil {
 		writeObservedError(w, err)
 		return
+	}
+	if diagnostics != nil {
+		w.Header().Set(mesh.ObservationDiagnosticsHeader, diagnostics.Header())
+		w.Header().Set(mesh.ObservationReplicaBytesHeader, strconv.FormatUint(diagnostics.ReplicaResponseBytes, 10))
+		if worker := mesh.ObservationWorkerHeaderValue(n.member.Node); worker != "" {
+			w.Header().Set(mesh.ObservationWorkerHeader, worker)
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(encoded)

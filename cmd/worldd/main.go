@@ -33,27 +33,41 @@ func main() {
 
 const defaultExampleWorld foundation.WorldID = "example"
 
-func exampleWorld(ctx context.Context, id foundation.WorldID, captureLifecycle bool) (*world.World, *world.Space, error) {
+func exampleWorld(ctx context.Context, id foundation.WorldID, captureLifecycle, largeMap bool, mapSize int, observerLimit uint16, tileTiming bool) (*world.World, *world.Space, error) {
+	bounds := foundation.Bounds{Min: foundation.Vec2{X: -32, Y: -32}, Max: foundation.Vec2{X: 32, Y: 32}}
+	var origin foundation.Vec2
+	if mapSize != 0 {
+		half := float64(mapSize) / 2
+		bounds = foundation.Bounds{Min: foundation.Vec2{X: -half, Y: -half}, Max: foundation.Vec2{X: half, Y: half}}
+	}
+	if largeMap {
+		bounds = foundation.Bounds{
+			Min: foundation.Vec2{X: 1e12, Y: -2e12},
+			Max: foundation.Vec2{X: 1e12 + 1e6, Y: -2e12 + 250_000},
+		}
+		origin = foundation.Vec2{X: bounds.Min.X + 500_000, Y: bounds.Min.Y + 125_000}
+	}
 	w, err := world.New(world.Config{ID: id, CaptureLifecycle: captureLifecycle, Spaces: []world.SpaceConfig{{
 		ID: "overworld", Cell: "origin",
-		Bounds:    foundation.Bounds{Min: foundation.Vec2{X: -32, Y: -32}, Max: foundation.Vec2{X: 32, Y: 32}},
-		ChunkSize: 8, IndexSize: 4, TickInterval: time.Second, EventLimit: 32,
+		Bounds:    bounds,
+		ChunkSize: 8, IndexSize: 4, SpatialTileDepth: 6, TickInterval: time.Second, EventLimit: 32, DebugObserverLimit: observerLimit,
+		SpatialTileTiming: tileTiming,
 	}}})
 	if err != nil {
 		return nil, nil, err
 	}
 	space, _ := w.Space("overworld")
 	rover, err := space.Spawn(ctx, entity.Spec{
-		Kind: "rover", Position: foundation.Vec2{X: -3}, Velocity: foundation.Vec2{X: 2},
+		Kind: "rover", Position: foundation.Vec2{X: origin.X - 3, Y: origin.Y}, Velocity: foundation.Vec2{X: 2},
 	})
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err = space.Spawn(ctx, entity.Spec{Kind: "landmark", Position: foundation.Vec2{Y: 1}}); err != nil {
+	if _, err = space.Spawn(ctx, entity.Spec{Kind: "landmark", Position: foundation.Vec2{X: origin.X, Y: origin.Y + 1}}); err != nil {
 		return nil, nil, err
 	}
 	if _, err = space.Schedule(ctx, foundation.SimTime(3500*time.Millisecond), entity.Command{
-		Target: rover, Kind: entity.Move,
+		Target: rover, Kind: entity.Move, Vector: origin,
 	}); err != nil {
 		return nil, nil, err
 	}
@@ -61,7 +75,7 @@ func exampleWorld(ctx context.Context, id foundation.WorldID, captureLifecycle b
 }
 
 func demo(ctx context.Context, out io.Writer) error {
-	_, space, err := exampleWorld(ctx, defaultExampleWorld, false)
+	_, space, err := exampleWorld(ctx, defaultExampleWorld, false, false, 0, 0, false)
 	if err != nil {
 		return err
 	}

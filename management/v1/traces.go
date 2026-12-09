@@ -123,7 +123,7 @@ func (c *Client) Trace(ctx context.Context, q TraceQuery) (TraceReport, error) {
 		if id == "" || source.CollectedAt.IsZero() ||
 			(q.Worker != "" && source.WorkerID != q.Worker) || (q.Source != "" && id != q.Source) ||
 			(source.Role != "" && source.Role != "worker" && source.WorkerID != "") || (source.WorkerID != "" && source.WorkerID != id) ||
-			(source.Role != "" && source.Role != "worker" && source.Role != "gateway" && source.Role != "coordinator") {
+			(source.Role != "" && source.Role != "worker" && source.Role != "gateway" && source.Role != "coordinator" && source.Role != "runtime") {
 			return TraceReport{}, ErrUnavailable
 		}
 		if _, exists := collected[id]; exists {

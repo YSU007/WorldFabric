@@ -1,0 +1,22 @@
+{
+  "runtime": "Sandbox MMO",
+  "browser": "Chromium",
+  "measurement": "actual decoded bytes per sample interval",
+  "runs": [
+    {
+      "detail": "Observation 2,026 B/s",
+      "aggregate": "Observation 24,534 B/s",
+      "receivedTileBodySample": 46848
+    },
+    {
+      "detail": "Observation 1,483 B/s",
+      "aggregate": "Observation 23,631 B/s",
+      "receivedTileBodySample": 46848
+    },
+    {
+      "detail": "Observation 2,143 B/s",
+      "aggregate": "Observation 23,759 B/s",
+      "receivedTileBodySample": 46848
+    }
+  ]
+}

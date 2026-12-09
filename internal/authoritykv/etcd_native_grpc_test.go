@@ -7,9 +7,11 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -194,5 +196,73 @@ func TestNativeEtcdHTTPSUsesAuthorityRootsAndServerName(t *testing.T) {
 	bad := nativeTxnTestStore(t, []string{endpoint.URL}, wrong)
 	if _, err := bad.GetManyWithIdentity(context.Background(), []string{"a"}); !errors.Is(err, ErrUnavailable) || calls.Load() != 1 {
 		t.Fatalf("wrong ServerName reached the server, calls %d, err %v", calls.Load(), err)
+	}
+}
+
+func TestNativeGRPCSnapshotPagesKeepPinnedRevision(t *testing.T) {
+	binary, err := exec.LookPath("etcd")
+	if err != nil {
+		t.Skip("etcd binary is not installed")
+	}
+	addresses := reserveLocalAddresses(t, 2)
+	endpoint, peer := "http://"+addresses[0], "http://"+addresses[1]
+	startNativeEtcd(t, binary, t.TempDir(), endpoint, peer)
+	client, err := NewEtcd([]string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.EnableNativeKV(nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.CloseNativeKV() })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	initial := []Write{{Key: "p/a", Data: []byte("original")}, {Key: "p/c", Data: []byte("original")}, {Key: "q/a", Data: []byte("outside")}}
+	ok, firstRev, err := client.TransactRevision(ctx, nil, initial)
+	if err != nil || !ok {
+		t.Fatalf("write initial records: success=%t revision=%d error=%v", ok, firstRev, err)
+	}
+	first, err := client.ReadSnapshotPage(ctx, "p/", "", 0, 1)
+	if err != nil || !first.More || first.ClusterID == 0 || first.Revision < firstRev || len(first.Values) != 1 || first.Values[0].Key != "p/a" {
+		t.Fatalf("pin actual storage revision: %+v %v", first, err)
+	}
+	ok, nextRev, err := client.TransactRevision(ctx, nil, []Write{{Key: "p/b", Data: []byte("new")}, {Key: "p/c", Data: []byte("changed")}})
+	if err != nil || !ok || nextRev <= first.Revision {
+		t.Fatalf("advance storage revision: success=%t revision=%d error=%v", ok, nextRev, err)
+	}
+	next, err := client.ReadSnapshotPage(ctx, "p/", first.Values[0].Key, first.Revision, 1)
+	if err != nil || next.More || next.Revision != first.Revision || next.ClusterID != first.ClusterID ||
+		len(next.Values) != 1 || next.Values[0].Key != "p/c" || string(next.Values[0].Data) != "original" {
+		t.Fatalf("pinned continuation mixed storage revisions: %+v %v", next, err)
+	}
+	// Adjacent windows meet at an existing key in the pinned snapshot.
+	// A later inserted key must not escape the original revision.
+	for _, expected := range []struct {
+		start, end, key string
+	}{{"p/", "p/c", "p/a"}, {"p/c", "p0", "p/c"}} {
+		window, err := client.ReadSnapshotWindow(ctx, ReadWindow{Start: expected.start, End: expected.end, Limit: 1}, first.Revision)
+		if err != nil || window.More || window.Revision != first.Revision || window.ClusterID != first.ClusterID ||
+			len(window.Values) != 1 || window.Values[0].Key != expected.key || string(window.Values[0].Data) != "original" {
+			t.Fatalf("pinned half-open window mixed revisions or bounds: %+v %v", window, err)
+		}
+	}
+	if _, err := client.ReadSnapshotWindow(ctx, ReadWindow{Start: "p/c", End: "p/", Limit: 1}, first.Revision); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expected inverted window to be rejected, got %v", err)
+	}
+	latest, err := client.ReadSnapshotPage(ctx, "p/", "", 0, 3)
+	if err != nil || latest.More || latest.Revision < nextRev || len(latest.Values) != 3 ||
+		latest.Values[1].Key != "p/b" || string(latest.Values[2].Data) != "changed" {
+		t.Fatalf("latest revision missed committed changes: %+v %v", latest, err)
+	}
+	if _, err := client.ReadSnapshotPage(ctx, "p/", "", latest.Revision+100, 3); !errors.Is(err, ErrRejected) || errors.Is(err, ErrSnapshotCompacted) {
+		t.Fatalf("expected future revision to be rejected, got %v", err)
+	}
+
+	body := fmt.Appendf(nil, "{\"revision\":\"%d\"}", nextRev)
+	if _, err := client.post(ctx, endpoint, "/v3/kv/compaction", body); err != nil {
+		t.Fatalf("compact historical snapshot: %v", err)
+	}
+	if _, err := client.ReadSnapshotPage(ctx, "p/", first.Values[0].Key, first.Revision, 1); !errors.Is(err, ErrSnapshotCompacted) {
+		t.Fatalf("expected compacted revision, got %v", err)
 	}
 }

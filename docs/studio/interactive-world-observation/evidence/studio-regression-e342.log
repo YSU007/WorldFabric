@@ -1,0 +1,469 @@
+python3 tools/studio_architecture.py --go "go"
+{"dependencyCounts": {"./cmd/studiod": 256, "./cmd/wfctl": 256, "./scenario/standard": 234, "Management adapters": 239, "Runtime daemons": 255, "Runtime libraries": 228}, "violations": []}
+go test ./engine/spatial ./management/... ./scenario/... ./internal/studio/...
+ok  	distributed_world_engine/engine/spatial	0.459s
+?   	distributed_world_engine/management/coordinator	[no test files]
+?   	distributed_world_engine/management/gateway	[no test files]
+ok  	distributed_world_engine/management/internal/debugobs	1.318s
+?   	distributed_world_engine/management/internal/eventread	[no test files]
+ok  	distributed_world_engine/management/internal/processmetrics	0.433s
+?   	distributed_world_engine/management/internal/traceread	[no test files]
+ok  	distributed_world_engine/management/local	18.780s
+ok  	distributed_world_engine/management/observationarchive	1.607s
+ok  	distributed_world_engine/management/v1	2.911s
+?   	distributed_world_engine/management/worker	[no test files]
+ok  	distributed_world_engine/scenario	2.123s
+ok  	distributed_world_engine/scenario/load	15.099s
+ok  	distributed_world_engine/scenario/sandbox	1.695s
+ok  	distributed_world_engine/scenario/standard	20.662s
+ok  	distributed_world_engine/internal/studio	69.584s
+npm --prefix web/studio run test
+npm notice run worldfabric-studio@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /private/tmp/worldfabric-e340.uinlOXnY/web/studio
+
+
+ Test Files  10 passed (10)
+      Tests  55 passed (55)
+   Start at  23:02:01
+   Duration  372ms (transform 59%, import 28%, tests 11%, worker 2%)
+
+
+
+npm --prefix web/studio ci
+npm notice run worldfabric-studio@0.1.0 postinstall
+npm notice run node tools/patch-pixi-webgl.mjs
+
+added 120 packages in 1m
+
+19 packages are looking for funding
+  run `npm fund` for details
+npm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm --prefix web/studio run build
+npm notice run worldfabric-studio@0.1.0 build
+npm notice run tsc --noEmit && vite build
+vite v7.3.8 building client environment for production...
+transforming...
+node_modules/zod/v4/core/util.js (400:0): A comment
+
+"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle."
+
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+node_modules/zod/v4/core/regexes.js (74:0): A comment
+
+"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
+ * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
+ * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
+
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1533 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.49 kB │ gzip:   0.30 kB
+dist/assets/index-C3oyUEeA.css                           31.40 kB │ gzip:   7.70 kB
+dist/assets/Filter-C9UVjMKE.js                            0.91 kB │ gzip:   0.48 kB
+dist/assets/createSeriesData-B640Y4q9.js                  3.20 kB │ gzip:   1.29 kB
+dist/assets/core-Cl4ex45K.js                              4.95 kB │ gzip:   2.22 kB
+dist/assets/getTexelRangeRects-CWzkbraY.js               11.49 kB │ gzip:   3.02 kB
+dist/assets/webworkerAll-CzefL9gM.js                     15.62 kB │ gzip:   4.85 kB
+dist/assets/CanvasRenderer-BHMJ0HE8.js                   17.92 kB │ gzip:   6.01 kB
+dist/assets/Diagnostics-DmFce3Tr.js                      20.51 kB │ gzip:   7.04 kB
+dist/assets/renderers-BKVyQhzn.js                        33.95 kB │ gzip:  13.29 kB
+dist/assets/browserAll-B5G99Q9V.js                       44.05 kB │ gzip:  11.44 kB
+dist/assets/RenderTargetSystem-BNA1jCAR.js               54.51 kB │ gzip:  15.01 kB
+dist/assets/WebGPURenderer-Bs2_2lOd.js                   61.54 kB │ gzip:  17.62 kB
+dist/assets/WebGLRenderer-B3lwUx0J.js                    76.96 kB │ gzip:  21.08 kB
+dist/assets/customGraphicKeyframeAnimation-COx69kSU.js  145.46 kB │ gzip:  50.15 kB
+dist/assets/graphic-R8uiGKS2.js                         150.44 kB │ gzip:  50.70 kB
+dist/assets/Axis-GW37faYu.js                            246.93 kB │ gzip:  86.27 kB
+dist/assets/components-DtYRc5AL.js                      261.11 kB │ gzip:  83.75 kB
+dist/assets/charts-DXheZXXd.js                          261.13 kB │ gzip:  86.45 kB
+dist/assets/renderer-CClYvyAZ.js                        320.52 kB │ gzip: 101.15 kB
+dist/assets/index-C_WcZ0t-.js                           705.14 kB │ gzip: 205.95 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.22s
+mkdir -p web/studio/.build
+go build -trimpath -o web/studio/.build/studiod ./cmd/studiod
+npm --prefix web/studio run e2e
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test
+[WebServer] 2026/12/08 23:03:33 INFO WorldFabric Studio listening url=http://127.0.0.1:18762 sandbox=true
+[WebServer] 2026/12/08 23:03:38 INFO management listener ready address=127.0.0.1:18792
+[WebServer] 2026/12/08 23:03:39 INFO WorldFabric Studio listening url=http://127.0.0.1:18763 sandbox=false
+
+Running 82 tests using 2 workers
+
+(node:26814) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26815) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  -   1 tests/native-trackpad.spec.ts:4:1 › moves and zooms the live map with a physical trackpad
+  ✓   2 tests/live.spec.ts:8:1 › attaches to a separately running WorldFabric process (2.5s)
+[WebServer] 2026/12/08 23:03:44 INFO studio scenario loaded scenario=mmo-seamless instance=c4ae5a00ca0cc683a8671fa048ad4a52
+[WebServer] 2026/12/08 23:03:47 INFO studio scenario stopped instance=c4ae5a00ca0cc683a8671fa048ad4a52
+  ✓   3 tests/live.spec.ts:19:1 › keeps genuine observation available while the map renderer loads (2.9s)
+[WebServer] 2026/12/08 23:03:47 INFO studio scenario loaded scenario=mmo-seamless instance=b06ebf873071d7cce1c815d02b5806b0
+[WebServer] 2026/12/08 23:03:48 INFO studio scenario stopped instance=b06ebf873071d7cce1c815d02b5806b0
+  ✓   4 tests/live.spec.ts:59:1 › reports actual Sandbox catalog and benchmark availability after a transport interruption (1.0s)
+[WebServer] 2026/12/08 23:03:48 INFO studio scenario loaded scenario=mmo-seamless instance=8b473ece95c8e77279b44e301e2771a4
+[WebServer] 2026/12/08 23:03:49 INFO studio scenario command instance=8b473ece95c8e77279b44e301e2771a4 action=move command_id=b8cd5400-533b-4bb1-b5f6-afe2ddb75754 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:03:50 INFO studio scenario command instance=8b473ece95c8e77279b44e301e2771a4 action=move command_id=73138880-2527-4388-b916-a60dea413be5 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:03:52 INFO studio scenario stopped instance=8b473ece95c8e77279b44e301e2771a4
+  ✓   5 tests/live.spec.ts:99:1 › uses real MMO inputs, observes Cell authority, and resynchronizes a disconnected stream (4.1s)
+[WebServer] 2026/12/08 23:03:52 INFO studio scenario loaded scenario=slg-sticky instance=479cb6d4d4fdefa7026221c8599ae2e6
+[WebServer] 2026/12/08 23:03:53 INFO studio sandbox observer control instance=479cb6d4d4fdefa7026221c8599ae2e6 world=slg-sticky space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:03:53 INFO studio sandbox observer control instance=479cb6d4d4fdefa7026221c8599ae2e6 world=slg-sticky space=overworld observer=1 expected_revision=1 action=remove accepted=true
+[WebServer] 2026/12/08 23:03:53 INFO studio scenario command instance=479cb6d4d4fdefa7026221c8599ae2e6 action=march command_id=edb767b8-fa14-42c1-829e-e9cbc1374f2a accepted=true error=<nil>
+[WebServer] 2026/12/08 23:03:58 INFO studio scenario stopped instance=479cb6d4d4fdefa7026221c8599ae2e6
+  ✓   6 tests/live.spec.ts:189:1 › shows SLG routing and independent sticky authority (6.4s)
+[WebServer] 2026/12/08 23:03:58 INFO studio scenario loaded scenario=slg-sticky instance=82dae98f3fd1db1a916ead74e976a1d4
+[WebServer] 2026/12/08 23:03:59 INFO studio scenario command instance=82dae98f3fd1db1a916ead74e976a1d4 action=march command_id=e006aaee-56e2-4cb3-abe4-dcaa6cd28204 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:00 INFO studio scenario stopped instance=82dae98f3fd1db1a916ead74e976a1d4
+  ✓   7 tests/live.spec.ts:250:1 › draws the actual SLG march route independently of scenario history (2.1s)
+[WebServer] 2026/12/08 23:04:00 INFO studio scenario loaded scenario=slg-sticky instance=9a62531d4030007c478cf979c427ca01
+[WebServer] 2026/12/08 23:04:03 INFO studio scenario command instance=9a62531d4030007c478cf979c427ca01 action=march command_id=2bccf5f3-87de-4b78-bb2c-995aa00e1c8d accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:10 INFO studio scenario stopped instance=9a62531d4030007c478cf979c427ca01
+  ✓   8 tests/live.spec.ts:326:1 › shows the live SLG timer hotspots from authoritative queued work (10.3s)
+[WebServer] 2026/12/08 23:04:11 INFO studio scenario loaded scenario=mmo-seamless instance=7fb08a3e867ba5ac82e3aff4263e40ce
+[WebServer] 2026/12/08 23:04:12 INFO studio scenario loaded scenario=mmo-seamless instance=049afbad16531a0e24e3e848d7da9d30
+[WebServer] 2026/12/08 23:04:12 INFO studio scenario command instance=049afbad16531a0e24e3e848d7da9d30 action=move command_id=verify-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:14 INFO studio scenario stopped instance=049afbad16531a0e24e3e848d7da9d30
+[WebServer] 2026/12/08 23:04:14 INFO studio scenario loaded scenario=mmo-seamless instance=160c3d36737fd208d647b36dd8cea6ee
+[WebServer] 2026/12/08 23:04:14 INFO studio scenario command instance=160c3d36737fd208d647b36dd8cea6ee action=move command_id=verify-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:16 INFO studio scenario stopped instance=160c3d36737fd208d647b36dd8cea6ee
+[WebServer] 2026/12/08 23:04:16 INFO studio scenario loaded scenario=slg-march instance=8bdc8f33034eb0aac0860014b6f53f9e
+[WebServer] 2026/12/08 23:04:16 INFO studio scenario command instance=8bdc8f33034eb0aac0860014b6f53f9e action=march command_id=verify-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:18 INFO studio scenario stopped instance=8bdc8f33034eb0aac0860014b6f53f9e
+[WebServer] 2026/12/08 23:04:18 INFO studio scenario loaded scenario=slg-sticky instance=ffeb7faea99dbef7cfa1f81aa39977d7
+[WebServer] 2026/12/08 23:04:18 INFO studio scenario command instance=ffeb7faea99dbef7cfa1f81aa39977d7 action=march command_id=verify-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:19 INFO studio scenario stopped instance=ffeb7faea99dbef7cfa1f81aa39977d7
+[WebServer] 2026/12/08 23:04:19 INFO studio scenario loaded scenario=mmo-idempotent-command instance=77623e135a5f68b6d96b5fea131c9fcc
+[WebServer] 2026/12/08 23:04:19 INFO studio scenario command instance=77623e135a5f68b6d96b5fea131c9fcc action=strike command_id=verify-same-strike accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:19 INFO studio scenario command instance=77623e135a5f68b6d96b5fea131c9fcc action=strike command_id=verify-same-strike accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:19 INFO studio scenario stopped instance=77623e135a5f68b6d96b5fea131c9fcc
+[WebServer] 2026/12/08 23:04:20 INFO studio scenario stopped instance=7fb08a3e867ba5ac82e3aff4263e40ce
+  ✓   9 tests/live.spec.ts:428:1 › runs an isolated Test Lab and records an observation replay (9.5s)
+[WebServer] 2026/12/08 23:04:20 INFO studio scenario loaded scenario=mmo-aoi-ghost instance=2d0b6a29419a3cd4570b68f00080a155
+[WebServer] 2026/12/08 23:04:21 INFO studio scenario loaded scenario=mmo-aoi-ghost instance=6948885791b646f61fe760414fe83eda
+[WebServer] 2026/12/08 23:04:21 INFO studio scenario command instance=6948885791b646f61fe760414fe83eda action=move command_id=verify-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:23 INFO studio scenario stopped instance=6948885791b646f61fe760414fe83eda
+[WebServer] 2026/12/08 23:04:23 INFO studio scenario stopped instance=2d0b6a29419a3cd4570b68f00080a155
+  ✓  10 tests/live.spec.ts:503:1 › opens the AOI and Ghost Playground preset in the same real Test Lab registry (3.6s)
+[WebServer] 2026/12/08 23:04:24 INFO studio scenario loaded scenario=mmo-seamless instance=ddcde79615a2de219635485b9fc3e618
+[WebServer] 2026/12/08 23:04:30 INFO studio scenario stopped instance=ddcde79615a2de219635485b9fc3e618
+  ✓  11 tests/live.spec.ts:523:1 › runs the Playground large-world experiment against a real independent Runtime (6.4s)
+[WebServer] 2026/12/08 23:04:30 INFO studio scenario loaded scenario=mmo-seamless instance=b820734d12a7e773feb7b934683cb9ef
+[WebServer] 2026/12/08 23:04:37 INFO studio scenario stopped instance=b820734d12a7e773feb7b934683cb9ef
+  ✓  12 tests/live.spec.ts:549:1 › measures a real local Runtime and exports Load Lab evidence (7.3s)
+[WebServer] 2026/12/08 23:04:37 INFO studio scenario loaded scenario=mmo-seamless instance=5faeb7c0706cccbff10e26030a67f226
+[WebServer] 2026/12/08 23:04:38 INFO studio scenario command instance=5faeb7c0706cccbff10e26030a67f226 action=move command_id=recorded-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:44 INFO studio scenario stopped instance=5faeb7c0706cccbff10e26030a67f226
+  ✓  13 tests/live.spec.ts:645:1 › seeks a recorded Runtime delta and verifies imported recording integrity (6.6s)
+[WebServer] 2026/12/08 23:04:44 INFO studio scenario loaded scenario=mmo-seamless instance=08150381c414c4a3c6551621c0b5d129
+[WebServer] 2026/12/08 23:04:46 INFO studio scenario command instance=08150381c414c4a3c6551621c0b5d129 action=move command_id=retained-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:50 INFO studio scenario stopped instance=08150381c414c4a3c6551621c0b5d129
+  ✓  14 tests/live.spec.ts:769:1 › persists real observation recordings with bounded device retention (6.1s)
+[WebServer] 2026/12/08 23:04:50 INFO studio scenario loaded scenario=mmo-seamless instance=7b2ca7ad0bf252aefa7b75e7456bd9e3
+[WebServer] 2026/12/08 23:04:51 INFO studio scenario stopped instance=7b2ca7ad0bf252aefa7b75e7456bd9e3
+  ✓  15 tests/live.spec.ts:838:1 › shows measured tile query latency in the Runtime-connected Profiler (1.3s)
+[WebServer] 2026/12/08 23:04:51 INFO studio scenario loaded scenario=mmo-seamless instance=37e6922896a488aa7645a27e612e06df
+[WebServer] 2026/12/08 23:04:52 INFO studio scenario command instance=37e6922896a488aa7645a27e612e06df action=move command_id=tile-metric-motion accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:54 INFO studio scenario stopped instance=37e6922896a488aa7645a27e612e06df
+  ✓  16 tests/live.spec.ts:865:1 › shows actual Runtime tile maintenance after moving the Sandbox actor (3.0s)
+[WebServer] 2026/12/08 23:04:54 INFO studio scenario loaded scenario=mmo-seamless instance=f2ae1725944e98f586a4ae00031027cb
+[WebServer] 2026/12/08 23:04:56 INFO studio scenario stopped instance=f2ae1725944e98f586a4ae00031027cb
+  ✓  17 tests/live.spec.ts:892:1 › re-executes an actual fixed-Tick simulation and identifies input divergence (1.4s)
+[WebServer] 2026/12/08 23:04:56 INFO studio scenario loaded scenario=mmo-seamless instance=c3d7ae3da4bdbcb3f2352400c2536000
+[WebServer] 2026/12/08 23:04:57 INFO studio scenario loaded scenario=mmo-seamless instance=4e66bdbd807a1d5d27c94822ed3d9a1a
+[WebServer] 2026/12/08 23:04:57 INFO studio scenario command instance=4e66bdbd807a1d5d27c94822ed3d9a1a action=move command_id=project-move-east accepted=true error=<nil>
+[WebServer] 2026/12/08 23:04:58 INFO studio scenario stopped instance=4e66bdbd807a1d5d27c94822ed3d9a1a
+[WebServer] 2026/12/08 23:04:58 INFO studio scenario stopped instance=c3d7ae3da4bdbcb3f2352400c2536000
+  ✓  18 tests/live.spec.ts:948:1 › executes a configured project scenario with the same real Test Lab executor (2.7s)
+[WebServer] 2026/12/08 23:04:59 INFO studio scenario loaded scenario=mmo-seamless instance=49da12f3f821a10736711ed4596a1c45
+[WebServer] 2026/12/08 23:05:00 INFO studio scenario loaded scenario=mmo-seamless instance=4116f0328f074896db33009df2602e70
+[WebServer] 2026/12/08 23:05:00 INFO studio scenario stopped instance=4116f0328f074896db33009df2602e70
+[WebServer] 2026/12/08 23:05:00 INFO studio scenario loaded scenario=mmo-seamless instance=b1691f7fc0a5808d5584c273c4aea3a3
+[WebServer] 2026/12/08 23:05:00 INFO studio scenario stopped instance=b1691f7fc0a5808d5584c273c4aea3a3
+[WebServer] 2026/12/08 23:05:00 INFO studio scenario stopped instance=49da12f3f821a10736711ed4596a1c45
+  ✓  19 tests/live.spec.ts:994:1 › reports real failed and capability-blocked Test Lab outcomes with cleanup and JUnit (1.4s)
+[WebServer] 2026/12/08 23:05:00 INFO studio scenario loaded scenario=mmo-seamless instance=b3760170c5f6ff008a2e7853f1d8c826
+[WebServer] 2026/12/08 23:05:01 INFO studio scenario loaded scenario=mmo-seamless instance=b5dce7bb9c43662735f142a719152fad
+[WebServer] 2026/12/08 23:05:01 INFO studio scenario command instance=b5dce7bb9c43662735f142a719152fad action=move command_id=project-move-east accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:02 INFO studio scenario stopped instance=b5dce7bb9c43662735f142a719152fad
+[WebServer] 2026/12/08 23:05:02 INFO studio scenario loaded scenario=slg-sticky instance=61291cc9eaf7ca3cc45ba6f048b5a7ab
+[WebServer] 2026/12/08 23:05:02 INFO studio scenario command instance=61291cc9eaf7ca3cc45ba6f048b5a7ab action=march command_id=verify-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:03 INFO studio scenario stopped instance=61291cc9eaf7ca3cc45ba6f048b5a7ab
+[WebServer] 2026/12/08 23:05:03 INFO studio scenario stopped instance=b3760170c5f6ff008a2e7853f1d8c826
+  ✓  20 tests/live.spec.ts:1030:1 › runs a project suite with the built-in Scenario Framework in Test Lab (3.5s)
+[WebServer] 2026/12/08 23:05:03 INFO studio scenario loaded scenario=mmo-seamless instance=47818ba45fb0769cfa42f1347155afdf
+[WebServer] 2026/12/08 23:05:04 INFO studio scenario loaded scenario=mmo-seamless instance=4d1a1c66dd8149065145e4170147e110
+[WebServer] 2026/12/08 23:05:04 INFO studio scenario stopped instance=4d1a1c66dd8149065145e4170147e110
+[WebServer] 2026/12/08 23:05:04 INFO studio scenario stopped instance=47818ba45fb0769cfa42f1347155afdf
+  ✓  21 tests/live.spec.ts:1056:1 › blocks project game input when the isolated Runtime lacks required resources (1.2s)
+[WebServer] 2026/12/08 23:05:05 INFO studio scenario loaded scenario=mmo-seamless instance=8dd5c535012eb2f70d4838f8904b84d5
+[WebServer] 2026/12/08 23:05:05 INFO studio scenario loaded scenario=mmo-seamless instance=7e063365be01e2c3de7ca8674411bdff
+[WebServer] 2026/12/08 23:05:05 INFO studio scenario command instance=7e063365be01e2c3de7ca8674411bdff action=move command_id=project-move-east-slowly accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:13 INFO studio scenario stopped instance=7e063365be01e2c3de7ca8674411bdff
+[WebServer] 2026/12/08 23:05:13 INFO studio scenario stopped instance=8dd5c535012eb2f70d4838f8904b84d5
+  ✓  22 tests/live.spec.ts:1079:1 › uses the project deadline for a real crossing longer than the built-in deadline (8.5s)
+[WebServer] 2026/12/08 23:05:13 INFO studio scenario loaded scenario=mmo-seamless instance=7d6ad0ff093047b2a79f5bbad6b05cb2
+[WebServer] 2026/12/08 23:05:17 INFO studio scenario stopped instance=7d6ad0ff093047b2a79f5bbad6b05cb2
+  ✓  23 tests/live.spec.ts:1096:1 › runs the shared performance regression with a real Runtime in Test Lab (4.5s)
+[WebServer] 2026/12/08 23:05:18 INFO studio scenario loaded scenario=mmo-seamless instance=974949727c72761b2dba5a846bc0ab14
+[WebServer] 2026/12/08 23:05:18 INFO studio scenario loaded scenario=mmo-seamless instance=bde9401b344e0ece6bc6bcf2eab7228f
+[WebServer] 2026/12/08 23:05:18 INFO studio scenario command instance=bde9401b344e0ece6bc6bcf2eab7228f action=move command_id=observer-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:19 INFO studio scenario stopped instance=bde9401b344e0ece6bc6bcf2eab7228f
+[WebServer] 2026/12/08 23:05:19 INFO studio scenario stopped instance=974949727c72761b2dba5a846bc0ab14
+  ✓  24 tests/live.spec.ts:1115:1 › runs the shared Debug Observer configuration scenario in Test Lab (1.8s)
+[WebServer] 2026/12/08 23:05:19 INFO studio scenario loaded scenario=mmo-idempotent-command instance=f1d16f459be771fad45bd50bf3873dcf
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario command instance=f1d16f459be771fad45bd50bf3873dcf action=strike command_id=1ce66437-559d-405f-b688-668e0460f5ce accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario command instance=f1d16f459be771fad45bd50bf3873dcf action=strike command_id=1ce66437-559d-405f-b688-668e0460f5ce accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario loaded scenario=mmo-idempotent-command instance=cdf6eb3c00d410838c1cec23a90f534c
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario command instance=cdf6eb3c00d410838c1cec23a90f534c action=strike command_id=verify-same-strike accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario command instance=cdf6eb3c00d410838c1cec23a90f534c action=strike command_id=verify-same-strike accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario stopped instance=cdf6eb3c00d410838c1cec23a90f534c
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario stopped instance=f1d16f459be771fad45bd50bf3873dcf
+  ✓  25 tests/live.spec.ts:1135:1 › retries the real guard strike once and verifies the same fixture in Test Lab (1.8s)
+[WebServer] 2026/12/08 23:05:21 INFO studio scenario loaded scenario=slg-sticky instance=725c320c83beb676a4564d7c40e7aead
+[WebServer] 2026/12/08 23:05:22 INFO studio scenario command instance=725c320c83beb676a4564d7c40e7aead action=march command_id=browser-fog-march accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:23 INFO studio scenario stopped instance=725c320c83beb676a4564d7c40e7aead
+  ✓  26 tests/live.spec.ts:1164:1 › renders the SLG troop fog view and links native visibility transitions (2.0s)
+[WebServer] 2026/12/08 23:05:23 INFO studio scenario loaded scenario=mmo-seamless instance=f465eb52e9e3bb63952882a1f768151f
+[WebServer] 2026/12/08 23:05:29 INFO studio scenario command instance=f465eb52e9e3bb63952882a1f768151f action=move command_id=19f264bf-f269-4d1c-881f-1a14bd66d9e8 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:34 INFO studio scenario command instance=f465eb52e9e3bb63952882a1f768151f action=move command_id=b0467faf-7311-4d53-80eb-eafadbe65aaa accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:34 INFO studio scenario stopped instance=f465eb52e9e3bb63952882a1f768151f
+  ✓  27 tests/live.spec.ts:1228:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (10.8s)
+[WebServer] 2026/12/08 23:05:34 INFO studio scenario loaded scenario=mmo-seamless instance=1882d42fa5a98d9d85b1a37c6e3ed403
+[WebServer] 2026/12/08 23:05:35 INFO studio scenario stopped instance=1882d42fa5a98d9d85b1a37c6e3ed403
+  ✓  28 tests/live.spec.ts:1341:1 › extends and toggles real map selections using pointer modifiers (1.3s)
+[WebServer] 2026/12/08 23:05:35 INFO studio scenario loaded scenario=mmo-seamless instance=ad6b80d6221733727bf8114c5d3ae698
+[WebServer] 2026/12/08 23:05:37 INFO studio scenario stopped instance=ad6b80d6221733727bf8114c5d3ae698
+  ✓  29 tests/live.spec.ts:1379:1 › opens map actions from the pointer and keyboard without controlling the player (1.8s)
+[WebServer] 2026/12/08 23:05:37 INFO studio scenario loaded scenario=mmo-seamless instance=4c3c18eb97c692fc4dcfa5522053637a
+[WebServer] 2026/12/08 23:05:38 INFO studio scenario stopped instance=4c3c18eb97c692fc4dcfa5522053637a
+  ✓  30 tests/live.spec.ts:1429:1 › releases actual map pointer capture when a modal takes focus (1.3s)
+[WebServer] 2026/12/08 23:05:38 INFO studio scenario loaded scenario=mmo-seamless instance=2adac1e09d02abbc4ff6820aca4d1654
+[WebServer] 2026/12/08 23:05:40 INFO studio scenario command instance=2adac1e09d02abbc4ff6820aca4d1654 action=move command_id=timeline-keyboard-actor accepted=true error=<nil>
+[WebServer] 2026/12/08 23:05:40 INFO studio scenario stopped instance=2adac1e09d02abbc4ff6820aca4d1654
+  ✓  31 tests/live.spec.ts:1464:1 › routes scoped Inspector and Timeline keys without moving the Runtime camera (1.9s)
+[WebServer] 2026/12/08 23:05:40 INFO studio scenario loaded scenario=mmo-seamless instance=676f7b2b040ada38bda481e3ae8c57f6
+[WebServer] 2026/12/08 23:05:42 INFO studio sandbox player observer control instance=676f7b2b040ada38bda481e3ae8c57f6 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:05:46 INFO studio scenario stopped instance=676f7b2b040ada38bda481e3ae8c57f6
+  ✓  32 tests/live.spec.ts:1517:1 › explores one live world from global tiles to a Player Observer revision (6.1s)
+[WebServer] 2026/12/08 23:05:46 INFO studio scenario loaded scenario=mmo-seamless instance=10933effecba5e5f890f1531dddd2190
+[WebServer] 2026/12/08 23:05:52 INFO studio scenario stopped instance=10933effecba5e5f890f1531dddd2190
+  ✓  33 tests/live.spec.ts:1643:1 › applies the default camera keys with precise modifiers and bounded selection (5.5s)
+[WebServer] 2026/12/08 23:05:52 INFO studio scenario loaded scenario=mmo-seamless instance=08b3c65ba4a757e1f2f303c72e005e39
+[WebServer] 2026/12/08 23:05:54 INFO studio scenario stopped instance=08b3c65ba4a757e1f2f303c72e005e39
+  ✓  34 tests/live.spec.ts:1726:1 › toggles bounded labels and real Runtime tile boundaries as independent layers (2.1s)
+[WebServer] 2026/12/08 23:05:54 INFO studio scenario loaded scenario=mmo-seamless instance=f0011c01bf3c2e94d3cebc25c37e44aa
+[WebServer] 2026/12/08 23:05:59 INFO studio scenario stopped instance=f0011c01bf3c2e94d3cebc25c37e44aa
+  ✓  35 tests/live.spec.ts:1759:1 › records and replays real spatial coverage across observation LOD switches (4.6s)
+[WebServer] 2026/12/08 23:05:59 INFO studio scenario loaded scenario=mmo-seamless instance=93ca790a7708f8815a9d3a06fa6e2602
+[WebServer] 2026/12/08 23:06:00 INFO studio sandbox player observer control instance=93ca790a7708f8815a9d3a06fa6e2602 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:06:02 INFO studio scenario stopped instance=93ca790a7708f8815a9d3a06fa6e2602
+  ✓  36 tests/live.spec.ts:1837:1 › records scoped Runtime Observer events and replays the effective configuration (3.9s)
+[WebServer] 2026/12/08 23:06:03 INFO studio scenario loaded scenario=mmo-seamless instance=1687160bf0f62ed0eb2af62c5712a3e7
+[WebServer] 2026/12/08 23:06:04 INFO studio sandbox observer control instance=1687160bf0f62ed0eb2af62c5712a3e7 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:06:04 INFO studio sandbox observer control instance=1687160bf0f62ed0eb2af62c5712a3e7 world=mmo-seamless space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:06:05 INFO studio scenario stopped instance=1687160bf0f62ed0eb2af62c5712a3e7
+  ✓  37 tests/live.spec.ts:1919:1 › records a real Debug Observer rectangle and its historical area (2.4s)
+[WebServer] 2026/12/08 23:06:05 INFO studio scenario loaded scenario=mmo-seamless instance=618d4252a47b31bf529c444c19abfed4
+[WebServer] 2026/12/08 23:06:06 INFO studio sandbox player observer control instance=618d4252a47b31bf529c444c19abfed4 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:06:09 INFO studio sandbox player observer control instance=618d4252a47b31bf529c444c19abfed4 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=reset applied_revision=3 accepted=true
+[WebServer] 2026/12/08 23:06:10 INFO studio scenario stopped instance=618d4252a47b31bf529c444c19abfed4
+  ✓  38 tests/live.spec.ts:1964:1 › draws and expires actual Player AOI membership markers (5.1s)
+[WebServer] 2026/12/08 23:06:10 INFO studio scenario loaded scenario=mmo-seamless instance=e89402c27501a90c89b841b5461d5c66
+[WebServer] 2026/12/08 23:06:11 INFO studio sandbox player observer control instance=e89402c27501a90c89b841b5461d5c66 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:06:12 INFO studio sandbox player observer control instance=e89402c27501a90c89b841b5461d5c66 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=reset applied_revision=3 accepted=true
+[WebServer] 2026/12/08 23:06:12 INFO studio sandbox player observer control instance=e89402c27501a90c89b841b5461d5c66 world=mmo-seamless space=overworld player_entity=1 expected_revision=3 action=configure applied_revision=4 accepted=true
+[WebServer] 2026/12/08 23:06:12 INFO studio sandbox player observer control instance=e89402c27501a90c89b841b5461d5c66 world=mmo-seamless space=overworld player_entity=1 expected_revision=4 action=configure applied_revision=5 accepted=true
+[WebServer] 2026/12/08 23:06:12 INFO studio scenario stopped instance=e89402c27501a90c89b841b5461d5c66
+  ✓  39 tests/live.spec.ts:2009:1 › undoes and redoes Player AOI through authorized Runtime revisions (1.8s)
+[WebServer] 2026/12/08 23:06:12 INFO studio scenario loaded scenario=mmo-seamless instance=ef2823c2fee75936b3270b90c0d5a9e1
+[WebServer] 2026/12/08 23:06:13 INFO studio sandbox player observer control instance=ef2823c2fee75936b3270b90c0d5a9e1 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:06:14 INFO studio sandbox player observer control instance=ef2823c2fee75936b3270b90c0d5a9e1 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=configure applied_revision=3 accepted=true
+[WebServer] 2026/12/08 23:06:14 INFO studio scenario stopped instance=ef2823c2fee75936b3270b90c0d5a9e1
+  ✓  40 tests/live.spec.ts:2052:1 › preserves the base revision of concurrent Player Observer edits (2.3s)
+[WebServer] 2026/12/08 23:06:14 INFO studio scenario loaded scenario=mmo-seamless instance=c3d67d8de3a29894e2ff02d860a626d3
+[WebServer] 2026/12/08 23:06:15 INFO studio scenario loaded scenario=mmo-seamless instance=f1a2ffbbfe442c82e6536a92d4a17ded
+[WebServer] 2026/12/08 23:06:15 INFO studio scenario command instance=f1a2ffbbfe442c82e6536a92d4a17ded action=move command_id=project-move-toward-guard accepted=true error=<nil>
+[WebServer] 2026/12/08 23:06:16 INFO studio scenario stopped instance=f1a2ffbbfe442c82e6536a92d4a17ded
+[WebServer] 2026/12/08 23:06:16 INFO studio scenario stopped instance=c3d67d8de3a29894e2ff02d860a626d3
+  ✓  41 tests/live.spec.ts:2096:1 › runs declared AOI and tile assertions against the real Sandbox (2.0s)
+[WebServer] 2026/12/08 23:06:16 INFO studio scenario loaded scenario=mmo-seamless instance=9a1804e35f063f62ed6d0aa45436134d
+[WebServer] 2026/12/08 23:06:17 INFO studio sandbox observer control instance=9a1804e35f063f62ed6d0aa45436134d world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:06:18 INFO studio sandbox observer control instance=9a1804e35f063f62ed6d0aa45436134d world=mmo-seamless space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:06:18 INFO studio sandbox observer control instance=9a1804e35f063f62ed6d0aa45436134d world=mmo-seamless space=overworld observer=1 expected_revision=2 action=reset accepted=true
+[WebServer] 2026/12/08 23:06:18 INFO studio sandbox observer control instance=9a1804e35f063f62ed6d0aa45436134d world=mmo-seamless space=overworld observer=1 expected_revision=3 action=configure accepted=true
+[WebServer] 2026/12/08 23:06:18 INFO studio sandbox observer control instance=9a1804e35f063f62ed6d0aa45436134d world=mmo-seamless space=overworld observer=1 expected_revision=4 action=configure accepted=true
+[WebServer] 2026/12/08 23:06:18 INFO studio sandbox observer control instance=9a1804e35f063f62ed6d0aa45436134d world=mmo-seamless space=overworld observer=1 expected_revision=4 action=reset accepted=false
+[WebServer] 2026/12/08 23:06:18 INFO studio scenario stopped instance=9a1804e35f063f62ed6d0aa45436134d
+  ✓  42 tests/live.spec.ts:2117:1 › undoes and redoes a real Debug Observer edit and preserves a newer external revision (2.0s)
+[WebServer] 2026/12/08 23:06:18 INFO studio scenario loaded scenario=mmo-seamless instance=37e43c644e6d13c5e5c7c68825a0c969
+[WebServer] 2026/12/08 23:06:20 INFO studio sandbox observer control instance=37e43c644e6d13c5e5c7c68825a0c969 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:06:20 INFO studio sandbox observer control instance=37e43c644e6d13c5e5c7c68825a0c969 world=mmo-seamless space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:06:21 INFO studio sandbox observer control instance=37e43c644e6d13c5e5c7c68825a0c969 world=mmo-seamless space=overworld observer=1 expected_revision=2 action=reset accepted=true
+[WebServer] 2026/12/08 23:06:21 INFO studio scenario stopped instance=37e43c644e6d13c5e5c7c68825a0c969
+  ✓  43 tests/live.spec.ts:2161:1 › refreshes actual periodic Debug Observer samples without a browser resample command (2.8s)
+[WebServer] 2026/12/08 23:06:21 INFO studio scenario loaded scenario=mmo-seamless instance=82f0ed22abde0b4e8a9c08dc859602bb
+[WebServer] 2026/12/08 23:06:22 INFO studio scenario loaded scenario=mmo-seamless instance=224f9ac635e4d8352a5c458adc4cc0bf
+[WebServer] 2026/12/08 23:06:22 INFO studio scenario command instance=224f9ac635e4d8352a5c458adc4cc0bf action=move command_id=project-move-scout accepted=true error=<nil>
+[WebServer] 2026/12/08 23:06:23 INFO studio scenario stopped instance=224f9ac635e4d8352a5c458adc4cc0bf
+[WebServer] 2026/12/08 23:06:23 INFO studio scenario stopped instance=82f0ed22abde0b4e8a9c08dc859602bb
+  ✓  44 tests/live.spec.ts:2199:1 › awaits actual periodic Debug Observer membership in Test Lab (2.0s)
+[WebServer] 2026/12/08 23:06:23 INFO studio scenario loaded scenario=mmo-seamless instance=18eb829fc4e2519b2caaf4be2c0b9792
+[WebServer] 2026/12/08 23:06:24 INFO studio scenario loaded scenario=mmo-seamless instance=17889791fc41d0fe88ec2698017e08e6
+[WebServer] 2026/12/08 23:06:24 INFO studio scenario command instance=17889791fc41d0fe88ec2698017e08e6 action=move command_id=project-cross-tile accepted=true error=<nil>
+[WebServer] 2026/12/08 23:06:25 INFO studio scenario stopped instance=17889791fc41d0fe88ec2698017e08e6
+[WebServer] 2026/12/08 23:06:25 INFO studio scenario stopped instance=18eb829fc4e2519b2caaf4be2c0b9792
+  ✓  45 tests/live.spec.ts:2215:1 › verifies actual tile publication revision after crossing in Test Lab (2.1s)
+[WebServer] 2026/12/08 23:06:25 INFO studio scenario loaded scenario=mmo-seamless instance=599c15efaff57225b61021920d56bc5e
+[WebServer] 2026/12/08 23:06:26 INFO studio sandbox observer control instance=599c15efaff57225b61021920d56bc5e world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:06:27 INFO studio sandbox observer control instance=599c15efaff57225b61021920d56bc5e world=mmo-seamless space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:06:27 INFO studio scenario loaded scenario=mmo-seamless instance=11fadb8da5a66aebb807a4f733ed2e86
+[WebServer] 2026/12/08 23:06:27 INFO studio scenario stopped instance=11fadb8da5a66aebb807a4f733ed2e86
+[WebServer] 2026/12/08 23:06:28 INFO studio scenario stopped instance=599c15efaff57225b61021920d56bc5e
+  ✓  46 tests/live.spec.ts:2232:1 › exports an accepted Debug AOI scenario and runs it through wfctl and Test Lab (2.7s)
+  ✓  47 tests/live.spec.ts:2287:1 › resizes the live workbench by keyboard and pointer without losing the observed entity (1.9s)
+[WebServer] 2026/12/08 23:06:30 INFO studio scenario loaded scenario=mmo-seamless instance=cc452d6f602f41fc787b9ba6bf07a3d3
+[WebServer] 2026/12/08 23:06:33 INFO studio scenario stopped instance=cc452d6f602f41fc787b9ba6bf07a3d3
+  ✓  48 tests/live.spec.ts:2337:1 › uses Runtime kind indexes across aggregate scopes and recordings (3.6s)
+[WebServer] 2026/12/08 23:06:33 INFO studio scenario loaded scenario=mmo-seamless instance=f00b4775632cfd5139e4433d6caf7b02
+[WebServer] 2026/12/08 23:06:35 INFO studio scenario command instance=f00b4775632cfd5139e4433d6caf7b02 action=keyboard-enter command_id=c49b7d28-d3e2-4968-9778-51aa8f68942a accepted=true error=<nil>
+[WebServer] 2026/12/08 23:06:37 INFO studio scenario command instance=f00b4775632cfd5139e4433d6caf7b02 action=keyboard-leave command_id=54b1ab85-fb5f-4a56-8328-0238320cded1 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:06:37 INFO studio scenario stopped instance=f00b4775632cfd5139e4433d6caf7b02
+  ✓  49 tests/live.spec.ts:2407:1 › shows density from the real fixed-tick mover index (3.5s)
+[WebServer] 2026/12/08 23:06:37 INFO studio scenario loaded scenario=mmo-seamless instance=fb989b4cfac153f4521dea51c1d669b3
+[WebServer] 2026/12/08 23:06:39 INFO studio scenario stopped instance=fb989b4cfac153f4521dea51c1d669b3
+  ✓  50 tests/live.spec.ts:2450:1 › prefetches the next live tile window before the camera crosses its coverage (2.6s)
+  ✓  51 tests/live.spec.ts:2503:1 › switches between Runtime spatial tiles and real detailed observation (3.0s)
+  ✓  52 tests/live.spec.ts:2569:1 › chooses a smaller full-world tile window for a small map canvas (1.7s)
+  ✓  53 tests/live.spec.ts:2590:1 › keeps the last real tile frame visible until the replacement viewport arrives (12.6s)
+[WebServer] 2026/12/08 23:06:57 INFO studio scenario loaded scenario=mmo-seamless instance=420a64e5cc7d5ee27bf911f3ea270abe
+[WebServer] 2026/12/08 23:06:58 INFO studio sandbox observer control instance=420a64e5cc7d5ee27bf911f3ea270abe world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:06:58 INFO studio sandbox observer control instance=420a64e5cc7d5ee27bf911f3ea270abe world=mmo-seamless space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:07:01 INFO studio sandbox observer control instance=420a64e5cc7d5ee27bf911f3ea270abe world=mmo-seamless space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 23:07:01 INFO studio sandbox observer control instance=420a64e5cc7d5ee27bf911f3ea270abe world=mmo-seamless space=overworld observer=1 expected_revision=3 action=reset accepted=true
+[WebServer] 2026/12/08 23:07:01 INFO studio sandbox observer control instance=420a64e5cc7d5ee27bf911f3ea270abe world=mmo-seamless space=overworld observer=1 expected_revision=4 action=remove accepted=true
+[WebServer] 2026/12/08 23:07:02 INFO studio scenario stopped instance=420a64e5cc7d5ee27bf911f3ea270abe
+  ✓  54 tests/live.spec.ts:2711:1 › edits a real sandbox Debug Observer and keeps gizmo preview local (5.3s)
+  ✓  55 tests/live.spec.ts:2844:1 › routes configurable Studio shortcuts across maps, dialogs and workspaces (4.0s)
+[WebServer] 2026/12/08 23:07:06 INFO studio scenario loaded scenario=mmo-seamless instance=a4b1c2964128f495e5aceae8f199c97a
+[WebServer] 2026/12/08 23:07:09 INFO studio scenario stopped instance=a4b1c2964128f495e5aceae8f199c97a
+[WebServer] 2026/12/08 23:07:09 INFO studio scenario loaded scenario=slg-sticky instance=a434c7a828b1c99c635a8bc465c0150e
+[WebServer] 2026/12/08 23:07:10 INFO studio scenario stopped instance=a434c7a828b1c99c635a8bc465c0150e
+  ✓  56 tests/live.spec.ts:3014:1 › routes supported Runtime map layers through the Command Palette (3.9s)
+  ✓  57 tests/live.spec.ts:3051:1 › keeps native Chromium IME composition inside the Command Palette (1.0s)
+[WebServer] 2026/12/08 23:07:11 INFO studio scenario loaded scenario=mmo-seamless instance=c455dae8511cac0558cb93d63f91cb2c
+[WebServer] 2026/12/08 23:07:13 INFO studio scenario command instance=c455dae8511cac0558cb93d63f91cb2c action=keyboard-enter command_id=a06ca67a-1cd8-4a0b-9a36-388501625f10 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:07:15 INFO studio scenario command instance=c455dae8511cac0558cb93d63f91cb2c action=keyboard-leave command_id=d3d3f647-6a1a-444f-8642-9b14b8bcad3a accepted=true error=<nil>
+[WebServer] 2026/12/08 23:07:15 INFO studio scenario command instance=c455dae8511cac0558cb93d63f91cb2c action=keyboard-enter command_id=38c173f5-fbbc-4b26-b6d1-310a49545604 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:07:15 INFO studio scenario command instance=c455dae8511cac0558cb93d63f91cb2c action=keyboard-leave command_id=49c37f8e-dc08-4d43-a8c7-861af107afc9 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:07:15 INFO studio scenario command instance=c455dae8511cac0558cb93d63f91cb2c action=keyboard-enter command_id=d1d0b181-42b0-45bc-b5e9-1b54f7c4ab10 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:07:16 INFO studio scenario stopped instance=c455dae8511cac0558cb93d63f91cb2c
+  ✓  58 tests/live.spec.ts:3081:1 › isolates Player Control from camera keys and stops the real actor after disconnect (5.6s)
+  ✓  59 tests/live.spec.ts:3198:1 › applies navigation preferences to actual Runtime viewport subscriptions (5.9s)
+[WebServer] 2026/12/08 23:07:23 INFO studio scenario loaded scenario=mmo-seamless instance=e4e4e5128a4f7cb2487d860f16ab36ff
+[WebServer] 2026/12/08 23:07:24 INFO studio scenario stopped instance=e4e4e5128a4f7cb2487d860f16ab36ff
+  ✓  60 tests/live.spec.ts:3324:1 › paints bounded Runtime Chunk density at a detailed camera scale (1.9s)
+[WebServer] 2026/12/08 23:07:24 INFO studio scenario loaded scenario=mmo-seamless instance=57796324f608a1c6250e44dd6e3bf448
+[WebServer] 2026/12/08 23:07:33 INFO studio scenario stopped instance=57796324f608a1c6250e44dd6e3bf448
+[WebServer] 2026/12/08 23:07:33 INFO studio scenario loaded scenario=mmo-seamless instance=991d6b17387e08fcb1010d479238d887
+[WebServer] 2026/12/08 23:07:35 INFO studio scenario stopped instance=991d6b17387e08fcb1010d479238d887
+  ✓  61 tests/live.spec.ts:3370:1 › navigates real camera destinations, history, and scoped bookmarks (10.6s)
+[WebServer] 2026/12/08 23:07:35 INFO studio scenario loaded scenario=mmo-seamless instance=e7f3ddf924343700eaf7fc02c20dba1f
+[WebServer] 2026/12/08 23:07:36 INFO studio sandbox observer control instance=e7f3ddf924343700eaf7fc02c20dba1f world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:07:36 INFO studio sandbox observer control instance=e7f3ddf924343700eaf7fc02c20dba1f world=mmo-seamless space=overworld observer=2 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:07:37 INFO studio sandbox observer control instance=e7f3ddf924343700eaf7fc02c20dba1f world=mmo-seamless space=overworld observer=2 expected_revision=0 action=resync accepted=true
+[WebServer] 2026/12/08 23:07:38 INFO studio sandbox player observer control instance=e7f3ddf924343700eaf7fc02c20dba1f world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:07:38 INFO studio sandbox player observer control instance=e7f3ddf924343700eaf7fc02c20dba1f world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=reset applied_revision=3 accepted=true
+[WebServer] 2026/12/08 23:07:38 INFO studio scenario stopped instance=e7f3ddf924343700eaf7fc02c20dba1f
+  ✓  62 tests/live.spec.ts:3516:1 › compares real Debug Observers and isolates the player view (2.9s)
+[WebServer] 2026/12/08 23:07:38 INFO studio scenario loaded scenario=mmo-seamless instance=8d1124b3e070b451cf5b6a77704b4454
+[WebServer] 2026/12/08 23:07:39 INFO studio sandbox player observer control instance=8d1124b3e070b451cf5b6a77704b4454 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:07:40 INFO studio sandbox player observer control instance=8d1124b3e070b451cf5b6a77704b4454 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=reset applied_revision=0 accepted=false
+[WebServer] 2026/12/08 23:07:40 INFO studio sandbox player observer control instance=8d1124b3e070b451cf5b6a77704b4454 world=mmo-seamless space=overworld player_entity=1 expected_revision=2 action=reset applied_revision=3 accepted=true
+[WebServer] 2026/12/08 23:07:41 INFO studio scenario stopped instance=8d1124b3e070b451cf5b6a77704b4454
+  ✓  63 tests/live.spec.ts:3661:1 › applies revised Player Observer AOI to real MMO membership (3.0s)
+[WebServer] 2026/12/08 23:07:41 INFO studio scenario loaded scenario=mmo-seamless instance=4e8d93d01a73890c0d42a8915334631b
+[WebServer] 2026/12/08 23:07:42 INFO studio scenario loaded scenario=mmo-seamless instance=7e9e531e606f2e8cf3bcc1c34e1e26bb
+[WebServer] 2026/12/08 23:07:42 INFO studio scenario stopped instance=7e9e531e606f2e8cf3bcc1c34e1e26bb
+[WebServer] 2026/12/08 23:07:42 INFO studio scenario stopped instance=4e8d93d01a73890c0d42a8915334631b
+  ✓  64 tests/live.spec.ts:3776:1 › runs the shared Player Observer configuration scenario in Test Lab (1.6s)
+[WebServer] 2026/12/08 23:07:43 INFO studio scenario loaded scenario=mmo-seamless instance=78415858d7a0c307bc61f3db45c62eb9
+[WebServer] 2026/12/08 23:07:45 INFO studio sandbox player observer control instance=78415858d7a0c307bc61f3db45c62eb9 world=mmo-seamless space=overworld player_entity=1 expected_revision=1 action=configure applied_revision=2 accepted=true
+[WebServer] 2026/12/08 23:07:45 INFO studio scenario stopped instance=78415858d7a0c307bc61f3db45c62eb9
+  ✓  65 tests/live.spec.ts:3799:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (2.6s)
+  ✓  66 tests/live.spec.ts:3933:1 › inspects a single live Runtime entity over the whole-world aggregate (3.5s)
+  ✓  67 tests/live.spec.ts:3987:1 › mixes a bounded local Runtime viewport with continuous whole-world aggregates (1.8s)
+[WebServer] 2026/12/08 23:07:50 INFO studio scenario loaded scenario=mmo-seamless instance=6b3ea791e938138e91341a008138e625
+[WebServer] 2026/12/08 23:07:51 INFO studio sandbox observer control instance=6b3ea791e938138e91341a008138e625 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:07:51 INFO studio sandbox observer control instance=6b3ea791e938138e91341a008138e625 world=mmo-seamless space=overworld observer=2 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:07:51 INFO studio sandbox observer control instance=6b3ea791e938138e91341a008138e625 world=mmo-seamless space=overworld observer=3 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:07:52 INFO studio scenario stopped instance=6b3ea791e938138e91341a008138e625
+  ✓  68 tests/live.spec.ts:4038:1 › finds multiple real Debug Observers for the selected entity (1.8s)
+  ✓  69 tests/live.spec.ts:4086:1 › offers camera and selection actions through the visible map menu (2.6s)
+[WebServer] 2026/12/08 23:07:55 INFO studio scenario loaded scenario=mmo-seamless instance=7a407c92e783f599f13c2337eecc7689
+[WebServer] 2026/12/08 23:07:56 INFO studio sandbox observer control instance=7a407c92e783f599f13c2337eecc7689 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:07:56 INFO studio sandbox observer control instance=7a407c92e783f599f13c2337eecc7689 world=mmo-seamless space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:07:57 INFO studio sandbox observer control instance=7a407c92e783f599f13c2337eecc7689 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=resync accepted=true
+[WebServer] 2026/12/08 23:07:57 INFO studio scenario stopped instance=7a407c92e783f599f13c2337eecc7689
+  ✓  70 tests/live.spec.ts:4138:1 › reconnects to the same Debug Observer and resynchronizes its real member baseline (2.4s)
+  -  71 tests/live.spec.ts:4202:1 › stops held camera and Runtime movement when Chromium switches tabs
+[WebServer] 2026/12/08 23:07:57 INFO studio scenario loaded scenario=mmo-seamless instance=a47f15c665835bd2ee62f3d4faa654a6
+[WebServer] 2026/12/08 23:07:58 INFO studio scenario command instance=a47f15c665835bd2ee62f3d4faa654a6 action=keyboard-enter command_id=8fd6c225-e9ab-404a-acfc-e0b67f2b0cf2 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:07:59 INFO studio scenario command instance=a47f15c665835bd2ee62f3d4faa654a6 action=keyboard-leave command_id=355dcec1-6714-40a7-8e1c-10ca565c3063 accepted=true error=<nil>
+[WebServer] 2026/12/08 23:07:59 INFO studio scenario stopped instance=a47f15c665835bd2ee62f3d4faa654a6
+  ✓  72 tests/live.spec.ts:4306:1 › releases the actual Player Control lease on trusted document hiding (1.5s)
+[WebServer] 2026/12/08 23:07:59 INFO studio scenario loaded scenario=mmo-large-coordinate instance=8a0b9173bde2bdd084e0a2c5cec3d0fa
+[WebServer] 2026/12/08 23:08:00 INFO studio sandbox observer control instance=8a0b9173bde2bdd084e0a2c5cec3d0fa world=mmo-large-coordinate space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:08:02 INFO studio sandbox observer control instance=8a0b9173bde2bdd084e0a2c5cec3d0fa world=mmo-large-coordinate space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:08:04 INFO studio sandbox observer control instance=8a0b9173bde2bdd084e0a2c5cec3d0fa world=mmo-large-coordinate space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 23:08:05 INFO studio scenario stopped instance=8a0b9173bde2bdd084e0a2c5cec3d0fa
+  ✓  73 tests/live.spec.ts:4361:1 › preserves a real AOI drag in a million-unit world with a large signed offset (6.7s)
+[WebServer] 2026/12/08 23:08:06 INFO studio scenario loaded scenario=mmo-seamless instance=33c80a0b52f45c3383ff5b07d7c828a4
+[WebServer] 2026/12/08 23:08:07 INFO studio sandbox observer control instance=33c80a0b52f45c3383ff5b07d7c828a4 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:08:09 INFO studio sandbox observer control instance=33c80a0b52f45c3383ff5b07d7c828a4 world=mmo-seamless space=overworld observer=1 expected_revision=1 action=configure accepted=true
+[WebServer] 2026/12/08 23:08:12 INFO studio sandbox observer control instance=33c80a0b52f45c3383ff5b07d7c828a4 world=mmo-seamless space=overworld observer=1 expected_revision=2 action=configure accepted=true
+[WebServer] 2026/12/08 23:08:13 INFO studio sandbox observer control instance=33c80a0b52f45c3383ff5b07d7c828a4 world=mmo-seamless space=overworld observer=1 expected_revision=3 action=remove accepted=true
+[WebServer] 2026/12/08 23:08:13 INFO studio scenario stopped instance=33c80a0b52f45c3383ff5b07d7c828a4
+  ✓  74 tests/live.spec.ts:4522:1 › shows real retained Debug Observer density by Cell and removes disabled cursors (8.2s)
+[WebServer] 2026/12/08 23:08:14 INFO studio scenario loaded scenario=mmo-seamless instance=b8b5ca12e644c8c0ebccd0220c93a495
+[WebServer] 2026/12/08 23:08:15 INFO studio sandbox observer control instance=b8b5ca12e644c8c0ebccd0220c93a495 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:08:15 INFO studio sandbox observer control instance=b8b5ca12e644c8c0ebccd0220c93a495 world=mmo-seamless space=overworld observer=1 expected_revision=1 action=remove accepted=true
+[WebServer] 2026/12/08 23:08:15 INFO studio scenario stopped instance=b8b5ca12e644c8c0ebccd0220c93a495
+  ✓  75 tests/live.spec.ts:4582:1 › waits for the scoped Observer catalog before enabling its Runtime create action (1.8s)
+[WebServer] 2026/12/08 23:08:16 INFO studio scenario loaded scenario=mmo-seamless instance=ed0e0e081e753e599a1e8968c04ffbc3
+[WebServer] 2026/12/08 23:08:17 INFO studio scenario stopped instance=ed0e0e081e753e599a1e8968c04ffbc3
+  ✓  76 tests/live.spec.ts:4621:1 › exposes visible keyboard focus and restores it after an accessible command dialog (2.0s)
+[WebServer] 2026/12/08 23:08:18 INFO studio scenario loaded scenario=mmo-seamless instance=10ce1da14cef0fdb4e06761a3674fed0
+[WebServer] 2026/12/08 23:08:19 INFO studio scenario stopped instance=10ce1da14cef0fdb4e06761a3674fed0
+  ✓  77 tests/live.spec.ts:4679:1 › cancels old player observation before unloading the actual Sandbox Runtime (2.5s)
+[WebServer] 2026/12/08 23:08:20 INFO studio scenario loaded scenario=mmo-seamless instance=a84108f25c4d1553e254368b8f5a0035
+[WebServer] 2026/12/08 23:08:21 INFO studio sandbox observer control instance=a84108f25c4d1553e254368b8f5a0035 world=mmo-seamless space=overworld observer=1 expected_revision=0 action=create accepted=true
+[WebServer] 2026/12/08 23:08:32 INFO studio scenario stopped instance=a84108f25c4d1553e254368b8f5a0035
+  ✓  78 tests/live.spec.ts:4718:1 › measures actual map updates and trusted input during live rendering (11.7s)
+  -  79 tests/live.spec.ts:4835:1 › releases actual GPU profiler queries after completion and world unload
+[WebServer] 2026/12/08 23:08:32 INFO studio scenario loaded scenario=mmo-seamless instance=66255ab425cea36724deb54f282f67fd
+[WebServer] 2026/12/08 23:08:37 INFO studio scenario stopped instance=66255ab425cea36724deb54f282f67fd
+  ✓  80 tests/live.spec.ts:4897:1 › reports actual scoped observation payload rates for detailed and aggregate streams (4.9s)
+[WebServer] 2026/12/08 23:08:37 INFO studio scenario loaded scenario=mmo-seamless instance=af18106ca3b62adca5cd9f28c6212ccd
+[WebServer] 2026/12/08 23:08:38 INFO studio scenario command instance=af18106ca3b62adca5cd9f28c6212ccd action=move command_id=player-density-crossing accepted=true error=<nil>
+[WebServer] 2026/12/08 23:08:40 INFO studio scenario stopped instance=af18106ca3b62adca5cd9f28c6212ccd
+  ✓  81 tests/live.spec.ts:4961:1 › draws actual retained Player Observer centers by Cell as the player crosses (3.7s)
+[WebServer] 2026/12/08 23:08:41 INFO studio scenario loaded scenario=mmo-seamless instance=6081b609174d3446096131349fdb5eb1
+[WebServer] 2026/12/08 23:08:42 INFO studio scenario stopped instance=6081b609174d3446096131349fdb5eb1
+  ✓  82 tests/live.spec.ts:5009:1 › rejects a shortcut when the actual character and physical key collide (1.3s)
+
+  3 skipped
+  79 passed (5.2m)

@@ -1,0 +1,201 @@
+{
+  "metal-final": [
+    {
+      "version": "v1",
+      "elapsedMs": 5002.199999809265,
+      "liveObservationMs": 4767.699999809265,
+      "browserFrameCallbacks": 300,
+      "browserCallbacksPerSecond": 59.973611613178015,
+      "renderSubmissions": 31,
+      "renderSubmissionsPerSecond": 6.197273200028395,
+      "paintCpuP50Ms": 0.5,
+      "paintCpuP95Ms": 0.9000005722045898,
+      "paintCpuP99Ms": 1.0999994277954102,
+      "maxVisibleEntities": 4,
+      "gpuSubmissions": {
+        "samples": 31,
+        "retainedSamples": 31,
+        "p50Ms": 0.2095,
+        "p95Ms": 0.519249,
+        "p99Ms": 0.612791
+      },
+      "operationDurations": {
+        "keyboardPanSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 35,
+          "p95Ms": 35,
+          "p99Ms": 35
+        },
+        "pointerSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 30.800000190734863,
+          "p95Ms": 30.800000190734863,
+          "p99Ms": 30.800000190734863
+        },
+        "entityUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 0.10000038146972656,
+          "p95Ms": 0.10000038146972656,
+          "p99Ms": 0.10000038146972656
+        },
+        "tileUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 0.40000057220458984,
+          "p95Ms": 0.40000057220458984,
+          "p99Ms": 0.40000057220458984
+        },
+        "gizmoSubmission": {
+          "samples": 4,
+          "retainedSamples": 4,
+          "p50Ms": 15.299999237060547,
+          "p95Ms": 15.90000057220459,
+          "p99Ms": 15.90000057220459
+        }
+      },
+      "observationLODTransitions": 2,
+      "jsHeapBeforeBytes": 23100000,
+      "jsHeapAfterBytes": 23100000,
+      "mainThreadLongTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    },
+    {
+      "version": "v1",
+      "elapsedMs": 5001.400000572205,
+      "liveObservationMs": 4357.500000953674,
+      "browserFrameCallbacks": 300,
+      "browserCallbacksPerSecond": 59.98320469582064,
+      "renderSubmissions": 31,
+      "renderSubmissionsPerSecond": 6.198264485234799,
+      "paintCpuP50Ms": 0.5,
+      "paintCpuP95Ms": 1.1999998092651367,
+      "paintCpuP99Ms": 1.3000001907348633,
+      "maxVisibleEntities": 4,
+      "gpuSubmissions": {
+        "samples": 31,
+        "retainedSamples": 31,
+        "p50Ms": 0.262374,
+        "p95Ms": 1.318749,
+        "p99Ms": 1.364584
+      },
+      "operationDurations": {
+        "keyboardPanSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 39,
+          "p95Ms": 39,
+          "p99Ms": 39
+        },
+        "pointerSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 29.800000190734863,
+          "p95Ms": 29.800000190734863,
+          "p99Ms": 29.800000190734863
+        },
+        "entityUpdate": {
+          "samples": 2,
+          "retainedSamples": 2,
+          "p50Ms": 0.10000038146972656,
+          "p95Ms": 0.10000038146972656,
+          "p99Ms": 0.10000038146972656
+        },
+        "gizmoSubmission": {
+          "samples": 4,
+          "retainedSamples": 4,
+          "p50Ms": 11.09999942779541,
+          "p95Ms": 17,
+          "p99Ms": 17
+        },
+        "tileUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 0.3000001907348633,
+          "p95Ms": 0.3000001907348633,
+          "p99Ms": 0.3000001907348633
+        }
+      },
+      "observationLODTransitions": 2,
+      "jsHeapBeforeBytes": 21700000,
+      "jsHeapAfterBytes": 21700000,
+      "mainThreadLongTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    }
+  ],
+  "default": [
+    {
+      "version": "v1",
+      "elapsedMs": 5001.299999237061,
+      "liveObservationMs": 4444.199998855591,
+      "browserFrameCallbacks": 272,
+      "browserCallbacksPerSecond": 54.385859684780584,
+      "renderSubmissions": 34,
+      "renderSubmissionsPerSecond": 6.798232460597573,
+      "paintCpuP50Ms": 0.5,
+      "paintCpuP95Ms": 1,
+      "paintCpuP99Ms": 1.3000001907348633,
+      "maxVisibleEntities": 3,
+      "gpuSubmissions": {
+        "samples": 33,
+        "retainedSamples": 33,
+        "p50Ms": 9.48825,
+        "p95Ms": 22.91175,
+        "p99Ms": 23.481833
+      },
+      "operationDurations": {
+        "keyboardPanSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 52.39999961853027,
+          "p95Ms": 52.39999961853027,
+          "p99Ms": 52.39999961853027
+        },
+        "pointerSubmission": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 39.19999980926514,
+          "p95Ms": 39.19999980926514,
+          "p99Ms": 39.19999980926514
+        },
+        "entityUpdate": {
+          "samples": 2,
+          "retainedSamples": 2,
+          "p50Ms": 0.09999942779541016,
+          "p95Ms": 0.09999942779541016,
+          "p99Ms": 0.09999942779541016
+        },
+        "tileUpdate": {
+          "samples": 1,
+          "retainedSamples": 1,
+          "p50Ms": 0.39999961853027344,
+          "p95Ms": 0.39999961853027344,
+          "p99Ms": 0.39999961853027344
+        },
+        "gizmoSubmission": {
+          "samples": 4,
+          "retainedSamples": 4,
+          "p50Ms": 41.69999980926514,
+          "p95Ms": 50.5,
+          "p99Ms": 50.5
+        }
+      },
+      "observationLODTransitions": 2,
+      "jsHeapBeforeBytes": 21700000,
+      "jsHeapAfterBytes": 21700000,
+      "mainThreadLongTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    }
+  ]
+}

@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	v1 "distributed_world_engine/management/v1"
 	"distributed_world_engine/scenario/standard"
 )
@@ -143,4 +145,142 @@ func TestDiagnosticReportMarksFreshnessAndRejectsForeignMetricSamples(t *testing
 		len(report.Missing) != 2 || report.Missing[0] != "foreign" || report.Missing[1] != "unknown" {
 		t.Fatalf("incorrect diagnostic provenance and freshness: %+v", report)
 	}
+}
+
+func TestWfctlSpatialObservationScopeAndExitStatus(t *testing.T) {
+	ctx, stop := context.WithTimeout(context.Background(), 8*time.Second)
+	defer stop()
+	runner := standard.New(ctx)
+	defer runner.Stop()
+	state, err := runner.Load(ctx, "mmo-seamless")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, source := runner.Active()
+	handler := v1.Handler(source)
+	completedStreams := make(chan struct{}, 3)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(w, r)
+		if r.URL.Path == v1.SpatialTileStreamPath && r.Context().Err() != nil {
+			completedStreams <- struct{}{}
+		}
+	}))
+	defer server.Close()
+
+	query := []string{"-runtime", server.URL, "-instance", state.InstanceID, "-world", "mmo-seamless", "-space", "overworld"}
+	t.Run("Actual Chunk population", func(t *testing.T) {
+		var out, errors bytes.Buffer
+		args := append(append([]string{"chunks", "population"}, query...), "-grid=-1,0")
+		code := run(ctx, args, &out, &errors)
+		var got v1.ChunkPopulation
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil || code != 0 || got.LogicalCount == 0 ||
+			got.InstanceID != state.InstanceID || got.WorldID != "mmo-seamless" || got.SpaceID != "overworld" || got.X != -1 || got.Y != 0 {
+			t.Fatalf("actual scoped Chunk sample: %+v, %v; exit=%d diagnostic=%q", got, err, code, errors.String())
+		}
+	})
+	for _, test := range []struct {
+		name      string
+		command   []string
+		code      int
+		wantError string
+	}{
+		{"World scope", []string{"worlds", "tiles", "-world", "unrelated"}, 2, "World is outside the endpoint scope"},
+		{"Space scope", []string{"worlds", "tiles", "-space", "unrelated"}, 2, "select a Space"},
+		{"Tile bounds", []string{"worlds", "tiles", "-level", "0", "-tiles-wide", "2"}, 1, "invalid inspection query"},
+		{"Timeout option", []string{"worlds", "observe", "-timeout", "0s"}, 2, "invalid management options"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var out, errors bytes.Buffer
+			args := append(append([]string(nil), test.command[:2]...), query...)
+			args = append(args, test.command[2:]...)
+			if code := run(ctx, args, &out, &errors); code != test.code || out.Len() != 0 || !strings.Contains(errors.String(), test.wantError) {
+				t.Fatalf("exit=%d output=%q diagnostic=%q", code, out.String(), errors.String())
+			}
+		})
+	}
+
+	observe := func(read context.Context, out *cancellingTileOutput, options ...string) (int, string) {
+		var errors bytes.Buffer
+		args := append(append([]string{"worlds", "observe"}, query...), options...)
+		code := run(read, args, out, &errors)
+		var got v1.SpatialTileFrame
+		if err := json.NewDecoder(bytes.NewReader(out.Bytes())).Decode(&got); err != nil ||
+			got.Type != "snapshot" || got.Sequence != 1 || !got.Page.Matches(v1.TileQuery{
+			World: "mmo-seamless", Space: "overworld", Width: 1, Height: 1,
+		}, state.InstanceID) || got.Page.LogicalCount == 0 {
+			t.Fatalf("actual scoped Runtime snapshot missing: %+v (%v), code=%d diagnostic=%q", got.Page, err, code, errors.String())
+		}
+		return code, errors.String()
+	}
+	if code, diagnostic := observe(ctx, &cancellingTileOutput{}, "-frames", "1"); code != 0 || diagnostic != "" {
+		t.Fatalf("success exit=%d diagnostic=%q", code, diagnostic)
+	}
+	if code, diagnostic := observe(ctx, &cancellingTileOutput{}, "-frames", "100", "-timeout", "750ms"); code != 1 ||
+		!strings.Contains(diagnostic, "context deadline exceeded") {
+		t.Fatalf("timeout exit=%d diagnostic=%q", code, diagnostic)
+	}
+	active, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if code, diagnostic := observe(active, &cancellingTileOutput{cancel: cancel}, "-frames", "100"); code != 130 ||
+		!strings.Contains(diagnostic, "context canceled") {
+		t.Fatalf("cancel exit=%d diagnostic=%q", code, diagnostic)
+	}
+
+	for i := 0; i < 3; i++ {
+		select {
+		case <-completedStreams:
+		case <-ctx.Done():
+			t.Fatalf("server subscription %d did not cancel: %v", i+1, ctx.Err())
+		}
+	}
+}
+
+type cancellingTileOutput struct {
+	bytes.Buffer
+	cancel context.CancelFunc
+}
+
+func (out *cancellingTileOutput) Write(p []byte) (int, error) {
+	n, err := out.Buffer.Write(p)
+	if out.cancel != nil {
+		out.cancel()
+	}
+	return n, err
+}
+
+func TestWfctlReadsActualSLGPlannedMoverTiles(t *testing.T) {
+	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	runner := standard.New(ctx)
+	defer runner.Stop()
+	state, err := runner.Load(ctx, "slg-sticky")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, backend := runner.Active()
+	server := httptest.NewServer(v1.Handler(backend))
+	defer server.Close()
+	read := func(want uint64) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		code := run(ctx, []string{"worlds", "overview", "-runtime", server.URL, "-population", v1.TileScheduledPositionMovers}, &stdout, &stderr)
+		var page v1.SpatialTilePage
+		if err := json.Unmarshal(stdout.Bytes(), &page); err != nil || code != 0 || page.Population != v1.TileScheduledPositionMovers ||
+			page.LogicalCount != want || len(page.Tiles) != 1 || page.Tiles[0].LogicalCount != want {
+			t.Fatalf("actual planned movers want %d, exit=%d, page=%+v, err=%v %s", want, code, page, err, &stderr)
+		}
+	}
+	send := func(action string) {
+		t.Helper()
+		result, err := runner.Command(ctx, standard.Command{InstanceID: state.InstanceID, ID: "planned-mover-" + action,
+			Action: action, Vector: foundation.Vec2{X: 16}, Speed: 2})
+		if err != nil || !result.Accepted {
+			t.Fatalf("real SLG %s failed: %+v %v", action, result, err)
+		}
+	}
+	read(0)
+	send("march")
+	read(1)
+	send("pause")
+	read(0)
 }

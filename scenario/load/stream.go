@@ -10,8 +10,75 @@ import (
 	v1 "distributed_world_engine/management/v1"
 )
 
-func observeStream(ctx context.Context, client StreamClient, config Config, caps v1.Capabilities, progress *phaseProgress) (result viewportStats) {
-	bounds := observationBounds(config)
+func observeTileStream(ctx context.Context, client aggregateStreamClient, caps v1.Capabilities, config Config, progress *phaseProgress) (result viewportStats) {
+	query, err := aggregateQuery(caps)
+	if err != nil {
+		result.err = err
+		return
+	}
+	err = client.WatchSpatialTiles(ctx, caps, query, func(frame v1.SpatialTileFrame, page v1.SpatialTilePage, bytes int) error {
+		lag := time.Since(page.SampledAt)
+		if bytes <= 0 || lag <= 0 || !validAggregate(page, query, caps, config) {
+			return errors.New("Studio streamed an invalid whole-world aggregate measurement")
+		}
+		if frame.Type == "snapshot" {
+			result.snapshots++
+		} else {
+			result.deltas++
+		}
+		result.views++
+		result.bytes += uint64(bytes)
+		result.timings = append(result.timings, lag.Nanoseconds())
+		progress.sample()
+		return nil
+	})
+	if ctx.Err() == nil || !errors.Is(err, ctx.Err()) {
+		result.err = err
+	}
+	return
+}
+
+func (v *viewportStats) merge(result viewportStats) {
+	v.views += result.views
+	v.bytes += result.bytes
+	v.snapshots += result.snapshots
+	v.deltas += result.deltas
+	v.replacements += result.replacements
+	v.timings = append(v.timings, result.timings...)
+}
+
+func observeViewportChanges(ctx context.Context, client StreamClient, config Config, caps v1.Capabilities,
+	interval time.Duration, progress *phaseProgress,
+) (result viewportStats) {
+	for window := 0; ctx.Err() == nil; window++ {
+		bounds := observationBounds(config)
+		// Keep the same known entity cohort while translating the camera
+		// boundary into empty space. Every replacement must have a baseline.
+		bounds.Max.X += float64(window % 2)
+		sampleCtx, cancel := context.WithTimeout(ctx, interval)
+		sample := observeStream(sampleCtx, client, config, caps, bounds, progress)
+		cancel()
+		if sample.err != nil {
+			result.err = sample.err
+			return result
+		}
+		if sample.views == 0 {
+			if ctx.Err() == nil {
+				result.err = errors.New("changed viewport did not receive a complete baseline")
+			}
+			return result
+		}
+		if window != 0 {
+			result.replacements++
+		}
+		result.merge(sample)
+	}
+	return result
+}
+
+func observeStream(ctx context.Context, client StreamClient, config Config, caps v1.Capabilities,
+	bounds foundation.Bounds, progress *phaseProgress,
+) (result viewportStats) {
 	entities := map[foundation.EntityID]v1.Entity{}
 	var sequence uint64
 	var streamID string

@@ -44,11 +44,33 @@ type operationEntry struct {
 	Despawn          *v1.EntityDespawnTarget    `json:"despawn,omitempty"`
 	TraceCapture     *v1.TraceCaptureTarget     `json:"traceCapture,omitempty"`
 	Recording        *v1.RecordingTarget        `json:"recording,omitempty"`
+	DebugObserver    *debugObserverAudit        `json:"debugObserver,omitempty"`
+	PlayerObserver   *playerObserverAudit       `json:"playerObserver,omitempty"`
 	CaptureStartedAt *time.Time                 `json:"captureStartedAt,omitempty"`
 	CaptureEndsAt    *time.Time                 `json:"captureEndsAt,omitempty"`
 
 	RuntimeChangeID string `json:"runtimeChangeId,omitempty"`
 	TopologyVersion uint64 `json:"topologyVersion,string,omitempty"`
+}
+
+type debugObserverAudit struct {
+	Source           foundation.NodeID `json:"source"`
+	SourceInstance   string            `json:"sourceInstance"`
+	Action           string            `json:"action"`
+	Observer         uint64            `json:"observerId,string,omitempty"`
+	ExpectedRevision uint64            `json:"expectedRevision,string,omitempty"`
+	AppliedObserver  uint64            `json:"appliedObserverId,string,omitempty"`
+	AppliedRevision  uint64            `json:"appliedRevision,string,omitempty"`
+}
+
+type playerObserverAudit struct {
+	Source           foundation.NodeID   `json:"source"`
+	SourceInstance   string              `json:"sourceInstance"`
+	Action           string              `json:"action"`
+	Entity           foundation.EntityID `json:"entityId,string"`
+	ExpectedRevision uint64              `json:"expectedRevision,string"`
+	AppliedRevision  uint64              `json:"appliedRevision,string,omitempty"`
+	Replayed         bool                `json:"replayed,omitempty"`
 }
 
 type topologyApplyAudit struct {
@@ -143,6 +165,12 @@ func (entry operationEntry) validControl() bool {
 		return false
 	}
 	if entry.Despawn != nil && entry.Action != v1.EntityDespawnAction {
+		return false
+	}
+	if entry.DebugObserver != nil && entry.Action != v1.DebugObserverControlAction {
+		return false
+	}
+	if entry.PlayerObserver != nil && entry.Action != v1.PlayerObserverControlAction {
 		return false
 	}
 	if entry.Recording != nil && entry.Action != v1.RecordingCaptureAction {
@@ -257,6 +285,41 @@ func (entry operationEntry) validControl() bool {
 				entry.CaptureEndsAt != nil && entry.CaptureEndsAt.Sub(*entry.CaptureStartedAt) == time.Duration(command.DurationSeconds)*time.Second
 		}
 		return entry.Outcome == "" && entry.CaptureStartedAt == nil && entry.CaptureEndsAt == nil
+	case v1.DebugObserverControlAction:
+		debug := entry.DebugObserver
+		if debug == nil || debug.Source == "" || len(debug.Source) > 128 || debug.SourceInstance == "" || len(debug.SourceInstance) > 128 ||
+			entry.Target != nil || entry.Drain != nil || entry.Revision != 0 || entry.RuntimeChangeID != "" || entry.TopologyVersion != 0 || entry.Outcome != "" {
+			return false
+		}
+		switch debug.Action {
+		case v1.ObserverCreate:
+			if entry.Change == "" || len(entry.Change) > 64 || debug.Observer != 0 || debug.ExpectedRevision != 0 {
+				return false
+			}
+		case v1.ObserverConfigure, v1.ObserverReset, v1.ObserverResync, v1.ObserverRemove:
+			if entry.Change != "" || debug.Observer == 0 || (debug.Action == v1.ObserverResync) != (debug.ExpectedRevision == 0) {
+				return false
+			}
+		default:
+			return false
+		}
+		if entry.Status == http.StatusOK {
+			return debug.AppliedObserver != 0 && (debug.Observer == 0 || debug.AppliedObserver == debug.Observer) &&
+				(debug.Action == v1.ObserverRemove) == (debug.AppliedRevision == 0)
+		}
+		return debug.AppliedObserver == 0 && debug.AppliedRevision == 0
+	case v1.PlayerObserverControlAction:
+		player := entry.PlayerObserver
+		if player == nil || player.Source == "" || len(player.Source) > 128 || player.SourceInstance == "" || len(player.SourceInstance) > 128 ||
+			player.Entity == 0 || player.ExpectedRevision == 0 || (player.Action != v1.ObserverConfigure && player.Action != v1.ObserverReset) ||
+			entry.Target != nil || entry.Drain != nil || entry.Revision != 0 || entry.RuntimeChangeID != "" ||
+			entry.TopologyVersion != 0 || entry.Outcome != "" || entry.Change != "" {
+			return false
+		}
+		if entry.Status == http.StatusOK {
+			return player.AppliedRevision >= player.ExpectedRevision
+		}
+		return player.AppliedRevision == 0 && !player.Replayed
 	case v1.RecordingCaptureAction:
 		if entry.Recording == nil || entry.Target != nil || entry.Drain != nil || entry.Despawn != nil ||
 			entry.RuntimeChangeID != "" || entry.TopologyVersion != 0 || entry.Revision != 0 {
@@ -328,6 +391,17 @@ func (a *operationAudit) complete(id string, status int, receipt any) error {
 	case v1.TraceCaptureReceipt:
 		entries[index].Outcome = result.Outcome
 		entries[index].CaptureStartedAt, entries[index].CaptureEndsAt = &result.StartedAt, &result.EndsAt
+	case v1.PlayerObserver:
+		player := *entries[index].PlayerObserver
+		player.AppliedRevision, player.Replayed = result.Configuration.Revision, result.Replayed
+		entries[index].PlayerObserver = &player
+	case v1.DebugObserverReceipt:
+		debug := *entries[index].DebugObserver
+		debug.AppliedObserver = result.ID
+		if result.Observer != nil {
+			debug.AppliedRevision = result.Observer.Revision
+		}
+		entries[index].DebugObserver = &debug
 	case v1.RecordingCaptureResult:
 		if status == http.StatusOK {
 			entries[index].Outcome = "captured"

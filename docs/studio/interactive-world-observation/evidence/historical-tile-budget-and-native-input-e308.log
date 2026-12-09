@@ -1,0 +1,397 @@
+Initial full Chromium summary
+npm --prefix web/studio ci
+npm notice run worldfabric-studio@0.1.0 postinstall
+npm notice run node tools/patch-pixi-webgl.mjs
+
+added 120 packages in 2s
+
+19 packages are looking for funding
+  run `npm fund` for details
+npm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm --prefix web/studio run build
+npm notice run worldfabric-studio@0.1.0 build
+npm notice run tsc --noEmit && vite build
+vite v7.3.8 building client environment for production...
+transforming...
+node_modules/zod/v4/core/util.js (400:0): A comment
+
+"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle."
+
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+node_modules/zod/v4/core/regexes.js (74:0): A comment
+
+"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
+ * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
+ * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
+
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1532 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.49 kB │ gzip:   0.31 kB
+dist/assets/index-BEelCMZ4.css                           31.36 kB │ gzip:   7.68 kB
+dist/assets/Filter-C5ZXmO0Y.js                            0.91 kB │ gzip:   0.48 kB
+dist/assets/createSeriesData-B640Y4q9.js                  3.20 kB │ gzip:   1.29 kB
+dist/assets/core-Cl4ex45K.js                              4.95 kB │ gzip:   2.22 kB
+dist/assets/getTexelRangeRects-bbbdYgwr.js               11.49 kB │ gzip:   3.02 kB
+dist/assets/webworkerAll--xIrNsjz.js                     15.62 kB │ gzip:   4.85 kB
+dist/assets/CanvasRenderer-Ds1tyewU.js                   17.92 kB │ gzip:   6.01 kB
+dist/assets/Diagnostics-BLT6l2bq.js                      20.51 kB │ gzip:   7.04 kB
+dist/assets/renderers-BKVyQhzn.js                        33.95 kB │ gzip:  13.29 kB
+dist/assets/browserAll-CfI-w37N.js                       44.05 kB │ gzip:  11.44 kB
+dist/assets/RenderTargetSystem-CzAY4S45.js               54.51 kB │ gzip:  15.01 kB
+dist/assets/WebGPURenderer-DzXncfUn.js                   61.54 kB │ gzip:  17.62 kB
+dist/assets/WebGLRenderer-B-f6DYYg.js                    76.96 kB │ gzip:  21.08 kB
+dist/assets/customGraphicKeyframeAnimation-COx69kSU.js  145.46 kB │ gzip:  50.15 kB
+dist/assets/graphic-R8uiGKS2.js                         150.44 kB │ gzip:  50.70 kB
+dist/assets/Axis-GW37faYu.js                            246.93 kB │ gzip:  86.27 kB
+dist/assets/components-DtYRc5AL.js                      261.11 kB │ gzip:  83.75 kB
+dist/assets/charts-DXheZXXd.js                          261.13 kB │ gzip:  86.45 kB
+dist/assets/renderer-RIrean7C.js                        319.64 kB │ gzip: 100.92 kB
+dist/assets/index-C-H4Cd2h.js                           698.03 kB │ gzip: 204.12 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.93s
+mkdir -p web/studio/.build
+go build -trimpath -o web/studio/.build/studiod ./cmd/studiod
+npm --prefix web/studio run e2e
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test
+
+Running 80 tests using 2 workers
+
+(node:43089) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:43088) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  -   1 tests/native-trackpad.spec.ts:4:1 › moves and zooms the live map with a physical trackpad
+  ✓   2 tests/live.spec.ts:8:1 › attaches to a separately running WorldFabric process (2.5s)
+  ✓   3 tests/live.spec.ts:19:1 › keeps genuine observation available while the map renderer loads (2.8s)
+  ✓   4 tests/live.spec.ts:59:1 › reports actual Sandbox catalog and benchmark availability after a transport interruption (936ms)
+  ✓   5 tests/live.spec.ts:99:1 › uses real MMO inputs, observes Cell authority, and resynchronizes a disconnected stream (3.9s)
+  ✓   6 tests/live.spec.ts:189:1 › shows SLG routing and independent sticky authority (6.0s)
+  ✓   7 tests/live.spec.ts:250:1 › shows the live SLG timer hotspots from authoritative queued work (7.4s)
+  ✓   8 tests/live.spec.ts:344:1 › runs an isolated Test Lab and records an observation replay (9.4s)
+  ✓   9 tests/live.spec.ts:419:1 › opens the AOI and Ghost Playground preset in the same real Test Lab registry (3.4s)
+  ✓  10 tests/live.spec.ts:439:1 › runs the Playground large-world experiment against a real independent Runtime (6.4s)
+  ✓  11 tests/live.spec.ts:465:1 › measures a real local Runtime and exports Load Lab evidence (7.2s)
+  ✓  12 tests/live.spec.ts:561:1 › seeks a recorded Runtime delta and verifies imported recording integrity (5.9s)
+  ✓  13 tests/live.spec.ts:685:1 › persists real observation recordings with bounded device retention (5.5s)
+  ✓  14 tests/live.spec.ts:754:1 › shows measured tile query latency in the Runtime-connected Profiler (1.0s)
+  ✓  15 tests/live.spec.ts:781:1 › shows actual Runtime tile maintenance after moving the Sandbox actor (2.9s)
+  ✓  16 tests/live.spec.ts:808:1 › re-executes an actual fixed-Tick simulation and identifies input divergence (1.3s)
+  ✓  17 tests/live.spec.ts:864:1 › executes a configured project scenario with the same real Test Lab executor (2.4s)
+  ✓  18 tests/live.spec.ts:910:1 › reports real failed and capability-blocked Test Lab outcomes with cleanup and JUnit (1.2s)
+  ✓  19 tests/live.spec.ts:946:1 › runs a project suite with the built-in Scenario Framework in Test Lab (3.3s)
+  ✓  20 tests/live.spec.ts:972:1 › blocks project game input when the isolated Runtime lacks required resources (1.1s)
+  ✓  21 tests/live.spec.ts:995:1 › uses the project deadline for a real crossing longer than the built-in deadline (8.3s)
+  ✓  22 tests/live.spec.ts:1012:1 › runs the shared performance regression with a real Runtime in Test Lab (4.4s)
+  ✓  23 tests/live.spec.ts:1031:1 › runs the shared Debug Observer configuration scenario in Test Lab (1.9s)
+  ✓  24 tests/live.spec.ts:1051:1 › retries the real guard strike once and verifies the same fixture in Test Lab (1.7s)
+  ✓  25 tests/live.spec.ts:1080:1 › renders the SLG troop fog view and links native visibility transitions (1.9s)
+  ✓  26 tests/live.spec.ts:1118:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (9.3s)
+  ✓  27 tests/live.spec.ts:1231:1 › extends and toggles real map selections using pointer modifiers (1.2s)
+  ✓  28 tests/live.spec.ts:1269:1 › opens map actions from the pointer and keyboard without controlling the player (1.4s)
+  ✓  29 tests/live.spec.ts:1319:1 › releases actual map pointer capture when a modal takes focus (1.0s)
+  ✓  30 tests/live.spec.ts:1354:1 › routes scoped Inspector and Timeline keys without moving the Runtime camera (1.6s)
+  ✓  31 tests/live.spec.ts:1407:1 › explores one live world from global tiles to a Player Observer revision (5.5s)
+  ✘  32 tests/live.spec.ts:1533:1 › applies the default camera keys with precise modifiers and bounded selection (896ms)
+(node:44051) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  33 tests/live.spec.ts:1614:1 › toggles bounded labels and real Runtime tile boundaries as independent layers (2.8s)
+  ✓  34 tests/live.spec.ts:1647:1 › records and replays real spatial coverage across observation LOD switches (4.4s)
+  ✓  35 tests/live.spec.ts:1725:1 › records scoped Runtime Observer events and replays the effective configuration (3.7s)
+  ✓  36 tests/live.spec.ts:1807:1 › records a real Debug Observer rectangle and its historical area (2.0s)
+  ✓  37 tests/live.spec.ts:1852:1 › draws and expires actual Player AOI membership markers (4.8s)
+  ✓  38 tests/live.spec.ts:1897:1 › undoes and redoes Player AOI through authorized Runtime revisions (1.4s)
+  ✓  39 tests/live.spec.ts:1940:1 › preserves the base revision of concurrent Player Observer edits (2.0s)
+  ✓  40 tests/live.spec.ts:1984:1 › runs declared AOI and tile assertions against the real Sandbox (1.7s)
+  ✓  41 tests/live.spec.ts:2005:1 › undoes and redoes a real Debug Observer edit and preserves a newer external revision (1.5s)
+  ✓  42 tests/live.spec.ts:2049:1 › refreshes actual periodic Debug Observer samples without a browser resample command (2.4s)
+  ✓  43 tests/live.spec.ts:2087:1 › awaits actual periodic Debug Observer membership in Test Lab (1.9s)
+  ✓  44 tests/live.spec.ts:2103:1 › verifies actual tile publication revision after crossing in Test Lab (1.8s)
+  ✓  45 tests/live.spec.ts:2120:1 › exports an accepted Debug AOI scenario and runs it through wfctl and Test Lab (2.1s)
+  ✓  46 tests/live.spec.ts:2175:1 › resizes the live workbench by keyboard and pointer without losing the observed entity (1.6s)
+  ✓  47 tests/live.spec.ts:2225:1 › uses Runtime kind indexes across aggregate scopes and recordings (3.3s)
+  ✓  48 tests/live.spec.ts:2295:1 › shows density from the real fixed-tick mover index (3.6s)
+  ✓  49 tests/live.spec.ts:2338:1 › prefetches the next live tile window before the camera crosses its coverage (2.6s)
+  ✓  50 tests/live.spec.ts:2391:1 › switches between Runtime spatial tiles and real detailed observation (3.0s)
+  ✓  51 tests/live.spec.ts:2457:1 › chooses a smaller full-world tile window for a small map canvas (1.3s)
+  ✓  52 tests/live.spec.ts:2478:1 › keeps the last real tile frame visible until the replacement viewport arrives (7.4s)
+  ✓  53 tests/live.spec.ts:2592:1 › edits a real sandbox Debug Observer and keeps gizmo preview local (4.1s)
+  ✓  54 tests/live.spec.ts:2725:1 › routes configurable Studio shortcuts across maps, dialogs and workspaces (3.5s)
+  ✓  55 tests/live.spec.ts:2895:1 › routes supported Runtime map layers through the Command Palette (2.8s)
+  ✓  56 tests/live.spec.ts:2932:1 › keeps native Chromium IME composition inside the Command Palette (853ms)
+  ✓  57 tests/live.spec.ts:2962:1 › isolates Player Control from camera keys and stops the real actor after disconnect (5.4s)
+  ✓  58 tests/live.spec.ts:3079:1 › applies navigation preferences to actual Runtime viewport subscriptions (6.3s)
+  ✓  59 tests/live.spec.ts:3205:1 › navigates real camera destinations, history, and scoped bookmarks (8.8s)
+  ✓  60 tests/live.spec.ts:3341:1 › compares real Debug Observers and isolates the player view (3.1s)
+  ✓  61 tests/live.spec.ts:3445:1 › applies revised Player Observer AOI to real MMO membership (3.1s)
+  ✓  62 tests/live.spec.ts:3560:1 › runs the shared Player Observer configuration scenario in Test Lab (1.4s)
+  ✓  63 tests/live.spec.ts:3583:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (2.4s)
+  ✓  64 tests/live.spec.ts:3717:1 › inspects a single live Runtime entity over the whole-world aggregate (3.4s)
+  ✓  65 tests/live.spec.ts:3771:1 › mixes a bounded local Runtime viewport with continuous whole-world aggregates (1.6s)
+  ✓  66 tests/live.spec.ts:3822:1 › finds multiple real Debug Observers for the selected entity (1.5s)
+  ✓  67 tests/live.spec.ts:3870:1 › offers camera and selection actions through the visible map menu (2.3s)
+  ✓  68 tests/live.spec.ts:3922:1 › reconnects to the same Debug Observer and resynchronizes its real member baseline (1.8s)
+  -  69 tests/live.spec.ts:3986:1 › stops held camera and Runtime movement when Chromium switches tabs
+  ✓  70 tests/live.spec.ts:4090:1 › releases the actual Player Control lease on trusted document hiding (1.3s)
+  ✘  71 tests/live.spec.ts:4145:1 › preserves a real AOI drag in a million-unit world with a large signed offset (7.3s)
+(node:45051) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  72 tests/live.spec.ts:4284:1 › shows real retained Debug Observer density by Cell and removes disabled cursors (8.7s)
+  ✓  73 tests/live.spec.ts:4344:1 › waits for the scoped Observer catalog before enabling its Runtime create action (1.2s)
+  ✓  74 tests/live.spec.ts:4383:1 › exposes visible keyboard focus and restores it after an accessible command dialog (1.4s)
+  ✓  75 tests/live.spec.ts:4441:1 › cancels old player observation before unloading the actual Sandbox Runtime (2.2s)
+  ✓  76 tests/live.spec.ts:4480:1 › measures actual map updates and trusted input during live rendering (7.0s)
+  -  77 tests/live.spec.ts:4582:1 › releases actual GPU profiler queries after completion and world unload
+  ✓  78 tests/live.spec.ts:4644:1 › reports actual scoped observation payload rates for detailed and aggregate streams (4.5s)
+  ✓  79 tests/live.spec.ts:4708:1 › draws actual retained Player Observer centers by Cell as the player crosses (3.8s)
+  ✓  80 tests/live.spec.ts:4756:1 › rejects a shortcut when the actual character and physical key collide (1.6s)
+
+
+  1) tests/live.spec.ts:1533:1 › applies the default camera keys with precise modifiers and bounded selection
+
+    Error: expect(received).toHaveLength(expected)
+
+    Expected length: 2
+    Received length: 1
+    Received array:  [NaN]
+
+      1541 |   const center = async () => (await camera.textContent())!.split(',').map(Number)
+      1542 |   const home = await center()
+    > 1543 |   expect(home).toHaveLength(2)
+           |                ^
+      1544 |   expect(home.every(Number.isFinite)).toBe(true)
+      1545 |
+      1546 |   const movement = async (modifier?: 'Shift' | 'Alt') => {
+        at /private/tmp/worldfabric-e306.WdeEJ9g7/web/studio/tests/live.spec.ts:1543:16
+
+    Error Context: test-results/live-applies-the-default-c-58fa6-fiers-and-bounded-selection/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/live-applies-the-default-c-58fa6-fiers-and-bounded-selection/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/live-applies-the-default-c-58fa6-fiers-and-bounded-selection/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/live.spec.ts:4145:1 › preserves a real AOI drag in a million-unit world with a large signed offset
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 3
+    Received:   12
+
+    Call Log:
+    - Timeout 5000ms exceeded while waiting on the predicate
+
+      4219 |     await page.mouse.move(x + 2 * scale, y, { steps: 7 })
+      4220 |     await page.mouse.up()
+    > 4221 |     await expect.poll(async () => Number(await radius.inputValue())).toBeLessThan(3)
+           |                                                                      ^
+      4222 |     expect(Number(await radius.inputValue())).toBeGreaterThan(1)
+      4223 |     expect(await read()).toMatchObject({ revision: '1', membership: before.membership, effective: { radius: 12 } })
+      4224 |     await page.screenshot({ path: info.outputPath('large-coordinate-aoi-preview.png') })
+        at /private/tmp/worldfabric-e306.WdeEJ9g7/web/studio/tests/live.spec.ts:4221:70
+
+    Error Context: test-results/live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/live-preserves-a-real-AOI--f46c3--with-a-large-signed-offset/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    tests/live.spec.ts:1533:1 › applies the default camera keys with precise modifiers and bounded selection
+    tests/live.spec.ts:4145:1 › preserves a real AOI drag in a million-unit world with a large signed offset
+  3 skipped
+  75 passed (4.5m)
+make: *** [studio-e2e] Error 1
+
+Targeted large-coordinate and camera validation
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 3 --output /private/tmp/wf-e308-verified-artifacts --grep keeps the last real tile frame|preserves a real AOI drag|applies the default camera keys|pans, zooms, box selects|drags and applies the real Player Observer AOI
+
+Running 15 tests using 1 worker
+
+(node:50393) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 tests/live.spec.ts:1118:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (11.2s)
+  ✓   2 tests/live.spec.ts:1533:1 › applies the default camera keys with precise modifiers and bounded selection (5.5s)
+  ✘   3 tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives (17.5s)
+(node:50774) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   4 tests/live.spec.ts:3590:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (3.3s)
+  ✓   5 tests/live.spec.ts:4152:1 › preserves a real AOI drag in a million-unit world with a large signed offset (4.1s)
+(node:50907) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   6 tests/live.spec.ts:1118:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (12.0s)
+  ✓   7 tests/live.spec.ts:1533:1 › applies the default camera keys with precise modifiers and bounded selection (5.5s)
+  ✘   8 tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives (17.4s)
+(node:51430) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   9 tests/live.spec.ts:3590:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (3.2s)
+  ✓  10 tests/live.spec.ts:4152:1 › preserves a real AOI drag in a million-unit world with a large signed offset (4.5s)
+(node:51530) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  11 tests/live.spec.ts:1118:1 › pans, zooms, box selects, and follows a real entity through viewport subscriptions (10.9s)
+  ✓  12 tests/live.spec.ts:1533:1 › applies the default camera keys with precise modifiers and bounded selection (4.8s)
+  ✘  13 tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives (17.6s)
+(node:51888) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  14 tests/live.spec.ts:3590:1 › drags and applies the real Player Observer AOI gizmo with isolated shortcuts (3.1s)
+  ✓  15 tests/live.spec.ts:4152:1 › preserves a real AOI drag in a million-unit world with a large signed offset (4.3s)
+
+
+  1) tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /landmark/ })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: /landmark/ }) with timeout 5000ms
+      - waiting for getByRole('button', { name: /landmark/ })
+
+
+      2593 |   await expect(canvas).toHaveAttribute('data-render-mode', 'detail')
+      2594 |   await expect(canvas).not.toHaveAttribute('data-tile-coverage', /./)
+    > 2595 |   await expect(page.getByRole('button', { name: /landmark/ })).toBeVisible()
+           |                                                                ^
+      2596 |   await expect(explorer.getByText('Stale aggregates', { exact: false })).toHaveCount(0)
+      2597 | })
+      2598 |
+        at /private/tmp/worldfabric-e308.ksHBJvh8/web/studio/tests/live.spec.ts:2595:64
+
+    Error Context: ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /landmark/ })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: /landmark/ }) with timeout 5000ms
+      - waiting for getByRole('button', { name: /landmark/ })
+
+
+      2593 |   await expect(canvas).toHaveAttribute('data-render-mode', 'detail')
+      2594 |   await expect(canvas).not.toHaveAttribute('data-tile-coverage', /./)
+    > 2595 |   await expect(page.getByRole('button', { name: /landmark/ })).toBeVisible()
+           |                                                                ^
+      2596 |   await expect(explorer.getByText('Stale aggregates', { exact: false })).toHaveCount(0)
+      2597 | })
+      2598 |
+        at /private/tmp/worldfabric-e308.ksHBJvh8/web/studio/tests/live.spec.ts:2595:64
+
+    Error Context: ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives-repeat1/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives-repeat1/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives-repeat1/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /landmark/ })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: /landmark/ }) with timeout 5000ms
+      - waiting for getByRole('button', { name: /landmark/ })
+
+
+      2593 |   await expect(canvas).toHaveAttribute('data-render-mode', 'detail')
+      2594 |   await expect(canvas).not.toHaveAttribute('data-tile-coverage', /./)
+    > 2595 |   await expect(page.getByRole('button', { name: /landmark/ })).toBeVisible()
+           |                                                                ^
+      2596 |   await expect(explorer.getByText('Stale aggregates', { exact: false })).toHaveCount(0)
+      2597 | })
+      2598 |
+        at /private/tmp/worldfabric-e308.ksHBJvh8/web/studio/tests/live.spec.ts:2595:64
+
+    Error Context: ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives-repeat2/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives-repeat2/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../wf-e308-verified-artifacts/live-keeps-the-last-real-t-fa6f4-eplacement-viewport-arrives-repeat2/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives
+    tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives
+    tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives
+  12 passed (2.2m)
+
+Final cache validation
+npm notice run worldfabric-studio@0.1.0 e2e
+npm notice run playwright test --workers 1 --repeat-each 3 --output /private/tmp/wf-e308-final-cache-artifacts --grep keeps the last real tile frame|prefetches the next live tile window|chooses a smaller full-world tile window
+
+Running 9 tests using 1 worker
+
+(node:54068) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/live.spec.ts:2340:1 › prefetches the next live tile window before the camera crosses its coverage (4.6s)
+  ✓  2 tests/live.spec.ts:2459:1 › chooses a smaller full-world tile window for a small map canvas (1.4s)
+  ✓  3 tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives (12.3s)
+(node:54287) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  4 tests/live.spec.ts:2340:1 › prefetches the next live tile window before the camera crosses its coverage (4.0s)
+  ✓  5 tests/live.spec.ts:2459:1 › chooses a smaller full-world tile window for a small map canvas (1.4s)
+  ✓  6 tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives (12.6s)
+(node:54564) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  7 tests/live.spec.ts:2340:1 › prefetches the next live tile window before the camera crosses its coverage (4.2s)
+  ✓  8 tests/live.spec.ts:2459:1 › chooses a smaller full-world tile window for a small map canvas (1.6s)
+  ✓  9 tests/live.spec.ts:2480:1 › keeps the last real tile frame visible until the replacement viewport arrives (12.6s)
+
+  9 passed (58.3s)
+
+Vitest
+npm notice run worldfabric-studio@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /private/tmp/worldfabric-e308.ksHBJvh8/web/studio
+
+
+ Test Files  10 passed (10)
+      Tests  55 passed (55)
+   Start at  19:25:35
+   Duration  197ms (import 58%, tests 23%, transform 14%, worker 4%)

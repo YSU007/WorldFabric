@@ -5101,6 +5101,7 @@ test('draws actual retained Player Observer centers by Cell as the player crosse
 })
 
 test('rejects a shortcut when the actual character and physical key collide', async ({ page, context }, info) => {
+  await page.clock.install()
   await page.goto(sandboxOrigin)
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
@@ -5129,16 +5130,24 @@ test('rejects a shortcut when the actual character and physical key collide', as
 
   const map = page.getByLabel('Live world map')
   const camera = page.getByTestId('map-camera-center')
+  await expect(map).toBeVisible()
+  await expect(camera).toHaveText(/^-?\d+(?:\.\d+)?, -?\d+(?:\.\d+)?$/)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await map.press('Home')
+  await page.clock.runFor(32)
   const initial = Number((await camera.innerText()).split(',')[0])
   await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...stroke })
   try {
-    await expect.poll(async () => Number((await camera.innerText()).split(',')[0])).toBeLessThan(initial)
+    await page.clock.runFor(96)
+    expect(Number((await camera.innerText()).split(',')[0])).toBeLessThan(initial)
   } finally {
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...stroke })
   }
+  // Publish the final pre-release pan before checking that movement has stopped.
+  await page.clock.runFor(16)
   const stopped = await camera.innerText()
-  await expect(camera).toHaveText(stopped)
+  await page.clock.runFor(160)
+  expect(await camera.innerText()).toBe(stopped)
   await writeFile(info.outputPath('keymap-layout-conflict.json'), JSON.stringify({
     code: stroke.code, key: stroke.key, trusted: true, rejection: 'Fit world conflicts with Pan left for this key.',
     initial, stopped,

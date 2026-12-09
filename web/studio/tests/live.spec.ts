@@ -1664,6 +1664,7 @@ test('explores one live world from global tiles to a Player Observer revision', 
 })
 
 test('applies the default camera keys with precise modifiers and bounded selection', async ({ page }) => {
+  await page.clock.install()
   await page.goto('/')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
@@ -1678,35 +1679,30 @@ test('applies the default camera keys with precise modifiers and bounded selecti
   expect(home).toHaveLength(2)
   expect(home.every(Number.isFinite)).toBe(true)
 
-  const movement = async (modifier?: 'Shift' | 'Alt') => {
+  // Equal animation time makes the comparison independent of the runner's frame rate.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const movement = async (key: 'w' | 'ArrowUp', modifier?: 'Shift' | 'Alt') => {
     await map.press('Home')
-    await expect.poll(center).toEqual(home)
+    await page.clock.runFor(32)
+    expect(await center()).toEqual(home)
+    await expect(map).toBeFocused()
     if (modifier) await page.keyboard.down(modifier)
-    await page.keyboard.down('w')
-    const frameTime = await page.evaluate(() => new Promise<number>((resolve) => {
-      let frames = 0, duration = 0, previous: number | undefined
-      const next = (timestamp: number) => {
-        if (previous !== undefined) duration += Math.min(32, timestamp - previous)
-        previous = timestamp
-        if (++frames === 35) resolve(duration)
-        else requestAnimationFrame(next)
-      }
-      requestAnimationFrame(next)
-    }))
-    await page.keyboard.up('w')
+    await page.keyboard.down(key)
+    await page.clock.runFor(160)
+    await page.keyboard.up(key)
     if (modifier) await page.keyboard.up(modifier)
-    await expect.poll(async () => (await center())[1]).toBeGreaterThan(home[1])
-    return ((await center())[1] - home[1]) / frameTime
+    await page.clock.runFor(32)
+    const distance = (await center())[1] - home[1]
+    expect(distance).toBeGreaterThan(0)
+    return distance
   }
-  const regular = await movement()
-  expect(await movement('Shift')).toBeGreaterThan(regular * 1.4)
-  expect(await movement('Alt')).toBeLessThan(regular * .55)
 
-  await map.press('Home')
-  await expect.poll(center).toEqual(home)
-  await page.keyboard.down('ArrowUp')
-  await expect.poll(async () => (await center())[1]).toBeGreaterThan(home[1])
-  await page.keyboard.up('ArrowUp')
+  const regular = await movement('w')
+  expect(await movement('w', 'Shift')).toBeGreaterThan(regular * 1.4)
+  expect(await movement('w', 'Alt')).toBeLessThan(regular * .55)
+  await movement('ArrowUp')
+  await page.clock.resume()
+
   await map.press('Home')
   await expect(zoom).toHaveText('1.00×')
   await map.press('=')

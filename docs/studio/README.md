@@ -6,7 +6,9 @@ Studio 对接 WorldFabric Management API，用于观察运行中的世界、检�
 
 ## 启动
 
-安装 `etcd` 后，`make studio` 提供 Live World Sandbox 启动器。在同一 World Explorer 跟随 Player、查看实际 Player AOI 并管理会话。 [配置、CLI 与验收范围](live-world-sandbox/world-session.md)
+安装 `etcd` 后运行 `make studio`。在 Studio 首页选择 **创建实时世界**，按顺序选择地图、场景和规模，检查资源后启动隔离世界。在世界浏览器中选择玩家，再使用 **跟随** 和 **玩家兴趣区域（AOI）**。 [配置、CLI 与验收范围](live-world-sandbox/world-session.md)
+
+使用顶栏语言菜单切换简体中文和英文。语言切换不会改变运行中的会话和当前观察视角。导航、双语覆盖及浏览器验收进度见 [工作空间实施状态](ux-architecture/implementation-status.md)。
 
 各运行模式、正式部署和复现命令见 [Studio 部署](deployment.md)。
 
@@ -16,7 +18,7 @@ Studio 对接 WorldFabric Management API，用于观察运行中的世界、检�
 make studio
 ```
 
-浏览器访问 `http://127.0.0.1:8090`。要体验进程内 MMO 场景，请在 Playground 加载 MMO Seamless，然后点击 East 后观察实体跨越 X = 0。检查器中的 Spatial Cell、Authority Cell 和 Epoch 分别反映空间归属和权威。用 Stop movement 停止移动。Player AOI 显示 Profile 实际返回的玩家可见集合。 在本地 MMO Sandbox 可从检查器修改当前玩家的圆形 AOI 半径、迟滞和成员上限，提交后可核对实际生效修订及成员变化。[玩家 Observer 配置](interactive-world-observation/observer-configuration.md#玩家-observer)重置或卸载会结束场景运行。
+浏览器访问 `http://127.0.0.1:8090`。要体验进程内 MMO 场景，请在 **实验 → 场景沙盘** 加载 MMO Seamless，然后点击 East 后观察实体跨越 X = 0。检查器中的 Spatial Cell、Authority Cell 和 Epoch 分别反映空间归属和权威。用 Stop movement 停止移动。Player AOI 显示 Profile 实际返回的玩家可见集合。 在本地 MMO Sandbox 可从检查器修改当前玩家的圆形 AOI 半径、迟滞和成员上限，提交后可核对实际生效修订及成员变化。[玩家 Observer 配置](interactive-world-observation/observer-configuration.md#玩家-observer)重置或卸载会结束场景运行。
 
 在 Playground 中可加载 Living Strategy World 或 Spatial vs Authority。以 March 向东发起服务端规划的行军。检查器分别展示运行时存储锚点和 SLG Profile 的实时位置投影。Sticky 场景中的部队跨越边界时仍由原 Cell 持有权威。可暂停、恢复、改道和变速。
 

@@ -1,3 +1,4 @@
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { eventSeverity, failureReason, handoffStage, readNativePage } from './nativeObservation'
 import type { PlayerObserverSource } from './protocol'
@@ -11,8 +12,10 @@ type TimelineEvent = RuntimeEvent & { collectedAt?: string; receivedAt?: string 
 export type EventGenerations = { scope: string; instanceId: string; sources: Map<string, string> }
 
 const scopes = {
-  entityId: 'Entity', sourceId: 'Source', workerId: 'Worker', cellId: 'Cell', worldId: 'World', commandId: 'Command',
-  migrationId: 'Migration', traceId: 'Trace', correlationId: 'Correlation', timerId: 'Timer', operationId: 'Operation', replicaRef: 'Replica hold', observerId: 'Debug Observer', playerObserver: 'Player Observer',
+  entityId: 'timeline.entity', sourceId: 'timeline.source', workerId: 'timeline.worker', cellId: 'timeline.cell',
+  worldId: 'timeline.world', commandId: 'timeline.command', migrationId: 'timeline.migration', traceId: 'timeline.trace',
+  correlationId: 'timeline.correlation', timerId: 'timeline.timer', operationId: 'timeline.operation',
+  replicaRef: 'timeline.replica', observerId: 'timeline.debug', playerObserver: 'timeline.player',
 } as const
 type Scope = keyof typeof scopes
 export type EventFocus = { value: string; field: Scope | ''; source?: PlayerObserverSource }
@@ -36,22 +39,24 @@ function eventIdentifier(event: TimelineEvent, field: Scope) {
 function ObserverConfigurationDetails({ title, configuration, overridden, source }: {
   title: string; configuration: DebugObserverConfiguration; overridden: boolean; source: string
 }) {
+  const { t, number } = useI18n()
   return <section aria-label={title}>
     <h3>{title}</h3>
     <dl className="event-details">
-      <dt>Shape</dt><dd>{configuration.shape === 'circle' ? `Circle · radius ${configuration.radius}` :
-        `Rectangle · ${configuration.width} × ${configuration.height}`}</dd>
-      <dt>Hysteresis</dt><dd>{configuration.hysteresis}</dd>
-      <dt>Offset</dt><dd>{configuration.offset.X}, {configuration.offset.Y}</dd>
-      <dt>Membership limit</dt><dd>{configuration.maxEntities}</dd>
-      {!!configuration.updateIntervalMs && <><dt>Update interval</dt><dd>{configuration.updateIntervalMs} ms</dd></>}
-      <dt>Status</dt><dd>{configuration.enabled ? 'Enabled' : 'Disabled'}</dd>
-      <dt>Source</dt><dd>{overridden ? 'Observer override' : source}</dd>
+      <dt>{t('timeline.shape')}</dt><dd>{configuration.shape === 'circle' ? t('timeline.circleRadius', { radius: configuration.radius }) :
+        t('timeline.rectangleDimensions', { width: configuration.width, height: configuration.height })}</dd>
+      <dt>{t('timeline.hysteresis')}</dt><dd>{configuration.hysteresis}</dd>
+      <dt>{t('timeline.offset')}</dt><dd>{configuration.offset.X}, {configuration.offset.Y}</dd>
+      <dt>{t('timeline.membershipLimit')}</dt><dd>{number(configuration.maxEntities)}</dd>
+      {!!configuration.updateIntervalMs && <><dt>{t('timeline.updateInterval')}</dt><dd>{number(configuration.updateIntervalMs)} ms</dd></>}
+      <dt>{t('timeline.status')}</dt><dd>{t(configuration.enabled ? 'timeline.enabled' : 'timeline.disabled')}</dd>
+      <dt>{t('timeline.source')}</dt><dd>{overridden ? t('timeline.observerOverride') : source}</dd>
     </dl>
   </section>
 }
 
 export function ObserverConfigurationChange({ event, defaults }: { event: RuntimeEvent; defaults: string }) {
+  const { t } = useI18n()
   if (!event.payload || typeof event.payload !== 'object') return null
   const payload = event.payload as Record<string, unknown>
   const previous = debugObserverConfigurationSchema.safeParse(payload.previousConfiguration)
@@ -59,13 +64,13 @@ export function ObserverConfigurationChange({ event, defaults }: { event: Runtim
   if (!previous.success || !effective.success || typeof payload.previouslyOverridden !== 'boolean' ||
       typeof payload.overridden !== 'boolean') return null
   return <div className="observer-configuration-change">
-    <ObserverConfigurationDetails title="Previous AOI" configuration={previous.data} overridden={payload.previouslyOverridden} source={defaults} />
-    <ObserverConfigurationDetails title="Effective AOI" configuration={effective.data} overridden={payload.overridden} source={defaults} />
+    <ObserverConfigurationDetails title={t('timeline.previousAOI')} configuration={previous.data} overridden={payload.previouslyOverridden} source={defaults} />
+    <ObserverConfigurationDetails title={t('timeline.effectiveAOI')} configuration={effective.data} overridden={payload.overridden} source={defaults} />
   </div>
 }
 
-const origins = { 'native.runtime': 'Runtime', 'sample.derived': 'Sample-derived' } as const
-const eventClasses = { lifecycle: 'Lifecycle', diagnostic: 'Diagnostic', observation: 'Observation' } as const
+const origins = { 'native.runtime': 'timeline.originRuntime', 'sample.derived': 'timeline.originDerived' } as const
+const eventClasses = { lifecycle: 'timeline.classLifecycle', diagnostic: 'timeline.classDiagnostic', observation: 'timeline.classObservation' } as const
 
 function useNativeEvents(connection: Connected, space: Space, generations: RefObject<EventGenerations | undefined>, observer?: ObserverHistory, source?: PlayerObserverSource) {
   const [events, setEvents] = useState<TimelineEvent[]>([])
@@ -174,6 +179,7 @@ export function Timeline({ connection, space, focus, onClearObserver, onTrace, o
   generations: RefObject<EventGenerations | undefined>
   resyncViewport?: () => void; resyncStatus?: 'pending' | 'complete' | 'failed'
 }) {
+  const { t, locale, number } = useI18n()
   const received = useWorld((s) => s.events)
   const drops = useWorld((s) => s.eventDrops)
   const viewportDrops = useWorld((s) => s.viewportEventDrops)
@@ -239,8 +245,8 @@ export function Timeline({ connection, space, focus, onClearObserver, onTrace, o
     const next = index < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, index + direction))
     rows[next].focus()
   }
-  const noEvents = () => shown.length ? undefined : 'There are no retained events matching the filter.'
-  const noFilter = () => observer ? 'The identifier is fixed for the selected Observer.' : undefined
+  const noEvents = () => shown.length ? undefined : t('timeline.empty')
+  const noFilter = () => observer ? t('timeline.fixedObserver') : undefined
   useActionGroup({
     focused: (element) => Boolean(element && panel.current?.contains(element)),
     focus: () => panel.current?.focus(),
@@ -259,64 +265,65 @@ export function Timeline({ connection, space, focus, onClearObserver, onTrace, o
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
+  const severityLabel = (severity: string) => t(severity === 'Info' ? 'timeline.info' : severity === 'Warning' ? 'timeline.warning' : 'timeline.error')
   const eventsLoading = native.supported && native.loading
   const eventCoverageAvailable = !native.denied.length && !native.unavailable.length
 
-  return <section ref={panel} tabIndex={-1} className="timeline" aria-label="Event Timeline">
+  return <section ref={panel} tabIndex={-1} className="timeline" aria-label={t('nav.events')}>
     {observer && <div className="timeline-filters">
-      <strong>{observer.kind === 'debug' ? 'Debug' : 'Player'} Observer #{observer.id} history</strong>
-      <button type="button" onClick={onClearObserver}>Show all events</button>
+      <strong>{t('timeline.observerHistory', { kind: t(observer.kind === 'debug' ? 'timeline.debug' : 'timeline.player'), id: observer.id })}</strong>
+      <button type="button" onClick={onClearObserver}>{t('timeline.allHistory')}</button>
     </div>}
     <div className="timeline-filters">
-      <select aria-label="Event type" value={type} onChange={(e) => setType(e.currentTarget.value)}>
-        <option value="">All events</option>
+      <select aria-label={t('timeline.type')} value={type} onChange={(e) => setType(e.currentTarget.value)}>
+        <option value="">{t('timeline.all')}</option>
         {[...new Set([...connection.eventTypes, ...events.map((event) => event.type)])].map((kind) => <option key={kind}>{kind}</option>)}
       </select>
-      <select aria-label="Event scope field" disabled={Boolean(observer)} value={field} onChange={(event) => setField(event.currentTarget.value as Scope | '')}>
-        <option value="">Any identifier</option>
-        {Object.entries(scopes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      <select aria-label={t('timeline.scopeField')} disabled={Boolean(observer)} value={field} onChange={(event) => setField(event.currentTarget.value as Scope | '')}>
+        <option value="">{t('timeline.any')}</option>
+        {Object.entries(scopes).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
       </select>
-      <input ref={filterInput} title={actionHint('timeline.filter.focus', keymap)} aria-label="Event scope filter" disabled={Boolean(observer)} placeholder="Find identifier" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
-      <select aria-label="Event origin" value={origin} onChange={(event) => setOrigin(event.currentTarget.value)}>
-        <option value="">All origins</option>
-        {Object.entries(origins).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      <input ref={filterInput} title={actionHint('timeline.filter.focus', keymap)} aria-label={t('timeline.filter')} disabled={Boolean(observer)} placeholder={t('timeline.find')} value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
+      <select aria-label={t('timeline.origin')} value={origin} onChange={(event) => setOrigin(event.currentTarget.value)}>
+        <option value="">{t('timeline.allOrigins')}</option>
+        {Object.entries(origins).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
       </select>
-      <select aria-label="Event class" value={eventClass} onChange={(event) => setEventClass(event.currentTarget.value)}>
-        <option value="">All classes</option>
-        {Object.entries(eventClasses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      <select aria-label={t('timeline.eventClass')} value={eventClass} onChange={(event) => setEventClass(event.currentTarget.value)}>
+        <option value="">{t('timeline.allClasses')}</option>
+        {Object.entries(eventClasses).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
       </select>
-      <select aria-label="Event severity" value={severity} onChange={(event) => setSeverity(event.currentTarget.value)}>
-        <option value="">All severities</option>
-        {['Info', 'Warning', 'Error'].map((level) => <option key={level}>{level}</option>)}
+      <select aria-label={t('timeline.severity')} value={severity} onChange={(event) => setSeverity(event.currentTarget.value)}>
+        <option value="">{t('timeline.allSeverities')}</option>
+        {['Info', 'Warning', 'Error'].map((level) => <option key={level} value={level}>{severityLabel(level)}</option>)}
       </select>
-      <select aria-label="Time range" value={minutes} onChange={(e) => setMinutes(e.currentTarget.value)}>
-        <option value="0">All retained</option><option value="1">Last minute</option><option value="5">Last 5 minutes</option>
+      <select aria-label={t('timeline.Time')} value={minutes} onChange={(e) => setMinutes(e.currentTarget.value)}>
+        <option value="0">{t('timeline.retained')}</option><option value="1">{t('timeline.minute')}</option><option value="5">{t('timeline.fiveMinutes')}</option>
       </select>
       <label><input type="checkbox" checked={entityOnly} disabled={!selected}
-        onChange={(e) => setEntityOnly(e.currentTarget.checked)} /> Selected entity</label>
-      <button onClick={() => pause(paused ? undefined : combined)}>{paused ? 'Resume feed' : 'Pause feed'}</button>
+        onChange={(e) => setEntityOnly(e.currentTarget.checked)} /> {t('timeline.selected')}</label>
+      <button onClick={() => pause(paused ? undefined : combined)}>{paused ? t('timeline.resume') : t('timeline.pause')}</button>
       <button type="button" disabled={!shown.length} title={actionHint('timeline.previous', keymap)}
-        onClick={() => invokeAction('timeline.previous')}>Previous event</button>
+        onClick={() => invokeAction('timeline.previous')}>{t('timeline.previous')}</button>
       <button type="button" disabled={!shown.length} title={actionHint('timeline.next', keymap)}
-        onClick={() => invokeAction('timeline.next')}>Next event</button>
-      <button disabled={!shown.length} onClick={exportEvents}>Export events</button>
+        onClick={() => invokeAction('timeline.next')}>{t('timeline.next')}</button>
+      <button disabled={!shown.length} onClick={exportEvents}>{t('timeline.export')}</button>
     </div>
-    {eventsLoading && <p className="module-empty" role="status">Connecting to Runtime event sources.</p>}
-    {!native.supported && <p className="module-empty">Native Runtime events are unavailable for this connection.</p>}
-    {native.denied.length > 0 && <p className="warning module-empty" role="alert">Event access denied: {native.denied.join(', ')}</p>}
-    {native.unavailable.length > 0 && <p className="warning module-empty">Event source unavailable: {native.unavailable.join(', ')}</p>}
+    {eventsLoading && <p className="module-empty" role="status">{t('timeline.connecting')}</p>}
+    {!native.supported && <p className="module-empty">{t('timeline.unsupported')}</p>}
+    {native.denied.length > 0 && <p className="warning module-empty" role="alert">{t('timeline.denied', { sources: native.denied.join(', ') })}</p>}
+    {native.unavailable.length > 0 && <p className="warning module-empty">{t('timeline.sourceUnavailable', { sources: native.unavailable.join(', ') })}</p>}
     {native.gaps.length > 0 && <div className="event-recovery module-empty">
-      <span className="warning">Event history gap: {native.gaps.join(', ')}</span>
-      {resyncViewport && <button onClick={resyncViewport} disabled={resyncStatus === 'pending'}>Resync viewport</button>}
+      <span className="warning">{t('timeline.gap', { sources: native.gaps.join(', ') })}</span>
+      {resyncViewport && <button onClick={resyncViewport} disabled={resyncStatus === 'pending'}>{t('timeline.resync')}</button>}
       {resyncStatus && <span role="status">{
-        resyncStatus === 'pending' ? 'Waiting for viewport snapshot' :
-          resyncStatus === 'complete' ? 'Viewport resynchronized from a fresh snapshot' : 'Viewport resync failed'
+        resyncStatus === 'pending' ? t('timeline.waitSnapshot') :
+          resyncStatus === 'complete' ? t('timeline.resynchronized') : t('timeline.resyncFailed')
       }</span>}
     </div>}
-    {viewportDrops > 0 && <p className="warning module-empty">{viewportDrops} sample-derived viewport events omitted.</p>}
-    {!hasNativeLocalTimers && drops !== "0" && <p className="warning module-empty">Some timer events were dropped before collection.</p>}
+    {viewportDrops > 0 && <p className="warning module-empty">{t('timeline.dropped', { count: number(viewportDrops) })}</p>}
+    {!hasNativeLocalTimers && drops !== "0" && <p className="warning module-empty">{t('timeline.droppedTimers')}</p>}
     {!eventsLoading && eventCoverageAvailable && !shown.length &&
-      <p className="module-empty">No matching events in this subscription.</p>}
+      <p className="module-empty">{t('timeline.empty')}</p>}
     <div className="event-list">
       {shown.slice().reverse().map((event) => {
         const level = eventSeverity(event)
@@ -325,47 +332,48 @@ export function Timeline({ connection, space, focus, onClearObserver, onTrace, o
           && typeof event.payload.operationScope === 'string' ? event.payload.operationScope : undefined
         const authorityOnly = typeof event.payload === 'object' && event.payload && 'authorityOnly' in event.payload
           && event.payload.authorityOnly === true
+        const classLabel = eventClasses[event.eventClass as keyof typeof eventClasses]
         const commandId = event.commandId
         const timerId = eventIdentifier(event, 'timerId')
         const replicaRef = eventIdentifier(event, 'replicaRef')
         const supplier = event.type.startsWith('ghost.') ? payloadString(event, 'supplierWorker') : undefined
         const node = availableNodes.has(event.sourceId) ? event.sourceId : event.workerId
         return <details className="event" key={event.eventId}>
-          <summary data-event-id={event.eventId} onFocus={() => { lastFocused.current = event.eventId }}><time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString()}</time>
+          <summary data-event-id={event.eventId} onFocus={() => { lastFocused.current = event.eventId }}><time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString(locale)}</time>
             <span className={event.type.includes('authority') ? 'event-authority' : ''}>{event.type}{handoffStage(event) && ' · ' + handoffStage(event)}</span>
-            <span>{origins[event.eventOrigin as keyof typeof origins] ?? 'Unspecified'}</span>
+            <span>{t(origins[event.eventOrigin as keyof typeof origins] ?? 'timeline.originUnknown')}</span>
             <span>{event.workerId ?? event.cellId ?? event.sourceId}</span>
-            <span className={level === 'Info' ? '' : 'warning'}>{level}</span>
+            <span className={level === 'Info' ? '' : 'warning'}>{severityLabel(level)}</span>
             {event.entityId && <span>#{event.entityId}</span>}</summary>
           <dl className="event-details">
-            {event.eventClass && <><dt>Class</dt><dd>{eventClasses[event.eventClass as keyof typeof eventClasses] ?? event.eventClass}</dd></>}
-            {operationScope && <><dt>Operation scope</dt><dd>{operationScope}</dd></>}
-            {event.operationId && <><dt>Operation ID</dt><dd>{event.operationId}</dd></>}
-            {authorityOnly && <><dt>Handoff type</dt><dd>Authority-only offload</dd></>}
-            {reason && <><dt>Failure reason</dt><dd>{reason}</dd></>}
-            {timerId && <><dt>Timer</dt><dd>{timerId}</dd></>}
-            {supplier && <><dt>Replica supplier</dt><dd>{supplier}</dd></>}
-            {replicaRef && <><dt>Replica hold</dt><dd>{replicaRef}</dd></>}
-            <dt>Occurred</dt><dd><time dateTime={event.timestamp}>{event.timestamp}</time></dd>
-            {event.collectedAt && <><dt>Collected</dt><dd><time dateTime={event.collectedAt}>{event.collectedAt}</time></dd></>}
-            {event.receivedAt && <><dt>Received</dt><dd><time dateTime={event.receivedAt}>{event.receivedAt}</time></dd></>}
+            {event.eventClass && <><dt>{t('timeline.class')}</dt><dd>{classLabel ? t(classLabel) : event.eventClass}</dd></>}
+            {operationScope && <><dt>{t('timeline.operationScope')}</dt><dd>{operationScope}</dd></>}
+            {event.operationId && <><dt>{t('timeline.operationId')}</dt><dd>{event.operationId}</dd></>}
+            {authorityOnly && <><dt>{t('timeline.handoff')}</dt><dd>{t('timeline.offload')}</dd></>}
+            {reason && <><dt>{t('timeline.failure')}</dt><dd>{reason}</dd></>}
+            {timerId && <><dt>{t('timeline.timer')}</dt><dd>{timerId}</dd></>}
+            {supplier && <><dt>{t('timeline.supplier')}</dt><dd>{supplier}</dd></>}
+            {replicaRef && <><dt>{t('timeline.replica')}</dt><dd>{replicaRef}</dd></>}
+            <dt>{t('timeline.occurred')}</dt><dd><time dateTime={event.timestamp}>{event.timestamp}</time></dd>
+            {event.collectedAt && <><dt>{t('timeline.collected')}</dt><dd><time dateTime={event.collectedAt}>{event.collectedAt}</time></dd></>}
+            {event.receivedAt && <><dt>{t('timeline.received')}</dt><dd><time dateTime={event.receivedAt}>{event.receivedAt}</time></dd></>}
           </dl>
           {replicaRef && <button onClick={() => {
             setType('')
             setField('replicaRef')
             setFilter(replicaRef)
-          }}>Related replica events</button>}
+          }}>{t('timeline.replicaEvents')}</button>}
           {commandId && <button onClick={() => {
             setType('')
             setField('commandId')
             setFilter(commandId)
-          }}>Related command events</button>}
-          {event.entityId && <button onClick={() => selectEntity(event.entityId!)}>Inspect entity</button>}
-          {node && onNode && <button onClick={() => onNode(node)}>Inspect node</button>}
-          {event.traceId && onTrace && <button onClick={() => onTrace(event.traceId!)}>Inspect trace</button>}
+          }}>{t('timeline.commandEvents')}</button>}
+          {event.entityId && <button onClick={() => selectEntity(event.entityId!)}>{t('timeline.inspectEntity')}</button>}
+          {node && onNode && <button onClick={() => onNode(node)}>{t('timeline.inspectNode')}</button>}
+          {event.traceId && onTrace && <button onClick={() => onTrace(event.traceId!)}>{t('timeline.inspectTrace')}</button>}
           {observer && event.type === 'observer.configuration.changed' && event.payload !== null &&
             typeof event.payload === 'object' &&
-            <ObserverConfigurationChange event={event} defaults={observer.kind === 'player' ? 'Profile defaults' : 'Creation defaults'} />}
+            <ObserverConfigurationChange event={event} defaults={observer.kind === 'player' ? t('timeline.profileDefaults') : t('timeline.creationDefaults')} />}
           <pre>{JSON.stringify(event, null, 2)}</pre>
         </details>
       })}

@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { detailSchema, request, type Detail } from './protocol'
@@ -16,12 +18,13 @@ type DespawnIntent = z.infer<typeof despawnTargetSchema> & { requestId: string }
 export function EntityDespawn({ query, connectedWorker, onComplete }: {
   query: string; connectedWorker?: string; onComplete: () => void
 }) {
+  const { t } = useI18n()
   const [id, setID] = useState('')
   const [entity, setEntity] = useState<Detail>()
   const [intent, setIntent] = useState<DespawnIntent>()
   const [confirmation, setConfirmation] = useState('')
   const [receipt, setReceipt] = useState<z.infer<typeof receiptSchema>>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const active = useRef<AbortController>(undefined)
   useEffect(() => () => active.current?.abort(), [])
@@ -38,14 +41,14 @@ export function EntityDespawn({ query, connectedWorker, onComplete }: {
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError('')
+    setError(undefined)
     setReceipt(undefined)
     setEntity(undefined)
     try {
       const result = await request('/entity/' + id + '?' + query, detailSchema, { signal: controller.signal })
       if (!controller.signal.aborted) setEntity(result)
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Entity inspection failed.')
+      if (!controller.signal.aborted) setError(cause)
     } finally {
       if (!controller.signal.aborted) {
         active.current = undefined
@@ -60,7 +63,7 @@ export function EntityDespawn({ query, connectedWorker, onComplete }: {
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError('')
+    setError(undefined)
     try {
       const { requestId, ...confirmed } = intent
       const result = await request('/admin/entity-despawn?' + query, receiptSchema, {
@@ -73,7 +76,7 @@ export function EntityDespawn({ query, connectedWorker, onComplete }: {
       setIntent(undefined)
       setConfirmation('')
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'The Runtime did not confirm removal.')
+      if (!controller.signal.aborted) setError(cause)
     } finally {
       if (!controller.signal.aborted) {
         active.current = undefined
@@ -83,35 +86,35 @@ export function EntityDespawn({ query, connectedWorker, onComplete }: {
     }
   }
 
-  return <section aria-label="Entity removal">
-    <h4>Remove entity</h4>
+  return <section aria-label={t('despawn.title')}>
+    <h4>{t('despawn.heading')}</h4>
     <form className="admin-confirmation" onSubmit={find}>
-      <label>Entity ID
+      <label>{t('inspector.id')}
         <input value={id} autoComplete="off" inputMode="numeric" maxLength={20} disabled={busy || !!intent}
           onChange={(event) => { setID(event.currentTarget.value); setEntity(undefined) }} />
       </label>
-      <button type="submit" disabled={busy || !!intent || !positiveID.safeParse(id).success}>Inspect removal target</button>
+      <button type="submit" disabled={busy || !!intent || !positiveID.safeParse(id).success}>{t('despawn.inspect')}</button>
     </form>
     {entity && <dl className="admin-scope">
-      <div><dt>Authority Worker</dt><dd>{entity.authorityWorker ?? 'Unavailable'}</dd></div>
-      <div><dt>Authority Cell</dt><dd>{entity.authorityCell}</dd></div>
-      <div><dt>Epoch</dt><dd>{entity.epoch}</dd></div>
-      <div><dt>State version</dt><dd>{entity.version ?? 'Unavailable'}</dd></div>
+      <div><dt>{t('despawn.authorityWorker')}</dt><dd>{entity.authorityWorker ?? t('common.unavailable')}</dd></div>
+      <div><dt>{t('offload.authorityCell')}</dt><dd>{entity.authorityCell}</dd></div>
+      <div><dt>{t('offload.epoch')}</dt><dd>{entity.epoch}</dd></div>
+      <div><dt>{t('despawn.stateVersion')}</dt><dd>{entity.version ?? t('common.unavailable')}</dd></div>
     </dl>}
-    {entity && !target && <p>Connect to the entity’s current authority Worker and read its current state version.</p>}
+    {entity && !target && <p>{t('despawn.connectTarget')}</p>}
     {target && !intent && <button type="button" disabled={busy} onClick={() => {
-      setIntent({ ...target, requestId: crypto.randomUUID() }); setConfirmation(''); setError('')
-    }}>Prepare entity removal</button>}
+      setIntent({ ...target, requestId: crypto.randomUUID() }); setConfirmation(''); setError(undefined)
+    }}>{t('despawn.review')}</button>}
     {intent && <form className="admin-confirmation" onSubmit={submit}>
-      <p>The Runtime removes this entity and cancels its pending timers. Removal is permanent.</p>
-      <label>Type {exact} to confirm
+      <p>{t('despawn.impact')}</p>
+      <label>{t('admin.confirmInput', { id: exact })}
         <input value={confirmation} autoComplete="off" disabled={busy} onChange={(event) => setConfirmation(event.currentTarget.value)} />
       </label>
-      <button type="submit" disabled={busy || confirmation !== exact}>Confirm entity removal</button>
-      <button type="button" disabled={busy} onClick={() => { setIntent(undefined); setError('') }}>Close confirmation</button>
+      <button type="submit" disabled={busy || confirmation !== exact}>{t('despawn.confirm')}</button>
+      <button type="button" disabled={busy} onClick={() => { setIntent(undefined); setError(undefined) }}>{t('admin.closeConfirm')}</button>
     </form>}
-    {busy && <p role="status">{intent ? 'Waiting for the durable result…' : 'Reading the removal target…'}</p>}
-    {error && <p className="warning" role="alert">{error}{intent && ' Retry uses the same request ID.'}</p>}
-    {receipt && <p role="status">Entity #{receipt.entityId} removed at revision {receipt.revision}. Request {receipt.requestId}.</p>}
+    {busy && <p role="status">{t(intent ? 'offload.waiting' : 'despawn.reading')}</p>}
+    {Boolean(error) && <StudioError reason={error} notice={intent ? 'despawn.retry' : undefined} />}
+    {receipt && <p role="status">{t('despawn.result', { id: receipt.entityId, revision: receipt.revision, request: receipt.requestId })}</p>}
   </section>
 }

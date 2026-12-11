@@ -3,13 +3,16 @@ import { z } from 'zod'
 import { request } from './protocol'
 
 export const benchmarkState = z.enum(['running', 'passed', 'failed', 'cancelled', 'timed_out'])
-export const stateLabel = { running: 'Running', passed: 'Passed', failed: 'Failed', cancelled: 'Cancelled', timed_out: 'Timed out' }
+export const benchmarkStateMessage = {
+  running: 'world.state.running', passed: 'tests.status.passed', failed: 'tests.status.failed',
+  cancelled: 'load.cancelled', timed_out: 'load.timedOut',
+} as const
 export const benchmarkIdentity = z.object({ id: z.string().regex(/^[1-9][0-9]{0,19}$/), startedAt: z.string() })
 export const benchmarkRun = benchmarkIdentity.extend({ state: benchmarkState, finishedAt: z.string().optional() })
 type BenchmarkIdentity = z.infer<typeof benchmarkIdentity>
 
-export function ms(value: number | undefined) {
-  return value === undefined ? '—' : (value / 1_000_000).toFixed(3)
+export function ms(value: number | undefined, locale = 'en-US') {
+  return value === undefined ? '—' : (value / 1_000_000).toLocaleString(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 })
 }
 
 export function saveBenchmark(content: string, format: 'json' | 'csv', name: string) {

@@ -1,0 +1,179 @@
+{
+  "worldEntities": 100000,
+  "movers": 0,
+  "cameraGesturesPerNavigation": 9,
+  "windows": [
+    {
+      "stationary": {
+        "elapsedMs": 2199.531208999999,
+        "opens": 0,
+        "cancellations": 0,
+        "tileBytes": 880,
+        "detailBytes": 0,
+        "detailBaselines": 0,
+        "detailErrors": 0,
+        "runtimeBefore": {
+          "at": "2026-12-10T16:45:20.296347Z",
+          "tick": 188,
+          "entities": 100000,
+          "cpuSeconds": 0.12406,
+          "rss": 77479936,
+          "goroutines": 25
+        },
+        "runtimeAfter": {
+          "at": "2026-12-10T16:45:22.50237Z",
+          "tick": 232,
+          "entities": 100000,
+          "cpuSeconds": 0.133728,
+          "rss": 77742080,
+          "goroutines": 25
+        },
+        "browserBefore": {
+          "TaskDuration": 0.508856,
+          "JSHeapUsedSize": 12150816
+        },
+        "browserAfter": {
+          "TaskDuration": 0.557714,
+          "JSHeapUsedSize": 11344412
+        }
+      },
+      "navigation": {
+        "elapsedMs": 2294.0480000000007,
+        "opens": 8,
+        "cancellations": 9,
+        "tileBytes": 120584,
+        "detailBytes": 0,
+        "detailBaselines": 0,
+        "detailErrors": 0,
+        "runtimeBefore": {
+          "at": "2026-12-10T16:45:22.510852Z",
+          "tick": 232,
+          "entities": 100000,
+          "cpuSeconds": 0.134125,
+          "rss": 77742080,
+          "goroutines": 25
+        },
+        "runtimeAfter": {
+          "at": "2026-12-10T16:45:24.814951Z",
+          "tick": 278,
+          "entities": 100000,
+          "cpuSeconds": 0.140471,
+          "rss": 78446592,
+          "goroutines": 25
+        },
+        "browserBefore": {
+          "TaskDuration": 0.558158,
+          "JSHeapUsedSize": 11344640
+        },
+        "browserAfter": {
+          "TaskDuration": 0.655687,
+          "JSHeapUsedSize": 18209912
+        }
+      }
+    },
+    {
+      "stationary": {
+        "elapsedMs": 2191.9081659999993,
+        "opens": 0,
+        "cancellations": 0,
+        "tileBytes": 882,
+        "detailBytes": 0,
+        "detailBaselines": 0,
+        "detailErrors": 0,
+        "runtimeBefore": {
+          "at": "2026-12-10T16:45:24.921596Z",
+          "tick": 281,
+          "entities": 100000,
+          "cpuSeconds": 0.141166,
+          "rss": 78577664,
+          "goroutines": 25
+        },
+        "runtimeAfter": {
+          "at": "2026-12-10T16:45:27.117964Z",
+          "tick": 325,
+          "entities": 100000,
+          "cpuSeconds": 0.149709,
+          "rss": 78839808,
+          "goroutines": 25
+        },
+        "browserBefore": {
+          "TaskDuration": 0.658517,
+          "JSHeapUsedSize": 19113668
+        },
+        "browserAfter": {
+          "TaskDuration": 0.699549,
+          "JSHeapUsedSize": 13828328
+        }
+      },
+      "navigation": {
+        "elapsedMs": 2342.8904999999995,
+        "opens": 9,
+        "cancellations": 9,
+        "tileBytes": 147880,
+        "detailBytes": 0,
+        "detailBaselines": 0,
+        "detailErrors": 0,
+        "runtimeBefore": {
+          "at": "2026-12-10T16:45:27.133787Z",
+          "tick": 325,
+          "entities": 100000,
+          "cpuSeconds": 0.150206,
+          "rss": 78839808,
+          "goroutines": 25
+        },
+        "runtimeAfter": {
+          "at": "2026-12-10T16:45:29.481715Z",
+          "tick": 372,
+          "entities": 100000,
+          "cpuSeconds": 0.157356,
+          "rss": 79511552,
+          "goroutines": 25
+        },
+        "browserBefore": {
+          "TaskDuration": 0.699997,
+          "JSHeapUsedSize": 13828484
+        },
+        "browserAfter": {
+          "TaskDuration": 0.792032,
+          "JSHeapUsedSize": 14085840
+        }
+      }
+    }
+  ],
+  "zoomBurst": {
+    "elapsedMs": 10571.556166999999,
+    "opens": 2,
+    "cancellations": 2,
+    "tileBytes": 30790,
+    "detailBytes": 5562,
+    "detailBaselines": 2,
+    "detailErrors": 0,
+    "runtimeBefore": {
+      "at": "2026-12-10T16:45:29.4885Z",
+      "tick": 372,
+      "entities": 100000,
+      "cpuSeconds": 0.157529,
+      "rss": 79544320,
+      "goroutines": 25
+    },
+    "runtimeAfter": {
+      "at": "2026-12-10T16:45:40.062499Z",
+      "tick": 583,
+      "entities": 100000,
+      "cpuSeconds": 0.18191,
+      "rss": 80527360,
+      "goroutines": 25
+    },
+    "browserBefore": {
+      "TaskDuration": 0.793317,
+      "JSHeapUsedSize": 14189092
+    },
+    "browserAfter": {
+      "TaskDuration": 1.181342,
+      "JSHeapUsedSize": 13781528
+    },
+    "deliveredInputs": 192,
+    "peakTileRequests": 1,
+    "peakDetailSockets": 1
+  }
+}

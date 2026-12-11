@@ -1,8 +1,10 @@
+import { useI18n, type MessageKey } from './i18n'
+import { StudioError } from './i18n/StudioError'
 import { useEffect, useRef, useState } from 'react'
 import { diagnosticsReportSchema, request, scope, type Connected, type Space } from './protocol'
 import type { LiveWorldSession } from './LiveWorldLauncher'
 import { z } from 'zod'
-import { benchmarkIdentity, benchmarkRun, ms, saveBenchmark, stateLabel, useBenchmarkRun } from './benchmark-run'
+import { benchmarkIdentity, benchmarkRun, ms, saveBenchmark, benchmarkStateMessage, useBenchmarkRun } from './benchmark-run'
 
 const configSchema = z.object({
   entities: z.number().int(), visible: z.number().int(), movers: z.number().int(), consumers: z.number().int(),
@@ -49,15 +51,17 @@ const statusSchema = z.object({
   }) }).optional(),
   history: z.array(runSummary).max(12),
 })
-const stageLabel = { preparing: 'Preparing', measuring: 'Measuring', verifying: 'Verifying' }
+const stageLabel = { preparing: 'load.preparing', measuring: 'load.measuring', verifying: 'load.verifying' } as const
 
 const initial: LoadConfig = { entities: 1000, visible: 100, movers: 100, consumers: 1, observers: 0, aoiRadius: 24, durationMs: 2000, intervalMs: 250, seed: 1 }
 const modeLabel = {
-  'runtime-only': 'Runtime only', 'management-idle': 'Management idle', 'management-live': 'Active viewport',
-  'studio-idle': 'Studio connected', 'studio-stream': 'Studio WebSocket',
-}
+  'runtime-only': 'load.runtimeOnly', 'management-idle': 'load.managementIdle', 'management-live': 'load.viewportActive',
+  'studio-idle': 'load.studioConnected', 'studio-stream': 'load.studioWebSocket',
+} as const
 
 export function LoadLab({ largeWorld = false }: { largeWorld?: boolean }) {
+  const { t, locale, number } = useI18n()
+  const formatMs = (value: number | undefined) => ms(value, locale)
   const [config, setConfig] = useState(() => largeWorld ?
     { ...initial, entities: 100_000, visible: 1000, movers: 1000, observers: 8 } : initial)
   const { result, status, running, pending, message, error, statusError, run, openHistory, cancel } =
@@ -75,83 +79,82 @@ export function LoadLab({ largeWorld = false }: { largeWorld?: boolean }) {
     })
   }
 
-  return <section className="test-lab" aria-label="Load Lab">
+  return <section className="test-lab" aria-label={t('nav.load')}>
+    <p className="module-empty">{t('load.isolated')}</p>
     <form className="play-controls" onSubmit={(event) => { event.preventDefault(); void run(config) }}>
-      <label>World entities <select value={config.entities} disabled={running} onChange={(event) => update('entities', Number(event.currentTarget.value))}>
-        {[1000, 10000, 100000].map((count) => <option key={count}>{count}</option>)}
+      <label>{t('load.worldEntities')} <select value={config.entities} disabled={running} onChange={(event) => update('entities', Number(event.currentTarget.value))}>
+        {[1000, 10000, 100000].map((count) => <option key={count} value={count}>{number(count)}</option>)}
       </select></label>
-      <label>Viewport entities <select value={config.visible} disabled={running} onChange={(event) => update('visible', Number(event.currentTarget.value))}>
-        {[100, 1000, 10000].filter((count) => count <= config.entities).map((count) => <option key={count}>{count}</option>)}
+      <label>{t('load.viewportEntities')} <select value={config.visible} disabled={running} onChange={(event) => update('visible', Number(event.currentTarget.value))}>
+        {[100, 1000, 10000].filter((count) => count <= config.entities).map((count) => <option key={count} value={count}>{number(count)}</option>)}
       </select></label>
-      {config.entities === 100000 && config.visible === 10000 && <label>Entity layout
+      {config.entities === 100000 && config.visible === 10000 && <label>{t('load.layout')}
         <select value={config.layout ?? 'striped'} disabled={running} onChange={(event) => {
           const layout = event.currentTarget.value === 'clustered' ? 'clustered' : undefined
           setConfig((current) => ({ ...current, layout }))
         }}>
-          <option value="striped">Striped</option>
-          <option value="clustered">Clustered wide viewport</option>
+          <option value="striped">{t('load.striped')}</option>
+          <option value="clustered">{t('load.clustered')}</option>
         </select>
       </label>}
-      <label>Active movers <input type="number" value={config.movers} min={0} max={Math.min(10000, config.entities)}
+      <label>{t('load.movers')} <input type="number" value={config.movers} min={0} max={Math.min(10000, config.entities)}
         disabled={running} required onChange={(event) => update('movers', event.currentTarget.valueAsNumber)} /></label>
-      <label>API consumers <input type="number" value={config.consumers} min={1} max={4}
+      <label>{t('load.consumers')} <input type="number" value={config.consumers} min={1} max={4}
         disabled={running} required onChange={(event) => update('consumers', event.currentTarget.valueAsNumber)} /></label>
-      <label>Runtime AOI observers <input type="number" value={config.observers ?? 0} min={0} max={32}
+      <label>{t('load.observers')} <input type="number" value={config.observers ?? 0} min={0} max={32}
         disabled={running} required onChange={(event) => update('observers', event.currentTarget.valueAsNumber)} /></label>
-      <label>AOI radius <input type="number" value={config.aoiRadius ?? 24} min={8} max={64}
+      <label>{t('load.radius')} <input type="number" value={config.aoiRadius ?? 24} min={8} max={64}
         disabled={running || !config.observers} required onChange={(event) => update('aoiRadius', event.currentTarget.valueAsNumber)} /></label>
-      <label>Phase duration (ms) <input type="number" min={1000} max={15000} value={config.durationMs}
+      <label>{t('load.duration')} <input type="number" min={1000} max={15000} value={config.durationMs}
         disabled={running} required onChange={(event) => update('durationMs', event.currentTarget.valueAsNumber)} /></label>
-      <label>Observation interval (ms) <input type="number" min={100} max={Math.min(1000, Math.floor(config.durationMs / 2))}
+      <label>{t('load.interval')} <input type="number" min={100} max={Math.min(1000, Math.floor(config.durationMs / 2))}
         value={config.intervalMs} disabled={running} required onChange={(event) => update('intervalMs', event.currentTarget.valueAsNumber)} /></label>
-      <label>Layout seed <input type="number" min={-2147483648} max={2147483647} value={config.seed}
+      <label>{t('load.layoutSeed')} <input type="number" min={-2147483648} max={2147483647} value={config.seed}
         disabled={running} required onChange={(event) => update('seed', event.currentTarget.valueAsNumber)} /></label>
-      <button className="primary" disabled={running}>Run benchmark</button>
-      {pending && <button type="button" onClick={cancel}>Cancel benchmark</button>}
+      <button className="primary" disabled={running}>{t('load.run')}</button>
+      {pending && <button type="button" onClick={cancel}>{t('load.cancel')}</button>}
     </form>
-    {running && <p role="status">Measuring isolated Runtime, Management and Studio phases</p>}
-    {!status && !statusError && !running && <p role="status">Loading benchmark status.</p>}
+    {running && <p role="status">{t('load.measuringPhases')}</p>}
+    {!status && !statusError && !running && <p role="status">{t('load.loading')}</p>}
     {status && !running && !status.history.length && !result && !statusError &&
-      <p className="module-empty">No benchmark runs yet.</p>}
-    {status?.active && <dl className="details" aria-label="Benchmark progress">
-      <dt>Phase</dt><dd>{status.active.progress.mode ? modeLabel[status.active.progress.mode] : 'Starting'}</dd>
-      <dt>Stage</dt><dd>{stageLabel[status.active.progress.stage]}</dd>
-      <dt>Completed ticks</dt><dd data-testid="load-current-ticks">{status.active.progress.engineTicks}</dd>
-      <dt>Validated viewport samples</dt><dd data-testid="load-current-samples">{status.active.progress.viewSamples}</dd>
+      <p className="module-empty">{t('load.empty')}</p>}
+    {status?.active && <dl className="details" aria-label={t('load.progress')}>
+      <dt>{t('load.phase')}</dt><dd>{t(status.active.progress.mode ? modeLabel[status.active.progress.mode] : 'load.starting')}</dd>
+      <dt>{t('load.stage')}</dt><dd>{t(stageLabel[status.active.progress.stage])}</dd>
+      <dt>{t('load.completedTicks')}</dt><dd data-testid="load-current-ticks">{status.active.progress.engineTicks}</dd>
+      <dt>{t('load.validatedSamples')}</dt><dd data-testid="load-current-samples">{status.active.progress.viewSamples}</dd>
     </dl>}
-    {message && <p role="status">{message}</p>}
-    {error && <p className="warning" role="alert">{error}</p>}
-    {statusError && <p className="warning" role="alert">{statusError}
-      {status?.active && ' Showing stale benchmark progress.'}
-    </p>}
-    {!!status?.history.length && <table aria-label="Benchmark history">
-      <thead><tr><th>Started</th><th>World entities</th><th>Viewport entities</th><th>Seed</th><th>Result</th><th>Report</th></tr></thead>
+    {message && <p role="status">{t('load.cancelledRequest')}</p>}
+    {error && <StudioError reason={error} />}
+    {statusError && <StudioError reason={statusError} notice={status?.active ? 'load.stale' : undefined} />}
+    {!!status?.history.length && <table aria-label={t('load.history')}>
+      <thead><tr><th>{t('load.started')}</th><th>{t('load.worldEntities')}</th><th>{t('load.viewportEntities')}</th><th>{t('load.seed')}</th><th>{t('load.result')}</th><th>{t('load.report')}</th></tr></thead>
       <tbody>{status.history.map((run) => <tr key={run.id}>
-        <td>{new Date(run.startedAt).toLocaleTimeString()}</td><td>{run.config.entities}</td><td>{run.config.visible}</td>
-        <td>{run.config.seed}</td><td>{stateLabel[run.state]}</td>
-        <td><button type="button" disabled={pending} onClick={() => void openHistory(run.id)}>Open report</button></td>
+        <td>{new Date(run.startedAt).toLocaleTimeString(locale)}</td><td>{run.config.entities}</td><td>{run.config.visible}</td>
+        <td>{run.config.seed}</td><td>{t(benchmarkStateMessage[run.state])}</td>
+        <td><button type="button" disabled={pending} onClick={() => void openHistory(run.id)}>{t('load.openReport')}</button></td>
       </tr>)}</tbody>
     </table>}
     {result && <>
-      {result.error ? <p className="warning" role="alert">{result.error}</p> : <p role={running ? undefined : 'status'}>Benchmark complete</p>}
+      {result.error ? <p className="warning" role="alert">{result.error}</p> : <p role={running ? undefined : 'status'}>{t('load.complete')}</p>}
       <div className="play-controls">
         <span>{result.report.goos}/{result.report.goarch} · {result.report.goVersion}</span>
-        <span>{result.report.config.layout === 'clustered' ? 'Clustered layout' : 'Striped layout'}</span>
-        <button onClick={() => saveBenchmark(JSON.stringify(result.report, null, 2), 'json', 'worldfabric-local-benchmark')}>Export JSON</button>
-        <button onClick={() => saveBenchmark(result.csv, 'csv', 'worldfabric-local-benchmark')}>Export CSV</button>
+        <span>{t(result.report.config.layout === 'clustered' ? 'load.clusteredLayout' : 'load.stripedLayout')}</span>
+        <button onClick={() => saveBenchmark(JSON.stringify(result.report, null, 2), 'json', 'worldfabric-local-benchmark')}>{t('load.exportJSON')}</button>
+        <button onClick={() => saveBenchmark(result.csv, 'csv', 'worldfabric-local-benchmark')}>{t('load.exportCSV')}</button>
       </div>
       {result.report.limitations?.map((note) => <p key={note} className="warning">{note}</p>)}
-      {!!result.report.phases.length && <table aria-label="Runtime and Management comparison">
-        <thead><tr><th>Phase</th><th>Ticks</th><th>Tick P95 (ms)</th><th>API P50 / P95 / P99 (ms)</th>
-          <th>Viewport entities</th><th>Complete samples</th><th>Management JSON bytes</th><th>WebSocket bytes/s</th>
-          <th>WebSocket sample lag P95 (ms)</th>
-          {Boolean(result.report.config.observers) && <><th>AOI pulls</th><th>AOI Enter / Update / Leave</th></>}
+      {!!result.report.phases.length && <table aria-label={t('load.comparison')}>
+        <thead><tr><th>{t('load.phase')}</th><th>{t('load.ticks')}</th><th>{t('load.tickP95')}</th><th>{t('load.apiPercentile')}</th>
+          <th>{t('load.viewportEntities')}</th><th>{t('load.completeSamples')}</th><th>{t('load.jsonBytes')}</th><th>{t('load.websocketRate')}</th>
+          <th>{t('load.websocketLag')}</th>
+          {Boolean(result.report.config.observers) && <><th>{t('load.pulls')}</th><th>{t('load.aoiUpdates')}</th></>}
         </tr></thead>
         <tbody>{result.report.phases.map((phase) => <tr key={phase.mode}>
-          <th>{modeLabel[phase.mode]}</th><td>{phase.engineTicks}</td><td>{ms(phase.tickLatency.p95Ns)}</td>
-          <td>{phase.managementLatency ? [phase.managementLatency.p50Ns, phase.managementLatency.p95Ns, phase.managementLatency.p99Ns].map(ms).join(' / ') : '—'}</td>
+          <th>{t(modeLabel[phase.mode])}</th><td>{phase.engineTicks}</td><td>{formatMs(phase.tickLatency.p95Ns)}</td>
+          <td>{phase.managementLatency ? [phase.managementLatency.p50Ns, phase.managementLatency.p95Ns, phase.managementLatency.p99Ns].map(formatMs).join(' / ') : '—'}</td>
           <td>{phase.observedEntities ?? '—'}</td><td>{phase.viewSamples}</td><td>{phase.jsonBodyBytes ?? '—'}</td>
-          <td>{phase.streamPayloadBytesPerSecond ?? '—'}</td><td>{ms(phase.streamSampleLag?.p95Ns)}</td>
+          <td>{phase.streamPayloadBytesPerSecond ?? '—'}</td><td>{formatMs(phase.streamSampleLag?.p95Ns)}</td>
           {Boolean(result.report.config.observers) && <><td>{phase.runtimeObservers?.pulls ?? '—'}</td>
             <td>{phase.runtimeObservers ? [phase.runtimeObservers.enters, phase.runtimeObservers.updates, phase.runtimeObservers.leaves].join(' / ') : '—'}</td></>}
         </tr>)}</tbody>
@@ -170,11 +173,12 @@ type LiveDiagnosticsSample = z.infer<typeof liveDiagnosticsSample>
 export function LiveWorldLoad({ connection, space, session }: {
   connection: Connected; space: Space; session: LiveWorldSession
 }) {
+  const { t, number } = useI18n()
   const [samples, setSamples] = useState<LiveDiagnosticsSample[]>([])
   const [failed, setFailed] = useState(0)
   const [running, setRunning] = useState(false)
   const [duration, setDuration] = useState(10)
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState<MessageKey>()
   const active = useRef<AbortController | undefined>(undefined)
   const measuredDuration = useRef(10)
   const query = scope(connection, space).toString()
@@ -189,7 +193,7 @@ export function LiveWorldLoad({ connection, space, session }: {
     active.current = run
     setSamples([])
     setFailed(0)
-    setReason('')
+    setReason(undefined)
     setRunning(true)
     const started = performance.now()
     measuredDuration.current = duration
@@ -223,7 +227,7 @@ export function LiveWorldLoad({ connection, space, session }: {
           })
         }
       } while (!run.signal.aborted && performance.now() < deadline)
-      if (active.current === run) setReason(run.signal.aborted ? 'Measurement ended early.' : 'Measurement complete.')
+      if (active.current === run) setReason(run.signal.aborted ? 'load.endedEarly' : 'load.measurementComplete')
     } finally {
       if (active.current === run) {
         active.current = undefined
@@ -244,16 +248,16 @@ export function LiveWorldLoad({ connection, space, session }: {
     }, null, 2), 'json', 'worldfabric-live-world-measurement')
   }
 
-  return <section className="test-lab" aria-label="Live World measurement">
+  return <section className="test-lab" aria-label={t('load.liveMeasurement')}>
     <div className="play-controls">
-      <label>Measurement duration <select value={duration} disabled={running} onChange={(event) => setDuration(Number(event.currentTarget.value))}>
-        {[10, 30, 60].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}
+      <label>{t('load.measurementDuration')} <select value={duration} disabled={running} onChange={(event) => setDuration(Number(event.currentTarget.value))}>
+        {[10, 30, 60].map((seconds) => <option key={seconds} value={seconds}>{t('load.durationSeconds', { duration: seconds })}</option>)}
       </select></label>
-      <button type="button" disabled={running || session.state !== 'running'} onClick={() => void measure()}>Measure current Live World</button>
-      {running && <button type="button" onClick={stop}>Stop measurement</button>}
-      {!!samples.length && !running && <button type="button" onClick={save}>Export Live World measurements</button>}
+      <button type="button" disabled={running || session.state !== 'running'} onClick={() => void measure()}>{t('load.measureLive')}</button>
+      {running && <button type="button" onClick={stop}>{t('load.stopLive')}</button>}
+      {!!samples.length && !running && <button type="button" onClick={save}>{t('load.exportLive')}</button>}
     </div>
-    <p role="status">{running ? 'Sampling Runtime diagnostics.' : reason} {samples.length} samples · {failed} unavailable</p>
-    {samples.at(-1)?.missingWorkers.length ? <p className="warning">Missing Worker samples: {samples.at(-1)?.missingWorkers.join(', ')}</p> : null}
+    <p role="status">{running ? t('load.liveSampling') : reason && t(reason)} {t('load.sampleCounts', { samples: number(samples.length), failed: number(failed) })}</p>
+    {samples.at(-1)?.missingWorkers.length ? <p className="warning">{t('load.missingWorkers', { workers: samples.at(-1)?.missingWorkers.join(', ') ?? '' })}</p> : null}
   </section>
 }

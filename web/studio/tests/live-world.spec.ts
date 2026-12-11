@@ -24,7 +24,7 @@ test('launches and reconnects to the same real managed MMO world', async ({ page
     throw new Error('WF_STUDIO_LIVE_STABILITY_MINUTES must be an integer from 0 to 60.')
   }
   test.setTimeout(120_000 + stabilityMinutes * 60_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   const launcher = page.getByRole('region', { name: 'Live World Sandbox' })
   await launcher.getByLabel('Launch preset', { exact: true }).selectOption('large')
   await expect(launcher.getByLabel('Players', { exact: true })).toHaveValue('10000')
@@ -234,7 +234,7 @@ test('launches and reconnects to the same real managed MMO world', async ({ page
 
 test('keeps one selected Player and actual AOI during durable authority migration', async ({ page }, info) => {
   test.setTimeout(240_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   const launcher = page.getByRole('region', { name: 'Live World Sandbox' })
   await launcher.getByLabel('Scenario').selectOption('cross-cell')
   await launcher.getByLabel('Players', { exact: true }).fill('100')
@@ -335,10 +335,35 @@ test('keeps one selected Player and actual AOI during durable authority migratio
   await page.screenshot({ path: info.outputPath('live-world-migration-trace.png') })
 
   const session = await (await page.request.get('/studio/v1/live-world')).json()
-  const profiler = page.getByRole('button', { name: /Profiler/ })
-  await profiler.click()
-  await expect(profiler).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: /World Explorer/ }).click()
+  await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Diagnostics', exact: true }).click()
+  await expect(timeline.getByLabel('Event scope filter')).toHaveValue(playerID)
+  const handoff = timeline.locator('details.event').filter({
+    hasText: 'authority.handoff.stage · COMMITTED',
+    has: page.getByRole('button', { name: 'Inspect trace', exact: true, includeHidden: true }),
+  }).first()
+  await handoff.locator('summary').click({ timeout: 15_000 })
+  await handoff.getByRole('button', { name: 'Inspect trace', exact: true }).click()
+  await expect(traces.getByLabel('Trace search value')).toHaveValue(/^[a-f0-9]{32}$/)
+  const selectedTrace = await traces.getByLabel('Trace search value').inputValue()
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN')
+  await expect(page.getByLabel('调用追踪搜索值')).toHaveValue(selectedTrace)
+  await expect(page.getByRole('heading', { name: '调用追踪浏览器', exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('live-world-migration-trace-zh.png') })
+  await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en-US')
+  const span = traces.locator('details.trace-span').filter({
+    has: page.getByRole('button', { name: 'Worker metrics', exact: true, includeHidden: true }),
+  }).first()
+  await span.locator('summary').click({ timeout: 15_000 })
+  await span.getByRole('button', { name: 'Worker metrics', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Profiler', exact: true })).toBeVisible()
+  await expect(page.getByText(/^Trace time range:/)).toBeVisible({ timeout: 10_000 })
+  await page.screenshot({ path: info.outputPath('live-world-trace-worker-metrics.png') })
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN')
+  await expect(page.getByText(/^调用追踪时间范围：/)).toBeVisible()
+  await page.screenshot({ path: info.outputPath('live-world-trace-worker-metrics-zh.png') })
+  await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en-US')
+  await page.getByRole('button', { name: 'Return to World', exact: true }).click()
+  await expect(inspector.getByText('Entity #7', { exact: true })).toBeVisible()
   await expect(follow).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Chaos Lab', exact: true }).click()
   const recovery = page.getByRole('region', { name: 'Live World recovery' })
@@ -424,7 +449,7 @@ test('keeps one selected Player and actual AOI during durable authority migratio
 
 test('presents actual Player membership changes and excludes unseen global Players', async ({ page }) => {
   test.setTimeout(100_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   const launcher = page.getByRole('region', { name: 'Live World Sandbox' })
   await launcher.getByLabel('Scenario').selectOption('aoi-stress')
   await launcher.getByLabel('Players', { exact: true }).fill('48')
@@ -546,7 +571,7 @@ test('measures observation overhead in one unchanged Live World', async ({ brows
   }
 
   await collect('runtime-without-browser')
-  await page.goto('/')
+  await page.goto('/#/world')
   const canvas = page.locator('canvas[data-studio-map]')
   await expect(canvas).toHaveAttribute('data-render-mode', 'aggregate')
   await collect('global-aggregate')
@@ -578,7 +603,7 @@ test('measures observation overhead in one unchanged Live World', async ({ brows
 
   const other = await browser.newPage()
   try {
-    await other.goto(baseURL!)
+    await other.goto(baseURL! + '/#/world')
     await expect(other.locator('canvas[data-studio-map]')).toHaveAttribute('data-render-mode', 'aggregate')
     await collect('player-aoi-and-second-studio')
   } finally {
@@ -589,7 +614,7 @@ test('measures observation overhead in one unchanged Live World', async ({ brows
 test('explores a live 10,000-Player world without downloading its population', async ({ page }, info) => {
   test.skip(process.env.WF_STUDIO_LIVE_LARGE !== '1', 'Explicitly enable the high-resource managed Chromium run.')
   test.setTimeout(840_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   const launcher = page.getByRole('region', { name: 'Live World Sandbox' })
   await launcher.getByLabel('Map').selectOption('open-world')
   await launcher.getByLabel('Workers', { exact: true }).selectOption('4', { timeout: 8000 })
@@ -659,7 +684,7 @@ test('explores a live 10,000-Player world without downloading its population', a
 
 test('uses shared commands and restarts the same configuration as a new session', async ({ page }) => {
   test.setTimeout(120_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   const launcher = page.getByRole('region', { name: 'Live World Sandbox' })
   await launcher.getByLabel('Players', { exact: true }).fill('8')
   await launcher.getByRole('button', { name: 'Launch world' }).click()

@@ -6,7 +6,7 @@ const sandboxOrigin = 'http://127.0.0.1:' + (process.env.WF_STUDIO_SANDBOX_PORT 
 const attachedOrigin = 'http://127.0.0.1:' + (process.env.WF_STUDIO_ATTACHED_PORT ?? '8098')
 
 test('attaches to a separately running WorldFabric process', async ({ page }) => {
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await expect(page.getByRole('button', { name: /rover/ })).toBeVisible()
   await page.getByRole('button', { name: /rover/ }).click()
@@ -17,7 +17,7 @@ test('attaches to a separately running WorldFabric process', async ({ page }) =>
 })
 
 test('explains Live World setup in a Sandbox without managed Runtime binaries', async ({ page }) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Live World setup', exact: true }).click()
   const setup = page.getByRole('dialog', { name: 'Live World Sandbox' })
   await expect(setup.getByText('Managed Runtime binaries are unavailable.', { exact: false })).toBeVisible()
@@ -39,7 +39,7 @@ test('keeps genuine observation available while the map renderer loads', async (
   await page.route('**/studio/v1/events?*', async (route) => { await heldEvents; await route.continue() })
   const renderer = page.waitForRequest((request) => /\/assets\/renderer-[^/]+\.js$/.test(request.url()))
   try {
-    await page.goto('/')
+    await page.goto('/#/world')
     await page.getByRole('button', { name: 'Load scenario' }).click()
     await renderer
     const map = page.getByRole('region', { name: 'World Explorer' })
@@ -72,7 +72,7 @@ test('reports actual Sandbox catalog and benchmark availability after a transpor
   let release: () => void = () => {}
   const waiting = new Promise<void>((resolve) => { release = resolve })
   await page.route(catalog, async (route) => { await waiting; await route.abort('connectionreset') })
-  await page.goto('/')
+  await page.goto('/#/world')
   try {
     await expect(page.getByRole('status').filter({ hasText: 'Loading available scenarios.' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Load scenario' })).toBeDisabled()
@@ -108,7 +108,7 @@ test('reports actual Sandbox catalog and benchmark availability after a transpor
 })
 
 test('uses real MMO inputs, observes Cell authority, and resynchronizes a disconnected stream', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('heading', { name: 'No active world' })).toBeVisible()
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
@@ -198,7 +198,7 @@ test('uses real MMO inputs, observes Cell authority, and resynchronizes a discon
 })
 
 test('shows SLG routing and independent sticky authority', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption('slg-sticky')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
@@ -264,7 +264,7 @@ test('draws the actual SLG march route independently of scenario history', async
     historyFailures++
     await route.abort('failed')
   })
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption('slg-sticky')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   try {
@@ -350,7 +350,7 @@ test('draws the actual SLG march route independently of scenario history', async
 })
 
 test('shows the live SLG timer hotspots from authoritative queued work', async ({ page }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption('slg-sticky')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   try {
@@ -388,6 +388,7 @@ test('shows the live SLG timer hotspots from authoritative queued work', async (
     const replay = page.getByRole('region', { name: 'Observation Replay' })
     await replay.getByRole('button', { name: 'Record aggregates' }).click()
     await expect(replay.getByText(/^[1-9] recorded frames?$/)).toBeVisible()
+    await inspector.getByText('Public components', { exact: true }).click()
     const route = inspector.locator('details.component').filter({ has: page.getByText('slg.route', { exact: true }) })
     await route.locator('summary').click()
     await expect(route.locator('pre')).toContainText('"status":"idle"')
@@ -452,7 +453,7 @@ test('shows the live SLG timer hotspots from authoritative queued work', async (
 })
 
 test('runs an isolated Test Lab and records an observation replay', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const catalog = '**/studio/v1/verify/catalog'
@@ -472,7 +473,7 @@ test('runs an isolated Test Lab and records an observation replay', async ({ pag
   await expect(lab.getByLabel('Test scenario')).toHaveValue('mmo-seamless')
   await expect(run).toBeEnabled()
   await page.unroute(catalog)
-  await page.getByRole('button', { name: /Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const samples = page.getByRole('table', { name: 'Runtime metric samples' })
   await expect(samples.getByRole('cell', { name: 'simulation.tick' })).toBeVisible()
   await page.getByRole('button', { name: 'Verify the current Sandbox scenario' }).click()
@@ -528,7 +529,7 @@ test.afterEach(async ({ request }) => {
 
 test('opens the AOI and Ghost Playground preset in the same real Test Lab registry', async ({ page }) => {
   test.setTimeout(45_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption({ label: 'AOI and Ghost' })
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
@@ -548,7 +549,7 @@ test('opens the AOI and Ghost Playground preset in the same real Test Lab regist
 
 test('runs the Playground large-world experiment against a real independent Runtime', async ({ page }) => {
   test.setTimeout(45_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Playground', exact: true }).click()
@@ -573,7 +574,7 @@ test('runs the Playground large-world experiment against a real independent Runt
 })
 
 test('measures a real local Runtime and exports Load Lab evidence', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Load Lab' }).click()
@@ -622,7 +623,7 @@ test('measures a real local Runtime and exports Load Lab evidence', async ({ pag
 
 if (process.env.WF_STUDIO_WIDE_LOAD_E2E === '1') {
   test('compares two complete wide viewport consumers in Load Lab', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/#/world')
     await page.getByRole('button', { name: 'Load scenario' }).click()
     await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
     await page.getByRole('button', { name: 'Load Lab' }).click()
@@ -669,7 +670,7 @@ async function waitForRecordedCrossing(page: Page, actor: string) {
 }
 
 test('seeks a recorded Runtime delta and verifies imported recording integrity', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const caps = await (await request.get('/studio/v1/capabilities')).json()
@@ -792,8 +793,8 @@ test('seeks a recorded Runtime delta and verifies imported recording integrity',
   await expect(replay.getByText(/Integrity verified/)).toBeVisible()
 })
 
-test('persists real observation recordings with bounded device retention', async ({ page, request }) => {
-  await page.goto('/')
+test('persists real observation recordings with bounded device retention', async ({ page, request }, info) => {
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const { scenario } = await (await request.get('/studio/v1/capabilities')).json()
@@ -816,7 +817,7 @@ test('persists real observation recordings with bounded device retention', async
       await expect(move).toBeOK()
       expect((await move.json()).accepted).toBe(true)
       await waitForRecordedCrossing(page, scenario.actor)
-      await shelf.getByText('Saved recordings', { exact: true }).click()
+      if (await shelf.getAttribute('open') === null) await shelf.getByText('Saved recordings', { exact: true }).click()
     }
     await replay.getByRole('button', { name: 'Stop recording' }).click()
     await shelf.getByRole('button', { name: 'Save on this device' }).click()
@@ -826,22 +827,36 @@ test('persists real observation recordings with bounded device retention', async
 
   await page.reload()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
-  await page.getByRole('button', { name: 'Replay', exact: true }).click()
-  await shelf.getByText('Saved recordings', { exact: true }).click()
+  const workspaces = page.getByRole('navigation', { name: 'Workspaces' })
+  const recordings = workspaces.getByRole('link', { name: 'Recordings', exact: true })
+  await recordings.click()
   await expect(items).toHaveCount(4)
+  await shelf.getByRole('searchbox', { name: 'Search recordings by world or space' }).fill('mmo-seamless')
   await items.first().getByRole('button', { name: 'Open saved recording' }).click()
   await expect(replay.getByText(/Integrity verified/)).toBeVisible()
   const seek = replay.getByLabel('Replay position')
   await seek.fill((await seek.getAttribute('max'))!)
   await replay.getByLabel('Recorded entity').selectOption(scenario.actor)
   await expect(replay.getByText(/Authority east/)).toBeVisible()
+  await replay.getByLabel('Find recorded events').fill('observed.authority.changed')
+  const eventText = 'observed.authority.changed #' + scenario.actor
+  await replay.getByRole('list', { name: 'Recorded event matches' }).getByRole('button', { name: eventText, exact: true }).click()
+  const event = page.getByTestId('selected-recorded-event')
+  await expect(event.locator('summary')).toContainText(eventText)
+  await expect(event.locator('pre')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('saved-recording-event-en.png') })
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN')
+  await expect(page.getByLabel('录制的实体')).toHaveValue(scenario.actor)
+  await expect(event.locator('summary')).toContainText(eventText)
+  await expect(event.locator('pre')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('saved-recording-event-zh.png') })
+  await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en-US')
   await items.last().getByRole('button', { name: 'Delete saved recording' }).click()
   await expect(items).toHaveCount(3)
 
   await page.clock.setFixedTime(Date.now() + 8 * 24 * 60 * 60 * 1000)
-  await page.getByRole('button', { name: 'Event Timeline', exact: true }).click()
-  await page.getByRole('button', { name: 'Replay', exact: true }).click()
-  await shelf.getByText('Saved recordings', { exact: true }).click()
+  await workspaces.getByRole('link', { name: 'Diagnostics', exact: true }).click()
+  await recordings.click()
   await expect(shelf.getByText('No saved recordings.')).toBeVisible()
   const counts = await page.evaluate(async () => {
     const opening = indexedDB.open('worldfabric-observations')
@@ -862,7 +877,7 @@ test('persists real observation recordings with bounded device retention', async
 })
 
 test('shows measured tile query latency in the Runtime-connected Profiler', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const caps = await (await request.get('/studio/v1/capabilities')).json()
@@ -875,7 +890,7 @@ test('shows measured tile query latency in the Runtime-connected Profiler', asyn
   }
   query.set('instance', 'restarted-fixture')
   expect((await request.get('/studio/v1/spatial/tiles?' + query)).ok()).toBe(false)
-  await page.getByRole('button', { name: /Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const metricName = 'studio.observation.tiles.query_duration'
   const row = page.getByRole('table', { name: 'Runtime metric samples' }).getByRole('row')
     .filter({ has: page.getByRole('cell', { name: metricName, exact: true }) })
@@ -889,11 +904,11 @@ test('shows measured tile query latency in the Runtime-connected Profiler', asyn
 })
 
 test('shows actual Runtime tile maintenance after moving the Sandbox actor', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const caps = await (await request.get('/studio/v1/capabilities')).json()
-  await page.getByRole('button', { name: /Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const table = page.getByRole('table', { name: 'Runtime metric samples' })
   const metric = (name: string) => table.getByRole('row')
     .filter({ has: page.getByRole('cell', { name: 'spatial.tiles.maintenance.' + name, exact: true }) })
@@ -916,7 +931,7 @@ test('shows actual Runtime tile maintenance after moving the Sandbox actor', asy
 })
 
 test('re-executes an actual fixed-Tick simulation and identifies input divergence', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const connection = await (await request.get('/studio/v1/capabilities')).json()
@@ -980,7 +995,7 @@ test('re-executes an actual fixed-Tick simulation and identifies input divergenc
 })
 
 test('executes a configured project scenario with the same real Test Lab executor', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -1026,7 +1041,7 @@ test('executes a configured project scenario with the same real Test Lab executo
 })
 
 test('reports real failed and capability-blocked Test Lab outcomes with cleanup and JUnit', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -1062,7 +1077,7 @@ test('reports real failed and capability-blocked Test Lab outcomes with cleanup 
 })
 
 test('runs a project suite with the built-in Scenario Framework in Test Lab', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -1088,7 +1103,7 @@ test('runs a project suite with the built-in Scenario Framework in Test Lab', as
 })
 
 test('blocks project game input when the isolated Runtime lacks required resources', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -1111,7 +1126,7 @@ test('blocks project game input when the isolated Runtime lacks required resourc
 })
 
 test('uses the project deadline for a real crossing longer than the built-in deadline', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -1128,7 +1143,7 @@ test('uses the project deadline for a real crossing longer than the built-in dea
 })
 
 test('runs the shared performance regression with a real Runtime in Test Lab', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -1147,7 +1162,7 @@ test('runs the shared performance regression with a real Runtime in Test Lab', a
 })
 
 test('runs the shared Debug Observer configuration scenario in Test Lab', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -1167,11 +1182,12 @@ test('runs the shared Debug Observer configuration scenario in Test Lab', async 
 })
 
 test('retries the real guard strike once and verifies the same fixture in Test Lab', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption('mmo-idempotent-command')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'npc #2', exact: true }).click()
+  await page.getByText('Public components', { exact: true }).click()
   const health = page.locator('details.component').filter({ has: page.getByText('mmo.health', { exact: true }) })
   await health.locator('summary').click()
   await expect(health.locator('pre')).toHaveText('100')
@@ -1205,7 +1221,7 @@ test('renders the SLG troop fog view and links native visibility transitions', a
     samples.set(sequence, bounds)
     if (samples.size > 16) samples.delete(samples.keys().next().value!)
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption('slg-sticky')
   const loaded = page.waitForResponse((reply) => reply.url().endsWith('/scenario') && reply.request().method() === 'POST')
   await page.getByRole('button', { name: 'Load scenario' }).click()
@@ -1269,7 +1285,7 @@ test('pans, zooms, box selects, and follows a real entity through viewport subsc
       if (typeof payload === 'string' && JSON.parse(payload).type === 'snapshot') bounds.push(viewport)
     })
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const width = ([minX, , maxX]: number[]) => maxX - minX
@@ -1373,7 +1389,7 @@ test('pans, zooms, box selects, and follows a real entity through viewport subsc
 })
 
 test('extends and toggles real map selections using pointer modifiers', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
@@ -1411,7 +1427,7 @@ test('extends and toggles real map selections using pointer modifiers', async ({
 })
 
 test('opens map actions from the pointer and keyboard without controlling the player', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
@@ -1461,7 +1477,7 @@ test('opens map actions from the pointer and keyboard without controlling the pl
 })
 
 test('releases actual map pointer capture when a modal takes focus', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const canvas = page.getByLabel('Live world map')
@@ -1502,7 +1518,7 @@ test('routes scoped Inspector and Timeline keys without moving the Runtime camer
     const bounds = url.searchParams.get('bounds')
     if (url.pathname === '/studio/v1/stream' && bounds) worldSubscriptions.add(bounds)
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -1549,7 +1565,7 @@ test('routes scoped Inspector and Timeline keys without moving the Runtime camer
 })
 
 test('explores one live world from global tiles to a Player Observer revision', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
@@ -1676,7 +1692,7 @@ test('explores one live world from global tiles to a Player Observer revision', 
 
 test('applies the default camera keys with precise modifiers and bounded selection', async ({ page }) => {
   await page.clock.install()
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const map = page.getByLabel('Live world map')
@@ -1754,7 +1770,7 @@ test('applies the default camera keys with precise modifiers and bounded selecti
 })
 
 test('toggles bounded labels and real Runtime tile boundaries as independent layers', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const map = explorer.getByLabel('Live world map')
@@ -1787,7 +1803,7 @@ test('toggles bounded labels and real Runtime tile boundaries as independent lay
 })
 
 test('records and replays real spatial coverage across observation LOD switches', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
@@ -1865,7 +1881,7 @@ test('records and replays real spatial coverage across observation LOD switches'
 })
 
 test('records scoped Runtime Observer events and replays the effective configuration', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -1931,8 +1947,7 @@ test('records scoped Runtime Observer events and replays the effective configura
   await expect(panel.getByText('Integrity verified')).toBeVisible()
   await panel.getByLabel('Find recorded events').fill('observer.configuration.changed')
   await panel.getByRole('list', { name: 'Recorded event matches' }).getByRole('button', { name: /observer.configuration.changed/ }).click()
-  await panel.locator('summary').filter({ hasText: /observer.configuration.changed/ }).click()
-  await expect(panel.getByRole('region', { name: 'Effective AOI' })).toContainText('Circle · radius 2')
+  await expect(panel.getByTestId('selected-recorded-event').getByRole('region', { name: 'Effective AOI' })).toContainText('Circle · radius 2')
   await panel.getByRole('slider', { name: 'Replay position' }).press('End')
   await expect(panel.getByTestId('recorded-observer-area')).toContainText('Revision 2 · Circle · radius 2 · Exit margin 0')
   await expect(panel.getByTestId('recorded-observer-members')).toHaveText('Recorded members 1')
@@ -1947,7 +1962,7 @@ test('records scoped Runtime Observer events and replays the effective configura
 })
 
 test('records a real Debug Observer rectangle and its historical area', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const inspector = page.getByRole('complementary', { name: 'Entity Inspector' })
@@ -1992,7 +2007,7 @@ test('records a real Debug Observer rectangle and its historical area', async ({
 })
 
 test('draws and expires actual Player AOI membership markers', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
@@ -2037,7 +2052,7 @@ test('draws and expires actual Player AOI membership markers', async ({ page }, 
 })
 
 test('undoes and redoes Player AOI through authorized Runtime revisions', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const caps = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -2080,7 +2095,7 @@ test('undoes and redoes Player AOI through authorized Runtime revisions', async 
 })
 
 test('preserves the base revision of concurrent Player Observer edits', async ({ page, context }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const caps = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -2124,7 +2139,7 @@ test('preserves the base revision of concurrent Player Observer edits', async ({
 })
 
 test('runs declared AOI and tile assertions against the real Sandbox', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -2145,7 +2160,7 @@ test('runs declared AOI and tile assertions against the real Sandbox', async ({ 
 })
 
 test('undoes and redoes a real Debug Observer edit and preserves a newer external revision', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -2189,7 +2204,7 @@ test('undoes and redoes a real Debug Observer edit and preserves a newer externa
 })
 
 test('refreshes actual periodic Debug Observer samples without a browser resample command', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'player #1', exact: true }).click()
@@ -2227,7 +2242,7 @@ test('refreshes actual periodic Debug Observer samples without a browser resampl
 })
 
 test('awaits actual periodic Debug Observer membership in Test Lab', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -2243,7 +2258,7 @@ test('awaits actual periodic Debug Observer membership in Test Lab', async ({ pa
 })
 
 test('verifies actual tile publication revision after crossing in Test Lab', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -2260,7 +2275,7 @@ test('verifies actual tile publication revision after crossing in Test Lab', asy
 })
 
 test('exports an accepted Debug AOI scenario and runs it through wfctl and Test Lab', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'player #1', exact: true }).click()
@@ -2315,7 +2330,7 @@ test('exports an accepted Debug AOI scenario and runs it through wfctl and Test 
 })
 
 test('resizes the live workbench by keyboard and pointer without losing the observed entity', async ({ page }) => {
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: /rover/ }).click()
   await expect(page.getByTestId('authority-cell')).toHaveText('origin')
@@ -2365,7 +2380,7 @@ test('resizes the live workbench by keyboard and pointer without losing the obse
 })
 
 test('uses Runtime kind indexes across aggregate scopes and recordings', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
@@ -2435,7 +2450,7 @@ test('uses Runtime kind indexes across aggregate scopes and recordings', async (
 })
 
 test('shows density from the real fixed-tick mover index', async ({ page, request }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const caps = await (await request.get(sandboxOrigin + '/studio/v1/capabilities')).json()
@@ -2455,7 +2470,7 @@ test('shows density from the real fixed-tick mover index', async ({ page, reques
   await expect(density).toHaveAttribute('aria-pressed', 'true')
   await expect(canvas).toHaveAttribute('data-render-mode', 'aggregate')
   await expect(status).toContainText('0 movers')
-  await page.getByRole('complementary', { name: 'Workspace navigation' }).getByRole('button', { name: 'Playground' }).click()
+  await page.getByRole('button', { name: 'Playground', exact: true }).click()
   await page.getByRole('button', { name: 'Enter Player Control', exact: true }).click()
   await expect(canvas).toBeFocused()
   await page.keyboard.down('d')
@@ -2485,7 +2500,7 @@ test('prefetches the next live tile window before the camera crosses its coverag
     const integer = (name: string) => Number(url.searchParams.get(name))
     requests.push({ x: integer('x'), width: integer('width'), level: integer('level') })
   })
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
@@ -2552,7 +2567,7 @@ test('switches between Runtime spatial tiles and real detailed observation', asy
       openAggregateStreams++
     }
   })
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
@@ -2597,7 +2612,7 @@ test('switches between Runtime spatial tiles and real detailed observation', asy
 })
 
 test('chooses a smaller full-world tile window for a small map canvas', async ({ page }) => {
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   const status = explorer.getByRole('status')
@@ -2618,7 +2633,7 @@ test('chooses a smaller full-world tile window for a small map canvas', async ({
 })
 
 test('keeps the last real tile frame visible until the replacement viewport arrives', async ({ page }, info) => {
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   const status = explorer.getByRole('status')
@@ -2743,7 +2758,7 @@ test('edits a real sandbox Debug Observer and keeps gizmo preview local', async 
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/studio/v1/command' && request.method() === 'POST') gameCommands.push(request.url())
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const panel = page.getByRole('complementary', { name: 'Entity Inspector' })
@@ -2879,7 +2894,7 @@ test('routes configurable Studio shortcuts across maps, dialogs and workspaces',
     const bounds = url.searchParams.get('bounds')?.split(',').map(Number) ?? []
     if (bounds.length === 4) viewCenters.push([(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2])
   })
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const canvas = page.getByLabel('Live world map')
   await expect(canvas).toBeVisible()
@@ -3042,7 +3057,7 @@ test('routes configurable Studio shortcuts across maps, dialogs and workspaces',
 })
 
 test('routes supported Runtime map layers through the Command Palette', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   const scenario = page.getByLabel('Scenario', { exact: true })
   const load = page.getByRole('button', { name: 'Load scenario' })
   await load.click()
@@ -3079,7 +3094,7 @@ test('routes supported Runtime map layers through the Command Palette', async ({
 })
 
 test('keeps native Chromium IME composition inside the Command Palette', async ({ page }) => {
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Commands', exact: true }).click()
   const palette = page.getByRole('dialog', { name: 'Command Palette' })
@@ -3128,7 +3143,7 @@ test('isolates Player Control from camera keys and stops the real actor after di
     if (response.ok() && new URL(sent.url()).pathname === '/studio/v1/command' &&
         sent.method() === 'POST' && sent.postDataJSON().action === 'keyboard-leave') acceptedReleases++
   })
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   try {
     await page.getByRole('button', { name: 'Load scenario' }).click()
     await expect(page.locator('.connection-status')).toHaveText('Live connection')
@@ -3151,7 +3166,7 @@ test('isolates Player Control from camera keys and stops the real actor after di
     await canvas.press('Home')
     await expect.poll(() => centers.at(-1)).toEqual(initialCenter)
 
-    await page.getByRole('complementary', { name: 'Workspace navigation' }).getByRole('button', { name: 'Playground' }).click()
+    await page.getByRole('button', { name: 'Playground', exact: true }).click()
     const enter = page.getByRole('button', { name: 'Enter Player Control', exact: true })
     const mode = page.getByTestId('interaction-mode')
     await enter.click()
@@ -3212,7 +3227,7 @@ test('isolates Player Control from camera keys and stops the real actor after di
       data: { instanceId: capabilities.instanceId, id: 'cross-origin-keyboard', action: 'keyboard-enter' },
     })
     expect(denied.status()).toBe(403)
-    await page.goto(attachedOrigin)
+    await page.goto(attachedOrigin + '/#/world')
     await expect(page.getByRole('button', { name: 'Enter Player Control', exact: true })).toHaveCount(0)
     const unsupported = await request.post(attachedOrigin + '/studio/v1/command', {
       headers: { Origin: attachedOrigin },
@@ -3243,7 +3258,7 @@ test('applies navigation preferences to actual Runtime viewport subscriptions', 
   const width = () => current()[2] - current()[0]
   const centerX = () => (current()[0] + current()[2]) / 2
   const centerY = () => (current()[1] + current()[3]) / 2
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   const canvas = page.getByLabel('Live world map')
   await expect(canvas).toBeVisible()
   const open = async () => {
@@ -3278,8 +3293,12 @@ test('applies navigation preferences to actual Runtime viewport subscriptions', 
   await canvas.press('Home')
   const box = (await canvas.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  // Wait for the actual camera-owned viewport before sending any wheel input.
-  await expect.poll(width).toBeGreaterThan(worldBounds.Max.X - worldBounds.Min.X)
+  // A restored view can publish before Home finishes fitting the map.
+  const fittedUnitsPerPixel = Math.max(
+    (worldBounds.Max.X - worldBounds.Min.X) / box.width,
+    (worldBounds.Max.Y - worldBounds.Min.Y) / box.height,
+  ) / .83
+  await expect.poll(width).toBeCloseTo((box.width + 8) * fittedUnitsPerPixel, 1)
   await expect.poll(centerX).toBeCloseTo((worldBounds.Min.X + worldBounds.Max.X) / 2, 1)
   await expect.poll(centerY).toBeCloseTo((worldBounds.Min.Y + worldBounds.Max.Y) / 2, 1)
   const baseline = [centerX(), centerY(), width()]
@@ -3352,7 +3371,7 @@ test('applies navigation preferences to actual Runtime viewport subscriptions', 
 })
 
 test('paints bounded Runtime Chunk density at a detailed camera scale', async ({ page }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption('mmo-seamless')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   try {
@@ -3420,7 +3439,7 @@ test('navigates real camera destinations, history, and scoped bookmarks', async 
     await expect.poll(() => center()[1]).toBeCloseTo(Y, 3)
   }
   const stopScenario = () => request.delete(sandboxOrigin + '/studio/v1/scenario', { headers: { Origin: sandboxOrigin } })
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   try {
     await page.getByRole('button', { name: 'Load scenario' }).click()
     await expect(page.locator('.connection-status')).toHaveText('Live connection')
@@ -3544,7 +3563,7 @@ test('navigates real camera destinations, history, and scoped bookmarks', async 
 })
 
 test('compares real Debug Observers and isolates the player view', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -3689,7 +3708,7 @@ test('compares real Debug Observers and isolates the player view', async ({ page
 })
 
 test('applies revised Player Observer AOI to real MMO membership', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -3804,7 +3823,7 @@ test('applies revised Player Observer AOI to real MMO membership', async ({ page
 })
 
 test('runs the shared Player Observer configuration scenario in Test Lab', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Test Lab', exact: true }).click()
@@ -3827,7 +3846,7 @@ test('runs the shared Player Observer configuration scenario in Test Lab', async
 })
 
 test('drags and applies the real Player Observer AOI gizmo with isolated shortcuts', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -3973,7 +3992,7 @@ test('inspects a single live Runtime entity over the whole-world aggregate', asy
     const url = new URL(request.url())
     if (entityPath.test(url.pathname)) scopedRequests.push(url)
   })
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   const marker = page.getByRole('button', { name: /rover/ })
   await expect(marker).toBeVisible()
   const entity = (await marker.innerText()).match(/#([0-9]+)/)![1]
@@ -4024,7 +4043,7 @@ test('mixes a bounded local Runtime viewport with continuous whole-world aggrega
     current.add(socket.url())
     socket.on('close', () => current.delete(socket.url()))
   })
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   const map = page.getByRole('region', { name: 'World Explorer' })
   const canvas = map.getByLabel('Live world map')
   const status = map.getByRole('status').filter({ hasText: 'Space aggregates' })
@@ -4066,7 +4085,7 @@ test('mixes a bounded local Runtime viewport with continuous whole-world aggrega
 })
 
 test('finds multiple real Debug Observers for the selected entity', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const header = { Origin: new URL(page.url()).origin }
@@ -4121,7 +4140,7 @@ test('offers camera and selection actions through the visible map menu', async (
     const points = url.searchParams.get('bounds')!.split(',').map(Number)
     detailWidths.push(points[2] - points[0])
   })
-  await page.goto(attachedOrigin)
+  await page.goto(attachedOrigin + '/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   const actions = explorer.getByRole('button', { name: 'Map actions', exact: true })
@@ -4166,7 +4185,7 @@ test('offers camera and selection actions through the visible map menu', async (
 })
 
 test('reconnects to the same Debug Observer and resynchronizes its real member baseline', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const headers = { Origin: new URL(page.url()).origin }
@@ -4238,7 +4257,7 @@ test('stops held camera and Runtime movement when Chromium switches tabs', async
     const bounds = url.searchParams.get('bounds')?.split(',').map(Number)
     if (bounds?.length === 4) centers.push((bounds[0] + bounds[2]) / 2)
   })
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const session = await context.newCDPSession(page)
@@ -4312,7 +4331,7 @@ test('stops held camera and Runtime movement when Chromium switches tabs', async
       await expect(response).toBeOK()
       return (await response.json()).velocity.X
     }
-    await page.getByRole('complementary', { name: 'Workspace navigation' }).getByRole('button', { name: 'Playground' }).click()
+    await page.getByRole('button', { name: 'Playground', exact: true }).click()
     await page.getByRole('button', { name: 'Enter Player Control', exact: true }).click()
     const mode = page.getByTestId('interaction-mode')
     await expect(mode).toHaveText('Player Control')
@@ -4334,7 +4353,7 @@ test('stops held camera and Runtime movement when Chromium switches tabs', async
 })
 
 test('releases the actual Player Control lease on trusted document hiding', async ({ page, request }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   try {
@@ -4345,7 +4364,7 @@ test('releases the actual Player Control lease on trusted document hiding', asyn
       await expect(response).toBeOK()
       return (await response.json()).velocity.X
     }
-    await page.getByRole('complementary', { name: 'Workspace navigation' }).getByRole('button', { name: 'Playground' }).click()
+    await page.getByRole('button', { name: 'Playground', exact: true }).click()
     await page.getByRole('button', { name: 'Enter Player Control', exact: true }).click()
     await expect(page.getByTestId('interaction-mode')).toHaveText('Player Control')
     await page.evaluate(() => {
@@ -4398,7 +4417,7 @@ test('preserves a real AOI drag in a million-unit world with a large signed offs
       if (typeof payload === 'string' && JSON.parse(payload).type === 'snapshot') sampled = bounds
     })
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByLabel('Scenario', { exact: true }).selectOption('mmo-large-coordinate')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   try {
@@ -4550,7 +4569,7 @@ test('preserves a real AOI drag in a million-unit world with a large signed offs
 })
 
 test('shows real retained Debug Observer density by Cell and removes disabled cursors', async ({ page }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   try {
     await expect(page.locator('.connection-status')).toHaveText('Live connection')
@@ -4610,7 +4629,7 @@ test('shows real retained Debug Observer density by Cell and removes disabled cu
 })
 
 test('waits for the scoped Observer catalog before enabling its Runtime create action', async ({ page }) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   try {
     await expect(page.locator('.connection-status')).toHaveText('Live connection')
@@ -4649,7 +4668,7 @@ test('waits for the scoped Observer catalog before enabling its Runtime create a
 })
 
 test('exposes visible keyboard focus and restores it after an accessible command dialog', async ({ page }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   try {
     await expect(page.locator('.connection-status')).toHaveText('Live connection')
@@ -4708,7 +4727,7 @@ test('exposes visible keyboard focus and restores it after an accessible command
 
 test('cancels old player observation before unloading the actual Sandbox Runtime', async ({ page }) => {
   test.setTimeout(60_000)
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   const liveSample = page.waitForResponse((response) => new URL(response.url()).pathname === '/studio/v1/player-view' && response.ok())
   await page.getByRole('button', { name: 'Load scenario' }).click()
   const instance = new URL((await liveSample).url()).searchParams.get('instance')
@@ -4746,7 +4765,7 @@ test('cancels old player observation before unloading the actual Sandbox Runtime
 })
 
 test('keeps both live cursor readouts in sync and clears them when the pointer leaves', async ({ page }) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const canvas = page.getByLabel('Live world map')
@@ -4786,7 +4805,7 @@ test('keeps both live cursor readouts in sync and clears them when the pointer l
 
 test('measures actual map updates and trusted input during live rendering', async ({ page }, info) => {
   test.setTimeout(60_000)
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const panel = page.getByRole('complementary', { name: 'Entity Inspector' })
@@ -4967,7 +4986,7 @@ test('releases actual GPU profiler queries after completion and world unload', a
   const read = () => page.evaluate(() => (window as unknown as {
     studioGpuQueryAudit: { issued: number; deleted: number; pending: number; peak: number }
   }).studioGpuQueryAudit)
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const canvas = page.getByLabel('Live world map')
@@ -5000,7 +5019,7 @@ test('releases actual GPU profiler queries after completion and world unload', a
 })
 
 test('reports actual scoped observation payload rates for detailed and aggregate streams', async ({ page }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const status = page.getByTestId('observation-payload-rate')
@@ -5064,7 +5083,7 @@ test('reports actual scoped observation payload rates for detailed and aggregate
 })
 
 test('draws actual retained Player Observer centers by Cell as the player crosses', async ({ page }, info) => {
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const caps = await (await page.request.get('/studio/v1/capabilities')).json()
@@ -5113,7 +5132,7 @@ test('draws actual retained Player Observer centers by Cell as the player crosse
 
 test('rejects a shortcut when the actual character and physical key collide', async ({ page, context }, info) => {
   await page.clock.install()
-  await page.goto(sandboxOrigin)
+  await page.goto(sandboxOrigin + '/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const cdp = await context.newCDPSession(page)

@@ -105,22 +105,31 @@ function isReservedEvent(event: KeyStroke, mac: boolean) {
   return reserved(event.key.toLowerCase(), mac ? event.metaKey : event.ctrlKey, event.shiftKey, event.altKey)
 }
 
+export type KeymapIssue = 'binding' | 'fields' | 'unsupportedKey' | 'reserved' | 'object' | 'format' | 'invalidAction' | 'duplicate' | 'conflict' | 'captureConflict' | 'unusable' | 'tooLarge'
+
+export class KeymapError extends Error {
+  constructor(readonly issue: KeymapIssue, message: string,
+    readonly context: { first?: ActionID; second?: ActionID; id?: string } = {}) {
+    super(message)
+  }
+}
+
 function validateBinding(binding: unknown): Binding {
-  if (!binding || typeof binding !== 'object' || Array.isArray(binding)) throw new Error('Expected a key binding.')
+  if (!binding || typeof binding !== 'object' || Array.isArray(binding)) throw new KeymapError('binding', 'Expected a key binding.')
   const row = binding as Record<string, unknown>
   if (Object.keys(row).some((field) => !['key', 'code', 'primary', 'shift', 'alt'].includes(field)) ||
     (row.key === undefined) === (row.code === undefined) ||
     ['primary', 'shift', 'alt'].some((field) => row[field] !== undefined && typeof row[field] !== 'boolean')) {
-    throw new Error('Invalid key binding fields.')
+    throw new KeymapError('fields', 'Invalid key binding fields.')
   }
   const result: Binding = { ...(row.primary ? { primary: true } : {}), ...(row.shift ? { shift: true } : {}), ...(row.alt ? { alt: true } : {}),
     ...(typeof row.code === 'string' ? { code: row.code } : { key: String(row.key) }) }
   if (result.code ? !supportedCode.test(result.code) :
     typeof row.key !== 'string' || !(supportedKey.test(row.key) || /^\P{C}$/u.test(row.key))) {
-    throw new Error('Unsupported key. Try a printable key or a navigation key.')
+    throw new KeymapError('unsupportedKey', 'Unsupported key. Try a printable key or a navigation key.')
   }
   const key = (result.key ?? canonicalKey(result.code!)).toLowerCase()
-  if (reserved(key, Boolean(result.primary), Boolean(result.shift), Boolean(result.alt))) throw new Error('This shortcut is reserved by the browser.')
+  if (reserved(key, Boolean(result.primary), Boolean(result.shift), Boolean(result.alt))) throw new KeymapError('reserved', 'This shortcut is reserved by the browser.')
   return result.key && result.key.length === 1 ? { ...result, key } : result
 }
 
@@ -134,26 +143,26 @@ function overlap(a: ActionID, left: Binding, b: ActionID, right: Binding) {
 }
 
 export function validateKeymap(input: unknown): Keymap {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a Keymap object.')
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new KeymapError('object', 'Expected a Keymap object.')
   const row = input as Record<string, unknown>
   // Version 0 used the Studio defaults and named the override map bindings.
   const version = row.version
   const preset = version === 0 ? 'studio' : row.preset
   const overrides = version === 0 ? row.bindings : row.overrides
   if ((version !== 1 && version !== 0) || !presets.some(([id]) => id === preset) ||
-    !overrides || typeof overrides !== 'object' || Array.isArray(overrides)) throw new Error('Unsupported Keymap format or version.')
+    !overrides || typeof overrides !== 'object' || Array.isArray(overrides)) throw new KeymapError('format', 'Unsupported Keymap format or version.')
   const map: Keymap = { version: 1, preset: preset as Preset, overrides: {} }
   for (const [id, values] of Object.entries(overrides)) {
-    if (!Object.hasOwn(actionRegistry, id) || !Array.isArray(values) || values.length > 4) throw new Error(`Invalid bindings for ${id}.`)
+    if (!Object.hasOwn(actionRegistry, id) || !Array.isArray(values) || values.length > 4) throw new KeymapError('invalidAction', `Invalid bindings for ${id}.`, { id })
     map.overrides[id as ActionID] = values.map(validateBinding)
   }
   for (const [index, [a, first]] of actions.entries()) {
     const bs = bindingsFor(map, a)
     for (const [bindingIndex, binding] of bs.entries()) {
-      if (bs.slice(0, bindingIndex).some((earlier) => overlap(a, binding, a, earlier))) throw new Error(`Duplicate shortcut for ${first.label}.`)
+      if (bs.slice(0, bindingIndex).some((earlier) => overlap(a, binding, a, earlier))) throw new KeymapError('duplicate', `Duplicate shortcut for ${first.label}.`, { first: a })
       for (const [b, second] of actions.slice(index + 1)) {
         if (!contextsOverlap(first.context, second.context)) continue
-        if (bindingsFor(map, b).some((other) => overlap(a, binding, b, other))) throw new Error(`${first.label} conflicts with ${second.label}.`)
+        if (bindingsFor(map, b).some((other) => overlap(a, binding, b, other))) throw new KeymapError('conflict', `${first.label} conflicts with ${second.label}.`, { first: a, second: b })
       }
     }
   }
@@ -162,7 +171,7 @@ export function validateKeymap(input: unknown): Keymap {
 
 export function bindingFromEvent(event: KeyStroke, mac: boolean, physical: boolean): Binding {
   if (compositional(event) || (mac ? event.ctrlKey : event.metaKey) || isReservedEvent(event, mac)) {
-    throw new Error('This key cannot be used as a Studio shortcut.')
+    throw new KeymapError('unusable', 'This key cannot be used as a Studio shortcut.')
   }
   const primary = mac ? event.metaKey : event.ctrlKey
   const keyIncludesShift = !physical && !primary && !event.altKey && /^\P{L}$/u.test(event.key) && !/^[0-9 ]$/.test(event.key)
@@ -178,13 +187,13 @@ export function captureKeyBinding(map: Keymap, action: ActionID, event: KeyStrok
   for (const [other, definition] of actions) {
     if (!contextsOverlap(target.context, definition.context) ||
       !bindingsFor(map, other).some((existing) => matches(other, existing, event, mac))) continue
-    if (other === action) throw new Error(`Duplicate shortcut for ${target.label}.`)
-    throw new Error(`${target.label} conflicts with ${definition.label} for this key.`)
+    if (other === action) throw new KeymapError('duplicate', `Duplicate shortcut for ${target.label}.`, { first: action })
+    throw new KeymapError('captureConflict', `${target.label} conflicts with ${definition.label} for this key.`, { first: action, second: other })
   }
   return binding
 }
 
 export function parseKeymap(input: string): Keymap {
-  if (input.length > maxKeymapBytes) throw new Error('Keymap file exceeds 32 KiB.')
+  if (input.length > maxKeymapBytes) throw new KeymapError('tooLarge', 'Keymap file exceeds 32 KiB.')
   return validateKeymap(JSON.parse(input))
 }

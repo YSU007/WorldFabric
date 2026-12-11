@@ -10,12 +10,13 @@ test('observes an independently hosted custom WorldFabric Profile', async ({ pag
     spaces: [expect.objectContaining({ id: 'observation-field' })],
   })
   const scope = new URLSearchParams({ instance: caps.instanceId, world: caps.worldId, space: caps.spaces[0].id })
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Playground' }).first()).toBeDisabled()
   await expect(page.getByText(/in-process\s*·\s*beacon/)).toBeVisible()
   await page.getByRole('button', { name: /survey-beacon/ }).click()
   const inspector = page.getByRole('complementary', { name: 'Entity Inspector' })
+  await inspector.getByText('Public components', { exact: true }).click()
   await inspector.locator('details.component summary').filter({ hasText: /^signal$/ }).click()
   await expect(inspector.getByText(/transmitting/)).toBeVisible()
   await expect(page.getByTestId('authority-cell')).toHaveText('beacon-cell')
@@ -45,7 +46,7 @@ test('observes an independently hosted custom WorldFabric Profile', async ({ pag
   expect(sample).toMatchObject({ value: '1', unit: 'beacon', source: 'profile.beacon', scope: caps.spaces[0].id,
     type: 'gauge', instanceId: caps.instanceId })
   expect(Date.parse(sample.sampledAt)).toBeGreaterThanOrEqual(Date.parse(recorded.timestamp))
-  await page.getByRole('button', { name: 'Profiler' }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   await page.getByLabel('Metric', { exact: true }).selectOption(gauge)
   const row = page.getByRole('table', { name: 'Runtime metric samples' }).getByRole('row', { name: new RegExp(gauge) })
   await expect(row.getByRole('cell', { name: '1', exact: true })).toBeVisible()

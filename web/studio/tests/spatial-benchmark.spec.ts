@@ -35,7 +35,7 @@ test('observes every tile of a real large Runtime from the browser', async ({ pa
   })
   const watch = page.waitForResponse((response) =>
     new URL(response.url()).pathname === '/studio/v1/spatial/tiles/watch' && response.ok())
-  await page.goto('/')
+  await page.goto('/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   await expect(canvas).toBeVisible()
@@ -121,7 +121,7 @@ test('paints actual aggregate density in the rendered canvas', async ({ page, re
 
   const watch = page.waitForResponse((response) =>
     new URL(response.url()).pathname === '/studio/v1/spatial/tiles/watch' && response.ok())
-  await page.goto('/')
+  await page.goto('/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   await expect(explorer.getByRole('status')).toContainText('LOD 4 · 256 tiles · 100,000 entities')
@@ -186,7 +186,7 @@ test('coarsens live Runtime tiles under sustained browser submission pressure', 
     windows.push({ level: Number(url.searchParams.get('level')),
       count: Number(url.searchParams.get('width')) * Number(url.searchParams.get('height')) })
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   const map = page.getByLabel('Live world map')
   const status = page.getByRole('region', { name: 'World Explorer' }).locator('.map-note')
   await expect(status).toContainText('LOD 4 · 256 tiles')
@@ -227,7 +227,7 @@ test('coarsens live Runtime tiles under sustained browser submission pressure', 
 test('keeps dense viewports aggregated until the detailed budget can cover the viewport', async ({ page }) => {
   test.skip(worldEntities !== 100_000 || Number(process.env.WF_STUDIO_BENCH_MOVERS) !== 0,
     'Uses the stationary 100,000-entity reference layout')
-  await page.goto('/')
+  await page.goto('/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   const status = explorer.getByRole('status')
@@ -304,7 +304,7 @@ test('measures continuous real camera navigation against a stationary aggregate 
 
   const watch = page.waitForResponse((response) =>
     new URL(response.url()).pathname === '/studio/v1/spatial/tiles/watch' && response.ok())
-  await page.goto('/')
+  await page.goto('/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   const entireWorld = explorer.getByRole('status').filter({ hasText: '100,000 entities' })
@@ -445,7 +445,7 @@ test('releases large-world observation resources after sustained navigation with
       if (JSON.parse(String(payload)).type === 'snapshot') detailBaselines++
     })
   })
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   const worldStatus = (p: typeof page) => p.getByRole('region', { name: 'World Explorer' }).getByRole('status').filter({ hasText: '100,000 entities' })
@@ -505,7 +505,7 @@ test('releases large-world observation resources after sustained navigation with
   }
   const samples: Awaited<ReturnType<typeof sample>>[] = []
   try {
-    await peer.goto(origin)
+    await peer.goto(origin + '/#/world')
     await expect(worldStatus(peer)).toBeVisible()
     await expect.poll(async () => (await studioCounts()).tiles).toBe(2)
     samples.push(await sample())
@@ -568,7 +568,7 @@ test('uses measured aggregate frame bytes to coarsen a live world', async ({ pag
     windows.push({ url: response.url(), level: Number(parsed.searchParams.get('level')),
       tiles: Number(parsed.searchParams.get('width')) * Number(parsed.searchParams.get('height')) })
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   const status = page.getByRole('region', { name: 'World Explorer' }).locator('.map-note')
   await expect(status).toContainText('LOD 4 · 256 tiles')
   const first = windows.find((window) => window.tiles === 256)!

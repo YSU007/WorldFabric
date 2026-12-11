@@ -4,7 +4,9 @@ Studio is the WorldFabric workbench for inspecting live game worlds, explaining 
 
 ## Product and architecture
 
-With `etcd` on PATH, `make studio` opens the Live World Sandbox launcher. Select a map and scenario to explore a persistent multi-Worker MMO world using the existing World Explorer. [Configuration, CLI and verification](live-world-sandbox/world-session.md)
+Run `make studio` with `etcd` on PATH. Choose **Create Live World** from Home, select a map, scenario and scale, then review the resources and launch. In World Explorer, select a player and use **Follow** and **Player AOI** to observe their actual interest area. [Configuration, CLI and verification](live-world-sandbox/world-session.md)
+
+Use the toolbar language menu to switch between English and Simplified Chinese during a session. The language preference is saved in the browser. See the [workspace implementation status](ux-architecture/implementation-status.md) for the current translation and acceptance coverage.
 
 Studio supports eight developer tasks that cover observation, inspection, explanation, tracing, experiments, verification, replay and operations. It combines observation, authoring and verification through a common Runtime contract. Game clients use player APIs for their own scope. The Runtime owns simulation, authority, persistence and recovery. Management serves formal inspection, observability and authorized control. Studio coordinates connections, displays source-aware data, and manages isolated tests and recordings. [Architecture and dependency boundaries](architecture.md)
 
@@ -16,7 +18,7 @@ Use the Go version in `go.mod` and a supported Node version from `web/studio/pac
 
 | Use case | Command | Access |
 | --- | --- | --- |
-| Embedded Sandbox | `make studio` | `http://127.0.0.1:8090`, with the MMO scenario loaded |
+| Embedded Sandbox | `make studio` | `http://127.0.0.1:8090`, with Live World provisioning when etcd is available |
 | Web development | `make studio-dev` | `http://127.0.0.1:5173`, with management requests proxied to Studio |
 | Local persistent Mesh | `make studio-mesh` | Studio on 8090, player Gateway on 8270 |
 | Managed experiments | `make studio-chaos` | Studio on 8090 with a trusted local experiment bundle |

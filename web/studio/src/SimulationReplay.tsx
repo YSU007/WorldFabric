@@ -1,3 +1,6 @@
+import { JSONFileInput } from './JSONFileInput'
+import { StudioError } from './i18n/StudioError'
+import { useI18n, type MessageKey } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { request } from './protocol'
@@ -28,11 +31,13 @@ type Result = z.infer<typeof resultSchema>
 type Execution = z.infer<typeof executionSchema>
 
 export function SimulationReplay() {
+  const { t, number } = useI18n()
   const [seed, setSeed] = useState('1')
   const [archive, setArchive] = useState<Archive>()
   const [result, setResult] = useState<Result | Execution>()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
+  const [fileIssue, setFileIssue] = useState<MessageKey>()
   const active = useRef<AbortController | null>(null)
 
   useEffect(() => () => {
@@ -45,7 +50,8 @@ export function SimulationReplay() {
     const controller = new AbortController()
     active.current = controller
     setPending(true)
-    setError('')
+    setError(undefined)
+    setFileIssue(undefined)
     setResult(undefined)
     try {
       const init = {
@@ -62,7 +68,7 @@ export function SimulationReplay() {
         if (active.current === controller) setResult(next)
       }
     } catch (err) {
-      if (active.current === controller) setError(err instanceof Error ? err.message : 'Simulation replay did not run.')
+      if (active.current === controller) setError(err)
     } finally {
       if (active.current === controller) {
         active.current = null
@@ -72,17 +78,18 @@ export function SimulationReplay() {
   }
 
   async function importArchive(file: File) {
-    setError('')
+    setError(undefined)
+    setFileIssue(undefined)
     setResult(undefined)
     if (file.size > 1_048_576) {
-      setError('Simulation input log exceeds 1 MiB.')
+      setFileIssue('recordingDetails.inputSize')
       return
     }
     setPending(true)
     try {
       setArchive(archiveSchema.parse(JSON.parse(await file.text())))
     } catch {
-      setError('Unsupported simulation input log.')
+      setFileIssue('recordingDetails.inputInvalid')
     } finally {
       setPending(false)
     }
@@ -97,41 +104,39 @@ export function SimulationReplay() {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
 
-  return <section className="replay" aria-label="Deterministic Simulation Replay">
+  return <section className="replay" aria-label={t('recordings.simulationRegion')}>
     <div className="play-controls">
-      <label>Seed <input value={seed} onChange={(event) => setSeed(event.currentTarget.value)} disabled={pending} /></label>
-      <button disabled={pending || !/^-?\d{1,19}$/.test(seed)} onClick={() => void run('record')}>Record fixed-Tick scenario</button>
-      <button className="primary" disabled={pending || !archive} onClick={() => void run('verify')}>Verify determinism</button>
-      <button disabled={pending || !archive} onClick={() => void run('execute')}>Re-execute inputs</button>
-      {archive && <button disabled={pending} onClick={download}>Export simulation log</button>}
-      <label className="import-recording">Import simulation log <input type="file" accept=".json,application/json" disabled={pending}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
-          event.currentTarget.value = ''
-          if (file) void importArchive(file)
-        }} /></label>
+      <label>{t('launch.seed')} <input value={seed} onChange={(event) => setSeed(event.currentTarget.value)} disabled={pending} /></label>
+      <button disabled={pending || !/^-?\d{1,19}$/.test(seed)} onClick={() => void run('record')}>{t('recordings.recordFixedTick')}</button>
+      <button className="primary" disabled={pending || !archive} onClick={() => void run('verify')}>{t('recordings.verify')}</button>
+      <button disabled={pending || !archive} onClick={() => void run('execute')}>{t('recordings.execute')}</button>
+      {archive && <button disabled={pending} onClick={download}>{t('recordings.exportSimulation')}</button>}
+      <JSONFileInput label={t('recordings.importSimulation')} disabled={pending} onFile={importArchive} />
     </div>
-    <p>Fixed-Tick local Runtime with cross-Cell movement and equal-deadline timers.</p>
-    {pending && <p role="status">Executing isolated Runtime</p>}
-    {error && <p role="alert" className="warning">{error}</p>}
+    <p>{t('recordings.fixedTickMode')}</p>
+    {pending && <p role="status">{t('recordings.executing')}</p>}
+    {Boolean(error) && <StudioError reason={error} />}
+    {fileIssue && <p role="alert" className="warning">{t(fileIssue)}</p>}
     {archive && <>
-      <p>Scenario {archive.plan.scenarioId} · Seed {archive.plan.seed} · {archive.steps.length} input checkpoints</p>
-      <details><summary>Recorded Runtime events</summary>
+      <p>{t('recordingDetails.simulationArchive', { scenario: archive.plan.scenarioId, seed: archive.plan.seed, count: number(archive.steps.length) })}</p>
+      <details><summary>{t('recordings.runtimeEvents')}</summary>
         <ul>{archive.steps.flatMap((checkpoint, index) => checkpoint.events.map((event, eventIndex) =>
-          <li key={index + ':' + eventIndex}>Input {index + 1} · {event.type} · {event.timeNs} ns
-            {event.cell && ' · ' + event.cell}{event.timerId && ' · Timer ' + event.timerId}</li>))}</ul>
+          <li key={index + ':' + eventIndex}>{t('recordingDetails.simulationInput', { sequence: number(index + 1), kind: event.type, time: event.timeNs })}
+            {event.cell && ' · ' + event.cell}{event.timerId && ' · ' + t('timeline.timer') + ' ' + event.timerId}</li>))}</ul>
       </details>
     </>}
     {result && 'mode' in result && <>
-      <p role="status">Input re-execution · {result.executedSteps} inputs executed</p>
-      <p>Actual state digest <code>{result.finalDigest}</code></p>
+      <p role="status">{t('recordingDetails.reexecutedCount', { count: number(result.executedSteps) })}</p>
+      <p>{t('recordings.stateDigest')} <code>{result.finalDigest}</code></p>
     </>}
     {result && 'matched' in result && <>
-      <p role="status" className={result.matched ? 'ok' : 'warning'}>{result.matched ? 'Simulation matched' : 'Simulation diverged'}
-        {' · '}{result.executedSteps} inputs executed</p>
-      <p>Actual state digest <code>{result.finalDigest}</code></p>
-      {result.divergence && <p>First difference at {result.divergence.step === 0 ? 'initial state' : 'input ' + result.divergence.step}
-        {' · '}{result.divergence.reason === 'state_digest' ? 'state digest' : 'Runtime events'}</p>}
+      <p role="status" className={result.matched ? 'ok' : 'warning'}>{result.matched ? t('recordings.simulationMatched') : t('recordings.simulationDiverged')}
+        {' · '}{t('recordingDetails.executedCount', { count: number(result.executedSteps) })}</p>
+      <p>{t('recordings.stateDigest')} <code>{result.finalDigest}</code></p>
+      {result.divergence && <p>{t('recordingDetails.firstDifference', {
+        input: result.divergence.step === 0 ? t('recordingDetails.initialState') : t('recordingDetails.inputSequence', { sequence: number(result.divergence.step) }),
+        reason: t(result.divergence.reason === 'state_digest' ? 'recordingDetails.digestDifference' : 'recordingDetails.eventDifference'),
+      })}</p>}
     </>}
   </section>
 }

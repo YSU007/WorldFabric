@@ -1,3 +1,5 @@
+import { useI18n, type MessageKey } from './i18n'
+import { StudioError } from './i18n/StudioError'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { chunkBounds, fitCamera, insideBounds, intersectBounds, screenToWorld, worldToScreen } from './camera'
 import { readCameraBookmarks, removeCameraBookmark, saveCameraBookmark, type CameraBookmark } from './cameraBookmarks'
@@ -11,6 +13,7 @@ const overviewSize = { width: 158, height: 92 }
 export function WorldOverview({ space, enabled, center, openCoordinates }: {
   space: Space; enabled: boolean; center: (point: Vec) => void; openCoordinates: () => void
 }) {
+  const { t } = useI18n()
   const viewport = useWorld((state) => state.viewport)
   const ref = useRef<HTMLCanvasElement>(null)
   const camera = fitCamera(space.bounds, overviewSize)
@@ -34,8 +37,8 @@ export function WorldOverview({ space, enabled, center, openCoordinates }: {
     }
   }, [space, viewport])
 
-  return <button className="minimap" type="button" aria-label="World overview" disabled={!enabled}
-    title="Click to center the world map. Enter opens coordinate navigation."
+  return <button className="minimap" type="button" aria-label={t('cameraTools.overview')} disabled={!enabled}
+    title={t('cameraTools.overviewHint')}
     onClick={(event) => {
       if (event.detail === 0) {
         openCoordinates()
@@ -56,12 +59,13 @@ export function WorldOverview({ space, enabled, center, openCoordinates }: {
 export function FitArea({ connection, space, activeCell, camera, close }: {
   connection: Connected; space: Space; activeCell: string; camera: MapCamera; close: () => void
 }) {
+  const { t, locale, number } = useI18n()
   const [area, setArea] = useState<'cell' | 'chunk' | 'region'>('cell')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<MessageKey>()
   const bounds = space.bounds
   const canReadPopulation = space.chunkPopulation && connection.queries.includes('chunk-population')
   const chunkRead = useRef<AbortController>(undefined)
-  const [population, setPopulation] = useState<{ loading: boolean; sample?: ChunkPopulation; error?: string }>()
+  const [population, setPopulation] = useState<{ loading: boolean; sample?: ChunkPopulation; error?: unknown; message?: MessageKey }>()
   useEffect(() => () => chunkRead.current?.abort(), [])
 
   function clearChunkPopulation() {
@@ -76,7 +80,7 @@ export function FitArea({ connection, space, activeCell, camera, close }: {
     const xText = values.get('x'), yText = values.get('y')
     const x = Number(xText), y = Number(yText)
     if (!xText || !yText || !chunkBounds(x, y, space.chunkSize, bounds)) {
-      setPopulation({ loading: false, error: 'Choose a Chunk inside this Space.' })
+      setPopulation({ loading: false, message: 'cameraTools.chooseChunk' })
       return
     }
     const controller = new AbortController()
@@ -89,13 +93,13 @@ export function FitArea({ connection, space, activeCell, camera, close }: {
       if (controller.signal.aborted) return
       if (sample.instanceId !== connection.instanceId || sample.worldId !== connection.worldId || sample.spaceId !== space.id ||
           sample.x !== String(x) || sample.y !== String(y) || sample.topologyVersion !== space.topologyVersion) {
-        setPopulation({ loading: false, error: 'The Runtime Chunk source changed.' })
+        setPopulation({ loading: false, message: 'cameraTools.sourceChanged' })
       } else {
         setPopulation({ loading: false, sample })
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setPopulation({ loading: false, error: error instanceof Error ? error.message : 'Chunk population unavailable.' })
+        setPopulation({ loading: false, error })
       }
     } finally {
       if (chunkRead.current === controller) chunkRead.current = undefined
@@ -115,47 +119,48 @@ export function FitArea({ connection, space, activeCell, camera, close }: {
       target = { Min: { X: number('minX'), Y: number('minY') }, Max: { X: number('maxX'), Y: number('maxY') } }
     }
     if (!target || !camera.fit(target)) {
-      setError('Choose an area with a positive width and height inside this Space.')
+      setError('cameraTools.invalidArea')
       return
     }
     close()
   }
 
-  return <StudioDialog title="Zoom to area" close={close}>
+  return <StudioDialog title={t('cameraTools.fitArea')} close={close}>
     <form className="coordinate-form" onSubmit={submit}>
-      <label>Area type<select aria-label="Area type" data-dialog-focus value={area} onChange={(event) => {
+      <label>{t('cameraTools.areaType')}<select aria-label={t('cameraTools.areaType')} data-dialog-focus value={area} onChange={(event) => {
         setArea(event.currentTarget.value as typeof area)
-        setError('')
+        setError(undefined)
         clearChunkPopulation()
       }}>
-        <option value="cell">Cell</option><option value="chunk">Chunk</option><option value="region">Region</option>
+        <option value="cell">{t('timeline.cell')}</option><option value="chunk">{t('cameraTools.chunk')}</option><option value="region">{t('cameraTools.region')}</option>
       </select></label>
-      {area === 'cell' && <label>Cell<select name="cell" aria-label="Cell" defaultValue={activeCell || space.cells[0]?.id}>
+      {area === 'cell' && <label>{t('timeline.cell')}<select name="cell" aria-label={t('timeline.cell')} defaultValue={activeCell || space.cells[0]?.id}>
         {space.cells.map((cell) => <option key={cell.id} value={cell.id}>{cell.id}</option>)}
       </select></label>}
       {area === 'chunk' && <>
         <div className="coordinate-fields" onChange={clearChunkPopulation}>
-          <label>Chunk X<input name="x" type="number" step="1" required /></label>
-          <label>Chunk Y<input name="y" type="number" step="1" required /></label>
+          <label>{t('cameraTools.chunkX')}<input name="x" type="number" step="1" required /></label>
+          <label>{t('cameraTools.chunkY')}<input name="y" type="number" step="1" required /></label>
         </div>
         {canReadPopulation && <button type="button" disabled={population?.loading}
-          onClick={(event) => void inspectChunk(event.currentTarget.form)}>Read Chunk population</button>}
-        {!canReadPopulation && <p>Chunk population is unavailable for this connection.</p>}
-        {population?.loading && <p role="status">Reading Chunk population…</p>}
-        {population?.error && <p role="alert" className="warning">{population.error}</p>}
+          onClick={(event) => void inspectChunk(event.currentTarget.form)}>{t('cameraTools.readPopulation')}</button>}
+        {!canReadPopulation && <p>{t('cameraTools.noPopulation')}</p>}
+        {population?.loading && <p role="status">{t('cameraTools.readingPopulation')}</p>}
+        {population?.message && <p role="alert" className="warning">{t(population.message)}</p>}
+        {Boolean(population?.error) && <StudioError reason={population?.error} />}
         {population?.sample && <p role="status">
-          {population.sample.storageRevision ? 'Committed logical entities' : 'Logical entities'}: {BigInt(population.sample.logicalCount).toLocaleString()} ·{' '}
-          <time dateTime={population.sample.sampledAt}>{new Date(population.sample.sampledAt).toLocaleTimeString()}</time>
+          {t(population.sample.storageRevision ? 'cameraTools.committedEntities' : 'cameraTools.logicalEntities')}: {number(BigInt(population.sample.logicalCount))} ·{' '}
+          <time dateTime={population.sample.sampledAt}>{new Date(population.sample.sampledAt).toLocaleTimeString(locale)}</time>
         </p>}
       </>}
       {area === 'region' && <div className="coordinate-fields">
-        <label>Minimum X<input name="minX" type="number" step="any" min={bounds.Min.X} max={bounds.Max.X} defaultValue={bounds.Min.X} required /></label>
-        <label>Minimum Y<input name="minY" type="number" step="any" min={bounds.Min.Y} max={bounds.Max.Y} defaultValue={bounds.Min.Y} required /></label>
-        <label>Maximum X<input name="maxX" type="number" step="any" min={bounds.Min.X} max={bounds.Max.X} defaultValue={bounds.Max.X} required /></label>
-        <label>Maximum Y<input name="maxY" type="number" step="any" min={bounds.Min.Y} max={bounds.Max.Y} defaultValue={bounds.Max.Y} required /></label>
+        <label>{t('cameraTools.minX')}<input name="minX" type="number" step="any" min={bounds.Min.X} max={bounds.Max.X} defaultValue={bounds.Min.X} required /></label>
+        <label>{t('cameraTools.minY')}<input name="minY" type="number" step="any" min={bounds.Min.Y} max={bounds.Max.Y} defaultValue={bounds.Min.Y} required /></label>
+        <label>{t('cameraTools.maxX')}<input name="maxX" type="number" step="any" min={bounds.Min.X} max={bounds.Max.X} defaultValue={bounds.Max.X} required /></label>
+        <label>{t('cameraTools.maxY')}<input name="maxY" type="number" step="any" min={bounds.Min.Y} max={bounds.Max.Y} defaultValue={bounds.Max.Y} required /></label>
       </div>}
-      {error && <p role="alert" className="warning">{error}</p>}
-      <button type="submit">Fit area</button>
+      {error && <p role="alert" className="warning">{t(error)}</p>}
+      <button type="submit">{t('cameraTools.fit')}</button>
     </form>
   </StudioDialog>
 }
@@ -163,15 +168,16 @@ export function FitArea({ connection, space, activeCell, camera, close }: {
 export function CameraBookmarks({ scope, bounds, camera, close }: {
   scope: string; bounds: Bounds; camera: MapCamera; close: () => void
 }) {
+  const { t } = useI18n()
   const [bookmarks, setBookmarks] = useState<CameraBookmark[]>([])
-  const [error, setError] = useState('')
+  const [error, setError] = useState<MessageKey>()
   const [name, setName] = useState('')
   useEffect(() => {
     try {
       setBookmarks(readCameraBookmarks(window.localStorage, scope))
-      setError('')
+      setError(undefined)
     } catch {
-      setError('Browser camera bookmarks are unavailable.')
+      setError('cameraTools.bookmarkUnavailable')
     }
   }, [scope])
 
@@ -179,42 +185,42 @@ export function CameraBookmarks({ scope, bounds, camera, close }: {
     event.preventDefault()
     const view = camera.capture()
     if (!insideBounds(view.center, bounds)) {
-      setError('Center the view inside the Space before saving.')
+      setError('cameraTools.outsideBeforeSave')
       return
     }
     try {
       setBookmarks(saveCameraBookmark(window.localStorage, scope, name, view))
       setName('')
-      setError('')
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not save the camera bookmark.')
+      setError(undefined)
+    } catch {
+      setError('cameraTools.saveFailed')
     }
   }
 
   function remove(id: string) {
     try {
       setBookmarks(removeCameraBookmark(window.localStorage, scope, id))
-      setError('')
+      setError(undefined)
     } catch {
-      setError('Could not remove the camera bookmark.')
+      setError('cameraTools.removeFailed')
     }
   }
 
-  return <StudioDialog title="Camera bookmarks" close={close}>
+  return <StudioDialog title={t('cameraTools.bookmarks')} close={close}>
     <form className="coordinate-form" onSubmit={save}>
-      <label>Bookmark name<input data-dialog-focus value={name} onChange={(event) => setName(event.currentTarget.value)}
+      <label>{t('cameraTools.bookmarkName')}<input data-dialog-focus value={name} onChange={(event) => setName(event.currentTarget.value)}
         required maxLength={64} /></label>
-      <button disabled={!name.trim()} type="submit">Save current view</button>
+      <button disabled={!name.trim()} type="submit">{t('cameraTools.save')}</button>
     </form>
-    {error && <p role="alert" className="warning">{error}</p>}
-    {bookmarks.length === 0 ? <p className="muted">No saved views for this Space.</p> : <ul className="camera-bookmarks">
+    {error && <p role="alert" className="warning">{t(error)}</p>}
+    {bookmarks.length === 0 ? <p className="muted">{t('cameraTools.noViews')}</p> : <ul className="camera-bookmarks">
       {bookmarks.map((row) => <li key={row.id}>
         <span>{row.name}</span>
-        <button type="button" aria-label={`Open view ${row.name}`} onClick={() => {
+        <button type="button" aria-label={t('cameraTools.openView', { name: row.name })} onClick={() => {
           if (camera.restore(row.view)) close()
-          else setError('This view is outside the current Space.')
-        }}>Open</button>
-        <button type="button" aria-label={`Remove view ${row.name}`} onClick={() => remove(row.id)}>Remove</button>
+          else setError('cameraTools.outsideView')
+        }}>{t('cameraTools.open')}</button>
+        <button type="button" aria-label={t('cameraTools.removeView', { name: row.name })} onClick={() => remove(row.id)}>{t('cameraTools.remove')}</button>
       </li>)}
     </ul>}
   </StudioDialog>

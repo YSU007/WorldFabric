@@ -1,0 +1,60 @@
+{
+  "pixels": [
+    {
+      "tile": {
+        "x": 7,
+        "y": 7,
+        "count": "0"
+      },
+      "pixel": [
+        21,
+        36,
+        45,
+        255
+      ],
+      "x": 447,
+      "y": 219
+    },
+    {
+      "tile": {
+        "x": 7,
+        "y": 8,
+        "count": "600"
+      },
+      "pixel": [
+        73,
+        148,
+        134,
+        255
+      ],
+      "x": 447,
+      "y": 197
+    },
+    {
+      "tile": {
+        "x": 8,
+        "y": 8,
+        "count": "700"
+      },
+      "pixel": [
+        74,
+        150,
+        136,
+        255
+      ],
+      "x": 490,
+      "y": 197
+    }
+  ],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+  "worldBounds": {
+    "Min": {
+      "X": 0,
+      "Y": 0
+    },
+    "Max": {
+      "X": 1024000,
+      "Y": 512000
+    }
+  }
+}

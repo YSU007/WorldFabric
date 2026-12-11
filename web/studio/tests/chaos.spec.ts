@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 test('crashes and restarts a real isolated Worker and displays recovery', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Playground', exact: true }).click()
   await page.getByRole('button', { name: 'Worker Failure and Recovery', exact: true }).click()
   const lab = page.getByRole('region', { name: 'Chaos Lab' })
@@ -69,7 +69,7 @@ test('crashes and restarts a real isolated Worker and displays recovery', async 
 
 
 test('promotes a real Standby and rejects the former primary authority', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Chaos Lab' }).click()
   const lab = page.getByRole('region', { name: 'Chaos Lab' })
   await lab.getByLabel('Fault experiment').selectOption('standby-authority-takeover')
@@ -92,7 +92,7 @@ test('promotes a real Standby and rejects the former primary authority', async (
 
 
 test('observes real etcd loss and a successful write after recovery', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Chaos Lab' }).click()
   const lab = page.getByRole('region', { name: 'Chaos Lab' })
   await lab.getByLabel('Fault experiment').selectOption('storage-outage-recovery')
@@ -119,7 +119,7 @@ test('observes real etcd loss and a successful write after recovery', async ({ p
 })
 
 test('finishes a real handoff after the source crashes before receiving Ready', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Chaos Lab' }).click()
   const lab = page.getByRole('region', { name: 'Chaos Lab' })
   await lab.getByLabel('Fault experiment').selectOption('migration-source-failure')
@@ -140,7 +140,7 @@ test('finishes a real handoff after the source crashes before receiving Ready', 
 })
 
 test('delays and interrupts only the East command link and displays the actual failed Span', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Chaos Lab' }).click()
   const lab = page.getByRole('region', { name: 'Chaos Lab' })
   await lab.getByLabel('Fault experiment').selectOption('worker-link-recovery')
@@ -168,7 +168,7 @@ test('delays and interrupts only the East command link and displays the actual f
 })
 
 test('runs an isolated distributed Test Lab case and keeps its original trace in the report', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Test Lab' }).click()
   const lab = page.getByRole('region', { name: 'Test Lab' })
   const scenario = 'worker-link-recovery'
@@ -215,7 +215,7 @@ test('runs an isolated distributed Test Lab case and keeps its original trace in
 })
 
 test('resumes an existing Gateway session after a Worker fault and a new client connection', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Chaos Lab' }).click()
   const lab = page.getByRole('region', { name: 'Chaos Lab' })
   await lab.getByLabel('Fault experiment').selectOption('gateway-session-after-worker-failure')
@@ -252,7 +252,7 @@ test('resumes an existing Gateway session after a Worker fault and a new client 
 })
 
 test('runs, exports and reopens a real managed Mesh benchmark', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load Lab', exact: true }).click()
   const lab = page.getByRole('region', { name: 'Managed Mesh Load Lab' })
   const unsafeOrigin = await page.request.post('/studio/v1/load/mesh/run', {
@@ -323,7 +323,7 @@ test('runs, exports and reopens a real managed Mesh benchmark', async ({ page })
 })
 
 test('cancels a managed Mesh benchmark and closes its real processes', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load Lab', exact: true }).click()
   const lab = page.getByRole('region', { name: 'Managed Mesh Load Lab' })
   await lab.getByLabel('Duration (ms)').fill('12000')
@@ -343,7 +343,7 @@ test('cancels a managed Mesh benchmark and closes its real processes', async ({ 
 })
 
 test('verifies a normal durable handoff with original stages and Trace in Test Lab', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Test Lab' }).click()
   const lab = page.getByRole('region', { name: 'Test Lab' })
   await lab.getByLabel('Test scenario').selectOption({ label: 'Durable cross-Worker authority handoff' })
@@ -364,7 +364,7 @@ test('verifies a normal durable handoff with original stages and Trace in Test L
 })
 
 test('verifies an actual Debug Observer configuration across Worker handoff through Test Lab', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Test Lab' }).click()
   const lab = page.getByRole('region', { name: 'Test Lab' })
   const scenario = 'debug-observer-cross-worker-handoff'
@@ -397,7 +397,7 @@ test('verifies an actual Debug Observer configuration across Worker handoff thro
 })
 
 test('checks actual fixed Mesh coverage through a Worker restart in Test Lab', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Test Lab' }).click()
   const lab = page.getByRole('region', { name: 'Test Lab' })
   const scenario = 'fixed-mesh-spatial-coverage'

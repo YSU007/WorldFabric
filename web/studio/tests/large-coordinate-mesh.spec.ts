@@ -10,7 +10,7 @@ test('fits the real large Mesh, then inspects the migrated entity at sub-unit pr
       if (typeof payload === 'string' && JSON.parse(payload).type === 'snapshot') viewports.push(bounds)
     })
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')

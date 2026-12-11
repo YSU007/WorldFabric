@@ -34,7 +34,7 @@ test('inspects and compares actual Mesh Debug Observers over scoped mTLS', async
       const bounds = url.searchParams.get('bounds')
       if (url.pathname === '/studio/v1/stream' && bounds) viewportBounds.push(bounds)
     })
-    await page.goto(origin!)
+    await page.goto(origin! + '/#/world')
     const capabilityURL = new URL('/studio/v1/capabilities', origin!)
     const available = await (await developer.request.get(capabilityURL.href)).json()
     const cap = available.capabilities ?? available
@@ -217,7 +217,7 @@ test('inspects and compares actual Mesh Debug Observers over scoped mTLS', async
     await replay.locator('input[type="file"]').setInputFiles(mismatched)
     await expect(replay.getByText('Recording mixes Debug Observer source instances or IDs.')).toBeVisible()
 
-    await page.getByRole('button', { name: /Profiler$/ }).click({ timeout: 5000 })
+    await page.getByRole('button', { name: 'Diagnostics', exact: true }).click({ timeout: 5000 })
     const metrics = page.getByRole('table', { name: 'Runtime metric samples' })
     for (const [name, value, kind, unit] of [
       ['observers.debug.open', '2', 'gauge', 'observer'],
@@ -251,7 +251,7 @@ test('inspects and compares actual Mesh Debug Observers over scoped mTLS', async
     expect(denied.status()).toBe(403)
     expect((await developer.request.get(debugURL.href)).ok()).toBe(true)
     const limitedPage = await viewer.newPage()
-    await limitedPage.goto(origin!)
+    await limitedPage.goto(origin! + '/#/world')
     await expect(limitedPage.getByRole('button', { name: 'World Explorer' })).toBeVisible()
     await expect(limitedPage.locator('.debug-observers')).toHaveCount(0)
     await expect(limitedPage.getByRole('button', { name: 'Debug Observer density', exact: true })).toHaveCount(0)
@@ -297,7 +297,7 @@ test('applies an authorized scoped Debug AOI through Production Studio and audit
     await readOnlyPage.addInitScript(() => window.localStorage.setItem('worldfabric.studio.keymap', JSON.stringify({
       version: 1, preset: 'studio', overrides: { 'aoi.debug.remove': [{ key: 'x' }] },
     })))
-    await readOnlyPage.goto(origin!)
+    await readOnlyPage.goto(origin! + '/#/world')
     const readOnlyInspector = readOnlyPage.locator('.debug-observers')
     await readOnlyInspector.getByText('Debug Observers', { exact: true }).click()
     const existing = process.env.WF_STUDIO_MESH_DEBUG_IDS!.split(',')[0]
@@ -327,7 +327,7 @@ test('applies an authorized scoped Debug AOI through Production Studio and audit
     await readOnlyPage.close()
 
     const page = await granted.newPage()
-    await page.goto(origin!)
+    await page.goto(origin! + '/#/world')
     const debug = page.locator('.debug-observers')
     await debug.getByText('Debug Observers', { exact: true }).click()
     await expect(debug.getByText(`Changes apply to temporary Debug Observers on ${source.id}.`)).toBeVisible()
@@ -389,7 +389,7 @@ test('applies and audits a separately authorized production Player AOI', async (
   const viewer = await connect('VIEWER_')
   try {
     const page = await operator.newPage()
-    await page.goto(origin!)
+    await page.goto(origin! + '/#/world')
     const current = await (await operator.request.get(origin + '/studio/v1/capabilities')).json()
     const caps = current.capabilities ?? current
     const source = process.env.WF_STUDIO_MESH_DEBUG_SOURCE!
@@ -494,7 +494,7 @@ test('applies and audits a separately authorized production Player AOI', async (
     expect((await operator.request.get(scopedTrace)).status()).toBe(403)
 
     const tracePage = await developer.newPage()
-    await tracePage.goto(origin!)
+    await tracePage.goto(origin! + '/#/world')
     const traceInspector = tracePage.getByRole('complementary', { name: 'Entity Inspector' })
     await traceInspector.getByRole('textbox', { name: 'Entity ID' }).fill(entity)
     await traceInspector.getByRole('button', { name: 'Find', exact: true }).click()
@@ -637,7 +637,7 @@ test('rejects a late Player Observer read after a real Gateway switch', async ({
   })
   try {
     const page = await context.newPage()
-    await page.goto(origin!)
+    await page.goto(origin! + '/#/world')
     const entity = process.env.WF_STUDIO_MESH_DEBUG_PLAYER!
     const primary = process.env.WF_STUDIO_MESH_DEBUG_SOURCE!
     const secondary = process.env.WF_STUDIO_MESH_DEBUG_OTHER_SOURCE!

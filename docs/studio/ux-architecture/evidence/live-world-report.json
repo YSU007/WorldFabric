@@ -1,0 +1,58 @@
+{
+  "version": "v1",
+  "scenario": "live-world-observation",
+  "instanceId": "65a2d48795a2ae9e44797b52d793477f",
+  "startedAt": "2026-12-10T15:58:11.580972Z",
+  "finishedAt": "2026-12-10T15:58:11.785602Z",
+  "passed": true,
+  "status": "passed",
+  "assertions": [
+    {
+      "name": "Committed Player count matches successful MMO admissions",
+      "passed": true
+    },
+    {
+      "name": "Selected Player changes position with the same logical ID",
+      "passed": true
+    }
+  ],
+  "steps": [
+    {
+      "name": "Committed Player count matches successful MMO admissions",
+      "passed": true,
+      "id": "players",
+      "kind": "assertion",
+      "startedAt": "2026-12-10T15:58:11.580974Z",
+      "finishedAt": "2026-12-10T15:58:11.581469Z",
+      "status": "passed"
+    },
+    {
+      "name": "Selected Player changes position with the same logical ID",
+      "passed": true,
+      "id": "movement",
+      "kind": "assertion",
+      "startedAt": "2026-12-10T15:58:11.58147Z",
+      "finishedAt": "2026-12-10T15:58:11.7856Z",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "worldId": "live-8f6a9728e408a8ea8819871d7be3aeb4",
+    "spaceId": "overworld",
+    "entityId": "16",
+    "measurements": [
+      {
+        "name": "world.players",
+        "value": "24",
+        "unit": "players",
+        "source": "runtime.committed-tiles"
+      },
+      {
+        "name": "player.epoch",
+        "value": "2",
+        "unit": "epoch",
+        "source": "runtime.player-inspection"
+      }
+    ]
+  }
+}

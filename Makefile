@@ -177,9 +177,12 @@ studio-browser-benchmark: studio-build
 	$(GO) build -o $(STUDIO_WEB)/.build/wfctl ./cmd/wfctl
 	WF_STUDIO_BROWSER_BENCHMARK=1 WF_STUDIO_PROFILE_BROWSER=1 WF_STUDIO_BENCH_ENTITIES="$(WF_STUDIO_BENCH_ENTITIES)" WF_STUDIO_BENCH_MOVERS="$(WF_STUDIO_BENCH_MOVERS)" WF_STUDIO_BENCH_EXPANDED="$(WF_STUDIO_BENCH_EXPANDED)" WF_STUDIO_BENCH_WIDE="$(WF_STUDIO_BENCH_WIDE)" WF_STUDIO_BENCH_LAYOUT="$(WF_STUDIO_BENCH_LAYOUT)" $(NPM) --prefix $(STUDIO_WEB) run e2e
 
-.PHONY: studio-live-world-e2e
+.PHONY: studio-live-world-e2e studio-ux-e2e
 studio-live-world-e2e: studio-build studio-chaos-binaries
 	GO="$(GO)" WF_STUDIO_LIVE_WORLD_E2E=1 WF_STUDIO_CHAOS_BINARIES="$(CURDIR)/$(STUDIO_CHAOS_BINS)" $(NPM) --prefix $(STUDIO_WEB) run e2e
+
+studio-ux-e2e: studio-build studio-chaos-binaries
+	GO="$(GO)" WF_STUDIO_UX_E2E=1 WF_STUDIO_CHAOS_BINARIES="$(CURDIR)/$(STUDIO_CHAOS_BINS)" $(NPM) --prefix $(STUDIO_WEB) run e2e
 
 .PHONY: studio-live-world-test studio-live-world-benchmark
 studio-live-world-test: studio-chaos-binaries

@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { request } from './protocol'
@@ -12,13 +14,15 @@ const receiptSchema = nodeAdmissionTargetSchema.extend({
 type Target = z.infer<typeof nodeAdmissionTargetSchema>
 
 export function NodeAdmission({ query, onComplete }: { query: string; onComplete: () => void }) {
+  const { t } = useI18n()
   const [worker, setWorker] = useState('')
   const [cell, setCell] = useState('')
   const [zone, setZone] = useState('')
   const [review, setReview] = useState<{ target: Target; requestId: string }>()
   const [confirmation, setConfirmation] = useState('')
   const [result, setResult] = useState<z.infer<typeof receiptSchema>>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
+  const [invalid, setInvalid] = useState(false)
   const [busy, setBusy] = useState(false)
   const active = useRef<AbortController>(undefined)
   useEffect(() => () => active.current?.abort(), [])
@@ -27,13 +31,14 @@ export function NodeAdmission({ query, onComplete }: { query: string; onComplete
     event.preventDefault()
     const target = nodeAdmissionTargetSchema.safeParse({ workerId: worker, cellId: cell, zone: zone || undefined })
     if (!target.success) {
-      setError('Enter a valid Worker, Cell and optional failure domain.')
+      setInvalid(true)
       return
     }
+    setInvalid(false)
     setReview({ target: target.data, requestId: crypto.randomUUID() })
     setConfirmation('')
     setResult(undefined)
-    setError('')
+    setError(undefined)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,7 +47,7 @@ export function NodeAdmission({ query, onComplete }: { query: string; onComplete
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError('')
+    setError(undefined)
     try {
       const { target, requestId } = review
       const receipt = await request('/admin/node-admission?' + query, receiptSchema, {
@@ -63,7 +68,7 @@ export function NodeAdmission({ query, onComplete }: { query: string; onComplete
       setZone('')
       onComplete()
     } catch (error) {
-      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Worker admission outcome is unavailable.')
+      if (!controller.signal.aborted) setError(error)
     } finally {
       if (!controller.signal.aborted) {
         active.current = undefined
@@ -72,26 +77,27 @@ export function NodeAdmission({ query, onComplete }: { query: string; onComplete
     }
   }
 
-  return <section aria-label="Admit Worker">
-    <h4>Admit Worker</h4>
-    <p>Reserve a Worker identity and Cell in this world. Start the Worker separately with the reviewed settings.</p>
+  return <section aria-label={t('admission.title')}>
+    <h4>{t('admission.title')}</h4>
+    <p>{t('admission.description')}</p>
     {!review ? <form className="admin-confirmation" onSubmit={reviewTarget}>
-      <label>New Worker ID<input value={worker} maxLength={64} required
+      <label>{t('admission.worker')}<input value={worker} maxLength={64} required
         onChange={(event) => setWorker(event.currentTarget.value)} /></label>
-      <label>Reserved Cell ID<input value={cell} maxLength={64} required
+      <label>{t('admission.cell')}<input value={cell} maxLength={64} required
         onChange={(event) => setCell(event.currentTarget.value)} /></label>
-      <label>Failure domain<input value={zone} maxLength={64}
+      <label>{t('admission.zone')}<input value={zone} maxLength={64}
         onChange={(event) => setZone(event.currentTarget.value)} /></label>
-      <button type="submit">Review admission</button>
+      <button type="submit">{t('admission.review')}</button>
     </form> : <form className="admin-confirmation" onSubmit={(event) => void submit(event)}>
       <p>{review.target.workerId} / {review.target.cellId}{review.target.zone && ' / ' + review.target.zone}</p>
-      <label>Type {review.target.workerId} to confirm
-        <input aria-label="Confirm Worker admission" value={confirmation} maxLength={64} disabled={busy} autoComplete="off"
+      <label>{t('admin.confirmInput', { id: review.target.workerId })}
+        <input aria-label={t('admission.confirmationLabel')} value={confirmation} maxLength={64} disabled={busy} autoComplete="off"
           onChange={(event) => setConfirmation(event.currentTarget.value)} /></label>
-      <button type="submit" disabled={confirmation !== review.target.workerId || busy}>Confirm admission</button>
-      <button type="button" disabled={busy} onClick={() => { setReview(undefined); setError('') }}>Edit admission</button>
+      <button type="submit" disabled={confirmation !== review.target.workerId || busy}>{t('admission.confirm')}</button>
+      <button type="button" disabled={busy} onClick={() => { setReview(undefined); setError(undefined) }}>{t('admission.edit')}</button>
     </form>}
-    {result && <output role="status">Reserved {result.workerId} for Cell {result.cellId}.</output>}
-    {error && <p className="warning" role="alert">{error}</p>}
+    {result && <output role="status">{t('admission.reserved', { worker: result.workerId, cell: result.cellId })}</output>}
+    {invalid && <p className="warning" role="alert">{t('admission.invalid')}</p>}
+    {Boolean(error) && <StudioError reason={error} />}
   </section>
 }

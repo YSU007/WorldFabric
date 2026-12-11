@@ -1,3 +1,4 @@
+import { getLocale, translate } from './i18n'
 import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js'
 import type { Bounds, DebugObserver, DebugObserverConfiguration, Entity, PlayerObservationGeometry, PlayerView, Space, Vec } from './protocol'
 import { playerAOIBoundary, selectEntity, useWorld, type PlayerAOIDraft } from './store'
@@ -52,6 +53,8 @@ export type MapCamera = {
   center: (coordinate: Vec) => boolean
   fit: (region: Bounds) => boolean
   restore: (view: CameraView) => boolean
+  updateAccessibleLabel: () => void
+  redraw: () => void
   dispose: () => void
 }
 
@@ -71,7 +74,16 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   }
 
   host.append(app.canvas)
-  app.canvas.setAttribute('aria-label', 'Live world map')
+  function updateAccessibleLabel() {
+    const locale = getLocale()
+    const mode = app.canvas.dataset.renderMode
+    app.canvas.setAttribute('aria-label', translate(locale, 'map.accessibleName'))
+    if (mode === 'mixed') app.canvas.setAttribute('aria-description', translate(locale, 'map.canvasMixed'))
+    else if (mode === 'aggregate') app.canvas.setAttribute('aria-description', translate(locale, 'map.canvasAggregate'))
+    else if (mode === 'overview') app.canvas.setAttribute('aria-description', translate(locale, 'map.canvasOverview'))
+    else app.canvas.removeAttribute('aria-description')
+  }
+  updateAccessibleLabel()
   app.canvas.tabIndex = 0
   const geometry = new Graphics()
   const annotations = new Graphics()
@@ -101,7 +113,7 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
   let camera: Camera = fitCamera(bounds, app.screen)
   let fitScale = camera.scale
   let zoomLimits = cameraScaleLimits(bounds, fitScale)
-  const storedView = liveWorld ? useWorld.getState().viewCamera : null
+  const storedView = useWorld.getState().viewCamera
   if (storedView?.spaceId === space.id && storedView.topologyVersion === space.topologyVersion) {
     const { Min, Max } = storedView.bounds
     const scale = Math.min(app.screen.width / (Max.X - Min.X), app.screen.height / (Max.Y - Min.Y))
@@ -537,10 +549,7 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
     const mode = aggregate ? localBounds ? 'mixed' : 'aggregate' : overview ? 'overview' : 'detail'
     if (app.canvas.dataset.renderMode !== mode) {
       app.canvas.dataset.renderMode = mode
-      if (localBounds) app.canvas.setAttribute('aria-description', 'Runtime entities inside the outlined area and spatial aggregates across the wider map.')
-      else if (aggregate) app.canvas.setAttribute('aria-description', 'Spatial tiles sampled from the Runtime. A ring highlights the entity currently inspected when visible.')
-      else if (overview) app.canvas.setAttribute('aria-description', 'Density overview of the observed viewport. Click to zoom in.')
-      else app.canvas.removeAttribute('aria-description')
+      updateAccessibleLabel()
     }
     rendered = overview ? painted.filter((entity) => entity.id === actor || entity.id === state.selected) : painted
     geometry.clear()
@@ -1411,6 +1420,8 @@ export async function startRenderer(host: HTMLDivElement, space: Space, actor: s
       navigate(view)
       return true
     },
+    updateAccessibleLabel,
+    redraw: invalidate,
     dispose,
   }
 }

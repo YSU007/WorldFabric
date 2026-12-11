@@ -1,3 +1,5 @@
+import { getLocale, translate, useLocale } from './i18n'
+import { actionLabel } from './i18n/actions'
 import { useWorld } from './store'
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { actionRegistry, directions, worldActions, type ActionID, type InputContext, type WorldAction } from './actions'
@@ -26,6 +28,13 @@ const subscriptions = new Set<() => void>()
 let keymap = defaultKeymap
 let loaded = false
 let loadingError = ''
+type StudioInputScope = 'world' | 'workspace' | 'replay' | 'world-replay'
+let studioInputScope: StudioInputScope = 'world'
+
+export function setStudioInputScope(scope: StudioInputScope) {
+  if (scope !== 'world' && useWorld.getState().playerControl) invokeAction('game.control.exit')
+  studioInputScope = scope
+}
 
 function getKeymap(): Keymap {
   if (!loaded && typeof window !== 'undefined') {
@@ -45,7 +54,10 @@ function subscribe(fn: () => void) {
   return () => { subscriptions.delete(fn) }
 }
 
-export const useKeymap = () => useSyncExternalStore(subscribe, getKeymap, () => defaultKeymap)
+export function useKeymap() {
+  useLocale()
+  return useSyncExternalStore(subscribe, getKeymap, () => defaultKeymap)
+}
 
 export function keymapLoadingError() {
   return loadingError
@@ -65,6 +77,13 @@ export function saveKeymap(next: Keymap) {
 }
 
 function lookup(id: ActionID) {
+  const context = actionRegistry[id].context
+  const replaying = studioInputScope === 'replay' || studioInputScope === 'world-replay'
+  if (id !== 'game.control.exit') {
+    if (replaying && (id.startsWith('session.live-world.') || id.startsWith('aoi.') || id.startsWith('game.'))) return
+    if ((studioInputScope === 'workspace' || studioInputScope === 'replay') &&
+        (['world', 'aoi', 'inspector', 'game'].includes(context) || id === 'game.control.enter')) return
+  }
   for (const provide of groups) {
     const group = provide()
     const handler = group.handlers[id]
@@ -74,7 +93,7 @@ function lookup(id: ActionID) {
 
 export function unavailableAction(id: ActionID) {
   const found = lookup(id)
-  return found ? found.handler.unavailable?.() : 'Unavailable in the current workspace.'
+  return found ? found.handler.unavailable?.() : translate(getLocale(), 'commands.unavailable')
 }
 
 export function invokeAction(id: ActionID, modifiers: ActionInput = unmodified): boolean {
@@ -93,7 +112,7 @@ export function actionShortcutLabel(id: ActionID, map: Keymap = getKeymap()): st
 }
 
 export function actionHint(id: ActionID, map: Keymap = getKeymap()): string {
-  const label = actionRegistry[id].label
+  const label = actionLabel(getLocale(), id)
   const keys = actionShortcutLabel(id, map)
   return keys ? `${label} (${keys})` : label
 }
@@ -325,8 +344,8 @@ export function registerWorldActions(canvas: HTMLCanvasElement, commands: WorldC
     const vector = directions[id]
     group.handlers[id] = {
       unavailable: () => commands.enabled(id) ? undefined : id === 'selection.select.visible'
-        ? 'Select a detailed viewport with loaded entities.' : id === 'camera.view.previous' || id === 'camera.view.next'
-          ? 'There is no view in that direction for the current map mode.' : 'Select a live entity with a known position.',
+        ? translate(getLocale(), 'availability.detailViewport') : id === 'camera.view.previous' || id === 'camera.view.next'
+          ? translate(getLocale(), 'availability.noViewInDirection') : translate(getLocale(), 'availability.locatedEntity'),
       run: () => vector ? commands.pan(vector[0] * 80, vector[1] * 80) : commands.invoke(id),
       pan: vector ? commands.pan : undefined,
       hold: id === 'camera.pan.temporary' ? commands.holdPan : undefined,

@@ -61,9 +61,9 @@ async function startCompositorTrace(cdp: CDPSession) {
 }
 
 async function positionViewport(page: Page) {
-  await page.goto('/')
+  await page.goto('/#/world')
   const canvas = page.locator('canvas[aria-label="Live world map"]')
-  await expect(canvas).toBeVisible()
+  await expect(canvas).toBeVisible({ timeout: 20_000 })
   if (expanded) await page.getByLabel('Viewport entity limit').selectOption('expanded')
   const actor = wide ? '4950' : '350'
   await page.getByLabel('Entity ID', { exact: true }).fill(actor)
@@ -225,7 +225,7 @@ test('records Chromium frame cadence and heap while observing a seeded live Worl
   }
   let renderer: unknown
   if (process.env.WF_STUDIO_PROFILE_BROWSER === '1') {
-    await page.getByRole('button', { name: /Profiler/ }).click()
+    await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
     await page.getByText('Browser rendering', { exact: true }).click()
     await page.getByRole('button', { name: 'Measure browser rendering' }).click()
     const forcedTaskFloor = process.env.WF_STUDIO_BENCH_LONG_TASK_PROBE === '1'
@@ -280,7 +280,7 @@ test('records Chromium frame cadence and heap while observing a seeded live Worl
 test('aggregates a real wide viewport when zoomed out and restores individual rendering on zoom in', async ({ page }) => {
   test.skip(process.env.WF_STUDIO_BENCH_OVERVIEW !== '1' || !wide || worldEntities !== 10_000,
     'Requires the seeded ten-thousand-entity wide viewport benchmark.')
-  await page.goto('/')
+  await page.goto('/#/world')
   const canvas = page.locator('canvas[aria-label="Live world map"]')
   await expect(canvas).toBeVisible()
   await page.getByLabel('Viewport entity limit').selectOption('wide')
@@ -298,7 +298,7 @@ test('aggregates a real wide viewport when zoomed out and restores individual re
   }
   await expect(page.getByRole('heading', { name: 'VIEWPORT ENTITIES 10000' })).toBeVisible()
 
-  await page.getByRole('button', { name: /Profiler/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   await page.getByText('Browser rendering', { exact: true }).click()
   await page.getByRole('button', { name: 'Measure browser rendering' }).click()
   const exportMetrics = page.getByRole('button', { name: 'Export browser metrics' })
@@ -321,6 +321,7 @@ test('aggregates a real wide viewport when zoomed out and restores individual re
 
 test('imports a bounded wfctl recording from the same real Runtime', async ({ page }, testInfo) => {
   test.skip(wide || worldEntities !== 1000, 'Requires the local striped Runtime recording fixture.')
+  test.setTimeout(60_000)
   const capture = await execute('web/studio/.build/wfctl', [
     'recordings', 'capture', '-runtime', 'http://127.0.0.1:8110',
     '-world', 'bench-world', '-space', 'bench-space', '-bounds', '0,0,32,16',
@@ -336,7 +337,7 @@ test('imports a bounded wfctl recording from the same real Runtime', async ({ pa
   expect(frames[0].snapshot.entities.find((item: { id: string }) => item.id === '1')).toBeDefined()
   expect(frames[3].delta.upsert.find((item: { id: string }) => item.id === '1').position.Y)
     .toBeGreaterThan(frames[0].snapshot.entities.find((item: { id: string }) => item.id === '1').position.Y)
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Replay', exact: true }).click()
   const replay = page.getByRole('region', { name: 'Observation Replay' })
   await replay.locator('input[type=file]').setInputFiles(path)

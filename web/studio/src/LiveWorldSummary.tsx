@@ -1,3 +1,5 @@
+import { elapsedTime, useI18n } from './i18n'
+import { liveMapLabel, liveScenarioLabel } from './LiveWorldLauncher'
 import { useEffect, useState } from 'react'
 import { metricsSchema, request, scope, spatialTileSchema, type Connected, type Metric, type Space, type SpatialTilePage, type WorldOverviewReport } from './protocol'
 import type { LiveWorldSession } from './LiveWorldLauncher'
@@ -9,6 +11,7 @@ export function LiveWorldSummary({ connection, space, session, overview, stale }
   overview?: WorldOverviewReport
   stale: boolean
 }) {
+  const { t, locale, number } = useI18n()
   const [result, setResult] = useState<{ scope: string; page?: SpatialTilePage; failed?: boolean }>()
   const [diagnostics, setDiagnostics] = useState<{ scope: string; metrics: Metric[] }>()
   const query = scope(connection, space)
@@ -67,35 +70,35 @@ export function LiveWorldSummary({ connection, space, session, overview, stale }
   const movers = overview?.spaces.find((row) => row.spaceId === space.id)?.committedMovers
   const ticks = diagnostics?.scope === diagnosticScope ?
     diagnostics.metrics.filter(({ name }) => name === 'tick.attempts') : []
-  return <section className="sidebar-section live-world-summary" aria-label="Live session status">
-    <h2>{session?.config.name ?? 'LIVE WORLD'}</h2>
+  return <section className="sidebar-section live-world-summary" aria-label={t('observation.sessionStatus')}>
+    <h2>{session?.config.name ?? t('map.liveWorld')}</h2>
     <dl>
-      <dt>State</dt><dd>{session?.state ?? 'Unavailable'}</dd>
-      <dt>Actual Players</dt><dd data-testid="live-player-count">{page ? BigInt(page.logicalCount).toLocaleString() : 'Unavailable'}</dd>
-      <dt>Committed movers</dt><dd>{movers === undefined ? 'Unavailable' : BigInt(movers).toLocaleString()}{stale && movers !== undefined ? ' (stale)' : ''}</dd>
-      <dt>Workers ready</dt><dd>{session ? session.workersReady + ' / ' + session.config.workers : 'Unavailable'}</dd>
-      <dt>Cells</dt><dd>{space.cells.length}</dd>
-      <dt>Open Observers</dt><dd>{session?.observersOpen ?? 'Unavailable'}</dd>
-      <dt>Recent Observers</dt><dd title="Actual samples in the last five seconds">{session?.observersFresh ?? 'Unavailable'}</dd>
-      <dt>Gateway sessions</dt><dd>{session?.gatewaySessions ?? 'Unavailable'}</dd>
-      <dt>Coverage</dt><dd>{overview ? overview.coverage + (stale ? ' (stale)' : '') : 'Unavailable'}</dd>
+      <dt>{t('observation.state')}</dt><dd>{session ? t(`world.state.${session.state}`) : t('common.unavailable')}</dd>
+      <dt>{t('observation.actualPlayers')}</dt><dd data-testid="live-player-count">{page ? number(BigInt(page.logicalCount)) : t('common.unavailable')}</dd>
+      <dt>{t('observation.committedMovers')}</dt><dd>{movers === undefined ? t('common.unavailable') : stale ? t('observation.stale', { value: number(BigInt(movers)) }) : number(BigInt(movers))}</dd>
+      <dt>{t('observation.workersReady')}</dt><dd>{session ? session.workersReady + ' / ' + session.config.workers : t('common.unavailable')}</dd>
+      <dt>{t('observation.cells')}</dt><dd>{space.cells.length}</dd>
+      <dt>{t('observation.openObservers')}</dt><dd>{session?.observersOpen ?? t('common.unavailable')}</dd>
+      <dt>{t('observation.recentObservers')}</dt><dd title={t('observation.fiveSeconds')}>{session?.observersFresh ?? t('common.unavailable')}</dd>
+      <dt>{t('observation.gatewaySessions')}</dt><dd>{session?.gatewaySessions ?? t('common.unavailable')}</dd>
+      <dt>{t('observation.coverage')}</dt><dd>{overview ? stale ? t('observation.stale', { value: t(`observation.${overview.coverage}`) }) : t(`observation.${overview.coverage}`) : t('common.unavailable')}</dd>
     </dl>
     <details>
-      <summary>Runtime details</summary>
+      <summary>{t('observation.runtimeDetails')}</summary>
       <dl>
-        <dt>Runtime</dt><dd>{connection.mode}</dd>
+        <dt>{t('observation.runtime')}</dt><dd>{connection.mode}</dd>
         {session && <>
-          <dt>Map</dt><dd>{session.config.map.name}</dd>
-          <dt>Scenario</dt><dd>{session.config.scenario.replaceAll('-', ' ')}</dd>
-          <dt>Uptime</dt><dd>{session.startedAt ?
-            Math.max(0, Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000)).toLocaleString() + ' s' : 'Unavailable'}</dd>
-          <dt>Health</dt><dd>{session.health ?? 'Unavailable'}</dd>
+          <dt>{t('launch.map')}</dt><dd>{liveMapLabel(t, session.config.map)}</dd>
+          <dt>{t('launch.scenario')}</dt><dd>{liveScenarioLabel(t, { id: session.config.scenario, label: session.config.scenario })}</dd>
+          <dt>{t('observation.uptime')}</dt><dd>{session.startedAt ?
+            elapsedTime(locale, Date.now() - Date.parse(session.startedAt)) : t('common.unavailable')}</dd>
+          <dt>{t('observation.health')}</dt><dd>{session.health ?? t('common.unavailable')}</dd>
         </>}
-        <dt>Worker tick attempts</dt><dd>{ticks.length ? ticks.map(({ scope, value }) =>
-          <div key={scope}>{scope} · {BigInt(value).toLocaleString()}</div>) : 'Unavailable'}</dd>
-        <dt>Player count sample</dt><dd>{page ? <time dateTime={page.sampledAt}>{new Date(page.sampledAt).toLocaleTimeString()}</time> : 'Unavailable'}</dd>
+        <dt>{t('observation.ticks')}</dt><dd>{ticks.length ? ticks.map(({ scope, value }) =>
+          <div key={scope}>{scope} · {BigInt(value).toLocaleString()}</div>) : t('common.unavailable')}</dd>
+        <dt>{t('observation.playerSample')}</dt><dd>{page ? <time dateTime={page.sampledAt}>{new Date(page.sampledAt).toLocaleTimeString(locale)}</time> : t('common.unavailable')}</dd>
       </dl>
     </details>
-    {current?.failed && <p className="warning" role="status">{page ? 'Player count stale.' : 'Complete Player count unavailable.'}</p>}
+    {current?.failed && <p className="warning" role="status">{page ? t('observation.playerCountStale') : t('observation.playerCountUnavailable')}</p>}
   </section>
 }

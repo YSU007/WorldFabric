@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { request, scope, type Connected, type Space } from './protocol'
@@ -14,9 +16,10 @@ type Receipt = z.infer<typeof receiptSchema>
 export function TraceCaptureControl({ connection, space, worker, onComplete }: {
   connection: Connected; space: Space; worker: string; onComplete: () => void
 }) {
+  const { t, locale } = useI18n()
   const [duration, setDuration] = useState(15)
   const [confirmation, setConfirmation] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
   const [receipt, setReceipt] = useState<Receipt>()
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
@@ -40,7 +43,7 @@ export function TraceCaptureControl({ connection, space, worker, onComplete }: {
       retry.current = { id: crypto.randomUUID(), confirmation }
     }
     setBusy(true)
-    setError('')
+    setError(undefined)
     const target = { workerId: worker, durationSeconds: duration }
     try {
       const result = await request('/admin/trace-capture?' + scope(connection, space), receiptSchema, {
@@ -53,7 +56,7 @@ export function TraceCaptureControl({ connection, space, worker, onComplete }: {
       setConfirmation('')
       retry.current = undefined
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Trace capture result unavailable.')
+      if (!controller.signal.aborted) setError(failure)
     } finally {
       if (!controller.signal.aborted) {
         active.current = undefined
@@ -63,20 +66,19 @@ export function TraceCaptureControl({ connection, space, worker, onComplete }: {
     }
   }
 
-  return <section aria-label="Worker trace capture">
-    <h4>Worker trace capture</h4>
-    <p>Collect local traces on <strong>{worker}</strong> for a fixed interval. Captured traces expire according to the Worker’s retention policy.</p>
+  return <section aria-label={t('traceCapture.title')}>
+    <h4>{t('traceCapture.title')}</h4>
+    <p>{t('traceCapture.description', { worker })}</p>
     <form className="admin-confirmation" onSubmit={start}>
-      <label>Duration (seconds)<input type="number" min={5} max={60} required value={Number.isFinite(duration) ? duration : ''}
+      <label>{t('traceCapture.duration')}<input type="number" min={5} max={60} required value={Number.isFinite(duration) ? duration : ''}
         disabled={busy || open} onChange={(event) => setDuration(event.currentTarget.valueAsNumber)} /></label>
-      <label>Type {expected} to confirm
+      <label>{t('admin.confirmInput', { id: expected })}
         <input value={confirmation} disabled={busy || open} onChange={(event) => setConfirmation(event.currentTarget.value)} autoComplete="off" />
       </label>
-      <button type="submit" disabled={busy || open || !confirmed}>Start trace capture</button>
+      <button type="submit" disabled={busy || open || !confirmed}>{t('traceCapture.start')}</button>
     </form>
-    {error && <p className="warning" role="alert">{error}</p>}
-    {receipt && <p role="status">{open ? 'Trace capture active until ' : 'Trace capture ended at '}
-      <time dateTime={receipt.endsAt}>{new Date(receipt.endsAt).toLocaleTimeString()}</time>
+    {Boolean(error) && <StudioError reason={error} />}
+    {receipt && <p role="status">{t(open ? 'traceCapture.active' : 'traceCapture.ended', { time: new Date(receipt.endsAt).toLocaleTimeString(locale) })}
     </p>}
   </section>
 }

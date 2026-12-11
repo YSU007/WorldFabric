@@ -13,7 +13,7 @@ test('shows authorized durable Space counts and switches the Runtime scope from 
   const restricted = await connect('LIMITED_')
   try {
     const page = await granted.newPage()
-    await page.goto(origin!)
+    await page.goto(origin! + '/#/world')
     const selector = page.getByRole('combobox', { name: 'Management connection' })
     await expect(selector).toHaveValue('surface', { timeout: 15_000 })
     const explorer = page.getByRole('region', { name: 'World Explorer' })
@@ -33,7 +33,7 @@ test('shows authorized durable Space counts and switches the Runtime scope from 
     await page.screenshot({ path: info.outputPath('durable-caverns-scope.png') })
 
     const limitedPage = await restricted.newPage()
-    await limitedPage.goto(origin!)
+    await limitedPage.goto(origin! + '/#/world')
     await expect(limitedPage.getByLabel('Management connection').getByRole('option', { name: 'caverns' })).toHaveCount(0)
     const limitedExplorer = limitedPage.getByRole('region', { name: 'World Explorer' })
     await limitedExplorer.getByText('World population', { exact: true }).click()

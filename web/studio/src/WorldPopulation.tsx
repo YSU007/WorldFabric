@@ -1,3 +1,4 @@
+import { useI18n } from './i18n'
 import { useEffect, useState } from 'react'
 import { isPermissionDenied, request, scope, worldOverviewSchema, type Connected, type Space, type WorldOverviewReport } from './protocol'
 
@@ -57,6 +58,7 @@ export function WorldPopulation({ open, onOpen, overview, failure, space, onSpac
   open: boolean; onOpen: (open: boolean) => void; overview?: WorldOverviewReport; failure?: string;
   space: Space; onSpace: (id: string, source?: string) => void; authorized: boolean
 }) {
+  const { t, locale, number } = useI18n()
   const activeSample = overview?.spaces.find((sample) => sample.spaceId === space.id)
   const activeCells = activeSample?.cellPopulations
   const activeWorkers = activeSample?.workerPopulations
@@ -70,36 +72,36 @@ export function WorldPopulation({ open, onOpen, overview, failure, space, onSpac
       event.currentTarget.open = false
       event.currentTarget.querySelector('summary')?.focus()
     }}>
-    <summary className="tool-button">World population</summary>
+    <summary className="tool-button">{t('population.title')}</summary>
     {open && <div className="world-population-menu map-aggregate-counts">
-    {open && !overview && !failure && <p role="status">Reading Space counts…</p>}
-    {open && failure && <p role="alert" className="warning">{failure}{overview && ' Showing the last received sample.'}</p>}
+    {open && !overview && !failure && <p role="status">{t('population.loading')}</p>}
+    {open && failure && <p role="alert" className="warning">{failure}{overview && ' ' + t('population.stale')}</p>}
     {open && overview && <>
       {overview.spaces.length > 0 ? <>
-        <p>{overview.coverage === 'partial' ? authorized ? 'Known authorized World total' : 'Known World total' : authorized ? 'Authorized World total' : 'World total'} <b data-testid="world-population">{BigInt(overview.knownLogicalCount).toLocaleString()}</b></p>
-        <p>{overview.spaces.length === 1 ? 'Space sample' : 'Independent Space samples'}</p>
-      </> : <p role="status">World total unavailable.</p>}
-      {overview.missingSpaces.length > 0 && <p role="status">Missing {overview.missingSpaces.join(', ')}</p>}
-      <dl aria-label="World Space populations">{overview.spaces.map((sample) => <div key={sample.spaceId}>
+        <p>{t(overview.coverage === 'partial' ? authorized ? 'population.knownAuthorized' : 'population.known' : authorized ? 'population.authorized' : 'population.total')} <b data-testid="world-population">{number(BigInt(overview.knownLogicalCount))}</b></p>
+        <p>{t(overview.spaces.length === 1 ? 'population.space' : 'population.independent')}</p>
+      </> : <p role="status">{t('population.unavailable')}</p>}
+      {overview.missingSpaces.length > 0 && <p role="status">{t('population.missing', { spaces: overview.missingSpaces.join(', ') })}</p>}
+      <dl aria-label={t('population.spaces')}>{overview.spaces.map((sample) => <div key={sample.spaceId}>
         <dt>{sample.spaceId === space.id ? sample.spaceId : <button type="button" onClick={() => onSpace(sample.spaceId, sample.sourceConnection)}>{sample.spaceId}</button>}</dt>
-        <dd>{BigInt(sample.logicalCount).toLocaleString()} · <time dateTime={sample.sampledAt}>{new Date(sample.sampledAt).toLocaleTimeString()}</time>
-          {sample.scheduledMovers !== undefined && <div>Scheduled movers: {BigInt(sample.scheduledMovers).toLocaleString()}</div>}
-          {sample.plannedMovers !== undefined && <div>{sample.revision ? 'Committed planned movers' : 'Planned movers'}: {BigInt(sample.plannedMovers).toLocaleString()}</div>}
-          {sample.committedMovers !== undefined && <div>Committed movers: {BigInt(sample.committedMovers).toLocaleString()}</div>}
+        <dd>{number(BigInt(sample.logicalCount))} · <time dateTime={sample.sampledAt}>{new Date(sample.sampledAt).toLocaleTimeString(locale)}</time>
+          {sample.scheduledMovers !== undefined && <div>{t('population.scheduled', { count: number(BigInt(sample.scheduledMovers)) })}</div>}
+          {sample.plannedMovers !== undefined && <div>{t(sample.revision ? 'population.plannedCommitted' : 'population.planned', { count: number(BigInt(sample.plannedMovers)) })}</div>}
+          {sample.committedMovers !== undefined && <div>{t('population.committed', { count: number(BigInt(sample.committedMovers)) })}</div>}
         </dd>
       </div>)}</dl>
-      {activeWorkers && <table aria-label="Runtime Worker populations">
-        <thead><tr><th scope="col">Worker</th><th scope="col">Spatial</th><th scope="col">Authority</th></tr></thead>
+      {activeWorkers && <table aria-label={t('population.workers')}>
+        <thead><tr><th scope="col">{t('inspector.worker')}</th><th scope="col">{t('population.spatial')}</th><th scope="col">{t('population.authority')}</th></tr></thead>
         <tbody>{activeWorkers.map((worker) => <tr key={worker.workerId}>
-          <th scope="row">{worker.workerId}</th><td>{BigInt(worker.spatialCount).toLocaleString()}</td><td>{BigInt(worker.authorityCount).toLocaleString()}</td>
+          <th scope="row">{worker.workerId}</th><td>{number(BigInt(worker.spatialCount))}</td><td>{number(BigInt(worker.authorityCount))}</td>
         </tr>)}</tbody>
       </table>}
-      {activeCells && <table aria-label="Runtime Cell populations">
-        <thead><tr><th scope="col">Cell</th><th scope="col">Spatial</th><th scope="col">Authority</th>
-          {recordedTimers && <th scope="col" title="Pending Runtime timers grouped by the current Cell of their live target">Timers</th>}</tr></thead>
+      {activeCells && <table aria-label={t('population.cells')}>
+        <thead><tr><th scope="col">{t('timeline.cell')}</th><th scope="col">{t('population.spatial')}</th><th scope="col">{t('population.authority')}</th>
+          {recordedTimers && <th scope="col" title={t('population.timersHint')}>{t('population.timers')}</th>}</tr></thead>
         <tbody>{activeCells.map((cell, index) => <tr key={cell.cellId}>
-          <th scope="row">{cell.cellId}</th><td>{BigInt(cell.spatialCount).toLocaleString()}</td><td>{BigInt(cell.authorityCount).toLocaleString()}</td>
-          {recordedTimers && <td>{BigInt(persistentTimers?.cells[index].count ?? cell.pendingTimers ?? '0').toLocaleString()}</td>}
+          <th scope="row">{cell.cellId}</th><td>{number(BigInt(cell.spatialCount))}</td><td>{number(BigInt(cell.authorityCount))}</td>
+          {recordedTimers && <td>{number(BigInt(persistentTimers?.cells[index].count ?? cell.pendingTimers ?? '0'))}</td>}
         </tr>)}</tbody>
       </table>}
     </>}

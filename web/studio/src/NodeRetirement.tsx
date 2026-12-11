@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { nodeAdmissionTargetSchema } from './NodeAdmission'
@@ -9,11 +11,13 @@ const receiptSchema = z.object({
 })
 
 export function NodeRetirement({ query, onComplete }: { query: string; onComplete: () => void }) {
+  const { t } = useI18n()
   const [worker, setWorker] = useState('')
   const [review, setReview] = useState<{ workerId: string; requestId: string }>()
   const [confirmation, setConfirmation] = useState('')
   const [result, setResult] = useState<z.infer<typeof receiptSchema>>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
+  const [invalid, setInvalid] = useState(false)
   const [busy, setBusy] = useState(false)
   const active = useRef<AbortController | undefined>(undefined)
   useEffect(() => () => active.current?.abort(), [])
@@ -21,13 +25,14 @@ export function NodeRetirement({ query, onComplete }: { query: string; onComplet
   function reviewWorker(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!nodeAdmissionTargetSchema.shape.workerId.safeParse(worker).success) {
-      setError('Enter a valid Worker identity.')
+      setInvalid(true)
       return
     }
+    setInvalid(false)
     setReview({ workerId: worker, requestId: crypto.randomUUID() })
     setConfirmation('')
     setResult(undefined)
-    setError('')
+    setError(undefined)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -36,7 +41,7 @@ export function NodeRetirement({ query, onComplete }: { query: string; onComplet
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError('')
+    setError(undefined)
     try {
       const receipt = await request('/admin/node-retirement?' + query, receiptSchema, {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
@@ -55,9 +60,7 @@ export function NodeRetirement({ query, onComplete }: { query: string; onComplet
       onComplete()
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof APIError && error.code === 'conflict' ?
-          'Retirement conflicts with the current topology or membership. Check the Worker before retrying.' :
-          error instanceof Error ? error.message : 'Worker retirement outcome is unavailable.')
+        setError(error)
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -67,21 +70,22 @@ export function NodeRetirement({ query, onComplete }: { query: string; onComplet
     }
   }
 
-  return <section aria-label="Retire Worker">
-    <h4>Retire Worker</h4>
-    <p>Retirement permanently fences the Worker identity. The Runtime requires the Worker to be detached and have no active Cell assignment.</p>
+  return <section aria-label={t('retirement.title')}>
+    <h4>{t('retirement.title')}</h4>
+    <p>{t('retirement.description')}</p>
     {!review ? <form className="admin-confirmation" onSubmit={reviewWorker}>
-      <label>Worker ID to retire<input value={worker} maxLength={64} required
+      <label>{t('retirement.worker')}<input value={worker} maxLength={64} required
         onChange={(event) => setWorker(event.currentTarget.value)} /></label>
-      <button type="submit">Review retirement</button>
+      <button type="submit">{t('retirement.review')}</button>
     </form> : <form className="admin-confirmation" onSubmit={(event) => void submit(event)}>
-      <label>Type {review.workerId} to confirm permanent retirement
-        <input aria-label="Confirm Worker retirement" value={confirmation} maxLength={64} disabled={busy} autoComplete="off"
+      <label>{t('retirement.phrase', { id: review.workerId })}
+        <input aria-label={t('retirement.confirmationLabel')} value={confirmation} maxLength={64} disabled={busy} autoComplete="off"
           onChange={(event) => setConfirmation(event.currentTarget.value)} /></label>
-      <button type="submit" disabled={confirmation !== review.workerId || busy}>Confirm retirement</button>
-      <button type="button" disabled={busy} onClick={() => { setReview(undefined); setError('') }}>Edit retirement</button>
+      <button type="submit" disabled={confirmation !== review.workerId || busy}>{t('retirement.confirm')}</button>
+      <button type="button" disabled={busy} onClick={() => { setReview(undefined); setError(undefined) }}>{t('retirement.edit')}</button>
     </form>}
-    {result && <output role="status">Retired {result.workerId} from Cell {result.cellId}.</output>}
-    {error && <p className="warning" role="alert">{error}</p>}
+    {result && <output role="status">{t('retirement.result', { worker: result.workerId, cell: result.cellId })}</output>}
+    {invalid && <p className="warning" role="alert">{t('retirement.invalid')}</p>}
+    {Boolean(error) && <StudioError reason={error} notice={error instanceof APIError && error.code === 'conflict' ? 'retirement.conflict' : undefined} />}
   </section>
 }

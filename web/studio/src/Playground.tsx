@@ -1,3 +1,8 @@
+import { ScenarioPurposeSelect } from './ScenarioPurposeSelect'
+import { matchesScenarioPurpose, purposeMessages, type ScenarioPurpose } from './scenarioPurpose'
+import { scenarioText } from './scenarioText'
+import { useI18n } from './i18n'
+import { StudioError } from './i18n/StudioError'
 import { useEffect, useRef, useState } from 'react'
 import {
   definitionsSchema, playerViewSchema, request, resultSchema, scenarioEventsSchema, scenarioSchema, troopSchema,
@@ -69,12 +74,14 @@ export function useScenarioObservation(scenario: Scenario | undefined) {
   }
 }
 
-export function Playground({ mode, scenario, onChange, onScenarioTransition, onVerify, onWorkerRecovery, onLargeWorld }: {
-  mode: string; scenario?: Scenario; onChange: () => void; onScenarioTransition?: (active: boolean) => void; onVerify?: () => void
+export function Playground({ mode, scenario, library, onChange, onScenarioTransition, onVerify, onWorkerRecovery, onLargeWorld }: {
+  mode: string; scenario?: Scenario; library?: boolean; onChange: () => void; onScenarioTransition?: (active: boolean) => void; onVerify?: () => void
   onWorkerRecovery?: () => void; onLargeWorld?: () => void
 }) {
+  const { t, locale } = useI18n()
   const [items, setItems] = useState<Definition[]>([])
   const [choice, setChoice] = useState('')
+  const [purpose, setPurpose] = useState<ScenarioPurpose>('all')
   const [catalogLoading, setCatalogLoading] = useState(mode === 'sandbox')
   const [catalogError, setCatalogError] = useState('')
   const [catalogAttempt, retryCatalog] = useState(0)
@@ -150,70 +157,75 @@ export function Playground({ mode, scenario, onChange, onScenarioTransition, onV
     })
   }
 
-  if (mode !== 'sandbox') return <div className="module-empty">Playground requires a Sandbox connection.</div>
-  const definition = scenario?.definition ?? items.find((item) => item.id === choice)
+  if (mode !== 'sandbox') return <div className="module-empty">{t('playground.needsSandbox')}</div>
+  const group = items.filter(({ id }) => matchesScenarioPurpose(id, purpose))
+  const availablePurposes = (Object.keys(purposeMessages) as ScenarioPurpose[]).filter((category) =>
+    items.some(({ id }) => matchesScenarioPurpose(id, category)))
+  const selectedScenario = group.find((item) => item.id === choice) ?? group[0]
+  const definition = scenario?.definition ?? selectedScenario
   return <div className="playground">
     <div className="play-controls">
-      <label>Scenario<select aria-label="Scenario" value={choice} disabled={catalogLoading || !items.length} onChange={(e) => setChoice(e.currentTarget.value)}>
-        {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      {library && availablePurposes.length > 1 && <ScenarioPurposeSelect purposes={availablePurposes} value={purpose} onChange={setPurpose} />}
+      <label>{t('playground.scenario')}<select aria-label={t('playground.scenario')} value={selectedScenario?.id ?? ''} disabled={catalogLoading || !group.length} onChange={(e) => setChoice(e.currentTarget.value)}>
+        {group.map((item) => <option key={item.id} value={item.id}>{scenarioText(locale, item.id, 'name', item.name)}</option>)}
       </select></label>
-      <button className="primary" disabled={!choice || pending || !!catalogError} onClick={() => void load(choice)}>Load scenario</button>
+      <button className="primary" disabled={!selectedScenario || pending || !!catalogError} onClick={() => selectedScenario && void load(selectedScenario.id)}>{t('playground.load')}</button>
       {scenario && <>
-        <button disabled={pending} onClick={() => void load(scenario.definition.id)}>Reset</button>
-        <button disabled={pending} onClick={() => void stop()}>Unload</button>
-        <button onClick={() => selectEntity(scenario.actor)}>Inspect actor</button>
-        {onVerify && <button onClick={onVerify}>Open scenario in Test Lab</button>}
+        <button disabled={pending} onClick={() => void load(scenario.definition.id)}>{t('playground.reset')}</button>
+        <button disabled={pending} onClick={() => void stop()}>{t('playground.unload')}</button>
+        <button onClick={() => selectEntity(scenario.actor)}>{t('playground.actor')}</button>
+        {onVerify && <button onClick={onVerify}>{t('playground.verify')}</button>}
       </>}
     </div>
-    {catalogLoading && <p role="status" className="module-empty">Loading available scenarios.</p>}
+    {catalogLoading && <p role="status" className="module-empty">{t('playground.loading')}</p>}
     {catalogError && <div className="module-empty">
-      <p role="alert" className="warning">{catalogError}</p>
+      <StudioError reason={catalogError} />
       <button onClick={() => {
         setCatalogLoading(true)
         setCatalogError('')
         retryCatalog((count) => count + 1)
-      }}>Retry loading scenarios</button>
+      }}>{t('playground.retry')}</button>
     </div>}
-    {!catalogLoading && !catalogError && !items.length && <p className="module-empty">No scenarios are registered.</p>}
-    {(onWorkerRecovery || onLargeWorld) && <div className="play-controls" role="group" aria-label="Isolated experiments">
-      {onWorkerRecovery && <button onClick={onWorkerRecovery}>Worker Failure and Recovery</button>}
-      {onLargeWorld && <button onClick={onLargeWorld}>Large Scale World</button>}
+    {!catalogLoading && !catalogError && !items.length && <p className="module-empty">{t('playground.none')}</p>}
+    {(onWorkerRecovery || onLargeWorld) && <div className="play-controls" role="group" aria-label={t('playground.isolated')}>
+      {onWorkerRecovery && <button onClick={onWorkerRecovery}>{t('playground.workerRecovery')}</button>}
+      {onLargeWorld && <button onClick={onLargeWorld}>{t('playground.largeWorld')}</button>}
     </div>}
     {definition && <div className="scenario-note">
-      <b>{definition.name}</b><p>{definition.instructions}</p><p>{definition.expected}</p>
+      <b>{scenarioText(locale, definition.id, 'name', definition.name)}</b><p>{scenarioText(locale, definition.id, 'instructions', definition.instructions)}</p><p>{scenarioText(locale, definition.id, 'expected', definition.expected)}</p>
     </div>}
-    {scenario?.commands.includes('keyboard-enter') && <div className="play-controls" aria-label="Keyboard player control">
+    {scenario?.commands.includes('keyboard-enter') && <div className="play-controls" aria-label={t('playground.keyboard')}>
       <button disabled={!playerControl.canEnter} title={actionHint('game.control.enter', keymap)}
-        onClick={() => invokeAction('game.control.enter')}>Enter Player Control</button>
+        onClick={() => invokeAction('game.control.enter')}>{t('playground.enter')}</button>
       <button disabled={!playerControl.active} title={actionHint('game.control.exit', keymap)}
-        onClick={() => invokeAction('game.control.exit')}>Exit Player Control</button>
-      {playerControl.active && <span>Hold a movement key on the world map to move the scenario actor.</span>}
-      {playerControl.error && <span role="alert" className="warning">{playerControl.error}</span>}
+        onClick={() => invokeAction('game.control.exit')}>{t('playground.exit')}</button>
+      {playerControl.active && <span>{t('playground.heldKey')}</span>}
+      {playerControl.error && <StudioError reason={playerControl.error} />}
     </div>}
-    {scenario?.commands.includes('move') && <div className="play-controls" aria-label="MMO inputs">
-      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: 8 })}>North</button>
-      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: -8, Y: 0 })}>West</button>
-      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 8, Y: 0 })}>East</button>
-      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: -8 })}>South</button>
-      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: 0 })}>Stop movement</button>
-      <button disabled={pending} onClick={() => send('strike', { X: 0, Y: 0 })}>Strike guard</button>
+    {scenario?.commands.includes('move') && <div className="play-controls" aria-label={t('playground.mmoInputs')}>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: 8 })}>{t('playground.north')}</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: -8, Y: 0 })}>{t('playground.west')}</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 8, Y: 0 })}>{t('playground.east')}</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: -8 })}>{t('playground.south')}</button>
+      <button disabled={pending || playerControl.active} onClick={() => send('move', { X: 0, Y: 0 })}>{t('playground.stopMovement')}</button>
+      <button disabled={pending} onClick={() => send('strike', { X: 0, Y: 0 })}>{t('playground.strike')}</button>
     </div>}
-    {scenario?.commands.includes('march') && <div className="play-controls" aria-label="SLG inputs">
-      <label>Target X<input type="number" value={targetX} onChange={(e) => setX(e.currentTarget.value)} /></label>
-      <label>Target Y<input type="number" value={targetY} onChange={(e) => setY(e.currentTarget.value)} /></label>
-      <label>Speed<input type="number" min="0.1" value={speed} onChange={(e) => setSpeed(e.currentTarget.value)} /></label>
-      <button disabled={pending} onClick={() => send('march')}>March</button>
-      <button disabled={pending} onClick={() => send('redirect')}>Redirect</button>
-      <button disabled={pending} onClick={() => send('pause')}>Pause march</button>
-      <button disabled={pending} onClick={() => send('resume')}>Resume march</button>
-      <button disabled={pending} onClick={() => send('speed')}>Set speed</button>
+    {scenario?.commands.includes('march') && <div className="play-controls" aria-label={t('playground.slgInputs')}>
+      <label>{t('playground.targetX')}<input type="number" value={targetX} onChange={(e) => setX(e.currentTarget.value)} /></label>
+      <label>{t('playground.targetY')}<input type="number" value={targetY} onChange={(e) => setY(e.currentTarget.value)} /></label>
+      <label>{t('playground.speed')}<input type="number" min="0.1" value={speed} onChange={(e) => setSpeed(e.currentTarget.value)} /></label>
+      <button disabled={pending} onClick={() => send('march')}>{t('playground.march')}</button>
+      <button disabled={pending} onClick={() => send('redirect')}>{t('playground.redirect')}</button>
+      <button disabled={pending} onClick={() => send('pause')}>{t('playground.pause')}</button>
+      <button disabled={pending} onClick={() => send('resume')}>{t('playground.resume')}</button>
+      <button disabled={pending} onClick={() => send('speed')}>{t('playground.setSpeed')}</button>
     </div>}
     {result && scenario?.instanceId === result.instanceId && <div className="command-result" role="status">
-      <span className={result.accepted ? 'ok' : 'warning'}>{result.action} · {result.accepted ? 'Accepted' : 'Rejected'}</span>
+      <span className={result.accepted ? 'ok' : 'warning'}>{result.action} · {t(result.accepted ? 'playground.accepted' : 'playground.rejected')}</span>
       <code>{result.commandId}</code>{result.message && <span>{result.message}</span>}
-      {attempt && <button disabled={pending} onClick={() => runCommand(attempt)}>Retry same ID</button>}
-      <details><summary>Payload</summary><pre>{JSON.stringify({ request: attempt, result }, null, 2)}</pre></details>
+      {attempt && <button disabled={pending} onClick={() => runCommand(attempt)}>{t('playground.retryCommand')}</button>}
+      <details><summary>{t('playground.payload')}</summary><pre>{JSON.stringify({ request: attempt, result }, null, 2)}</pre></details>
     </div>}
-    {error && <p className="warning" role="alert">{error}</p>}
+    {error && <StudioError reason={error} />}
   </div>
 }

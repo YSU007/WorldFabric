@@ -1,8 +1,10 @@
+import { useI18n } from './i18n'
 import { useEffect, useState } from 'react'
 import { isPermissionDenied, request, scope, storageReportSchema } from './protocol'
 import type { Connected, Space, StorageReport } from './protocol'
 
 export function StorageStatus({ connection, space }: { connection: Connected; space: Space }) {
+  const { t, locale, number } = useI18n()
   const [report, setReport] = useState<StorageReport>()
   const [error, setError] = useState('')
   const query = scope(connection, space).toString()
@@ -32,44 +34,44 @@ export function StorageStatus({ connection, space }: { connection: Connected; sp
     return () => { abort.abort(); clearTimeout(timer) }
   }, [query])
 
-  return <section aria-label="Authority storage">
-    {!report && !error && <p role="status">Loading authority storage status.</p>}
-    {error && <p className="warning" role="alert">{error}{report && ' Showing stale samples.'}</p>}
+  return <section aria-label={t('storage.title')}>
+    {!report && !error && <p role="status">{t('storage.loading')}</p>}
+    {error && <p className="warning" role="alert">{error}{report && ' ' + t('infra.staleSamples')}</p>}
     {report && <>
-      <p>Viewed from Worker {report.workerId} · sampled {new Date(report.sampledAt).toLocaleTimeString()}</p>
-      {report.divergent && <p className="warning">The configured endpoints report different etcd cluster IDs.</p>}
-      {report.partial && <p className="warning" role="status">Storage coverage is partial.</p>}
-      <table aria-label="Configured etcd endpoints">
-        <thead><tr><th>Endpoint</th><th>Status</th><th>Member</th><th>Cluster</th><th>Reported leader</th><th>Version</th><th>Database file</th><th>Database in use</th><th>Probe duration</th></tr></thead>
+      <p>{t('storage.sample', { worker: report.workerId, time: new Date(report.sampledAt).toLocaleTimeString(locale) })}</p>
+      {report.divergent && <p className="warning">{t('storage.divergent')}</p>}
+      {report.partial && <p className="warning" role="status">{t('storage.partial')}</p>}
+      <table aria-label={t('storage.endpoints')}>
+        <thead><tr><th>{t('storage.endpoint')}</th><th>{t('storage.status')}</th><th>{t('storage.member')}</th><th>{t('storage.cluster')}</th><th>{t('storage.leader')}</th><th>{t('storage.version')}</th><th>{t('storage.dbFile')}</th><th>{t('storage.dbInUse')}</th><th>{t('storage.duration')}</th></tr></thead>
         <tbody>{report.endpoints.map((endpoint) => <tr key={endpoint.slot}>
           <td>{endpoint.slot}</td>
-          <td>{endpoint.connection === 'unavailable' ? 'Unavailable' : endpoint.problems ? 'Responding with reported errors' : 'Responding'}
-            {endpoint.learner && ' · Learner'}</td>
-          <td>{endpoint.memberId ?? 'Unavailable'}</td>
-          <td>{endpoint.clusterId ?? 'Unavailable'}</td>
-          <td>{endpoint.leaderId ?? 'Unavailable'}</td>
-          <td>{endpoint.version ?? 'Unavailable'}</td>
-          <td>{endpoint.dbSizeBytes ? BigInt(endpoint.dbSizeBytes).toLocaleString('en-US') + ' B' : 'Unavailable'}</td>
-          <td>{endpoint.dbInUseBytes ? BigInt(endpoint.dbInUseBytes).toLocaleString('en-US') + ' B' : 'Unavailable'}</td>
-          <td>{endpoint.probeTimeNs ? (Number(endpoint.probeTimeNs) / 1e6).toFixed(2) + ' ms' : 'Unavailable'}</td>
+          <td>{t(endpoint.connection === 'unavailable' ? 'common.unavailable' : endpoint.problems ? 'storage.problems' : 'storage.responding')}
+            {endpoint.learner && ' · ' + t('storage.learner')}</td>
+          <td>{endpoint.memberId ?? t('common.unavailable')}</td>
+          <td>{endpoint.clusterId ?? t('common.unavailable')}</td>
+          <td>{endpoint.leaderId ?? t('common.unavailable')}</td>
+          <td>{endpoint.version ?? t('common.unavailable')}</td>
+          <td>{endpoint.dbSizeBytes ? number(BigInt(endpoint.dbSizeBytes)) + ' B' : t('common.unavailable')}</td>
+          <td>{endpoint.dbInUseBytes ? number(BigInt(endpoint.dbInUseBytes)) + ' B' : t('common.unavailable')}</td>
+          <td>{endpoint.probeTimeNs ? (Number(endpoint.probeTimeNs) / 1e6).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ms' : t('common.unavailable')}</td>
         </tr>)}</tbody>
       </table>
       {report.membership ? <>
-        <p>Membership from endpoint {report.membership.sourceSlot} · <time dateTime={report.membership.sampledAt}>
-          {new Date(report.membership.sampledAt).toLocaleTimeString()}</time></p>
-        <table aria-label="etcd cluster membership">
-          <thead><tr><th>Member</th><th>Raft role</th><th>Registration</th><th>Endpoint observation</th></tr></thead>
+        <p>{t('storage.membershipSource', { endpoint: report.membership.sourceSlot })} · <time dateTime={report.membership.sampledAt}>
+          {new Date(report.membership.sampledAt).toLocaleTimeString(locale)}</time></p>
+        <table aria-label={t('storage.membership')}>
+          <thead><tr><th>{t('storage.member')}</th><th>{t('storage.role')}</th><th>{t('storage.registration')}</th><th>{t('storage.observation')}</th></tr></thead>
           <tbody>{report.membership.members.map((member) => {
             const endpoints = report.endpoints.filter((endpoint) => endpoint.memberId === member.id && endpoint.clusterId === report.membership?.clusterId)
             return <tr key={member.id}>
               <th scope="row">{member.id}</th>
-              <td>{member.learner ? 'Learner' : 'Voter'}</td>
-              <td>{member.started ? 'Started' : 'Registered'}</td>
-              <td>{endpoints.length ? 'Responding via ' + endpoints.map((endpoint) => endpoint.slot).join(', ') : 'Unobserved'}</td>
+              <td>{t(member.learner ? 'storage.learner' : 'storage.voter')}</td>
+              <td>{t(member.started ? 'storage.started' : 'storage.registered')}</td>
+              <td>{endpoints.length ? t('storage.via', { endpoints: endpoints.map((endpoint) => endpoint.slot).join(', ') }) : t('storage.unobserved')}</td>
             </tr>
           })}</tbody>
         </table>
-      </> : <p>Storage membership unavailable.</p>}
+      </> : <p>{t('storage.missingMembership')}</p>}
     </>}
   </section>
 }

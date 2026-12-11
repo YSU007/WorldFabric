@@ -1,3 +1,5 @@
+import { useI18n, type MessageKey } from './i18n'
+import { StudioError } from './i18n/StudioError'
 import { useEffect, useState } from 'react'
 import type { LiveWorldSession } from './LiveWorldLauncher'
 import { z } from 'zod'
@@ -7,7 +9,8 @@ import { finishRecording, startLivePlayerRecording, useRecording } from './recor
 
 export function useLivePlayerAOI(connection: Connected, space: Space) {
   const actor = useWorld((state) => state.playerOnly ? state.selected : null)
-  const [status, setStatus] = useState('Connecting to the actual Player Observer…')
+  const [status, setStatus] = useState<MessageKey>('observation.connecting')
+  const [error, setError] = useState<unknown>()
   const [resynchronizations, setResynchronizations] = useState(0)
   const query = scope(connection, space).toString()
   const id = connection.instanceId
@@ -45,14 +48,24 @@ export function useLivePlayerAOI(connection: Connected, space: Space) {
           { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2500)]) })
         if (!active()) return
         if (view.actor !== selection) throw new Error('The observation returned a different Player.')
-        if (Date.now() - Date.parse(view.sampledAt) > 5_000) throw new Error('Waiting for a fresh Player observation.')
+        if (Date.now() - Date.parse(view.sampledAt) > 5_000) {
+          setError(undefined)
+          setStatus('observation.waitingFresh')
+          useWorld.setState({ playerView: null })
+          sequence = 0n
+          recovering = true
+          backoff = Math.min(backoff * 2, 4000)
+          if (active()) timer = setTimeout(sample, backoff)
+          return
+        }
         const next = BigInt(view.sequence)
         if (next > sequence) {
           const gap = sequence !== 0n && next !== sequence + 1n
           useWorld.setState({ playerView: view })
           const resynchronized = gap || view.resync || recovering
           if (resynchronized) setResynchronizations((count) => count + 1)
-          setStatus(resynchronized ? 'Membership resynchronized' : 'Actual Player Observer live')
+          setError(undefined)
+          setStatus(resynchronized ? 'observation.resynchronized' : 'observation.live')
           recovering = false
           sequence = next
           backoff = 400
@@ -60,14 +73,16 @@ export function useLivePlayerAOI(connection: Connected, space: Space) {
       } catch (failure) {
         if (!active()) return
         useWorld.setState({ playerView: null })
-        setStatus(failure instanceof Error ? failure.message : 'Player observation unavailable.')
+        setError(failure)
+        setStatus('observation.unavailable')
         sequence = 0n
         recovering = true
         backoff = Math.min(backoff * 2, 4000)
       }
       if (active()) timer = setTimeout(sample, backoff)
     }
-    setStatus('Connecting to the actual Player Observer…')
+    setStatus('observation.connecting')
+    setError(undefined)
     setResynchronizations(0)
     void sample()
     return () => {
@@ -76,37 +91,40 @@ export function useLivePlayerAOI(connection: Connected, space: Space) {
       if (leaseUntil > 0) void release()
     }
   }, [actor, enabled, query, id])
-  return { status, resynchronizations }
+  return { status, error, resynchronizations }
 }
 
-export function LivePlayerAOI({ observation, connection, space, session }: {
-  observation: ReturnType<typeof useLivePlayerAOI>; connection: Connected; space: Space; session?: LiveWorldSession
+export function LivePlayerAOI({ observation, connection, space, session, onEvents }: {
+  observation: ReturnType<typeof useLivePlayerAOI>; connection: Connected; space: Space; session?: LiveWorldSession; onEvents?: (id: string) => void
 }) {
+  const { t, locale, number } = useI18n()
   const view = useWorld((state) => state.playerView)
   const running = useRecording((state) => state.running)
   const playerRecording = useRecording((state) => state.archive?.liveSessionId === session?.id)
-  return <section className="live-player-aoi" aria-label="Actual Player AOI">
-    <h2>Actual Player AOI</h2>
-    <p role="status">{observation.status}</p>
+  return <section className="live-player-aoi" aria-label={t('observation.actualAOI')}>
+    <h2>{t('observation.actualAOI')}</h2>
+    {observation.error ? <StudioError reason={observation.error} fallback={observation.status} />
+      : <p role="status">{t(observation.status)}</p>}
+    {view && onEvents && <button type="button" onClick={() => onEvents(view.actor)}>{t('observation.relatedEvents')}</button>}
     {session && (running && playerRecording ?
-      <button type="button" onClick={() => finishRecording()}>Stop Player AOI recording</button> :
+      <button type="button" onClick={() => finishRecording()}>{t('observation.stopRecording')}</button> :
       <button type="button" disabled={!view || running}
-        onClick={() => startLivePlayerRecording(connection, space, session)}>Record Player AOI</button>)}
+        onClick={() => startLivePlayerRecording(connection, space, session)}>{t('observation.record')}</button>)}
     {view && <dl>
-      <div><dt>Player</dt><dd>#{view.actor}</dd></div>
-      <div><dt>Source</dt><dd>Actual MMO Player Observer</dd></div>
+      <div><dt>{t('observation.player')}</dt><dd>#{view.actor}</dd></div>
+      <div><dt>{t('observation.source')}</dt><dd>{t('observation.actualObserver')}</dd></div>
       {view.aoi && <>
-        <div><dt>Configuration revision</dt><dd>{view.aoi.revision}</dd></div>
-        <div><dt>Visibility policy</dt><dd>{view.aoi.visibilityPolicy}</dd></div>
-        <div><dt>Max visible</dt><dd>{view.aoi.effective.maxEntities}</dd></div>
+        <div><dt>{t('observation.revision')}</dt><dd>{view.aoi.revision}</dd></div>
+        <div><dt>{t('observation.visibility')}</dt><dd>{view.aoi.visibilityPolicy}</dd></div>
+        <div><dt>{t('observation.maxVisible')}</dt><dd>{number(view.aoi.effective.maxEntities)}</dd></div>
       </>}
-      {view.geometry && <div><dt>Entry / exit radius</dt><dd>{view.geometry.radius} / {view.geometry.exitRadius} units</dd></div>}
-      {view.captureDurationNs && <div><dt>Latest capture</dt><dd>{(Number(view.captureDurationNs) / 1e6).toFixed(2)} ms</dd></div>}
-      <div><dt>Studio resynchronizations</dt><dd data-testid="live-aoi-resyncs">{observation.resynchronizations}</dd></div>
-      <div><dt>Actual membership</dt><dd>{view.visible.length}</dd></div>
-      <div><dt>Sample sequence</dt><dd>{view.sequence}</dd></div>
-      <div><dt>Latest sample Enter / Leave</dt><dd>{view.entered.length} / {view.left.length}</dd></div>
-      <div><dt>Sample time</dt><dd>{new Date(view.sampledAt).toLocaleTimeString()}</dd></div>
+      {view.geometry && <div><dt>{t('observation.radii')}</dt><dd>{t('observation.units', { value: number(view.geometry.radius) + ' / ' + number(view.geometry.exitRadius) })}</dd></div>}
+      {view.captureDurationNs && <div><dt>{t('observation.capture')}</dt><dd>{t('observation.milliseconds', { value: (Number(view.captureDurationNs) / 1e6).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</dd></div>}
+      <div><dt>{t('observation.resyncCount')}</dt><dd data-testid="live-aoi-resyncs">{number(observation.resynchronizations)}</dd></div>
+      <div><dt>{t('observation.membership')}</dt><dd>{number(view.visible.length)}</dd></div>
+      <div><dt>{t('observation.sequence')}</dt><dd data-testid="live-aoi-sequence">{view.sequence}</dd></div>
+      <div><dt>{t('observation.changes')}</dt><dd>{number(view.entered.length)} / {number(view.left.length)}</dd></div>
+      <div><dt>{t('observation.sampleTime')}</dt><dd>{new Date(view.sampledAt).toLocaleTimeString(locale)}</dd></div>
     </dl>}
   </section>
 }

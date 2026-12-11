@@ -1,0 +1,213 @@
+{
+  "version": "v1",
+  "scenario": "slg-sticky",
+  "instanceId": "80c3ea566beddb6ea8a17f9aa1a1f042",
+  "startedAt": "2026-12-10T15:58:13.517348Z",
+  "finishedAt": "2026-12-10T15:58:14.992056Z",
+  "passed": true,
+  "status": "passed",
+  "assertions": [
+    {
+      "name": "initialize sandbox",
+      "passed": true
+    },
+    {
+      "name": "discover runtime capabilities",
+      "passed": true
+    },
+    {
+      "name": "inspect initial canonical actor",
+      "passed": true
+    },
+    {
+      "name": "sample native event cursor and metrics",
+      "passed": true
+    },
+    {
+      "name": "commit crossing command",
+      "passed": true
+    },
+    {
+      "name": "cross spatial Cell boundary",
+      "passed": true
+    },
+    {
+      "name": "preserve entity identity",
+      "passed": true
+    },
+    {
+      "name": "retain original authority and Epoch",
+      "passed": true
+    },
+    {
+      "name": "verify native crossing events",
+      "passed": true
+    },
+    {
+      "name": "verify runtime metrics",
+      "passed": true
+    },
+    {
+      "name": "release sandbox resources",
+      "passed": true
+    }
+  ],
+  "steps": [
+    {
+      "name": "initialize sandbox",
+      "passed": true,
+      "id": "initialize",
+      "kind": "setup",
+      "startedAt": "2026-12-10T15:58:13.517358Z",
+      "finishedAt": "2026-12-10T15:58:13.519014Z",
+      "status": "passed"
+    },
+    {
+      "name": "discover runtime capabilities",
+      "passed": true,
+      "id": "capabilities",
+      "kind": "setup",
+      "startedAt": "2026-12-10T15:58:13.519037Z",
+      "finishedAt": "2026-12-10T15:58:13.519084Z",
+      "status": "passed"
+    },
+    {
+      "name": "inspect initial canonical actor",
+      "passed": true,
+      "id": "initial-actor",
+      "kind": "assertion",
+      "startedAt": "2026-12-10T15:58:13.519109Z",
+      "finishedAt": "2026-12-10T15:58:13.519113Z",
+      "status": "passed"
+    },
+    {
+      "name": "sample native event cursor and metrics",
+      "passed": true,
+      "id": "observation-baseline",
+      "kind": "setup",
+      "startedAt": "2026-12-10T15:58:13.519146Z",
+      "finishedAt": "2026-12-10T15:58:13.519252Z",
+      "status": "passed"
+    },
+    {
+      "name": "commit crossing command",
+      "passed": true,
+      "id": "crossing-command",
+      "kind": "command",
+      "startedAt": "2026-12-10T15:58:13.519259Z",
+      "finishedAt": "2026-12-10T15:58:13.519327Z",
+      "status": "passed"
+    },
+    {
+      "name": "cross spatial Cell boundary",
+      "passed": true,
+      "id": "await-east",
+      "kind": "await",
+      "startedAt": "2026-12-10T15:58:13.519334Z",
+      "finishedAt": "2026-12-10T15:58:14.991273Z",
+      "status": "passed"
+    },
+    {
+      "name": "preserve entity identity",
+      "passed": true,
+      "id": "entity-identity",
+      "kind": "assertion",
+      "startedAt": "2026-12-10T15:58:14.991374Z",
+      "finishedAt": "2026-12-10T15:58:14.991375Z",
+      "status": "passed"
+    },
+    {
+      "name": "retain original authority and Epoch",
+      "passed": true,
+      "id": "authority",
+      "kind": "assertion",
+      "startedAt": "2026-12-10T15:58:14.991388Z",
+      "finishedAt": "2026-12-10T15:58:14.991389Z",
+      "status": "passed"
+    },
+    {
+      "name": "verify native crossing events",
+      "passed": true,
+      "id": "native-events",
+      "kind": "assertion",
+      "startedAt": "2026-12-10T15:58:14.991398Z",
+      "finishedAt": "2026-12-10T15:58:14.991451Z",
+      "status": "passed"
+    },
+    {
+      "name": "verify runtime metrics",
+      "passed": true,
+      "id": "runtime-metrics",
+      "kind": "assertion",
+      "startedAt": "2026-12-10T15:58:14.991467Z",
+      "finishedAt": "2026-12-10T15:58:14.99154Z",
+      "status": "passed"
+    },
+    {
+      "name": "release sandbox resources",
+      "passed": true,
+      "id": "cleanup",
+      "kind": "cleanup",
+      "startedAt": "2026-12-10T15:58:14.99156Z",
+      "finishedAt": "2026-12-10T15:58:14.992009Z",
+      "status": "passed"
+    }
+  ],
+  "evidence": {
+    "worldId": "slg-sticky",
+    "spaceId": "overworld",
+    "entityId": "1",
+    "events": [
+      {
+        "schemaVersion": "v1",
+        "eventId": "c7ff416c0dde36751813e2d6dc7b4668:17",
+        "type": "spatial.cell.changed",
+        "worldId": "slg-sticky",
+        "spaceId": "overworld",
+        "eventOrigin": "native.runtime",
+        "eventClass": "lifecycle",
+        "instanceId": "80c3ea566beddb6ea8a17f9aa1a1f042",
+        "sourceId": "local",
+        "sequence": "17",
+        "timestamp": "2026-12-10T15:58:14.970003Z",
+        "entityId": "1",
+        "cellId": "east",
+        "relatedCells": [
+          "west"
+        ],
+        "epoch": "1",
+        "payload": {
+          "authorityCell": "west",
+          "previousCell": "west"
+        },
+        "sourceGeneration": "c7ff416c0dde36751813e2d6dc7b4668",
+        "stateVersion": "4",
+        "topologyVersion": "1",
+        "logicalTick": "2",
+        "simTimeNs": "1407615776"
+      }
+    ],
+    "metrics": [
+      {
+        "name": "simulation.time",
+        "scope": "overworld",
+        "unit": "nanosecond",
+        "type": "gauge",
+        "value": "1407615776",
+        "source": "world.Space",
+        "sampledAt": "2026-12-10T15:58:14.991468Z",
+        "instanceId": "80c3ea566beddb6ea8a17f9aa1a1f042"
+      },
+      {
+        "name": "entities",
+        "scope": "overworld",
+        "unit": "entity",
+        "type": "gauge",
+        "value": "4",
+        "source": "world.Space",
+        "sampledAt": "2026-12-10T15:58:14.991468Z",
+        "instanceId": "80c3ea566beddb6ea8a17f9aa1a1f042"
+      }
+    ]
+  }
+}

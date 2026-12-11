@@ -17,7 +17,7 @@ test('Production Studio switches between independent authenticated Runtime insta
     return url.pathname === '/studio/v1/events' && url.searchParams.get('connection') === 'alpha' &&
       url.searchParams.has('generation') && response.ok()
   })
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   const sources = page.getByRole('combobox', { name: 'Management connection' })
   const retry = page.getByRole('button', { name: 'Retry management connections' })
   await expect(retry).toBeVisible()
@@ -102,11 +102,11 @@ test('Production Studio isolates distinct Worlds with overlapping Entity IDs', a
   const client = await browser.newContext({ ignoreHTTPSErrors: true, clientCertificates: [identity('operator')] })
   const page = await client.newPage()
   const opening = nextSnapshot(page, 'alpha')
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   const { url: alphaURL, snapshot: alpha } = await opening
   const selected = await client.newPage()
   const gammaStream = nextSnapshot(selected, 'gamma')
-  await selected.goto(origin)
+  await selected.goto(origin + '/#/world')
   await selected.getByRole('combobox', { name: 'Management connection' }).selectOption('gamma')
   const { url: gammaURL, snapshot: gamma } = await gammaStream
   expect(alpha.worldId).toBe('example')
@@ -139,11 +139,11 @@ test('Production Studio isolates distinct Worlds with overlapping Entity IDs', a
 test('Production Studio grants a viewer only their assigned connection and read role', async ({ browser }) => {
   const client = await browser.newContext({ ignoreHTTPSErrors: true, clientCertificates: [identity('viewer')] })
   const page = await client.newPage()
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   const sources = page.getByRole('combobox', { name: 'Management connection' })
   await expect(sources.locator('option')).toHaveCount(1)
   await expect(sources).toHaveValue('alpha')
-  await expect(page.getByRole('button', { name: 'Profiler' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Diagnostics', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'World Administration' }).click()
   await expect(page.getByText('Read-only access', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Operation history' })).toHaveCount(0)
@@ -327,7 +327,7 @@ test('clears a live scope after a capability permission denial and requires a ne
   try {
     const page = await client.newPage()
     const first = nextSnapshot(page, 'alpha')
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     const { snapshot } = await first
     await expect(page.getByText('Synchronized', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /rover/ })).toBeVisible()
@@ -369,7 +369,7 @@ test('marks interrupted entity detail stale and clears it after real scope denia
   try {
     const page = await client.newPage()
     const initial = nextSnapshot(page, 'alpha')
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     const { snapshot } = await initial
     const entityId = snapshot.entities.find((entity: { kind: string }) => entity.kind === 'rover').id
     const entity = '**/studio/v1/entity/' + entityId + '?**'
@@ -420,7 +420,7 @@ test('clears denied native events even while the Timeline feed is paused', async
       const url = new URL(response.url())
       return url.pathname === '/studio/v1/events' && url.searchParams.get('connection') === 'alpha' && response.ok()
     })
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     const opening = await full
     const baseline = await opening.json()
     expect(baseline.events.some((event: { eventOrigin: string }) => event.eventOrigin === 'native.runtime')).toBe(true)
@@ -458,9 +458,9 @@ test('discards cached Profiler samples after real diagnostics scope denial', asy
   const client = await browser.newContext({ ignoreHTTPSErrors: true, clientCertificates: [identity('operator')] })
   try {
     const page = await client.newPage()
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     await expect(page.getByText('Synchronized', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: /^≋ Profiler$/ }).click()
+    await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
     await page.getByLabel('Metric', { exact: true }).selectOption('simulation.tick')
     const samples = page.getByRole('table', { name: 'Runtime metric samples' })
     await expect(samples.getByRole('cell', { name: 'simulation.tick', exact: true })).toBeVisible()

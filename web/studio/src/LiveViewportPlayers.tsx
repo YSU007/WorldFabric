@@ -1,3 +1,4 @@
+import { useI18n } from './i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { detailSchema, request, scope, type Connected, type Entity, type Space } from './protocol'
 import { selectEntity, useWorld } from './store'
@@ -19,6 +20,7 @@ function internalEdgeDistance(player: Entity, cell: Space['cells'][number], worl
 type Motion = 'moving' | 'still' | 'unknown'
 
 export function LiveViewportPlayers({ connection, space }: { connection: Connected; space: Space }) {
+  const { t, number, locale } = useI18n()
   const entities = useWorld((state) => state.entities)
   const overview = useWorld((state) => state.spatialOverview && !state.spatialDetailBounds)
   const live = useWorld((state) => state.status === 'live')
@@ -35,7 +37,7 @@ export function LiveViewportPlayers({ connection, space }: { connection: Connect
   const players = useMemo(() => overview ? [] : Array.from(entities.values()).filter((entity) =>
     entity.kind === 'player' && (!cell || entity.spatialCell === cell) && (!worker || entity.authorityWorker === worker),
   ), [entities, overview, cell, worker])
-  if (overview) return <p>Zoom into a Cell to browse its detailed Players.</p>
+  if (overview) return <p>{t('viewportPlayers.zoom')}</p>
   const last = Math.max(0, Math.ceil(players.length / pageSize) - 1)
   const current = Math.min(page, last)
   const visible = players.slice(current * pageSize, (current + 1) * pageSize)
@@ -84,34 +86,34 @@ export function LiveViewportPlayers({ connection, space }: { connection: Connect
     setSample({ sampledAt: Date.now(), states })
   }
   return <div className="live-world-player-list">
-    <label>Spatial Cell <select aria-label="Spatial Cell" value={cell} onChange={(event) => { setCell(event.currentTarget.value); showPage(0) }}>
-      <option value="">All Cells</option>
+    <label>{t('viewportPlayers.cell')} <select aria-label={t('viewportPlayers.cell')} value={cell} onChange={(event) => { setCell(event.currentTarget.value); showPage(0) }}>
+      <option value="">{t('viewportPlayers.allCells')}</option>
       {space.cells.map(({ id }) => <option key={id}>{id}</option>)}
     </select></label>
-    <label>Authority Worker <select aria-label="Authority Worker" value={worker} onChange={(event) => { setWorker(event.currentTarget.value); showPage(0) }}>
-      <option value="">All Workers</option>
+    <label>{t('viewportPlayers.worker')} <select aria-label={t('viewportPlayers.worker')} value={worker} onChange={(event) => { setWorker(event.currentTarget.value); showPage(0) }}>
+      <option value="">{t('viewportPlayers.allWorkers')}</option>
       {workers.map((node) => <option key={node}>{node}</option>)}
     </select></label>
     <button type="button" disabled={sampling || !live || !players.length} onClick={() => void sampleMotion()}>
-      {sampling ? 'Sampling movement…' : 'Sample movement for this page'}
+      {t(sampling ? 'viewportPlayers.sampling' : 'viewportPlayers.sample')}
     </button>
     {sample && <>
-      <label>Reported movement <select aria-label="Reported movement" value={motion} onChange={(event) => setMotion(event.currentTarget.value)}>
-        <option value="">All states</option>
-        <option value="moving">Moving</option><option value="still">Stationary</option><option value="unknown">Unavailable</option>
+      <label>{t('viewportPlayers.motion')} <select aria-label={t('viewportPlayers.motion')} value={motion} onChange={(event) => setMotion(event.currentTarget.value)}>
+        <option value="">{t('viewportPlayers.allStates')}</option>
+        <option value="moving">{t('viewportPlayers.moving')}</option><option value="still">{t('viewportPlayers.stationary')}</option><option value="unknown">{t('common.unavailable')}</option>
       </select></label>
-      <p>Authoritative movement sampled at {new Date(sample.sampledAt).toLocaleTimeString()}</p>
+      <p>{t('viewportPlayers.observedAt', { time: new Date(sample.sampledAt).toLocaleTimeString(locale) })}</p>
     </>}
-    <p>{motion ? visible.length + ' matching sampled Players' : players.length + ' matching loaded Players'}{live ? '' : ' · Last available viewport sample'}</p>
-    <button type="button" disabled={!nearest} onClick={() => nearest && selectEntity(nearest.id)}>Select nearest to a Cell boundary</button>
+    <p>{t(motion ? 'viewportPlayers.matchingSampled' : 'viewportPlayers.matchingLoaded', { count: number(motion ? visible.length : players.length) })}{live ? '' : ' · ' + t('viewportPlayers.last')}</p>
+    <button type="button" disabled={!nearest} onClick={() => nearest && selectEntity(nearest.id)}>{t('viewportPlayers.nearest')}</button>
     {last > 0 && <div className="play-controls">
-      <button type="button" disabled={current === 0} onClick={() => showPage(current - 1)}>Previous Players</button>
+      <button type="button" disabled={current === 0} onClick={() => showPage(current - 1)}>{t('viewportPlayers.previous')}</button>
       <span>{current + 1} / {last + 1}</span>
-      <button type="button" disabled={current === last} onClick={() => showPage(current + 1)}>Next Players</button>
+      <button type="button" disabled={current === last} onClick={() => showPage(current + 1)}>{t('viewportPlayers.next')}</button>
     </div>}
     {visible.map(({ id, spatialCell, authorityWorker }) =>
       <button type="button" className="scene-row" key={id} onClick={() => selectEntity(id)}>
-        Player #{id}<small>{spatialCell} · {authorityWorker ?? 'Worker unavailable'}</small>
+        {t('viewportPlayers.player', { id })}<small>{spatialCell} · {authorityWorker ?? t('viewportPlayers.noWorker')}</small>
       </button>)}
   </div>
 }

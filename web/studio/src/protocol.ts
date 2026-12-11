@@ -139,12 +139,6 @@ export const spatialTileSchema = z.object({
     logicalCount: decimal, projectedCount: decimal.optional() })).max(256),
 })
 export type SpatialTilePage = z.infer<typeof spatialTileSchema>
-export const tileMoverLabels: Record<NonNullable<SpatialTilePage['population']>, string> = {
-  'scheduled-movers': 'Scheduled movers',
-  'scheduled-position-movers': 'Planned movers',
-  'committed-movers': 'Committed movers',
-  'committed-position-movers': 'Committed planned movers',
-}
 export const spatialTileFrameSchema = z.object({
   type: z.enum(['snapshot', 'delta']), streamId: z.string().min(1).max(128),
   sequence: decimal, base: decimal.optional(), page: spatialTileSchema,
@@ -414,7 +408,10 @@ const viewportDelta = (maxEntities: number, compactMotion: boolean) => z.object(
   events: z.array(runtimeEventSchema).max(2048).optional(),
   derivedDropped: z.number().int().nonnegative().max(4 * maxEntities).optional(),
 })
-const failure = z.object({ code: z.string(), message: z.string() })
+const failure = z.object({
+  code: z.string(), message: z.string(),
+  correlationId: z.string().max(256).optional().catch(undefined), traceId: z.string().max(256).optional().catch(undefined),
+})
 const viewportFrame = (maxEntities: number, compactMotion = false) => z.discriminatedUnion('type', [
   z.object({ type: z.literal('snapshot'), streamId: z.string(), sequence: decimal, snapshot: viewportSnapshot(maxEntities) }),
   z.object({ type: z.literal('delta'), streamId: z.string(), sequence: decimal, base: decimal, delta: viewportDelta(maxEntities, compactMotion) }),
@@ -474,7 +471,8 @@ export const resultSchema = z.object({
 export type CommandResult = z.infer<typeof resultSchema>
 
 export class APIError extends Error {
-  constructor(readonly code: string, message: string) {
+  constructor(readonly code: string, message: string,
+    readonly context: { correlationId?: string; traceId?: string } = {}) {
     super(message)
   }
 }
@@ -487,10 +485,14 @@ export async function request<T>(path: string, schema: z.ZodType<T>, options?: R
   const response = await fetch('/studio/v1' + path, { ...options, cache: 'no-store' })
   if (!response.ok) {
     const details = failure.safeParse(await response.json().catch(() => undefined))
-    if (details.success) throw new APIError(details.data.code, details.data.message)
+    const context = {
+      correlationId: (details.success ? details.data.correlationId : undefined) ?? response.headers.get('X-Correlation-ID')?.slice(0, 256),
+      traceId: (details.success ? details.data.traceId : undefined) ?? response.headers.get('X-Trace-ID')?.slice(0, 256),
+    }
+    if (details.success) throw new APIError(details.data.code, details.data.message, context)
     const code = response.status === 401 ? 'unauthenticated' :
       response.status === 403 ? 'permission_denied' : response.status === 501 ? 'unsupported' : 'unavailable'
-    throw new APIError(code, response.statusText || 'Management request failed.')
+    throw new APIError(code, response.statusText || 'Management request failed.', context)
   }
   const result = schema.safeParse(await response.json().catch(() => undefined))
   if (!result.success) throw new APIError('invalid_response', 'The Studio server returned an incompatible response.')

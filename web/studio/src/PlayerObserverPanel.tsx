@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { ObserverLocation } from './ObserverLocation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { acceptedConfiguration, type ConfigurationHistory, type HistoryAction } from './observerHistory'
@@ -9,9 +11,9 @@ import { actionHint, invokeAction, useActionGroup, useKeymap } from './interacti
 import { playerAOIBoundary, useWorld } from './store'
 
 const fields = [
-  { key: 'radius', label: 'Player entry radius', min: '0', step: 'any' },
-  { key: 'hysteresis', label: 'Player exit margin', min: '0', step: 'any' },
-  { key: 'maxEntities', label: 'Player membership limit', min: '1', step: '1' },
+  { key: 'radius', min: '0', step: 'any' },
+  { key: 'hysteresis', min: '0', step: 'any' },
+  { key: 'maxEntities', min: '1', step: '1' },
 ] as const
 
 type Draft = Record<(typeof fields)[number]['key'], string>
@@ -29,11 +31,12 @@ function newestConfiguration(current: PlayerAOIConfiguration | undefined, candid
   return !current || BigInt(candidate.revision) >= BigInt(current.revision) ? candidate : current
 }
 
-const readSetting = (value: number, zeroMeansUnlimited = false) => value === 0 && zeroMeansUnlimited ? 'Unlimited' : String(value)
-
 export function PlayerObserverPanel({ connection, space, entity, source, onHistory, allowEditing }: {
   connection: Connected; space: Space; entity: string; source?: PlayerObserverSource; onHistory?: () => void; allowEditing: boolean
 }) {
+  const { t, locale, number } = useI18n()
+  const readSetting = (value: number, zeroMeansUnlimited = false) =>
+    value === 0 && zeroMeansUnlimited ? t('playerObserver.unlimited') : value.toLocaleString(locale, { maximumSignificantDigits: 21 })
   const playerSample = useWorld((state) => state.playerView)
   const [inspected, setConfiguration] = useState<PlayerAOIConfiguration>()
   const [membership, setMembership] = useState<PlayerObserverMembership>()
@@ -49,9 +52,10 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
   const editor = useRef<HTMLFormElement>(null)
   const keymap = useKeymap()
   const [pending, setPending] = useState(true)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [membershipError, setMembershipError] = useState('')
+  const [error, setError] = useState<unknown>()
+  const [invalidRadius, setInvalidRadius] = useState(false)
+  const [acceptedRevision, setAcceptedRevision] = useState<string>()
+  const [membershipError, setMembershipError] = useState(false)
   const [expanded, setExpanded] = useState(true)
   const membershipRequest = useRef<AbortController | undefined>(undefined)
   const lifetime = useRef<AbortController | undefined>(undefined)
@@ -77,13 +81,14 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
 
   function canStartEdit() {
     const state = useWorld.getState()
-    if (!editable || !configuration?.limits) return 'Player Observer configuration permission is required.'
-    if (pending) return 'Wait for the Runtime operation to finish.'
-    if (state.playerControl || state.observerDraft || state.playerAOIDraft) return 'Finish the active map mode first.'
+    if (!editable || !configuration?.limits) return t('playerObserver.editPermission')
+    if (pending) return t('playerObserver.pendingOperation')
+    if (state.playerControl || state.observerDraft || state.playerAOIDraft) return t('playerObserver.activeMapMode')
   }
 
   function beginEdit() {
     if (!configuration?.limits || canStartEdit()) return
+    setInvalidRadius(false)
     useWorld.setState({ playerAOIDraft: { key, entity, expectedRevision: configuration.revision, defaults: configuration.defaults, maxOuterRadius: configuration.limits.maxOuterRadius,
       values: draftFrom(configuration), step: 1, pending: false } })
     document.querySelector<HTMLCanvasElement>('canvas[data-studio-map]')?.focus()
@@ -108,10 +113,10 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
       'aoi.player.undo': { unavailable: () => historyUnavailable('undo'), run: () => restoreHistory('undo') },
       'aoi.player.redo': { unavailable: () => historyUnavailable('redo'), run: () => restoreHistory('redo') },
       ...(draft ? {
-        'aoi.edit.apply': { unavailable: () => pending ? 'Wait for the Runtime operation to finish.' :
-          staleDraft ? 'Cancel and reopen the edit from the latest revision.' : undefined,
+        'aoi.edit.apply': { unavailable: () => pending ? t('playerObserver.pendingOperation') :
+          staleDraft ? t('playerObserver.cancelAndReopen') : undefined,
           run: () => editor.current?.requestSubmit() },
-        'aoi.edit.cancel': { unavailable: () => pending ? 'Wait for the Runtime operation to finish.' : undefined, run: clearDraft },
+        'aoi.edit.cancel': { unavailable: () => pending ? t('playerObserver.pendingOperation') : undefined, run: clearDraft },
         'aoi.size.decrease': { run: (modifiers) => adjustRadius(-1, modifiers) },
         'aoi.size.increase': { run: (modifiers) => adjustRadius(1, modifiers) },
       } : {}),
@@ -130,17 +135,11 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
     return request(location + '?' + scoped + '&entity=' + encodeURIComponent(entity), playerObserverSchema, { signal })
   }
 
-  function showError(failure: unknown) {
-    setError(failure instanceof APIError && failure.code === 'conflict'
-      ? 'Another session changed this configuration. Refresh before applying.'
-      : failure instanceof Error ? failure.message : 'Player Observer unavailable.')
-  }
-
   async function refresh(signal: AbortSignal, background = false) {
     if (!background) {
       membershipRequest.current?.abort()
       setPending(true)
-      setError('')
+      setError(undefined)
     }
     try {
       const requestSignal = background ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : signal
@@ -151,7 +150,7 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
         const next = result.membership
         setMembership((previous) => previous?.projectionId === next?.projectionId && previous?.sequence === next?.sequence
           ? previous : next)
-        setMembershipError('')
+        setMembershipError(false)
       }
     } catch (failure) {
       if (!signal.aborted) {
@@ -162,8 +161,8 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
             clearDraft()
           }
         }
-        if (background) setMembershipError('Live membership unavailable. Retrying.')
-        else showError(failure)
+        if (background) setMembershipError(true)
+        else setError(failure)
       }
     } finally {
       if (!signal.aborted && !background) setPending(false)
@@ -224,9 +223,9 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
   }, [inspected, sampled])
 
   function historyUnavailable(action: HistoryAction) {
-    if (!editable || !configuration?.limits) return 'Player Observer configuration permission is required.'
-    if (pending || draft || otherMode) return 'Finish the active edit or map mode first.'
-    if (!activeHistory?.[action].length) return 'No matching changes in this Observer session.'
+    if (!editable || !configuration?.limits) return t('playerObserver.editPermission')
+    if (pending || draft || otherMode) return t('playerObserver.finishEdit')
+    if (!activeHistory?.[action].length) return t('playerObserver.noHistory')
   }
 
   function restoreHistory(action: HistoryAction) {
@@ -245,16 +244,17 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
     const operation = override ? 'configure' : 'reset'
     const headers = { 'Content-Type': 'application/json' } as Record<string, string>
     if (remoteEditable && source) {
-      const verb = override ? 'Apply AOI to' : 'Reset AOI for'
-      const target = `player #${entity} on ${source.id}, ${connection.worldId} / ${space.id} (revision ${expectedRevision})`
-      if (!window.confirm(`${verb} ${target}?`)) return
+      const confirmation = t(override ? 'playerObserver.confirmApply' : 'playerObserver.confirmReset', {
+        entity, source: source.id, world: connection.worldId, space: space.id, revision: expectedRevision,
+      })
+      if (!window.confirm(confirmation)) return
       headers['X-WorldFabric-Confirm-Player-Observer'] = [source.instanceId, operation, entity, expectedRevision].join('/')
     }
     membershipRequest.current?.abort()
     if (world.playerAOIDraft) useWorld.setState({ playerAOIDraft: { ...world.playerAOIDraft, pending: true } })
     setPending(true)
-    setError('')
-    setNotice('')
+    setError(undefined)
+    setAcceptedRevision(undefined)
     try {
       const result = await request(location + '/control?' + scoped, playerObserverSchema, {
         method: 'POST', signal, headers,
@@ -269,9 +269,9 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
         setHistory(acceptedConfiguration(activeHistory, accepted.revision, configuration.override, action))
       }
       clearDraft()
-      setNotice('Runtime accepted revision ' + accepted.revision + '.')
+      setAcceptedRevision(accepted.revision)
     } catch (failure) {
-      if (!signal.aborted) showError(failure)
+      if (!signal.aborted) setError(failure)
     } finally {
       if (!signal.aborted) {
         const current = useWorld.getState().playerAOIDraft
@@ -285,12 +285,13 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
     event.preventDefault()
     const current = useWorld.getState().playerAOIDraft
     if (!current || current.key !== key) return
+    setInvalidRadius(false)
     const override: Partial<PlayerAOISettings> = {}
     for (const { key } of fields) {
       if (current.values[key] !== '') override[key] = Number(current.values[key])
     }
     if (override.radius !== undefined && override.radius <= 0) {
-      setError('The player entry radius must be positive.')
+      setInvalidRadius(true)
       return
     }
     void write(Object.keys(override).length > 0 ? override : undefined)
@@ -322,8 +323,8 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
     ? scenario.definition.id : undefined
 
   function exportUnavailable() {
-    if (!editable || !exportableScenario || !configuration) return 'Select the Sandbox scene’s player observer.'
-    if (draft || pending) return 'Finish editing the Player Observer configuration.'
+    if (!editable || !exportableScenario || !configuration) return t('playerObserver.sandboxObserver')
+    if (draft || pending) return t('playerObserver.finishConfig')
   }
 
   function exportScenario() {
@@ -342,111 +343,112 @@ export function PlayerObserverPanel({ connection, space, entity, source, onHisto
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return <details className="player-observer" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-    <summary>Player Observer configuration</summary>
+    <summary>{t('playerObserver.configuration')}</summary>
     <div className="debug-observer-actions">
       <button type="button" disabled={pending} onClick={() => {
         const signal = lifetime.current?.signal
         if (signal) {
           clearDraft()
-          setNotice('')
+          setAcceptedRevision(undefined)
           void refresh(signal)
         }
-      }}>Refresh player configuration</button>
-      {onHistory && configuration && <button type="button" onClick={onHistory}>Player Observer history</button>}
+      }}>{t('playerObserver.refresh')}</button>
+      {onHistory && configuration && <button type="button" onClick={onHistory}>{t('playerObserver.history')}</button>}
       {editable && exportableScenario && configuration && !draft &&
         <button type="button" disabled={pending} onClick={() => invokeAction('aoi.player.export')}
-          title={actionHint('aoi.player.export', keymap)}>Export AOI scenario</button>}
+          title={actionHint('aoi.player.export', keymap)}>{t('playerObserver.export')}</button>}
       {editable && configuration?.limits && !draft &&
         <button type="button" disabled={pending || otherMode} onClick={() => invokeAction('aoi.player.edit.begin')}
-          title={actionHint('aoi.player.edit.begin', keymap)}>Edit player AOI</button>}
+          title={actionHint('aoi.player.edit.begin', keymap)}>{t('playerObserver.edit')}</button>}
     </div>
-    {pending && <p role="status">Reading or applying Player Observer configuration…</p>}
-    {error && <p role="alert" className="warning">{error}</p>}
-    {expanded && membershipError && <p role="status">{membershipError}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {pending && <p role="status">{t('playerObserver.pending')}</p>}
+    {Boolean(error) && <StudioError reason={error} notice={error instanceof APIError &&
+      error.code === 'conflict' ? 'playerObserver.conflict' : undefined} />}
+    {draft && invalidRadius && <p role="alert" className="warning">{t('playerObserver.invalidRadius')}</p>}
+    {expanded && membershipError && <p role="status">{t('playerObserver.retryMembership')}</p>}
+    {acceptedRevision && <p role="status">{t('playerObserver.acceptedRevision', { revision: acceptedRevision })}</p>}
     {configuration && <>
       <dl>
-        <dt>World / Space</dt><dd>{connection.worldId} / {space.id}</dd>
-        <dt>Target entity</dt><dd>#{configuration.entityId}</dd>
+        <dt>{t('playerObserver.worldSpace')}</dt><dd>{connection.worldId} / {space.id}</dd>
+        <dt>{t('playerObserver.target')}</dt><dd>#{configuration.entityId}</dd>
         <ObserverLocation connection={connection} space={space} source={source} target={configuration.entityId} />
-        <dt>Configuration revision</dt><dd data-testid="player-observer-revision">{configuration.revision}</dd>
-        <dt>Visibility policy</dt><dd>Profile authorization</dd>
-        <dt>Membership update</dt>
-        <dd>{configuration.samplingMode === 'on-request' ? 'On game observation request' : 'Unavailable'}</dd>
-        <dt>Visible members</dt><dd data-testid="player-observer-member-count">{captured ?? 'Awaiting sample for this revision'}</dd>
-        <dt>Last sample entered / left</dt><dd data-testid="player-observer-enter-left">{entered === undefined ? 'Unavailable' : [entered, left].join(' / ')}</dd>
-        <dt>Projection capture time</dt><dd data-testid="player-observer-capture-duration">
-          {duration === undefined ? 'Unavailable' : (Number(duration) / 1_000_000).toFixed(3) + ' ms'}
+        <dt>{t('observation.revision')}</dt><dd data-testid="player-observer-revision">{configuration.revision}</dd>
+        <dt>{t('observation.visibility')}</dt><dd>{t('playerObserver.authorization')}</dd>
+        <dt>{t('playerObserver.membershipUpdate')}</dt>
+        <dd>{configuration.samplingMode === 'on-request' ? t('playerObserver.onRequest') : t('common.unavailable')}</dd>
+        <dt>{t('playerObserver.visibleMembers')}</dt><dd data-testid="player-observer-member-count">{captured ?? t('playerObserver.waitingRevision')}</dd>
+        <dt>{t('playerObserver.enterLeft')}</dt><dd data-testid="player-observer-enter-left">{entered === undefined ? t('common.unavailable') : [entered, left].join(' / ')}</dd>
+        <dt>{t('playerObserver.capture')}</dt><dd data-testid="player-observer-capture-duration">
+          {duration === undefined ? t('common.unavailable') : (Number(duration) / 1_000_000).toFixed(3) + ' ms'}
         </dd>
-        {source && <><dt>Committed observation body</dt>
-          <dd data-testid="player-observer-payload">{matchingMembership?.payloadBytes ? matchingMembership.payloadBytes + ' bytes' : 'Unavailable'}</dd>
-          <dt>Observation Worker</dt><dd data-testid="player-observer-worker">{matchingMembership?.workerRead?.workerId ?? 'Unavailable'}</dd>
-          <dt>Worker candidate body</dt><dd data-testid="player-observer-worker-bytes">
-            {matchingMembership?.workerRead ? matchingMembership.workerRead.candidatePayloadBytes + ' bytes' : 'Unavailable'}</dd>
-          <dt>Foreground replica responses</dt><dd data-testid="player-observer-foreground-replica-bytes">{matchingMembership?.workerRead?.replicaResponseBytes !== undefined
-            ? matchingMembership?.workerRead.replicaResponseBytes + ' bytes' : 'Unavailable'}</dd>
-          <dt>Boundary Ghost candidates</dt><dd data-testid="player-observer-boundary-candidates">
-            {matchingMembership?.workerRead ? matchingMembership.workerRead.boundaryCandidates + ' before visibility' : 'Unavailable'}</dd>
-          <dt>Visible via boundary Ghost</dt><dd data-testid="player-observer-boundary-members">
-            {matchingMembership?.workerRead?.boundaryMembers?.length ?? 'Unavailable'}</dd>
+        {source && <><dt>{t('playerObserver.committedBody')}</dt>
+          <dd data-testid="player-observer-payload">{matchingMembership?.payloadBytes ? t('playerObserver.evidenceBytes', { value: number(BigInt(matchingMembership.payloadBytes)) }) : t('common.unavailable')}</dd>
+          <dt>{t('playerObserver.observationWorker')}</dt><dd data-testid="player-observer-worker">{matchingMembership?.workerRead?.workerId ?? t('common.unavailable')}</dd>
+          <dt>{t('playerObserver.candidateBody')}</dt><dd data-testid="player-observer-worker-bytes">
+            {matchingMembership?.workerRead ? t('playerObserver.evidenceBytes', { value: number(BigInt(matchingMembership.workerRead.candidatePayloadBytes)) }) : t('common.unavailable')}</dd>
+          <dt>{t('playerObserver.foreground')}</dt><dd data-testid="player-observer-foreground-replica-bytes">{matchingMembership?.workerRead?.replicaResponseBytes !== undefined
+            ? t('playerObserver.evidenceBytes', { value: number(BigInt(matchingMembership?.workerRead.replicaResponseBytes)) }) : t('common.unavailable')}</dd>
+          <dt>{t('playerObserver.ghostCandidates')}</dt><dd data-testid="player-observer-boundary-candidates">
+            {matchingMembership?.workerRead ? t('playerObserver.beforeVisibility', { value: number(matchingMembership.workerRead.boundaryCandidates) }) : t('common.unavailable')}</dd>
+          <dt>{t('playerObserver.boundaryGhost')}</dt><dd data-testid="player-observer-boundary-members">
+            {matchingMembership?.workerRead?.boundaryMembers?.length ?? t('common.unavailable')}</dd>
         </>}
-        <dt>Excluded from sampled AOI</dt>
+        <dt>{t('playerObserver.exclusions')}</dt>
         <dd data-testid="player-observer-exclusions">{matchingMembership?.exclusions ? (
-          [matchingMembership.exclusions.outsideEffectiveRegion + ' outside effective region',
-            matchingMembership.exclusions.visibilityPolicy + ' by visibility policy',
-            matchingMembership.exclusions.entityLimit + ' by entity limit'].join(' · ')
-        ) : 'Unavailable'}</dd>
+          [t('playerObserver.outside', { count: matchingMembership.exclusions.outsideEffectiveRegion }),
+            t('playerObserver.policy', { count: matchingMembership.exclusions.visibilityPolicy }),
+            t('playerObserver.limit', { count: matchingMembership.exclusions.entityLimit })].join(' · ')
+        ) : t('common.unavailable')}</dd>
         {geometry && <>
-          <dt>Sampled anchor</dt><dd>{geometry.center.X}, {geometry.center.Y}</dd>
-          <dt>Sampled entry / exit radius</dt><dd>{geometry.radius} / {geometry.exitRadius} world units</dd>
+          <dt>{t('playerObserver.anchor')}</dt><dd>{geometry.center.X}, {geometry.center.Y}</dd>
+          <dt>{t('playerObserver.radii')}</dt><dd>{t('playerObserver.worldUnits', { value: number(geometry.radius) + ' / ' + number(geometry.exitRadius) })}</dd>
         </>}
-        {sampledAt && <><dt>Membership sampled</dt><dd><time dateTime={sampledAt}>{new Date(sampledAt).toLocaleTimeString()}</time></dd></>}
+        {sampledAt && <><dt>{t('playerObserver.sampled')}</dt><dd><time dateTime={sampledAt}>{new Date(sampledAt).toLocaleTimeString(locale)}</time></dd></>}
       </dl>
-      {source && !remoteEditable && <p className="muted">Gateway changes require authorized Management access.</p>}
-      {remoteEditable && <p className="warning">Apply and Reset update the active player on {source?.id} after confirmation.</p>}
+      {source && !remoteEditable && <p className="muted">{t('playerObserver.gatewayAccess')}</p>}
+      {remoteEditable && <p className="warning">{t('playerObserver.confirmedChanges', { source: source?.id ?? '—' })}</p>}
       {visible && <details className="player-observer-members">
-        <summary>Visible entity IDs</summary>
-        <p>{visible.length ? visible.map((id) => '#' + id).join(', ') : 'Empty membership'}</p>
+        <summary>{t('playerObserver.visibleIDs')}</summary>
+        <p>{visible.length ? visible.map((id) => '#' + id).join(', ') : t('playerObserver.emptyMembers')}</p>
       </details>}
       <table className="player-observer-settings">
-        <thead><tr><th>Setting</th><th>Default</th><th>Override</th><th>Effective</th></tr></thead>
-        <tbody>{fields.map(({ key, label }) => <tr key={key}>
-          <th scope="row">{label.replace('Player ', '')}</th>
+        <thead><tr><th>{t('playerObserver.setting')}</th><th>{t('playerObserver.default')}</th><th>{t('playerObserver.override')}</th><th>{t('playerObserver.effective')}</th></tr></thead>
+        <tbody>{fields.map(({ key }) => <tr key={key}>
+          <th scope="row">{t(`playerObserver.${key}Short`)}</th>
           <td>{readSetting(configuration.defaults[key], key === 'maxEntities')}</td>
-          <td>{configuration.override[key] ?? 'Inherited'}</td>
+          <td>{configuration.override[key] ?? t('playerObserver.inherited')}</td>
           <td data-testid={`player-observer-${key}`}>{readSetting(configuration.effective[key], key === 'maxEntities')}</td>
         </tr>)}</tbody>
       </table>
-      {staleDraft && <p className="warning" role="alert">Runtime configuration is now revision {configuration.revision}.
-        Cancel this draft from revision {draft.expectedRevision} and reopen the edit.</p>}
+      {staleDraft && <p className="warning" role="alert">{t('playerObserver.staleDraft', { current: configuration.revision, draft: draft.expectedRevision })}</p>}
       {draft && configuration.limits && <form ref={editor} className="debug-observer-editor" onSubmit={apply}>
-        <p>{draft.pending ? 'Requested AOI · waiting for Runtime confirmation.' :
-          'Preview AOI · apply to update the Runtime. Drag the map handle to adjust the radius.'}</p>
-        <p>Empty fields inherit the Profile defaults. Effective exit radius is limited to {configuration.limits.maxOuterRadius} world units.</p>
-        {fields.map(({ key, label, min, step }) => <label key={key}>{label}
+        <p>{draft.pending ? t('playerObserver.waitConfirm') :
+          t('playerObserver.preview')}</p>
+        <p>{t('playerObserver.inheritDefaults', { radius: number(configuration.limits.maxOuterRadius) })}</p>
+        {fields.map(({ key, min, step }) => <label key={key}>{t(`playerObserver.${key}`)}
           <input type="number" min={min} step={step}
             max={key === 'maxEntities' ? configuration.limits?.maxEntities : configuration.limits?.maxOuterRadius}
             value={draft.values[key]} disabled={pending} placeholder={String(configuration.defaults[key])}
             onChange={(event) => updateDraft({ ...draft.values, [key]: event.currentTarget.value })} />
         </label>)}
-        <label>Player radius key step
+        <label>{t('playerObserver.radiusStep')}
           <input type="number" min="0" step="any" value={draft.step} disabled={pending} onChange={(event) => {
             const step = Number(event.currentTarget.value)
             if (Number.isFinite(step) && step > 0) useWorld.setState({ playerAOIDraft: { ...draft, step } })
           }} />
         </label>
         <div className="debug-observer-actions">
-          <button type="submit" disabled={pending || Boolean(staleDraft)} title={actionHint('aoi.edit.apply', keymap)}>Apply player AOI</button>
+          <button type="submit" disabled={pending || Boolean(staleDraft)} title={actionHint('aoi.edit.apply', keymap)}>{t('playerObserver.apply')}</button>
           <button type="button" disabled={pending} onClick={() => invokeAction('aoi.edit.cancel')}
-            title={actionHint('aoi.edit.cancel', keymap)}>Cancel player AOI edit</button>
+            title={actionHint('aoi.edit.cancel', keymap)}>{t('playerObserver.cancel')}</button>
         </div>
       </form>}
       {editable && configuration.limits && !draft && <div className="debug-observer-actions">
-        {hasOverride && <button type="button" disabled={pending || otherMode} onClick={() => void write()}>Reset player AOI</button>}
+        {hasOverride && <button type="button" disabled={pending || otherMode} onClick={() => void write()}>{t('playerObserver.reset')}</button>}
         {history && <button type="button" disabled={Boolean(historyUnavailable('undo'))}
-          onClick={() => invokeAction('aoi.player.undo')}>Undo player AOI</button>}
+          onClick={() => invokeAction('aoi.player.undo')}>{t('playerObserver.undo')}</button>}
         {history && <button type="button" disabled={Boolean(historyUnavailable('redo'))}
-          onClick={() => invokeAction('aoi.player.redo')}>Redo player AOI</button>}
+          onClick={() => invokeAction('aoi.player.redo')}>{t('playerObserver.redo')}</button>}
       </div>}
     </>}
   </details>

@@ -1,3 +1,4 @@
+import { useI18n } from './i18n'
 import { useEffect, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { AuthorityOffload, offloadTargetSchema } from './AuthorityOffload'
@@ -13,7 +14,8 @@ import { APIError, eventEnvelopeSchema, request, scope, type Connected, type Spa
 
 const targetSchema = z.object({ instanceId: z.string(), worldId: z.string(), spaceId: z.string() })
 const progressSchema = targetSchema.extend({
-  changeId: z.string(), expectedVersion: z.string(), phase: z.string(), processed: z.string(), startedAt: z.iso.datetime(),
+  changeId: z.string(), expectedVersion: z.string(), phase: z.string(),
+  processed: z.string().regex(/^[0-9]{1,20}$/), startedAt: z.iso.datetime(),
 })
 const auditSchema = z.array(eventEnvelopeSchema.partial().extend({
   ...targetSchema.shape,
@@ -64,9 +66,10 @@ function auditAction(entry: z.infer<typeof auditSchema>[number]) {
   return entry.action
 }
 
-export function Administration({ connection, space, onNodes, onEvents, onReplay }: {
-  connection: Connected; space: Space; onNodes?: () => void; onEvents?: (migrationId: string) => void; onReplay: () => void
+export function Administration({ connection, space, embedded, onNodes, onEvents, onReplay }: {
+  connection: Connected; space: Space; embedded: boolean; onNodes?: () => void; onEvents?: (migrationId: string) => void; onReplay: () => void
 }) {
+  const { t, locale, number } = useI18n()
   const [progress, setProgress] = useState<z.infer<typeof progressSchema>>()
   const [audit, setAudit] = useState<z.infer<typeof auditSchema>>()
   const [progressRead, setProgressRead] = useState<{ error?: string; empty?: boolean }>()
@@ -162,49 +165,49 @@ export function Administration({ connection, space, onNodes, onEvents, onReplay 
     }
   }
 
-  return <section className="administration-panel" aria-labelledby="administration-title">
+  return <section className="administration-panel" aria-label={t('nav.operations')}>
     <header className="module-toolbar">
-      <h3 id="administration-title">World Administration</h3>
-      <span>{canOffload ? 'Authorized authority control' : canAdmit || canRetire || canDrain ? 'Authorized worker maintenance' : (canCancel || canApplyTopology || canRetarget) ? 'Authorized topology control' : canDespawn ? 'Authorized entity removal' : traceWorker ? 'Authorized trace capture' : recordingWorker ? 'Authorized observation recording' : 'Read-only access'}</span>
-      {onNodes && <button onClick={onNodes}>Inspect nodes</button>}
+      {embedded && <h3>{t('nav.operations')}</h3>}
+      <span>{canOffload ? t('admin.authorityAccess') : canAdmit || canRetire || canDrain ? t('admin.workerAccess') : (canCancel || canApplyTopology || canRetarget) ? t('admin.topologyAccess') : canDespawn ? t('admin.entityRemovalAccess') : traceWorker ? t('admin.traceAccess') : recordingWorker ? t('admin.recordingAccess') : t('admin.readOnly')}</span>
+      {onNodes && <button onClick={onNodes}>{t('admin.inspectNodes')}</button>}
     </header>
     <dl className="admin-scope">
-      <div><dt>World</dt><dd>{connection.worldId}</dd></div>
-      <div><dt>Space</dt><dd>{space.id}</dd></div>
-      <div><dt>Runtime instance</dt><dd>{connection.instanceId}</dd></div>
+      <div><dt>{t('admin.world')}</dt><dd>{connection.worldId}</dd></div>
+      <div><dt>{t('admin.space')}</dt><dd>{space.id}</dd></div>
+      <div><dt>{t('admin.runtime')}</dt><dd>{connection.instanceId}</dd></div>
     </dl>
     {canApplyTopology && <TopologyApply key={'topology-apply/' + query} query={query} currentVersion={space.topologyVersion}
       onPublished={() => reload((version) => version + 1)} />}
     {canRetarget && retargeted?.query === query && <output role="status">
-      Replacement recorded for {retargeted.changeId}. The Runtime continues publishing the topology.
+      {t('admin.retargeted', { change: retargeted.changeId })}
     </output>}
     {canRetarget && activeChange && <TopologyRetarget key={'topology-retarget/' + query + '/' + activeChange} query={query}
       changeId={activeChange} onSubmitted={(changeId) => {
         setRetargeted({ query, changeId })
         reload((version) => version + 1)
       }} />}
-    {canReadProgress && <section aria-label="Active topology change">
-      <h4>Active topology change</h4>
+    {canReadProgress && <section aria-label={t('admin.activeChange')}>
+      <h4>{t('admin.activeChange')}</h4>
       {progress ? <>
-        <p><strong>{progress.changeId}</strong> · {progress.phase} · Version {progress.expectedVersion} · Processed {progress.processed}</p>
+        <p><strong>{progress.changeId}</strong> · {progress.phase} · {t('admin.changeProgress', { version: progress.expectedVersion, processed: number(BigInt(progress.processed)) })}</p>
         {canCancel && confirming !== activeChange && <button onClick={() => {
           setConfirming(progress.changeId)
           setConfirmation('')
           setOperationError('')
-        }}>Cancel topology change</button>}
+        }}>{t('admin.cancelTopology')}</button>}
         {canCancel && confirming === activeChange && <form className="admin-confirmation" onSubmit={cancelTopology}>
-          <p>Cancel the pending change for this World, Space and instance. The Runtime rejects cancellation after authority records have changed.</p>
-          <label>Type {progress.changeId} to confirm
+          <p>{t('admin.cancelDescription')}</p>
+          <label>{t('admin.confirmInput', { id: progress.changeId })}
             <input value={confirmation} onChange={(event) => setConfirmation(event.currentTarget.value)} autoComplete="off" />
           </label>
-          <button type="submit" disabled={confirmation !== activeChange || !!submitting}>Confirm cancellation</button>
-          <button type="button" disabled={!!submitting} onClick={() => setConfirming('')}>Close confirmation</button>
+          <button type="submit" disabled={confirmation !== activeChange || !!submitting}>{t('admin.confirmCancel')}</button>
+          <button type="button" disabled={!!submitting} onClick={() => setConfirming('')}>{t('admin.closeConfirm')}</button>
         </form>}
       </> : progressRead?.error ? <p className="warning" role="alert">{progressRead.error}</p> :
-        <p role="status">{progressRead?.empty ? 'No active topology change.' : 'Reading Runtime topology progress…'}</p>}
+        <p role="status">{progressRead?.empty ? t('admin.noTopology') : t('admin.readingTopology')}</p>}
     </section>}
     {operationError && <p className="warning" role="alert">{operationError}</p>}
-    {receipt && <p role="status">Canceled {receipt.changeId} in {receipt.worldId} / {receipt.spaceId}.</p>}
+    {receipt && <p role="status">{t('admin.cancelled', { change: receipt.changeId, world: receipt.worldId, space: receipt.spaceId })}</p>}
     {canOffload && <AuthorityOffload key={'authority-offload/' + query} query={query} space={space} onEvents={onEvents}
       onComplete={() => reload((version) => version + 1)} />}
     {canAdmit && <NodeAdmission key={'node-admission/' + query} query={query} onComplete={() => reload((version) => version + 1)} />}
@@ -216,22 +219,22 @@ export function Administration({ connection, space, onNodes, onEvents, onReplay 
     {traceWorker && <TraceCaptureControl connection={connection} space={space} worker={traceWorker}
       onComplete={() => reload((version) => version + 1)} />}
     {recordingWorker && <RecordingCaptureControl key={'recording-capture/' + query} connection={connection} space={space} worker={recordingWorker} onReplay={onReplay} />}
-    {canReadAudit && <section aria-label="Operation history">
-      <h4>Operation history</h4>
+    {canReadAudit && <section aria-label={t('admin.audit')}>
+      <h4>{t('admin.audit')}</h4>
       {auditError && <p className="warning" role="alert">{auditError}</p>}
-      {!audit && !auditError && <p role="status">Reading operation history…</p>}
+      {!audit && !auditError && <p role="status">{t('admin.readingAudit')}</p>}
       {audit && (audit.length ? <table>
-        <thead><tr><th>Time</th><th>Principal</th><th>Operation</th><th>Target</th><th>Result</th></tr></thead>
+        <thead><tr><th>{t('admin.time')}</th><th>{t('admin.principal')}</th><th>{t('admin.operation')}</th><th>{t('admin.target')}</th><th>{t('admin.result')}</th></tr></thead>
         <tbody>{audit.map((entry, index) => {
           const timestamp = entry.timestamp ?? entry.at
           return <tr key={entry.eventId ?? entry.at + '/' + index}>
-            <td><time dateTime={timestamp}>{new Date(timestamp).toLocaleTimeString()}</time></td>
+            <td><time dateTime={timestamp}>{new Date(timestamp).toLocaleTimeString(locale)}</time></td>
             <td>{entry.principal}</td><td>{auditAction(entry)}</td>
             <td>{auditTarget(entry)}</td>
-            <td>{entry.outcome ?? (entry.status || 'Outcome unconfirmed')}</td>
+            <td>{entry.outcome ?? (entry.status || t('admin.unconfirmed'))}</td>
           </tr>
         })}</tbody>
-      </table> : <p role="status">No operations for this instance.</p>)}
+      </table> : <p role="status">{t('admin.emptyAudit')}</p>)}
     </section>}
   </section>
 }

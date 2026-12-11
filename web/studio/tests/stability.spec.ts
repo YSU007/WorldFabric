@@ -217,7 +217,7 @@ test('reconnects, records and releases the live map repeatedly in one Chromium t
   })
 
   if (resourceMetrics) await trackRealWebGLContexts(page)
-  await page.goto('/')
+  await page.goto('/#/world')
   const cdp = await context.newCDPSession(page)
   const browserMetrics = resourceMetrics ? await browser.newBrowserCDPSession() : undefined
   const worldless = page.getByRole('heading', { name: 'No active world' })

@@ -17,7 +17,7 @@ async function holdKey(symbol: 'q' | 'a', check: () => Promise<void>) {
 test('uses the operating system layout for physical and character bindings', async ({ page }, info) => {
   test.skip(process.env.WF_STUDIO_NATIVE_KEYBOARD_LAYOUT_E2E !== '1',
     'Requires an isolated X11 display using the French AZERTY layout.')
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const map = page.getByLabel('Live world map')
   await map.press('Home')

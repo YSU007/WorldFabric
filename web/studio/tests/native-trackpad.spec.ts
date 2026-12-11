@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 test('moves and zooms the live map with a physical trackpad', async ({ page }, info) => {
   test.skip(process.env.WF_STUDIO_NATIVE_TRACKPAD_E2E !== '1', 'Requires a physical trackpad operator and headed Chromium.')
   test.setTimeout(180_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Load scenario' }).click()
   await expect(page.locator('.connection-status')).toHaveText('Live connection')
   const canvas = page.getByLabel('Live world map')

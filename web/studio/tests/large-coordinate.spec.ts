@@ -14,7 +14,7 @@ test('explores a real sparse Space at large signed coordinates', async ({ page }
       if (typeof payload === 'string' && JSON.parse(payload).type === 'snapshot') viewports.push(bounds)
     })
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible({ timeout: 15_000 })
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
@@ -116,7 +116,7 @@ test('fits, pans and inspects the full coordinate range of a real square Space',
   const space = capabilities.spaces[0]
   expect(space.bounds).toEqual({ Min: { X: -squareSize / 2, Y: -squareSize / 2 }, Max: { X: squareSize / 2, Y: squareSize / 2 } })
 
-  await page.goto('/')
+  await page.goto('/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const canvas = explorer.getByLabel('Live world map')
   await expect(canvas).toBeVisible()

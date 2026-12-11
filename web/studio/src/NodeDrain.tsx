@@ -1,6 +1,8 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { request, topologyReportSchema, type Bounds, type TopologyReport } from './protocol'
+import { APIError, request, topologyReportSchema, type Bounds, type TopologyReport } from './protocol'
 
 export const drainTargetSchema = z.object({
   expectedVersion: z.string().regex(/^[1-9][0-9]{0,19}$/),
@@ -25,8 +27,9 @@ export function NodeDrain({ query, onComplete, onEvents }: {
   onComplete: () => void
   onEvents?: (changeId: string) => void
 }) {
+  const { t } = useI18n()
   const [topology, setTopology] = useState<TopologyReport>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
   const [source, setSource] = useState('')
   const [target, setTarget] = useState('')
   const [intent, setIntent] = useState<DrainIntent>()
@@ -45,12 +48,12 @@ export function NodeDrain({ query, onComplete, onEvents }: {
         setTopology(result)
       } else {
         setTopology(undefined)
-        setError('Current durable topology is unavailable.')
+        setError(new APIError('unavailable', 'Current durable topology is unavailable.'))
       }
     }).catch((err: unknown) => {
       if (!controller.signal.aborted) {
         setTopology(undefined)
-        setError(err instanceof Error ? err.message : 'Current durable topology is unavailable.')
+        setError(err)
       }
     })
     return () => controller.abort()
@@ -63,7 +66,7 @@ export function NodeDrain({ query, onComplete, onEvents }: {
 
   function review() {
     if (!topology || !from || !to || intent) return
-    setError('')
+    setError(undefined)
     setReceipt(undefined)
     setConfirmation('')
     setIntent({
@@ -78,7 +81,7 @@ export function NodeDrain({ query, onComplete, onEvents }: {
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError('')
+    setError(undefined)
     const { requestId, ...confirmed } = intent
     try {
       const result = await request('/admin/node-drain?' + query, drainReceiptSchema, {
@@ -94,7 +97,7 @@ export function NodeDrain({ query, onComplete, onEvents }: {
       reload((revision) => revision + 1)
       onComplete()
     } catch (err) {
-      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'The Runtime has not confirmed the drain.')
+      if (!controller.signal.aborted) setError(err)
     } finally {
       if (!controller.signal.aborted) {
         active.current = undefined
@@ -103,41 +106,41 @@ export function NodeDrain({ query, onComplete, onEvents }: {
     }
   }
 
-  return <section aria-label="Worker maintenance">
-    <h4>Worker drain</h4>
-    {!topology && !error && <p role="status">Reading durable topology…</p>}
-    {topology && topology.cells.length < 2 && <p>No adjacent Cell can take over this Worker.</p>}
+  return <section aria-label={t('drain.title')}>
+    <h4>{t('drain.heading')}</h4>
+    {!topology && !error && <p role="status">{t('drain.reading')}</p>}
+    {topology && topology.cells.length < 2 && <p>{t('drain.noTarget')}</p>}
     {topology && topology.cells.length >= 2 && <div className="admin-confirmation">
-      <label>Source Cell
+      <label>{t('drain.source')}
         <select value={source} disabled={busy || !!intent} onChange={(event) => {
           setSource(event.currentTarget.value)
           setTarget('')
         }}>
-          <option value="">Select source</option>
+          <option value="">{t('drain.selectSource')}</option>
           {topology.cells.map((cell) => <option key={cell.id} value={cell.id}>{cell.id} · {cell.worker}</option>)}
         </select>
       </label>
-      <label>Destination Cell
+      <label>{t('drain.destination')}
         <select value={target} disabled={!from || busy || !!intent} onChange={(event) => setTarget(event.currentTarget.value)}>
-          <option value="">Select neighboring Cell</option>
+          <option value="">{t('drain.selectDestination')}</option>
           {destinations.map((cell) => <option key={cell.id} value={cell.id}>{cell.id} · {cell.worker}</option>)}
         </select>
       </label>
-      <button type="button" disabled={!to || !!intent || busy} onClick={review}>Review drain</button>
+      <button type="button" disabled={!to || !!intent || busy} onClick={review}>{t('drain.review')}</button>
     </div>}
     {intent && <form className="admin-confirmation" onSubmit={submit}>
-      <p>Retire {intent.sourceCell} on {intent.sourceWorker} into {intent.targetCell} on {intent.targetWorker}. The affected Cells can be temporarily unavailable during the merge. The source process stays running.</p>
-      <label>Type {confirmText} to confirm
-        <input aria-label="Drain confirmation" value={confirmation} autoComplete="off"
+      <p>{t('drain.impact', { sourceCell: intent.sourceCell, sourceWorker: intent.sourceWorker, targetCell: intent.targetCell, targetWorker: intent.targetWorker })}</p>
+      <label>{t('admin.confirmInput', { id: confirmText })}
+        <input aria-label={t('drain.confirmationLabel')} value={confirmation} autoComplete="off"
           disabled={busy} onChange={(event) => setConfirmation(event.currentTarget.value)} />
       </label>
-      <button type="submit" disabled={confirmation !== confirmText || busy}>Confirm drain</button>
-      <button type="button" disabled={busy} onClick={() => { setIntent(undefined); setError(''); reload((version) => version + 1) }}>Close confirmation</button>
+      <button type="submit" disabled={confirmation !== confirmText || busy}>{t('drain.confirm')}</button>
+      <button type="button" disabled={busy} onClick={() => { setIntent(undefined); setError(undefined); reload((version) => version + 1) }}>{t('admin.closeConfirm')}</button>
     </form>}
-    {error && <p role="alert" className="warning">{error}</p>}
+    {Boolean(error) && <StudioError reason={error} />}
     {receipt && <>
-      <p role="status">Drained {receipt.sourceWorker}/{receipt.sourceCell} into {receipt.targetWorker}/{receipt.targetCell} at topology version {receipt.topologyVersion}.</p>
-      {onEvents && <button type="button" onClick={() => onEvents(receipt.changeId)}>View drain event</button>}
+      <p role="status">{t('drain.result', { sourceWorker: receipt.sourceWorker, sourceCell: receipt.sourceCell, targetWorker: receipt.targetWorker, targetCell: receipt.targetCell, version: receipt.topologyVersion })}</p>
+      {onEvents && <button type="button" onClick={() => onEvents(receipt.changeId)}>{t('drain.events')}</button>}
     </>}
   </section>
 }

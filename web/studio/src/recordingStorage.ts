@@ -70,6 +70,7 @@ export function listSavedRecordings() {
 export async function saveRecording(archive: Recording) {
   const packaged = await writeRecording(archive)
   const bytes = new TextEncoder().encode(packaged).byteLength
+  if (bytes > maxBytes) throw new Error('This recording is larger than the browser storage budget.')
   return withStorage((index, data, retained, now) => {
     const record = {
       id: crypto.randomUUID(), worldId: archive.worldId, spaceId: archive.space.id,

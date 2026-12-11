@@ -1,3 +1,5 @@
+import { translate, useI18n, type Locale } from './i18n'
+import { StudioError } from './i18n/StudioError'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { debugObserverResultSchema, playerObserverSchema, request, type DebugObserver, type PlayerObserverSource } from './protocol'
 import { compareObserverSamples, observerComparisonColors, observerComparisonLabel, type ComparedObserver, type ObserverComparison } from './observerComparison'
@@ -11,19 +13,23 @@ function playerKey({ entityId, source }: PlayerChoice) {
   return JSON.stringify([entityId, source?.id, source?.instanceId])
 }
 
-function sampleTime(value: string) {
-  return new Date(value).toLocaleTimeString(undefined, {
+function sampleTime(value: string, locale: Locale) {
+  return new Date(value).toLocaleTimeString(locale, {
     hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
   })
 }
 
-function membershipRate(entered: number, left: number, from: string | undefined, to: string) {
-  if (!from) return 'Unavailable'
-  const seconds = (Date.parse(to) - Date.parse(from)) / 1000
-  return seconds > 0 ? `${(entered / seconds).toFixed(1)} / ${(left / seconds).toFixed(1)} per s` : 'Unavailable'
+function membershipRate(entered: number, left: number, from: string | undefined, to: string, locale: Locale) {
+  const seconds = from ? (Date.parse(to) - Date.parse(from)) / 1000 : 0
+  if (seconds <= 0) return translate(locale, 'common.unavailable')
+  const rate = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  return translate(locale, 'observerCompare.ratePerSecond', {
+    enter: rate.format(entered / seconds), leave: rate.format(left / seconds),
+  })
 }
 
 export function ObserverComparisonPanel({ ids, blocked, player, ...scope }: Props) {
+  const { t, locale, number } = useI18n()
   const result = useWorld((state) => state.observerComparison)
   const [selected, select] = useState<string[]>([])
   const [players, setPlayers] = useState<PlayerChoice[]>([])
@@ -132,37 +138,37 @@ export function ObserverComparisonPanel({ ids, blocked, player, ...scope }: Prop
     setOpen(next)
     if (!next) { clear(); setLoading(false) }
   }}>
-    <summary>Compare Observers</summary>
+    <summary>{t('observerCompare.title')}</summary>
     {open && <>
       <fieldset className="observer-comparison-choices" disabled={blocked || loading}>
-        <legend>Choose two to four Observers</legend>
+        <legend>{t('observerCompare.choose')}</legend>
         {ids.map((id) => <label key={id}>
           <input type="checkbox" checked={choices.includes(id)} disabled={size >= 4 && !choices.includes(id)}
             onChange={(event) => {
               clear()
               setError('')
               select(event.currentTarget.checked ? [...choices, id] : choices.filter((chosen) => chosen !== id))
-            }} /> Observer #{id}
+            }} /> {t('observerCompare.observer', { id })}
         </label>)}
         {players.map((choice) => <button key={playerKey(choice)} type="button" onClick={() => {
           clear()
           setError('')
           setPlayers(players.filter((entry) => playerKey(entry) !== playerKey(choice)))
-        }}>Remove Player #{choice.entityId} · {choice.source?.id ?? 'World Runtime'}</button>)}
-        {!player && players.length < 2 && <p className="muted">Select a player to add a retained projection.</p>}
+        }}>{t('observerCompare.removePlayer', { id: choice.entityId, source: choice.source?.id ?? t('inspector.worldRuntime') })}</button>)}
+        {!player && players.length < 2 && <p className="muted">{t('observerCompare.needsPlayer')}</p>}
         {player && !playerSelected && <button type="button" disabled={size >= 4} onClick={() => {
           clear()
           setError('')
           setPlayers([...players, player])
-        }}>Add Player #{player.entityId} · {player.source?.id ?? 'World Runtime'}</button>}
+        }}>{t('observerCompare.addPlayer', { id: player.entityId, source: player.source?.id ?? t('inspector.worldRuntime') })}</button>}
       </fieldset>
-      <button type="button" disabled={blocked || loading || size < 2} onClick={() => void compare()}>Compare samples</button>
-      {loading && <p role="status">Reading Runtime samples…</p>}
-      {error && <p role="alert" className="warning">{error}</p>}
+      <button type="button" disabled={blocked || loading || size < 2} onClick={() => void compare()}>{t('observerCompare.compare')}</button>
+      {loading && <p role="status">{t('observerCompare.reading')}</p>}
+      {error && <StudioError reason={error} />}
       {result && <>
-        <p className="muted">Retained samples {sampleTime(result.oldestSampleAt)} – {sampleTime(result.newestSampleAt)}. Membership is read from each Observer's latest retained projection.</p>
-        <p>Shared members <b data-testid="observer-comparison-shared">{result.sharedMembers.length}</b></p>
-        {result.sharedMembers.length > 0 && <details><summary>Shared entity IDs</summary>
+        <p className="muted">{t('observerCompare.range', { from: sampleTime(result.oldestSampleAt, locale), to: sampleTime(result.newestSampleAt, locale) })}</p>
+        <p>{t('observerCompare.shared')} <b data-testid="observer-comparison-shared">{number(result.sharedMembers.length)}</b></p>
+        {result.sharedMembers.length > 0 && <details><summary>{t('observerCompare.sharedIds')}</summary>
           <p data-testid="observer-comparison-shared-ids">{result.sharedMembers.join(', ')}</p>
         </details>}
         {result.rows.map(({ observer, difference }, index) => observer.type === 'debug'
@@ -179,29 +185,31 @@ function RowLabel({ index }: { index: number }) {
 }
 
 function Difference({ ids, testId }: { ids: string[]; testId: string }) {
-  return ids.length > 0 && <details><summary>Entity IDs outside common set</summary>
+  const { t } = useI18n()
+  return ids.length > 0 && <details><summary>{t('observerCompare.outsideIDs')}</summary>
     <p data-testid={testId}>{ids.join(', ')}</p>
   </details>
 }
 
 function DebugComparisonRow({ observer, difference, index }: { observer: DebugObserver; difference: string[]; index: number }) {
+  const { t, locale, number } = useI18n()
   const config = observer.effective
   const window = observer.diagnostics?.membershipWindow
-  const shape = config.shape === 'circle' ? `Circle · radius ${config.radius}` : `Rectangle · ${config.width} × ${config.height}`
-  return <section className="observer-comparison-row" aria-label={`Compared observer ${observer.id}`}>
-    <h3><RowLabel index={index} /> Observer #{observer.id}</h3>
+  const shape = config.shape === 'circle' ? t('timeline.circleRadius', { radius: config.radius }) : t('timeline.rectangleDimensions', { width: config.width, height: config.height })
+  return <section className="observer-comparison-row" aria-label={t('observerCompare.comparedObserver', { id: observer.id })}>
+    <h3><RowLabel index={index} /> {t('observerCompare.observer', { id: observer.id })}</h3>
     <dl>
-      <dt>Revision / shape</dt><dd>{observer.revision} · {shape}{config.enabled ? '' : ' · Disabled'}</dd>
-      <dt>Hysteresis</dt><dd>{config.hysteresis} world units</dd>
-      <dt>Sampled</dt><dd><time dateTime={observer.sampledAt}>{sampleTime(observer.sampledAt)}</time></dd>
-      <dt>Visible members</dt><dd>{observer.membership.length}</dd>
-      <dt>Outside common set</dt><dd>{difference.length}</dd>
-      <dt>Enter / leave rate</dt><dd>{window ? membershipRate(window.entered, window.left, window.from, window.to) : 'Unavailable'}</dd>
-      <dt>Ghost dependencies</dt><dd>{observer.diagnostics?.memberSource === 'logical-entity-index' ? 'None · logical index' : 'Unavailable'}</dd>
-      <dt>Sample elapsed</dt><dd>{observer.diagnostics ? `${(Number(observer.diagnostics.samplingDurationNs) / 1e6).toFixed(3)} ms` : 'Unavailable'}</dd>
-      <dt>Membership reconciliation</dt><dd>{observer.diagnostics?.membershipReconciliationNs
-        ? observer.diagnostics.membershipReconciliationNs + ' ns' : 'Unavailable'}</dd>
-      <dt>Network sync cost</dt><dd>Unavailable</dd>
+      <dt>{t('observerCompare.revisionShape')}</dt><dd>{observer.revision} · {shape}{config.enabled ? '' : ' · ' + t('timeline.disabled')}</dd>
+      <dt>{t('observerCompare.hysteresis')}</dt><dd>{t('playerObserver.worldUnits', { value: number(config.hysteresis) })}</dd>
+      <dt>{t('observerCompare.sampled')}</dt><dd><time dateTime={observer.sampledAt}>{sampleTime(observer.sampledAt, locale)}</time></dd>
+      <dt>{t('observerCompare.visible')}</dt><dd>{number(observer.membership.length)}</dd>
+      <dt>{t('observerCompare.outside')}</dt><dd>{number(difference.length)}</dd>
+      <dt>{t('observerCompare.rate')}</dt><dd>{window ? membershipRate(window.entered, window.left, window.from, window.to, locale) : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.ghost')}</dt><dd>{observer.diagnostics?.memberSource === 'logical-entity-index' ? t('observerCompare.logicalIndex') : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.elapsed')}</dt><dd>{observer.diagnostics ? `${(Number(observer.diagnostics.samplingDurationNs) / 1e6).toFixed(3)} ms` : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.reconciliation')}</dt><dd>{observer.diagnostics?.membershipReconciliationNs
+        ? observer.diagnostics.membershipReconciliationNs + ' ns' : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.network')}</dt><dd>{t('common.unavailable')}</dd>
     </dl>
     <Difference ids={difference} testId={`observer-comparison-difference-${observer.id}`} />
   </section>
@@ -210,32 +218,33 @@ function DebugComparisonRow({ observer, difference, index }: { observer: DebugOb
 function PlayerComparisonRow({ observer, difference, index }: {
   observer: Extract<ComparedObserver, { type: 'player' }>; difference: string[]; index: number
 }) {
+  const { t, locale, number } = useI18n()
   const { configuration, membership } = observer.sample
   const { entityId, revision, effective } = configuration
-  return <section className="observer-comparison-row" aria-label={`Compared Player Observer ${entityId} from ${observer.source}`}>
-    <h3><RowLabel index={index} /> Player #{entityId} · {observer.source}</h3>
+  return <section className="observer-comparison-row" aria-label={t('observerCompare.comparedPlayer', { id: entityId, source: observer.source })}>
+    <h3><RowLabel index={index} /> {t('observerCompare.player', { id: entityId, source: observer.source })}</h3>
     <dl>
-      <dt>Revision / shape</dt><dd>{revision} · Circle · radius {effective.radius}</dd>
-      <dt>Hysteresis</dt><dd>{effective.hysteresis} world units</dd>
-      <dt>Visibility policy</dt><dd>{configuration.visibilityPolicy}</dd>
-      <dt>Sampled</dt><dd><time dateTime={membership.sampledAt}>{sampleTime(membership.sampledAt)}</time></dd>
-      <dt>Projection / sequence</dt><dd>{membership.projectionId} / {membership.sequence}</dd>
-      <dt>Visible members</dt><dd>{membership.visible.length}</dd>
-      <dt>Outside common set</dt><dd>{difference.length}</dd>
-      <dt>Sample enter / leave</dt><dd>{membership.reset ? 'Resynchronized baseline' : `${membership.entered} / ${membership.left}`}</dd>
-      <dt>Enter / leave rate</dt><dd data-testid="observer-comparison-player-rate">
-        {membershipRate(membership.entered, membership.left, membership.transitionFrom, membership.sampledAt)}
+      <dt>{t('observerCompare.revisionShape')}</dt><dd>{revision} · {t('timeline.circleRadius', { radius: effective.radius })}</dd>
+      <dt>{t('observerCompare.hysteresis')}</dt><dd>{t('playerObserver.worldUnits', { value: number(effective.hysteresis) })}</dd>
+      <dt>{t('observerCompare.visibilityPolicy')}</dt><dd>{configuration.visibilityPolicy}</dd>
+      <dt>{t('observerCompare.sampled')}</dt><dd><time dateTime={membership.sampledAt}>{sampleTime(membership.sampledAt, locale)}</time></dd>
+      <dt>{t('observerCompare.projection')}</dt><dd>{membership.projectionId} / {membership.sequence}</dd>
+      <dt>{t('observerCompare.visible')}</dt><dd>{number(membership.visible.length)}</dd>
+      <dt>{t('observerCompare.outside')}</dt><dd>{number(difference.length)}</dd>
+      <dt>{t('observerCompare.sampleChanges')}</dt><dd>{membership.reset ? t('observerCompare.resynchronized') : `${membership.entered} / ${membership.left}`}</dd>
+      <dt>{t('observerCompare.rate')}</dt><dd data-testid="observer-comparison-player-rate">
+        {membershipRate(membership.entered, membership.left, membership.transitionFrom, membership.sampledAt, locale)}
       </dd>
-      <dt>Sample elapsed</dt><dd>{(Number(membership.captureDurationNs) / 1e6).toFixed(3)} ms</dd>
-      <dt>Committed observation body</dt><dd>{membership.payloadBytes ? membership.payloadBytes + ' bytes' : 'Unavailable'}</dd>
-      <dt>Observation Worker</dt><dd>{membership.workerRead?.workerId ?? 'Unavailable'}</dd>
-      <dt>Worker candidate body</dt><dd>{membership.workerRead ? membership.workerRead.candidatePayloadBytes + ' bytes' : 'Unavailable'}</dd>
-      <dt>Foreground replica responses</dt><dd>{membership.workerRead?.replicaResponseBytes !== undefined
-        ? membership.workerRead.replicaResponseBytes + ' bytes' : 'Unavailable'}</dd>
-      <dt>Boundary Ghost candidates</dt><dd>{membership.workerRead
-        ? membership.workerRead.boundaryCandidates + ' before visibility' : 'Unavailable'}</dd>
-      <dt>Visible via boundary Ghost</dt><dd>{membership.workerRead?.boundaryMembers?.length ?? 'Unavailable'}</dd>
-      <dt>Map overlay</dt><dd>{membership.geometry ? 'Sampled anchor and entry / exit boundaries' : 'Unavailable for this projection'}</dd>
+      <dt>{t('observerCompare.elapsed')}</dt><dd>{(Number(membership.captureDurationNs) / 1e6).toFixed(3)} ms</dd>
+      <dt>{t('observerCompare.committedBody')}</dt><dd>{membership.payloadBytes ? t('observerCompare.bodySize', { bytes: membership.payloadBytes }) : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.worker')}</dt><dd>{membership.workerRead?.workerId ?? t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.candidateBody')}</dt><dd>{membership.workerRead ? t('observerCompare.bodySize', { bytes: membership.workerRead.candidatePayloadBytes }) : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.foregroundReplicas')}</dt><dd>{membership.workerRead?.replicaResponseBytes !== undefined
+        ? t('observerCompare.bodySize', { bytes: membership.workerRead.replicaResponseBytes }) : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.boundaryCandidates')}</dt><dd>{membership.workerRead
+        ? t('observerCompare.beforeVisibility', { count: membership.workerRead.boundaryCandidates }) : t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.boundaryVisible')}</dt><dd>{membership.workerRead?.boundaryMembers?.length ?? t('common.unavailable')}</dd>
+      <dt>{t('observerCompare.overlay')}</dt><dd>{membership.geometry ? t('observerCompare.geometry') : t('observerCompare.noGeometry')}</dd>
     </dl>
     <Difference ids={difference} testId={`observer-comparison-player-difference-${entityId}`} />
   </section>

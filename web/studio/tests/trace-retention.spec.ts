@@ -15,7 +15,7 @@ test('reports actual retained span expiry in Chromium without classifying an unk
   })
   expect(moved.ok(), await moved.text()).toBe(true)
 
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('commandId')
   await page.getByLabel('Event scope filter').fill(commandId)
@@ -52,7 +52,7 @@ test('reports actual retained span expiry in Chromium without classifying an unk
     return report.sources.some((source: { sourceId: string; expired?: boolean }) => source.sourceId === 'west' && source.expired)
   }, { timeout: 325_000, intervals: [5000, 10000] }).toBe(true)
 
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Trace Explorer' }).click()
   await inspector.getByLabel('Trace search value').fill(trace)
   await inspector.getByRole('button', { name: 'Find trace' }).click()

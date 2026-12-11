@@ -245,7 +245,9 @@ func TestManagedLiveWorldProtocolBotConsumesActualGatewayAOI(t *testing.T) {
 			var sequences mirroredSample
 			ticker := time.NewTicker(25 * time.Millisecond)
 			defer ticker.Stop()
-			for range 40 {
+			// The initial read window can end before the next configured Gateway input.
+			// Keep both readers active until they see an advance or the test deadline expires.
+			for samples := 0; samples < 40 || sequences.last <= sequences.first; samples++ {
 				select {
 				case <-ctx.Done():
 					return

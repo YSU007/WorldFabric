@@ -7,7 +7,7 @@ test('shows committed batch or timer handoff without inventing intermediate stag
   const revision = process.env.WF_STUDIO_HANDOFF_REVISION!
   const delegated = process.env.WF_STUDIO_HANDOFF_DELEGATED === 'true'
   const timer = process.env.WF_STUDIO_HANDOFF_TIMER
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('migrationId')
   await page.getByLabel('Event scope filter').fill(migration)
@@ -58,7 +58,7 @@ test('shows committed batch or timer handoff without inventing intermediate stag
 test('shows native Sticky page motion without changing the authority', async ({ page }) => {
   const entity = process.env.WF_STUDIO_HANDOFF_ENTITY!
   const revision = process.env.WF_STUDIO_HANDOFF_REVISION!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('entityId')
   await page.getByLabel('Event scope filter').fill(entity)
@@ -80,7 +80,7 @@ test('shows native Sticky page motion without changing the authority', async ({ 
 test('opens the Trace for a fenced command without attributing the claimed Epoch to current authority', async ({ page }) => {
   const commandId = process.env.WF_STUDIO_FENCED_COMMAND!
   const previousEpoch = process.env.WF_STUDIO_FENCED_EPOCH!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('commandId')
   await page.getByLabel('Event scope filter').fill(commandId)
@@ -101,7 +101,7 @@ test('opens the Trace for a fenced command without attributing the claimed Epoch
 test('opens the Trace for a fenced timer from its native Timeline event', async ({ page, request }) => {
   const timerId = process.env.WF_STUDIO_FENCED_TIMER!
   const previousEpoch = process.env.WF_STUDIO_FENCED_EPOCH!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('timerId')
   await page.getByLabel('Event scope filter').fill(timerId)
@@ -137,7 +137,7 @@ test('links a failed Ready attempt to the durable command retry', async ({ page 
   const commandId = process.env.WF_STUDIO_HANDOFF_COMMAND!
   const aborted = process.env.WF_STUDIO_HANDOFF_PREVIOUS!
   const retry = process.env.WF_STUDIO_HANDOFF_MIGRATION!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('commandId')
   await page.getByLabel('Event scope filter').fill(commandId)
@@ -183,7 +183,7 @@ test('links a failed Ready attempt to the durable command retry', async ({ page 
   await inspector.getByRole('button', { name: 'Inspect', exact: true }).click()
   await expect(inspector.getByText('Persistent business record', { exact: true })).toBeVisible()
   await expect(inspector.getByTestId('receipt-event-id')).toHaveText(process.env.WF_STUDIO_HANDOFF_RECEIPT!)
-  await page.getByRole('button', { name: /^≋ Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const metrics = page.getByRole('table', { name: 'Runtime metric samples' })
   for (const [worker, value] of [['west', '1'], ['east', '0']]) {
     for (const outcome of ['aborted', 'committed']) {
@@ -199,7 +199,7 @@ test('links a failed Ready attempt to the durable command retry', async ({ page 
 test('shows an interrupted activation and the recovered target', async ({ page }) => {
   const migrationId = process.env.WF_STUDIO_HANDOFF_MIGRATION!
   const commandId = process.env.WF_STUDIO_HANDOFF_COMMAND!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('migrationId')
   await page.getByLabel('Event scope filter').fill(migrationId)
@@ -253,7 +253,7 @@ test('shows target publication after a batch activation was refused', async ({ p
   const entityId = process.env.WF_STUDIO_HANDOFF_ENTITY!
   const method = process.env.WF_STUDIO_HANDOFF_ACTIVATION_METHOD!
   expect(['work_reconciliation', 'local_commit']).toContain(method)
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('migrationId')
   await page.getByLabel('Event scope filter').fill(migrationId)
@@ -280,7 +280,7 @@ test('shows target publication after a batch activation was refused', async ({ p
 test('shows recovery after the actual source lease expires', async ({ page }) => {
   const migrationId = process.env.WF_STUDIO_HANDOFF_MIGRATION!
   const entityId = process.env.WF_STUDIO_HANDOFF_ENTITY!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('migrationId')
   await page.getByLabel('Event scope filter').fill(migrationId)
@@ -309,7 +309,7 @@ test('shows recovery after the actual source lease expires', async ({ page }) =>
 test('shows acknowledged geometry publication in the native Timeline', async ({ page }) => {
   const split = process.env.WF_STUDIO_GEOMETRY_SPLIT!
   const merge = process.env.WF_STUDIO_GEOMETRY_MERGE!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByLabel('Event type').getByRole('option', { name: 'topology.geometry.published' })).toBeAttached()
   await expect(page.getByText('Event history gap:', { exact: false })).toContainText('capture incomplete')
   await page.getByLabel('Event type').selectOption('topology.geometry.published')
@@ -353,7 +353,7 @@ test('shows an authority-only handoff and follows its real Trace', async ({ page
   const migrationId = process.env.WF_STUDIO_HANDOFF_MIGRATION!
   const entityId = process.env.WF_STUDIO_HANDOFF_ENTITY!
   const traceId = process.env.WF_STUDIO_HANDOFF_TRACE!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event type').selectOption('authority.handoff.stage')
   await page.getByLabel('Event scope field').selectOption('migrationId')
@@ -378,7 +378,7 @@ test('shows an authority-only handoff and follows its real Trace', async ({ page
 
 
 test('joins ten thousand published entities across two Workers', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const baseline = page.waitForEvent('websocket', { predicate: (socket) => {
     const url = new URL(socket.url())
@@ -414,7 +414,7 @@ test('shows a selected native durable motion commit and opens its Tick trace', a
   const entityId = process.env.WF_STUDIO_MOTION_ENTITY
   const eventId = process.env.WF_STUDIO_MOTION_EVENT
   test.skip(!entityId || !eventId, 'Requires the live durable-motion fixture.')
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const caps = await (await request.get('/studio/v1/capabilities')).json()
   expect(caps.queries).toContain('native-motion-entity-events')
@@ -435,7 +435,7 @@ test('shows a selected native durable motion commit and opens its Tick trace', a
 
 test('explains a rejected durable timer effect', async ({ page }) => {
   const timer = process.env.WF_STUDIO_HANDOFF_TIMER!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('timerId')
   await page.getByLabel('Event scope filter').fill(timer)

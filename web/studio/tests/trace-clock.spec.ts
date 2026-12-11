@@ -7,7 +7,7 @@ test('reports cross-Worker clock skew after a real durable handoff', async ({ pa
   const artifacts = process.env.WF_STUDIO_TRACE_CLOCK_ARTIFACTS!
   const headers = { Authorization: 'Bearer mesh-example-client-token' }
 
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection', { exact: true })).toBeVisible()
   const capabilities = await (await request.get('/studio/v1/capabilities')).json()
   const scope = new URLSearchParams({

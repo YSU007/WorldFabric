@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { JSONFileInput } from './JSONFileInput'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { request } from './protocol'
+import { elapsedTime, useI18n, type MessageKey } from './i18n'
+import { launchMessages } from './i18n/world'
+import { StudioError } from './i18n/StudioError'
 import { actionHint, invokeAction, useActionGroup, useKeymap } from './interaction'
 
 const mapSchema = z.object({
@@ -18,7 +22,7 @@ const sessionSchema = z.object({
   botsPaused: z.boolean(), health: z.string().optional(), error: z.string().optional(), createdAt: z.iso.datetime(), startedAt: z.iso.datetime().optional(), expiresAt: z.iso.datetime(),
 })
 const directorySchema = z.object({ maps: z.array(mapSchema), presets: z.array(z.object({ id: z.string(), label: z.string() })), session: sessionSchema.nullable() })
-type Directory = z.infer<typeof directorySchema>
+export type LiveWorldDirectory = z.infer<typeof directorySchema>
 export type LiveWorldSession = z.infer<typeof sessionSchema>
 type Session = LiveWorldSession
 type Config = z.infer<typeof configSchema>
@@ -26,7 +30,7 @@ type Config = z.infer<typeof configSchema>
 const recentConfigKey = 'worldfabric.studio.live-world.recent.v1'
 const recentConfigLimit = 5
 
-function readRecentConfigurations(): Config[] {
+export function readRecentConfigurations(): Config[] {
   try {
     const saved = localStorage.getItem(recentConfigKey)
     if (!saved || saved.length > 32 * 1024) return []
@@ -43,8 +47,8 @@ const launchPresets = {
 } as const
 
 export function useLiveWorld(enabled: boolean) {
-  const [directory, setDirectory] = useState<Directory>()
-  const [error, setError] = useState('')
+  const [directory, setDirectory] = useState<LiveWorldDirectory>()
+  const [error, setError] = useState<unknown>()
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
@@ -54,10 +58,10 @@ export function useLiveWorld(enabled: boolean) {
         const result = await request('/live-world', directorySchema, { signal: controller.signal })
         if (!controller.signal.aborted) {
           setDirectory(result)
-          setError('')
+          setError(undefined)
         }
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Live World unavailable.')
+        if (!controller.signal.aborted) setError(failure)
       }
       if (!controller.signal.aborted) timer = setTimeout(update, 1000)
     }
@@ -71,17 +75,18 @@ export function useLiveWorld(enabled: boolean) {
 }
 
 export function useLiveWorldControls(enabled: boolean, session: Session | null | undefined, onChange: () => void) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
   const active = session && session.state !== 'stopped' && session.state !== 'failed'
   const idle = Boolean(session && !active)
   const ready = session?.state === 'running'
   const unavailable = (allowed: boolean) => () =>
-    enabled && allowed && !busy ? undefined : 'Unavailable in the current Live World session state.'
+    enabled && allowed && !busy ? undefined : t('launch.unavailableAction')
   async function change(tail: string, method: string, body?: object, confirmation?: string) {
     if (!enabled || !session || busy || (confirmation && !window.confirm(confirmation))) return
     setBusy(true)
-    setError('')
+    setError(undefined)
     try {
       await request('/live-world/' + encodeURIComponent(session.id) + tail, z.undefined(), {
         method,
@@ -89,7 +94,7 @@ export function useLiveWorldControls(enabled: boolean, session: Session | null |
       })
       if (tail !== '/bots') onChange()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Live World session update failed.')
+      setError(reason)
     } finally {
       setBusy(false)
     }
@@ -106,33 +111,56 @@ export function useLiveWorldControls(enabled: boolean, session: Session | null |
     },
     'session.live-world.stop': {
       unavailable: unavailable(Boolean(active && session.state !== 'stopping')),
-      run: () => void change('', 'DELETE', undefined, 'Stop this isolated world and remove its temporary Runtime data?'),
+      run: () => void change('', 'DELETE', undefined, t('launch.confirmStop')),
     },
     'session.live-world.reset': {
       unavailable: unavailable(Boolean(active && session.state !== 'stopping')),
-      run: () => void reset('Start a fresh world with this configuration? The old Runtime data will be removed.'),
+      run: () => void reset(t('launch.confirmReset')),
     },
     'session.live-world.restart': {
       unavailable: unavailable(idle),
-      run: () => void reset('Start a fresh world with the stopped session configuration?'),
+      run: () => void reset(t('launch.confirmRestart')),
     },
     'session.live-world.remove': {
       unavailable: unavailable(idle),
-      run: () => void change('/record', 'DELETE', undefined, 'Remove this stopped session from the launcher? Its audit remains available.'),
+      run: () => void change('/record', 'DELETE', undefined, t('launch.confirmRemove')),
     },
   } })
   return { busy, error }
 }
 
-export function LiveWorldLauncher({ directory, error, controlBusy, onStart, onConnectionChange }: {
-  directory?: Directory; error: string; controlBusy: boolean; onStart: (session: Session) => void; onConnectionChange: () => void
+const launchSteps = ['launch.mapStep', 'launch.scenarioStep', 'launch.scaleStep', 'launch.reviewStep'] as const
+type MapMessage = Extract<keyof typeof launchMessages, `map.${string}`>
+type ScenarioMessage = Exclude<Extract<keyof typeof launchMessages, `scenario.${string}`>, `scenario.${string}.description`>
+
+export function liveMapLabel(t: ReturnType<typeof useI18n>['t'], map: { id: string; name: string }) {
+  const key = `map.${map.id}` as MapMessage
+  return Object.hasOwn(launchMessages, key) ? t(key) : map.name
+}
+
+export function liveScenarioLabel(t: ReturnType<typeof useI18n>['t'], preset: { id: string; label: string }) {
+  const key = `scenario.${preset.id}` as ScenarioMessage
+  return Object.hasOwn(launchMessages, key) ? t(key) : preset.label
+}
+
+export function liveScenarioDescription(t: ReturnType<typeof useI18n>['t'], id: string) {
+  const key = `scenario.${id}.description` as `${ScenarioMessage}.description`
+  return Object.hasOwn(launchMessages, key) ? t(key) : undefined
+}
+
+export function LiveWorldLauncher({ directory, error, controlBusy, onStart, onConnectionChange, guided, initialScenario, cancel, openWorld }: {
+  directory?: LiveWorldDirectory; error: unknown; controlBusy: boolean; onStart: (session: Session) => void; onConnectionChange: () => void
+  guided?: boolean; initialScenario?: string; cancel?: () => void; openWorld?: () => void
 }) {
+  const { t, locale, number } = useI18n()
+  const [step, setStep] = useState(0)
   const session = directory?.session
   const active = session && session.state !== 'stopped' && session.state !== 'failed'
   const [recent, setRecent] = useState(readRecentConfigurations)
   const [name, setName] = useState('Live World')
   const [leaseMinutes, setLease] = useState(240)
-  const [scenario, setScenario] = useState('random-walk')
+  const [chosenScenario, setScenario] = useState<string>()
+  const scenario = chosenScenario ?? (directory?.presets.find(({ id }) => id === initialScenario)?.id ?? 'random-walk')
   const [mapID, setMap] = useState('small-arena')
   const [players, setPlayers] = useState(100)
   const [workers, setWorkers] = useState<2 | 4 | 8>(2)
@@ -155,8 +183,25 @@ export function LiveWorldLauncher({ directory, error, controlBusy, onStart, onCo
   const [height, setHeight] = useState(1000)
   const [chunkSize, setChunkSize] = useState(16)
   const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState('')
+  const [failure, setFailure] = useState<{ key: MessageKey; reason?: unknown }>()
   const map = directory?.maps.find((row) => row.id === mapID)
+  const selectedScenario = directory?.presets.find(({ id }) => id === scenario)
+  const canConfigure = Boolean(directory && selectedScenario && (map || mapID === 'custom'))
+  const form = useRef<HTMLFormElement>(null)
+
+  function moveStep(next: number) {
+    setStep(next)
+    requestAnimationFrame(() => {
+      form.current?.querySelector<HTMLElement>(`fieldset[data-step="${next}"]`)?.focus({ preventScroll: true })
+    })
+  }
+
+  function checkStep(next: number) {
+    if (!form.current) return false
+    const inputs = form.current.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`fieldset[data-step="${next}"] :is(input, select)`)
+    return [...inputs].every((input) => input.reportValidity())
+  }
+
   function configuredWorld(): Config {
     return {
       name, leaseMinutes,
@@ -205,6 +250,13 @@ export function LiveWorldLauncher({ directory, error, controlBusy, onStart, onCo
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  function saveConfiguration(config: Config) {
+    const encoded = JSON.stringify(config)
+    const history = [config, ...recent.filter((item) => JSON.stringify(item) !== encoded)].slice(0, recentConfigLimit)
+    setRecent(history)
+    try { localStorage.setItem(recentConfigKey, JSON.stringify(history)) } catch { /* Recent configurations are optional. */ }
+  }
+
   function applyLaunchPreset(value: keyof typeof launchPresets) {
     const preset = launchPresets[value]
     const presetMap = directory?.maps.find((row) => row.id === preset.map)
@@ -217,119 +269,139 @@ export function LiveWorldLauncher({ directory, error, controlBusy, onStart, onCo
     })
   }
 
-  async function importConfiguration(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
-    if (!file) return
-    setFailure('')
+  async function importConfiguration(file: File) {
+    setFailure(undefined)
+    if (file.size > 32 * 1024) {
+      setFailure({ key: 'launch.errorSize' })
+      return
+    }
     try {
-      if (file.size > 32 * 1024) throw new Error('Live World configuration is larger than 32 KiB.')
       const config = configSchema.parse(JSON.parse(await file.text()))
       if (![2, 4, 8].includes(config.workers) || !['striped', 'grid'].includes(config.cellLayout) ||
           !directory?.presets.some(({ id }) => id === config.scenario)) {
-        throw new Error('This Sandbox does not support the saved Worker topology or scenario.')
+        setFailure({ key: 'launch.errorTopology' })
+        return
       }
       applyConfiguration(config)
     } catch (reason) {
-      setFailure(reason instanceof SyntaxError || reason instanceof z.ZodError ?
-        'Choose a valid WorldFabric Live World configuration.' : reason instanceof Error ? reason.message : 'Configuration import failed.')
+      setFailure({ key: 'launch.errorConfiguration', reason })
     }
   }
 
   async function launch(event: FormEvent) {
     event.preventDefault()
-    if (active || busy || controlBusy || (!map && mapID !== 'custom')) return
+    if (active || busy || controlBusy || !canConfigure) return
+    if (guided && step < 3) {
+      if (checkStep(step)) moveStep(step + 1)
+      return
+    }
     const highLoad = players >= 1000 || workers > 2 || observers > 256
-    if (highLoad && !window.confirm('Start a higher-resource isolated world? This workload uses server-driven MMO Players.')) return
+    if (highLoad && !window.confirm(t('launch.highLoad'))) return
     const config = configuredWorld()
     setBusy(true)
-    setFailure('')
+    setFailure(undefined)
     try {
       const next = await request('/live-world', sessionSchema, { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config, confirmHighLoad: highLoad }) })
-      const encoded = JSON.stringify(next.config)
-      const history = [next.config, ...recent.filter((config) => JSON.stringify(config) !== encoded)].slice(0, recentConfigLimit)
-      setRecent(history)
-      try { localStorage.setItem(recentConfigKey, JSON.stringify(history)) } catch { /* Recent configurations are optional. */ }
+      saveConfiguration(next.config)
       onStart(next)
       onConnectionChange()
     } catch (reason) {
-      setFailure(reason instanceof Error ? reason.message : 'Live World launch failed.')
+      setFailure({ key: 'launch.errorLaunch', reason })
     } finally {
       setBusy(false)
     }
   }
 
-  const form = useRef<HTMLFormElement>(null)
   const keymap = useKeymap()
   useActionGroup({ handlers: {
     'session.live-world.start': {
-      unavailable: () => form.current && !active && !busy && !controlBusy ? undefined : 'Open the Live World launcher and configure a world first.',
+      unavailable: () => form.current && !active && !busy && !controlBusy && canConfigure && (!guided || step === 3) ? undefined : t('launch.startUnavailable'),
       run: () => form.current?.requestSubmit(),
     },
   } })
 
-  return <section className="live-world-launcher" aria-label="Live World Sandbox">
-    <h1>Create Live World</h1>
+  return <section className="live-world-launcher" aria-label={t('world.launcher')}>
+    <h1>{t('nav.launch')}</h1>
     {session && <div role="status" className="live-world-state">
-      <strong>{session.config.name} · {session.state}</strong>
-      <span>{session.config.map.name} · {directory?.presets.find(({ id }) => id === session.config.scenario)?.label}</span>
-      {session.startedAt && <span>Running for {Math.max(0, Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000)).toLocaleString()} s</span>}
-      <span>Workers ready {session.workersReady} / {session.config.workers}</span>
-      <span>Players joined {session.playersJoined} / {session.config.players} (server-driven)</span>
-      <span>Gateway sessions {session.gatewaySessions} / {session.config.gatewayPlayers}</span>
-      <span>Player Observers opened {session.observersOpen} · sampled {session.observersSampled} · active in last 5 s {session.observersFresh}</span>
-      <span>Completed input rounds {session.rounds}</span>
-      <span>Lease ends {new Date(session.expiresAt).toLocaleTimeString()}</span>
-      <span>Inputs {BigInt(session.acceptedInput).toLocaleString()} accepted · {BigInt(session.rejectedInput).toLocaleString()} rejected</span>
-      {session.health && <span>Workload {session.health}{session.inputFailure && ' · ' + session.inputFailure}</span>}
-      <button type="button" onClick={() => exportConfiguration(session.config)}>Export session configuration</button>
+      <strong>{session.config.name} · {t(`world.state.${session.state}`)}</strong>
+      <span>{liveMapLabel(t, session.config.map)} · {directory?.presets.find(({ id }) => id === session.config.scenario)?.label}</span>
+      {session.startedAt && <span>{t('home.started', { elapsed: elapsedTime(locale, Date.now() - Date.parse(session.startedAt)) })}</span>}
+      <span>{t('launch.workersReady', { current: number(session.workersReady), total: number(session.config.workers) })}</span>
+      <span>{t('launch.playersJoined', { current: number(session.playersJoined), total: number(session.config.players) })}</span>
+      <span>{t('launch.gateways', { current: number(session.gatewaySessions), total: number(session.config.gatewayPlayers) })}</span>
+      <span>{t('launch.observersReady', { open: number(session.observersOpen), sampled: number(session.observersSampled), fresh: number(session.observersFresh) })}</span>
+      <span>{t('launch.rounds', { rounds: number(BigInt(session.rounds)) })}</span>
+      <span>{t('launch.leaseEnds', { time: new Date(session.expiresAt).toLocaleTimeString(locale) })}</span>
+      <span>{t('launch.inputs', { accepted: number(BigInt(session.acceptedInput)), rejected: number(BigInt(session.rejectedInput)) })}</span>
+      {session.health && <span>{t('launch.health', { state: session.health })}{session.inputFailure && ' · ' + session.inputFailure}</span>}
+      {openWorld && session.state === 'running' && <button type="button" onClick={openWorld}>{t('launch.open')}</button>}
+      <button type="button" onClick={() => exportConfiguration(session.config)}>{t('launch.exportSession')}</button>
       {session.state === 'running' && <button type="button" disabled={busy || controlBusy}
         title={actionHint(session.botsPaused ? 'session.live-world.resume' : 'session.live-world.pause', keymap)}
         onClick={() => invokeAction(session.botsPaused ? 'session.live-world.resume' : 'session.live-world.pause')}>
-        {session.botsPaused ? 'Resume bot movement' : 'Pause bot movement'}
+        {t(session.botsPaused ? 'launch.resume' : 'launch.pause')}
       </button>}
       {session.state !== 'stopping' && <button type="button" disabled={busy || controlBusy}
         title={actionHint(active ? 'session.live-world.reset' : 'session.live-world.restart', keymap)}
         onClick={() => invokeAction(active ? 'session.live-world.reset' : 'session.live-world.restart')}>
-        {active ? 'Reset world' : 'Restart world'}
+        {t(active ? 'launch.reset' : 'launch.restart')}
       </button>}
       {active && <button type="button" title={actionHint('session.live-world.stop', keymap)}
-        onClick={() => invokeAction('session.live-world.stop')} disabled={busy || controlBusy || session.state === 'stopping'}>Stop world</button>}
+        onClick={() => invokeAction('session.live-world.stop')} disabled={busy || controlBusy || session.state === 'stopping'}>{t('world.stop')}</button>}
       {!active && <button type="button" title={actionHint('session.live-world.remove', keymap)}
-        onClick={() => invokeAction('session.live-world.remove')} disabled={busy || controlBusy}>Remove stopped session</button>}
+        onClick={() => invokeAction('session.live-world.remove')} disabled={busy || controlBusy}>{t('launch.remove')}</button>}
     </div>}
-    {(failure || error || session?.error) && <p role="alert" className="warning">{failure || error || session?.error}</p>}
-    {!active && <form ref={form} onSubmit={(event) => void launch(event)}>
-      <div className="live-world-options">
-        <label>Launch preset <select aria-label="Launch preset" value="" disabled={!directory}
+    {failure ? <StudioError reason={failure.reason} fallback={failure.key} /> : Boolean(error || session?.error) &&
+      <StudioError reason={error || session?.error} fallback="launch.errorLaunch" />}
+    {!active && <form ref={form} noValidate={guided && step < 3} onSubmit={(event) => void launch(event)}>
+      {guided && <ol className="launch-steps">
+        {launchSteps.map((key, index) => <li key={key} aria-current={index === step ? 'step' : undefined}>{t(key)}</li>)}
+      </ol>}
+      <fieldset data-step="0" aria-label={guided ? t('launch.mapStep') : undefined} tabIndex={guided ? -1 : undefined} hidden={guided && step !== 0}><div className="live-world-options">
+        <label>{t('launch.presets')} <select aria-label={t('launch.presets')} value="" disabled={!directory}
           onChange={(event) => applyLaunchPreset(event.currentTarget.value as keyof typeof launchPresets)}>
-          <option value="" disabled>Choose a scale</option>
-          {Object.entries(launchPresets).map(([id, preset]) => <option key={id} value={id}>{preset.label}</option>)}
+          <option value="" disabled>{t('launch.chooseScale')}</option>
+          {(Object.keys(launchPresets) as (keyof typeof launchPresets)[]).map((id) => <option key={id} value={id}>{t(`launch.${id}`)}</option>)}
         </select></label>
-        {recent.length > 0 && <label>Recent configurations <select aria-label="Recent configurations" value=""
+        {recent.length > 0 && <label>{t('launch.recent')} <select aria-label={t('launch.recent')} value=""
           disabled={!directory} onChange={(event) => {
             const config = recent[Number(event.currentTarget.value)]
             if (config && directory?.presets.some(({ id }) => id === config.scenario)) applyConfiguration(config)
           }}>
-          <option value="" disabled>Choose a configuration</option>
+          <option value="" disabled>{t('launch.chooseConfiguration')}</option>
           {recent.map((config, index) => <option key={index} value={index}>
-            {config.name} · {config.map.name} · {config.players.toLocaleString()} Players
+            {t('launch.recentSummary', { name: config.name, map: liveMapLabel(t, config.map), players: number(config.players) })}
           </option>)}
         </select></label>}
-        <label>Session name <input type="text" maxLength={64} required value={name}
+        <label>{t('launch.sessionName')} <input type="text" maxLength={64} required value={name}
           onChange={(event) => setName(event.currentTarget.value)} /></label>
-        <label>Map <select aria-label="Map" value={mapID} onChange={(event) => setMap(event.currentTarget.value)}>
-          {directory?.maps.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-          <option value="custom">Custom map</option>
+        <label>{t('launch.map')} <select aria-label={t('launch.map')} value={mapID} onChange={(event) => setMap(event.currentTarget.value)}>
+          {directory?.maps.map((row) => <option key={row.id} value={row.id}>{liveMapLabel(t, row)}</option>)}
+          <option value="custom">{t('launch.customMap')}</option>
         </select></label>
-        <label>Scenario <select value={scenario} onChange={(event) => setScenario(event.currentTarget.value)}>
-          {directory?.presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+      </div>
+      {map && <p>{t('launch.dimensions', { width: number(map.width), height: number(map.height), cells: number(workers) })}</p>}
+      {mapID === 'custom' && <div className="live-world-options">
+        <label>{t('launch.width')} <input type="number" min="64" max="1000000" required value={width} onChange={(event) => setWidth(event.currentTarget.valueAsNumber)} /></label>
+        <label>{t('launch.height')} <input type="number" min="64" max="1000000" required value={height} onChange={(event) => setHeight(event.currentTarget.valueAsNumber)} /></label>
+        <label>{t('launch.chunk')} <input type="number" min="1" max={Math.min(width, height)} required value={chunkSize} onChange={(event) => setChunkSize(event.currentTarget.valueAsNumber)} /></label>
+      </div>}
+      </fieldset>
+      <fieldset data-step="1" aria-label={guided ? t('launch.scenarioStep') : undefined} tabIndex={guided ? -1 : undefined} hidden={guided && step !== 1}>
+        <div className="live-world-options">
+        <label>{t('launch.scenario')} <select aria-label={t('launch.scenario')} value={scenario} onChange={(event) => setScenario(event.currentTarget.value)}>
+          {directory?.presets.map((preset) => <option key={preset.id} value={preset.id}>{liveScenarioLabel(t, preset)}</option>)}
         </select></label>
-        <label>Workers <select aria-label="Workers" value={workers} onChange={(event) => setWorkers(Number(event.currentTarget.value) as 2 | 4 | 8)}>
+        </div>
+        {guided && selectedScenario && <p className="launch-help">{liveScenarioDescription(t, selectedScenario.id)}</p>}
+      </fieldset>
+      <fieldset data-step="2" aria-label={guided ? t('launch.scaleStep') : undefined} tabIndex={guided ? -1 : undefined} hidden={guided && step !== 2}>
+        <div className="live-world-options">
+        <label>{t('launch.workers')} <select aria-label={t('launch.workers')} value={workers} onChange={(event) => setWorkers(Number(event.currentTarget.value) as 2 | 4 | 8)}>
           {[2, 4, 8].map((count) => <option key={count}>{count}</option>)}
         </select></label>
-        <label>Players <input type="number" min="1" max="10000" required value={players} onChange={(event) => {
+        <label>{t('launch.players')} <input type="number" min="1" max="10000" required value={players} onChange={(event) => {
           const count = event.currentTarget.valueAsNumber
           setPlayers(count)
           if (count > 0) {
@@ -338,55 +410,64 @@ export function LiveWorldLauncher({ directory, error, controlBusy, onStart, onCo
           }
         }} /></label>
       </div>
-      {map && <p>{map.width.toLocaleString()} × {map.height.toLocaleString()} world units · {workers} cells</p>}
-      {mapID === 'custom' && <div className="live-world-options">
-        <label>Width <input type="number" min="64" max="1000000" required value={width} onChange={(event) => setWidth(event.currentTarget.valueAsNumber)} /></label>
-        <label>Height <input type="number" min="64" max="1000000" required value={height} onChange={(event) => setHeight(event.currentTarget.valueAsNumber)} /></label>
-        <label>Chunk size <input type="number" min="1" max={Math.min(width, height)} required value={chunkSize} onChange={(event) => setChunkSize(event.currentTarget.valueAsNumber)} /></label>
-      </div>}
       <details>
-        <summary>Advanced configuration</summary>
+        <summary>{t('launch.advanced')}</summary>
         <div className="live-world-options">
-          <label>World origin X <input type="number" step="any" required value={originX}
+          <label>{t('launch.originX')} <input type="number" step="any" required value={originX}
             onChange={(event) => setOriginX(event.currentTarget.valueAsNumber)} /></label>
-          <label>World origin Y <input type="number" step="any" required value={originY}
+          <label>{t('launch.originY')} <input type="number" step="any" required value={originY}
             onChange={(event) => setOriginY(event.currentTarget.valueAsNumber)} /></label>
-          <label>Active movers <input type="number" min="1" max={players} required value={moverLimit ?? players}
+          <label>{t('launch.movers')} <input type="number" min="1" max={players} required value={moverLimit ?? players}
             onChange={(event) => setMoverLimit(event.currentTarget.valueAsNumber)} /></label>
-          <label>Minimum speed <input type="number" min="0.01" max={maxSpeed} step="any" required value={minSpeed}
+          <label>{t('launch.minSpeed')} <input type="number" min="0.01" max={maxSpeed} step="any" required value={minSpeed}
             onChange={(event) => setMinSpeed(event.currentTarget.valueAsNumber)} /></label>
-          <label>Maximum speed <input type="number" min={minSpeed} max="12" step="any" required value={maxSpeed}
+          <label>{t('launch.maxSpeed')} <input type="number" min={minSpeed} max="12" step="any" required value={maxSpeed}
             onChange={(event) => setMaxSpeed(event.currentTarget.valueAsNumber)} /></label>
-          <label>Input interval (ms) <input type="number" min={Math.max(250, tickMs)} max="10000" required value={inputIntervalMs}
+          <label>{t('launch.interval')} <input type="number" min={Math.max(250, tickMs)} max="10000" required value={inputIntervalMs}
             onChange={(event) => setInputIntervalMs(event.currentTarget.valueAsNumber)} /></label>
-          <label>Cell layout <select value={layout} onChange={(event) => setLayout(event.currentTarget.value)}>
-            <option value="striped">Striped</option><option value="grid">Grid</option>
+          <label>{t('launch.layout')} <select value={layout} onChange={(event) => setLayout(event.currentTarget.value)}>
+            <option value="striped">{t('launch.striped')}</option><option value="grid">{t('launch.grid')}</option>
           </select></label>
-          <label>Gateway bot sessions <input type="number" required min="0" max="16" value={gatewayPlayers}
+          <label>{t('launch.gateway')} <input type="number" required min="0" max="16" value={gatewayPlayers}
             onChange={(event) => setGatewayPlayers(event.currentTarget.valueAsNumber)} /></label>
-          <label>Active server-driven Player Observers <input type="number" min="0" max={Math.min(players, 1024)} required value={observers}
+          <label>{t('launch.observers')} <input type="number" min="0" max={Math.min(players, 1024)} required value={observers}
             onChange={(event) => setObservers(event.currentTarget.valueAsNumber)} /></label>
-          <label>AOI radius <input type="number" required min="1" max="256" step="any" value={radius}
+          <label>{t('launch.aoiRadius')} <input type="number" required min="1" max="256" step="any" value={radius}
             onChange={(event) => setRadius(event.currentTarget.valueAsNumber)} /></label>
-          <label>AOI hysteresis <input type="number" required min="0" max="64" step="any" value={hysteresis}
+          <label>{t('launch.aoiHysteresis')} <input type="number" required min="0" max="64" step="any" value={hysteresis}
             onChange={(event) => setHysteresis(event.currentTarget.valueAsNumber)} /></label>
-          <label>AOI entity limit <input type="number" required min="1" max="256" value={maxEntities}
+          <label>{t('launch.aoiLimit')} <input type="number" required min="1" max="256" value={maxEntities}
             onChange={(event) => setMaxEntities(event.currentTarget.valueAsNumber)} /></label>
           <label><input type="checkbox" checked={startMoving} onChange={(event) => setStartMoving(event.currentTarget.checked)} />
-            Start moving at spawn</label>
-          <label>Lease (minutes) <input type="number" required min="5" max="240" value={leaseMinutes}
+            {t('launch.startMoving')}</label>
+          <label>{t('launch.lease')} <input type="number" required min="5" max="240" value={leaseMinutes}
             onChange={(event) => setLease(event.currentTarget.valueAsNumber)} /></label>
-          <label>Runtime tick (ms) <input type="number" required min="50" max="1000" value={tickMs}
+          <label>{t('launch.tick')} <input type="number" required min="50" max="1000" value={tickMs}
             onChange={(event) => setTickMs(event.currentTarget.valueAsNumber)} /></label>
-          <label>Random seed <input type="number" required value={seed} onChange={(event) => setSeed(event.currentTarget.valueAsNumber)} /></label>
+          <label>{t('launch.seed')} <input type="number" required value={seed} onChange={(event) => setSeed(event.currentTarget.valueAsNumber)} /></label>
         </div>
       </details>
-      <p>Persistent Worker Mesh · {players} server-driven MMO Players · {gatewayPlayers} protocol-connected bots</p>
+      </fieldset>
+      <fieldset data-step="3" aria-label={guided ? t('launch.reviewStep') : undefined} tabIndex={guided ? -1 : undefined} hidden={guided && step !== 3}>
+        {guided && <dl className="launch-review">
+          <dt>{t('launch.map')}</dt><dd>{map ? liveMapLabel(t, map) : t('launch.customMap')}</dd>
+          <dt>{t('launch.scenario')}</dt><dd>{selectedScenario && liveScenarioLabel(t, selectedScenario)}</dd>
+          <dt>{t('launch.players')}</dt><dd>{number(players)}</dd>
+        </dl>}
+        <p>{t('launch.workload', { players: number(players), gateway: number(gatewayPlayers) })}</p>
+        {guided && <p>{t('launch.resourceReview', { workers: number(workers), cells: number(workers), observers: number(observers) })}</p>}
+      </fieldset>
       <div className="live-world-config-actions">
-        <button disabled={busy || controlBusy || !directory} title={actionHint('session.live-world.start', keymap)}
-          type="submit">Launch world</button>
-        <button type="button" disabled={busy || !directory} onClick={() => exportConfiguration(configuredWorld())}>Export configuration</button>
-        <label>Import configuration <input type="file" accept="application/json,.json" disabled={busy || !directory} onChange={(event) => void importConfiguration(event)} /></label>
+        {guided && step > 0 && <button type="button" disabled={busy} onClick={() => moveStep(step - 1)}>{t('common.back')}</button>}
+        {guided && step < 3 ? <button className="primary" type="submit" disabled={!canConfigure}>{t('common.next')}</button>
+          : <button className="primary" disabled={busy || controlBusy || !canConfigure} title={actionHint('session.live-world.start', keymap)}
+            type="submit">{t(busy ? 'launch.launching' : 'launch.launch')}</button>}
+        {guided && step === 3 && <button type="button" disabled={busy || !canConfigure}
+          onClick={() => { if (form.current?.reportValidity()) saveConfiguration(configuredWorld()) }}>{t('launch.save')}</button>}
+        {(!guided || step === 0 || step === 3) && <button type="button" disabled={busy || !canConfigure}
+          onClick={() => exportConfiguration(configuredWorld())}>{t('launch.export')}</button>}
+        {(!guided || step === 0) && <JSONFileInput label={t('launch.import')} disabled={busy || !directory} onFile={importConfiguration} />}
+        {guided && cancel && <button type="button" disabled={busy} onClick={cancel}>{t('common.cancel')}</button>}
       </div>
     </form>}
   </section>

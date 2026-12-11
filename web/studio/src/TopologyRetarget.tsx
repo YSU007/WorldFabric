@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { request } from './protocol'
@@ -15,10 +17,11 @@ const receiptSchema = retargetTargetSchema.extend({
 export function TopologyRetarget({ query, changeId, onSubmitted }: {
   query: string; changeId: string; onSubmitted: (changeId: string) => void
 }) {
+  const { t } = useI18n()
   const [failedWorker, setFailed] = useState('')
   const [replacementWorker, setReplacement] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
   const [submitting, setSubmitting] = useState<AbortController>()
   useEffect(() => () => submitting?.abort(), [submitting])
   const target = { changeId, failedWorker: failedWorker.trim(), replacementWorker: replacementWorker.trim() }
@@ -30,7 +33,7 @@ export function TopologyRetarget({ query, changeId, onSubmitted }: {
     if (!ready || confirmation !== phrase || submitting) return
     const abort = new AbortController()
     setSubmitting(abort)
-    setError('')
+    setError(undefined)
     try {
       const receipt = await request('/admin/topology-retarget?' + query, receiptSchema, {
         method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json' },
@@ -41,24 +44,24 @@ export function TopologyRetarget({ query, changeId, onSubmitted }: {
         onSubmitted(receipt.changeId)
       }
     } catch (error) {
-      if (!abort.signal.aborted) setError(error instanceof Error ? error.message : 'Topology target replacement failed.')
+      if (!abort.signal.aborted) setError(error)
     } finally {
       if (!abort.signal.aborted) setSubmitting(undefined)
     }
   }
 
-  return <section aria-label="Replace topology target">
-    <h4>Replace topology target</h4>
-    <p>Replace a destination whose membership expired with a live Worker in the same Cell. The Runtime continues the existing change.</p>
+  return <section aria-label={t('retarget.title')}>
+    <h4>{t('retarget.title')}</h4>
+    <p>{t('retarget.description')}</p>
     <form onSubmit={(event) => void submit(event)}>
-      <label>Failed destination Worker<input value={failedWorker} maxLength={256} required onChange={(event) => setFailed(event.currentTarget.value)} /></label>
-      <label>Replacement Worker<input value={replacementWorker} maxLength={256} required onChange={(event) => setReplacement(event.currentTarget.value)} /></label>
-      {ready && <label>Type <code>{phrase}</code> to confirm
-        <input aria-label="Confirm topology target replacement" value={confirmation} maxLength={1600}
+      <label>{t('retarget.failed')}<input value={failedWorker} maxLength={256} required onChange={(event) => setFailed(event.currentTarget.value)} /></label>
+      <label>{t('retarget.replacement')}<input value={replacementWorker} maxLength={256} required onChange={(event) => setReplacement(event.currentTarget.value)} /></label>
+      {ready && <label>{t('admin.confirmInput', { id: phrase })}
+        <input aria-label={t('retarget.confirmationLabel')} value={confirmation} maxLength={1600}
           onChange={(event) => setConfirmation(event.currentTarget.value)} />
       </label>}
-      <button disabled={!ready || confirmation !== phrase || !!submitting}>Replace target</button>
+      <button disabled={!ready || confirmation !== phrase || !!submitting}>{t('retarget.confirm')}</button>
     </form>
-    {error && <p role="alert">{error}</p>}
+    {Boolean(error) && <StudioError reason={error} />}
   </section>
 }

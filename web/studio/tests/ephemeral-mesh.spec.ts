@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('shows the owning ephemeral Worker’s native entity events', async ({ page, request }, info) => {
   const entity = process.env.WF_STUDIO_EPHEMERAL_ENTITY!
   const version = process.env.WF_STUDIO_EPHEMERAL_VERSION!
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByLabel('Event scope field').selectOption('entityId')
   await page.getByLabel('Event scope filter').fill(entity)

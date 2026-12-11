@@ -1,3 +1,4 @@
+import { useI18n } from './i18n'
 import { validAuthorityCounts } from './spatialTileStream'
 import { useChunkDensity } from './chunkDensity'
 import { usePlayerObserverDensity } from './playerObserverDensity'
@@ -34,7 +35,16 @@ export function supportedLayers(connection: Connected, space: Space, supportsAut
   return layers
 }
 
+const layerGroups = {
+  structure: ['cells', 'chunks', 'tileBoundaries'],
+  population: ['entities', 'labels', 'routes'],
+  runtime: ['workers', 'authority', 'ghosts'],
+  observation: ['aoi'],
+  diagnostics: ['density', 'timers'],
+} as const satisfies Record<string, readonly Layer[]>
+
 export function LayerPanel({ layers }: { layers: Set<string> }) {
+  const { t } = useI18n()
   const selected = useWorld((s) => s.layers)
   const keymap = useKeymap()
   useActionGroup({
@@ -42,49 +52,55 @@ export function LayerPanel({ layers }: { layers: Set<string> }) {
     handlers: Object.fromEntries(Object.keys(layerNames).map((name) => {
       const layer = name as Layer
       return [`layer.${layer}.toggle`, {
-        unavailable: () => layers.has(layer) ? undefined : 'Unsupported by this connection.',
+        unavailable: () => layers.has(layer) ? undefined : t('availability.connection'),
         run: () => useWorld.setState(({ layers: current }) => ({ layers: { ...current, [layer]: !current[layer] } })),
       }]
     })),
   })
-  return <section className="sidebar-section">
-    <h2>LAYERS</h2>
-    {Object.entries(layerNames).map(([name, label]) => {
-      const layer = name as Layer
-      const enabled = layers.has(layer)
-      return <label className="layer" key={layer} title={enabled ? actionHint(`layer.${layer}.toggle`, keymap) : 'Unsupported by this connection'}>
-        <input type="checkbox" disabled={!enabled} checked={enabled && selected[layer]}
-          onChange={() => invokeAction(`layer.${layer}.toggle`)} />
-        {label}
-      </label>
+  return <section className="sidebar-section layer-panel">
+    <h2>{t('nav.layers')}</h2>
+    {Object.entries(layerGroups).map(([group, items]) => {
+      if (!items.some((layer) => layers.has(layer))) return null
+      return <fieldset key={group}>
+        <legend>{t(`layers.${group as keyof typeof layerGroups}`)}</legend>
+        {items.map((layer) => {
+          const enabled = layers.has(layer)
+          return <label className="layer" key={layer} title={enabled ? actionHint(`layer.${layer}.toggle`, keymap) : t('layers.unsupported')}>
+            <input type="checkbox" disabled={!enabled} checked={enabled && selected[layer]}
+              onChange={() => invokeAction(`layer.${layer}.toggle`)} />
+            {t(`layers.${layer}`)}
+          </label>
+        })}
+      </fieldset>
     })}
   </section>
 }
 
-function tileStatus(page: SpatialTilePage) {
-  const detail = `LOD ${page.level} · ${page.tiles.length} tiles`
-  if (page.coverage === 'worker') {
-    return `Worker ${page.sources?.[0]?.workerId ?? '—'} · ${detail} · ${BigInt(page.projectedCount ?? '0').toLocaleString()} published entities`
-  }
-  const count = BigInt(page.logicalCount).toLocaleString()
+function tileStatus(page: SpatialTilePage, { t, number }: ReturnType<typeof useI18n>) {
+  const detail = t('aggregate.detail', { level: page.level, count: number(page.tiles.length) })
+  if (page.coverage === 'worker') return t('aggregate.worker', {
+    worker: page.sources?.[0]?.workerId ?? '—', detail, count: number(BigInt(page.projectedCount ?? '0')),
+  })
+  const count = number(BigInt(page.logicalCount))
+  const single = page.logicalCount === '1'
+  const unit = t(page.population ? single ? 'aggregate.mover' : 'aggregate.movers'
+    : single ? 'aggregate.entity' : 'aggregate.entities', { count })
   if (page.consistency === 'committed-authority') {
     const provider = page.sources?.[0]?.workerId
-    const scope = page.population === 'committed-position-movers' ? 'Committed planned mover density' :
-      page.population ? 'Committed mover density' : page.entityKind ? 'Committed ' + page.entityKind + ' aggregates' :
-      page.authorityNode ? 'Committed authority ' + page.authorityNode : 'Committed Space'
-    const unit = page.population ? (page.logicalCount === '1' ? 'mover' : 'movers') : (page.logicalCount === '1' ? 'entity' : 'entities')
-    return `${scope} · ${detail} · ${count} ${unit} · Revision ${page.revision}${provider ? ' · Provider ' + provider : ''}`
+    const scope = page.population === 'committed-position-movers' ? t('aggregate.committedPlanned') :
+      page.population ? t('aggregate.committedMovers') : page.entityKind ? t('aggregate.committedKind', { kind: page.entityKind }) :
+      page.authorityNode ? t('aggregate.committedAuthority', { worker: page.authorityNode }) : t('aggregate.committedSpace')
+    return t('aggregate.committed', { scope, detail, unit, revision: page.revision }) +
+      (provider ? ' · ' + t('aggregate.provider', { worker: provider }) : '')
   }
-  if (page.population) {
-    const scope = page.population === 'scheduled-position-movers' ? 'Planned mover density' : 'Scheduled mover density'
-    return `${scope} · ${detail} · ${count} ${page.logicalCount === '1' ? 'mover' : 'movers'}`
-  }
-  if (page.entityKind) return `${page.entityKind} aggregates · ${detail} · ${count} ${page.logicalCount === '1' ? 'entity' : 'entities'}`
+  if (page.population) return t(page.population === 'scheduled-position-movers' ? 'aggregate.planned' : 'aggregate.scheduled') + ' · ' + detail + ' · ' + unit
+  if (page.entityKind) return t('aggregate.kind', { kind: page.entityKind }) + ' · ' + detail + ' · ' + unit
   return page.coverage === 'partial'
-    ? `Partial coverage · Missing ${page.missingWorkers?.join(', ')} · ${detail} · ${count} observed ${page.logicalCount === '1' ? 'entity' : 'entities'}`
-    : `Space aggregates · ${detail} · ${count} entities${page.consistency === 'fixed-owner-publications'
-      ? ` · ${page.sources?.length ?? 0} sampled Workers` : ''}`
+    ? t('aggregate.partialSample', { workers: page.missingWorkers?.join(', ') ?? '', detail, count, unit: t(single ? 'aggregate.unitEntity' : 'aggregate.unitEntities') })
+    : t('aggregate.spaceSample', { detail, count }) + (page.consistency === 'fixed-owner-publications'
+      ? ' · ' + t('aggregate.sampledWorkers', { count: page.sources?.length ?? 0 }) : '')
 }
+
 function laterSampleTime(a: string, b: string) {
   const milliseconds = Date.parse(a) - Date.parse(b)
   if (milliseconds) return milliseconds > 0 ? a : b
@@ -94,62 +110,62 @@ function laterSampleTime(a: string, b: string) {
 }
 
 function AggregateSample({ page, stale, history }: { page: SpatialTilePage; stale: boolean; history?: SpatialPresentation['historicalTiles'] }) {
+  const { t, number, locale } = useI18n()
   const [open, setOpen] = useState(false)
   const publication = page.consistency === 'worker-publication'
   const latestSourceTime = page.consistency === 'fixed-owner-publications'
     ? page.sources?.reduce((latest, source) => laterSampleTime(source.sampledAt, latest), page.sampledAt)
     : undefined
   const preciseTime = (timestamp: string) => <time dateTime={timestamp} title={timestamp}>
-    {new Date(timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })}
+    {new Date(timestamp).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })}
   </time>
-  const formatCount = (count: bigint) => {
-    const unit = page.population ? (count === 1n ? 'mover' : 'movers') :
-      (publication ? 'published ' : 'logical ') + (count === 1n ? 'entity' : 'entities')
-    return count.toLocaleString() + ' ' + unit
-  }
-  const totalLabel = page.coverage === 'partial' ? 'Known Space total' : publication ? 'Worker total' :
-    page.entityKind || page.authorityNode || page.population ? 'Filtered Space total' : 'Space total'
+  const formatCount = (count: bigint) => t(page.population ? count === 1n ? 'aggregate.mover' : 'aggregate.movers'
+    : publication ? count === 1n ? 'aggregate.publishedEntity' : 'aggregate.publishedEntities'
+    : count === 1n ? 'aggregate.logicalEntity' : 'aggregate.logicalEntities', { count: number(count) })
+  const totalLabel = t(page.coverage === 'partial' ? 'aggregate.knownTotal' : publication ? 'aggregate.workerTotal' :
+    page.entityKind || page.authorityNode || page.population ? 'aggregate.filteredTotal' : 'aggregate.spaceTotal')
   const consistency = {
-    'atomic-space': 'Exact · one Runtime snapshot',
-    'committed-authority': 'Exact · one committed storage revision',
-    'fixed-owner-publications': 'Independent Worker samples',
-    'worker-publication': 'Exact · one Worker publication',
+    'atomic-space': t('aggregate.atomic'),
+    'committed-authority': t('aggregate.authorityRevision'),
+    'fixed-owner-publications': t('aggregate.independent'),
+    'worker-publication': t('aggregate.published'),
   }[page.consistency]
   const coverage = {
-    complete: 'Complete sources',
-    partial: 'Missing ' + page.missingWorkers?.join(', '),
-    worker: 'Selected Worker only',
+    complete: t('aggregate.completeSources'),
+    partial: t('aggregate.missing', { workers: page.missingWorkers?.join(', ') ?? '' }),
+    worker: t('aggregate.workerOnly'),
   }[page.coverage]
   return <details className="map-aggregate-counts" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Aggregate sample</summary>
-    {open && <dl aria-label="Aggregate sample details">
-      <div><dt>Coverage</dt><dd>{coverage}</dd></div>
-      <div><dt>Consistency</dt><dd>{consistency}</dd></div>
-      <div><dt>Freshness</dt><dd>{stale ? 'Stale · last received sample' : 'Current sample'}</dd></div>
-      {history && <div><dt>Retained tile windows</dt><dd data-testid="historical-tile-cache">
-        {history.windows} · {history.encodedBytes.toLocaleString()} encoded bytes
+    <summary>{t('aggregate.aggregate')}</summary>
+    {open && <dl aria-label={t('aggregate.detailTitle')}>
+      <div><dt>{t('aggregate.coverage')}</dt><dd>{coverage}</dd></div>
+      <div><dt>{t('aggregate.consistency')}</dt><dd>{consistency}</dd></div>
+      <div><dt>{t('aggregate.freshness')}</dt><dd>{stale ? t('aggregate.staleSample') : t('aggregate.currentSample')}</dd></div>
+      {history && <div><dt>{t('aggregate.retainedTiles')}</dt><dd data-testid="historical-tile-cache">
+        {t('aggregate.retainedBytes', { windows: number(history.windows), bytes: number(history.encodedBytes) })}
       </dd></div>}
-      {latestSourceTime ? <div><dt>Worker sample window</dt><dd data-testid="worker-tile-sample-window">
+      {latestSourceTime ? <div><dt>{t('aggregate.workerWindow')}</dt><dd data-testid="worker-tile-sample-window">
         {preciseTime(page.sampledAt)} – {preciseTime(latestSourceTime)}
-      </dd></div> : <div><dt>Sampled at</dt><dd>{preciseTime(page.sampledAt)}</dd></div>}
+      </dd></div> : <div><dt>{t('aggregate.sampledAt')}</dt><dd>{preciseTime(page.sampledAt)}</dd></div>}
       <div><dt>{totalLabel}</dt><dd>{formatCount(BigInt(publication ? page.projectedCount ?? '0' : page.logicalCount))}</dd></div>
-      <div><dt>Returned tiles</dt><dd>{formatCount(page.tiles.reduce((sum, tile) =>
+      <div><dt>{t('aggregate.returnedTiles')}</dt><dd>{formatCount(page.tiles.reduce((sum, tile) =>
         sum + BigInt(publication ? tile.projectedCount ?? '0' : tile.logicalCount), 0n))}</dd></div>
     </dl>}
   </details>
 }
 
 function WorldClusterHealth({ connection, space }: { connection: Connected; space: Space }) {
+  const { t, locale } = useI18n()
   const [open, setOpen] = useState(false)
   const { report, error } = useTopologyReport(scope(connection, space).toString(), open)
   return <details className="map-aggregate-counts" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Cluster health</summary>
-    {open && !report && !error && <p>Reading node health…</p>}
-    {open && error && <p className="warning">{error}{report && ' Showing stale health.'}</p>}
+    <summary>{t('aggregate.clusterHealth')}</summary>
+    {open && !report && !error && <p>{t('aggregate.readingHealth')}</p>}
+    {open && error && <p className="warning">{error}{report && ' ' + t('aggregate.staleHealth')}</p>}
     {open && report && <>
-      <p>{report.partial ? 'Partial health sample' : 'Health sample'} · <time dateTime={report.collectedAt}>
-        {new Date(report.collectedAt).toLocaleTimeString()}</time></p>
-      <dl aria-label="Runtime node health">
+      <p>{report.partial ? t('aggregate.partialHealth') : t('aggregate.health')} · <time dateTime={report.collectedAt}>
+        {new Date(report.collectedAt).toLocaleTimeString(locale)}</time></p>
+      <dl aria-label={t('aggregate.runtimeHealth')}>
         {report.nodes.map((node) => <div key={node.id}>
           <dt>{node.id}</dt>
           <dd>{node.connection === 'connected' ? readinessLabel(node.ready) : nodeConnectionLabel[node.connection]}</dd>
@@ -163,6 +179,7 @@ function SpatialDistribution({ connection, space, page, onKind, group }: {
   connection: Connected; space: Space; page: SpatialTilePage; onKind?: (kind: string) => void
   group: "kind" | "region-authority" | "region-timers"
 }) {
+  const { t, number, locale } = useI18n()
   const [open, setOpen] = useState(false)
   const [result, setResult] = useState<{ query: string; sample?: SpatialTilePage; error?: string }>()
   const first = page.tiles[0], last = page.tiles.at(-1)!
@@ -181,8 +198,8 @@ function SpatialDistribution({ connection, space, page, onKind, group }: {
   const authorities = current?.sample?.authorityCounts
   const spatialWorkers = current?.sample?.spatialWorkerCounts?.workers
   const timerCount = current?.sample?.regionalPersistentTimers
-  const title = group === 'kind' ? 'Entity type distribution' :
-    group === 'region-authority' ? 'Tile window authority distribution' : 'Tile window pending timers'
+  const title = group === 'kind' ? t('aggregate.typeDistribution') :
+    group === 'region-authority' ? t('aggregate.tileAuthority') : t('aggregate.tileTimers')
   useEffect(() => {
     if (!open) return
     const abort = new AbortController()
@@ -214,37 +231,37 @@ function SpatialDistribution({ connection, space, page, onKind, group }: {
     if (!event.currentTarget.open) setResult(undefined)
   }}>
     <summary>{title}</summary>
-    {open && !current && <p>Reading the current tile window…</p>}
+    {open && !current && <p>{t('aggregate.readingWindow')}</p>}
     {open && current?.error && <p className="warning">{current.error}</p>}
-    {open && current?.sample && <p>Revision {current.sample.revision} · <time dateTime={current.sample.sampledAt}>
-      {new Date(current.sample.sampledAt).toLocaleTimeString()}</time>
-      {BigInt(current.sample.revision) < BigInt(page.revision) && ' · Earlier than the map sample'}</p>}
+    {open && current?.sample && <p>{t('aggregate.revision', { revision: current.sample.revision })} · <time dateTime={current.sample.sampledAt}>
+      {new Date(current.sample.sampledAt).toLocaleTimeString(locale)}</time>
+      {BigInt(current.sample.revision) < BigInt(page.revision) && ' · ' + t('aggregate.earlier')}</p>}
     {open && groups && (
-      <dl aria-label="Entity type counts">
+      <dl aria-label={t('aggregate.typeCounts')}>
         {groups.kinds.map(({ kind, count }) => <div key={kind}>
-          <dt>{onKind ? <button type="button" onClick={() => onKind(kind)} title={`Show ${kind} density`}>{kind}</button> : kind}</dt>
-          <dd>{BigInt(count).toLocaleString()}</dd>
+          <dt>{onKind ? <button type="button" onClick={() => onKind(kind)} title={t('aggregate.densityKind', { kind })}>{kind}</button> : kind}</dt>
+          <dd>{number(BigInt(count))}</dd>
         </div>)}
-        <div><dt>Other types</dt><dd>{BigInt(groups.other).toLocaleString()}</dd></div>
+        <div><dt>{t('aggregate.otherTypes')}</dt><dd>{number(BigInt(groups.other))}</dd></div>
       </dl>
     )}
-    {open && timerCount !== undefined && <p><b data-testid="regional-persistent-timers">
-      {BigInt(timerCount).toLocaleString()}</b> pending committed timers in these tiles</p>}
-    {open && authorities && (authorities.length === 0 ? <p>No committed entities in these tiles</p> :
-      <dl aria-label="Tile window authority counts">
-        {authorities.map(({ nodeId, count }) => <div key={nodeId}><dt>{nodeId}</dt><dd>{BigInt(count).toLocaleString()}</dd></div>)}
+    {open && timerCount !== undefined && <p data-testid="regional-persistent-timers">
+      {t('aggregate.windowTimers', { count: number(BigInt(timerCount)) })}</p>}
+    {open && authorities && (authorities.length === 0 ? <p>{t('aggregate.noTileEntities')}</p> :
+      <dl aria-label={t('aggregate.tileAuthorityCounts')}>
+        {authorities.map(({ nodeId, count }) => <div key={nodeId}><dt>{nodeId}</dt><dd>{number(BigInt(count))}</dd></div>)}
       </dl>)}
     {open && spatialWorkers && spatialWorkers.length > 0 && <>
-      <p>Workers assigned to spatial Cells</p>
-      <dl aria-label="Tile window spatial Worker counts">
-        {spatialWorkers.map(({ nodeId, count }) => <div key={nodeId}><dt>{nodeId}</dt><dd>{BigInt(count).toLocaleString()}</dd></div>)}
+      <p>{t('aggregate.assignedWorkers')}</p>
+      <dl aria-label={t('aggregate.tileWorkerCounts')}>
+        {spatialWorkers.map(({ nodeId, count }) => <div key={nodeId}><dt>{nodeId}</dt><dd>{number(BigInt(count))}</dd></div>)}
       </dl>
     </>}
   </details>
 }
 
-export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDraw, statusCursor, connection, space, onSpace, kind, tileKinds, indexedKind, onKind, cell, onCell, viewportMode, onViewportMode, canExpand, canUseWide, supportsAutoLOD, autoLOD, onAutoLOD, spatial, localDetail, movers, canFilterMovers, authority, onAuthority }: {
-  connection: Connected; space: Space; onSpace: (id: string, source?: string) => void; kind: string; tileKinds?: string[]; indexedKind: boolean; onKind: (value: string) => void
+export function Explorer({ visible, worldPopulation, requestWorldPopulation, recordMapDraw, statusCursor, connection, space, onSpace, kind, tileKinds, indexedKind, onKind, cell, onCell, viewportMode, onViewportMode, canExpand, canUseWide, supportsAutoLOD, autoLOD, onAutoLOD, spatial, localDetail, movers, canFilterMovers, authority, onAuthority, requestedRegion }: {
+  visible: boolean; connection: Connected; space: Space; onSpace: (id: string, source?: string) => void; kind: string; tileKinds?: string[]; indexedKind: boolean; onKind: (value: string) => void
   cell: string; onCell: (value: string) => void
   viewportMode: ViewportMode; onViewportMode: (mode: ViewportMode) => void; canExpand: boolean; canUseWide: boolean
   supportsAutoLOD: boolean; autoLOD: boolean; onAutoLOD: (value: boolean) => void
@@ -256,7 +273,10 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
   localDetail: boolean
   movers: boolean; canFilterMovers: boolean
   authority: string; onAuthority?: (value: string) => void
+  requestedRegion?: { bounds: Space['bounds'] }
 }) {
+  const i18n = useI18n()
+  const { t, locale, number } = i18n
   const host = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLDivElement>(null)
   const drawListener = useRef(recordMapDraw)
@@ -429,19 +449,19 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
     'layer.livePlayerTrail.toggle': {
       run: () => useWorld.setState((state) => ({ livePlayerTrail: !state.livePlayerTrail })),
       unavailable: () => connection.liveSession && !playerOnly && detail?.kind === 'player' ?
-        undefined : 'Select a Player in the Live World management view.',
+        undefined : t('availability.trailPlayer'),
     },
     'observation.pauseMap': {
       run: () => useWorld.setState((state) => ({ mapPaused: !state.mapPaused })),
-      unavailable: () => connection.liveSession ? undefined : 'Requires an active Live World.',
+      unavailable: () => connection.liveSession ? undefined : t('availability.activeWorld'),
     },
     'observation.global': {
       run: () => useWorld.setState({ playerOnly: false, playerView: null, mapPaused: false }),
-      unavailable: () => connection.liveSession && playerOnly ? undefined : 'Player AOI is not active.',
+      unavailable: () => connection.liveSession && playerOnly ? undefined : t('availability.inactiveAOI'),
     },
     'observation.playerAOI': {
       run: () => useWorld.setState({ playerOnly: true, playerView: null, playerControl: false, mapPaused: false }),
-      unavailable: () => connection.liveSession && !playerOnly && !playerControl && detail?.kind === 'player' ? undefined : 'Select a live MMO Player.',
+      unavailable: () => connection.liveSession && !playerOnly && !playerControl && detail?.kind === 'player' ? undefined : t('availability.selectPlayer'),
     },
   } })
   const actualPlayerCenter = useWorld((state) => state.playerView?.actor === state.selected ? state.playerView?.geometry?.center : undefined)
@@ -451,10 +471,19 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
   const playerControl = useWorld((s) => s.playerControl)
   const history = useWorld((s) => s.cameraNavigation)
   const [camera, setCamera] = useState<MapCamera>()
+  useEffect(() => {
+    if (visible) camera?.redraw()
+  }, [visible, camera])
+  useEffect(() => { camera?.updateAccessibleLabel() }, [camera, locale])
   const [mapMenu, setMapMenu] = useState<{ x: number; y: number; coordinate: Vec; entity: string | null }>()
   const menuRef = useRef<HTMLDivElement>(null)
   const [cameraDialog, setCameraDialog] = useState<'coordinate' | 'bookmarks' | 'area'>()
   const canNavigate = Boolean(camera && !playerOnly && !playerControl && !editingAOI)
+  const shownRegion = useRef<typeof requestedRegion>(undefined)
+  useEffect(() => {
+    if (!visible || !canNavigate || !requestedRegion || shownRegion.current === requestedRegion) return
+    if (camera?.fit(requestedRegion.bounds)) shownRegion.current = requestedRegion
+  }, [camera, canNavigate, requestedRegion, visible])
   const canvas = () => host.current?.querySelector<HTMLCanvasElement>('canvas[data-studio-map]')
   function openMapMenu(point?: { clientX: number; clientY: number }) {
     const map = canvas()
@@ -500,28 +529,28 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
     setCameraDialog(undefined)
     requestAnimationFrame(() => canvas()?.focus())
   }
-  const navigationUnavailable = () => canNavigate ? undefined : !camera ? 'Wait for the map renderer.' : 'Leave the active map mode first.'
+  const navigationUnavailable = () => canNavigate ? undefined : !camera ? t('availability.renderer') : t('availability.exitMode')
   useActionGroup({
     focus: () => canvas()?.focus(),
     focused: (element) => element === canvas() && !useWorld.getState().observerDraft && !useWorld.getState().playerAOIDraft,
     handlers: {
       'camera.menu.open': { unavailable: navigationUnavailable, run: ({ pointer }) => openMapMenu(pointer) },
       'camera.menu.center': {
-        unavailable: () => canNavigate && mapMenu && insideBounds(mapMenu.coordinate, space.bounds) ? undefined : 'Choose a location inside the Space.',
+        unavailable: () => canNavigate && mapMenu && insideBounds(mapMenu.coordinate, space.bounds) ? undefined : t('availability.insideSpace'),
         run: () => { if (mapMenu) camera?.center(mapMenu.coordinate) },
       },
       'layer.playerObserverDensity.toggle': { run: () => setShowPlayerDensity((enabled) => !enabled),
-        unavailable: () => canReadPlayerDensity ? undefined : 'Player Observer density is unavailable in this view.' },
+        unavailable: () => canReadPlayerDensity ? undefined : t('availability.playerDensity') },
       'layer.observerDensity.viewport.toggle': { run: () => setLimitDensityToViewport((limited) => !limited),
-        unavailable: () => canReadDensityRegion ? undefined : 'Viewport density filtering is unavailable in this view.' },
+        unavailable: () => canReadDensityRegion ? undefined : t('availability.densityFilter') },
       'layer.observerDensity.toggle': { run: () => setShowObserverDensity((enabled) => !enabled),
-        unavailable: () => canReadObserverDensity ? undefined : 'Debug Observer density is unavailable in this view.' },
+        unavailable: () => canReadObserverDensity ? undefined : t('availability.debugDensity') },
       'layer.workerTickLag.toggle': { run: () => setShowWorkerLag((enabled) => !enabled),
-        unavailable: () => canReadWorkerLag ? undefined : 'Worker tick telemetry is unavailable in this view.' },
+        unavailable: () => canReadWorkerLag ? undefined : t('availability.workerTick') },
       'layer.timerHotspots.toggle': { run: () => setTimerHotspots((enabled) => !enabled),
-        unavailable: () => canReadTimerHotspots ? undefined : 'Runtime timer hotspots are unavailable in this view.' },
+        unavailable: () => canReadTimerHotspots ? undefined : t('availability.timerHotspots') },
       'layer.ghostDensity.toggle': { run: () => setGhostDensity((enabled) => !enabled),
-        unavailable: () => canReadGhostDensity ? undefined : 'Boundary Ghost regions are unavailable in this view.' },
+        unavailable: () => canReadGhostDensity ? undefined : t('availability.ghostRegions') },
       'camera.goto.coordinate': {
         unavailable: navigationUnavailable,
         run: () => setCameraDialog('coordinate'),
@@ -598,13 +627,13 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
     !spatial.page.entityKind && !spatial.page.authorityNode && !spatial.page.population && connection.queries.includes('spatial-region-timer-counts') &&
     <SpatialDistribution group="region-timers" connection={connection} space={space} page={spatial.page} />}
   {spatial.page?.authorityCounts !== undefined && <details className="map-aggregate-counts">
-    <summary>Committed authority distribution</summary>
-    {spatial.page.authorityCounts.length === 0 ? <p>No committed entities</p> :
-      <dl aria-label="Committed authority counts">
+    <summary>{t('aggregate.authorityDistribution')}</summary>
+    {spatial.page.authorityCounts.length === 0 ? <p>{t('aggregate.noCommitted')}</p> :
+      <dl aria-label={t('aggregate.authorityCounts')}>
         {spatial.page.authorityCounts.map(({ nodeId, count }) => <div key={nodeId}>
           <dt>{onAuthority && !spatial.stale
-            ? <button type="button" onClick={() => showAuthority(nodeId)} title={`Show spatial density for authority ${nodeId}`}>{nodeId}</button>
-            : nodeId}</dt><dd>{BigInt(count).toLocaleString()}</dd>
+            ? <button type="button" onClick={() => showAuthority(nodeId)} title={t('aggregate.densityAuthority', { node: nodeId })}>{nodeId}</button>
+            : nodeId}</dt><dd>{number(BigInt(count))}</dd>
         </div>)}
       </dl>}
   </details>}
@@ -612,114 +641,114 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
     <WorldClusterHealth key={scope(connection, space).toString()} connection={connection} space={space} />}
   </>
 
-  return <section className="explorer" aria-label="World Explorer">
-    <div className="viewport-title"><div><span className="section-icon">◎</span> World Explorer</div>
-      <span>{space.id} <span className="slash">/</span> <span title="Runtime tick cadence">Tick {space.cadence}</span></span></div>
+  return <section className="explorer" aria-label={t('nav.explorer')}>
+    <div className="viewport-title"><div><span className="section-icon">◎</span> {t('nav.explorer')}</div>
+      <span>{space.id} <span className="slash">/</span> <span title={t('map.cadence')}>{t('map.tick', { value: space.cadence })}</span></span></div>
     <div className="tools">
       <div className="segment">
-        <button aria-pressed={tool === 'pan'} onClick={() => invokeAction('tool.pan')} title={actionHint('tool.pan', keymap)}>↔ Pan</button>
-        <button aria-pressed={tool === 'select'} onClick={() => invokeAction('tool.select')} title={actionHint('tool.select', keymap)}>□ Select</button>
-        <button aria-label="Fit world" onClick={() => invokeAction('camera.fit.world')} title={actionHint('camera.fit.world', keymap)}>⌗ Fit</button>
+        <button aria-pressed={tool === 'pan'} onClick={() => invokeAction('tool.pan')} title={actionHint('tool.pan', keymap)}>↔ {t('map.pan')}</button>
+        <button aria-pressed={tool === 'select'} onClick={() => invokeAction('tool.select')} title={actionHint('tool.select', keymap)}>□ {t('map.select')}</button>
+        <button aria-label={t('map.fit')} onClick={() => invokeAction('camera.fit.world')} title={actionHint('camera.fit.world', keymap)}>⌗ {t('map.fitShort')}</button>
       </div>
       <button className="tool-button" disabled={!canFocus} aria-pressed={follow}
-        onClick={() => invokeAction('camera.follow.entity')} title={actionHint('camera.follow.entity', keymap)}>Follow</button>
+        onClick={() => invokeAction('camera.follow.entity')} title={actionHint('camera.follow.entity', keymap)}>{t('observation.follow')}</button>
       <button className="tool-button" disabled={!canFocus}
-        onClick={() => invokeAction('camera.focus.selection')} title={actionHint('camera.focus.selection', keymap)}>Locate</button>
-      {!playerOnly && <div className="segment" aria-label="Camera navigation">
-        <button disabled={!canNavigate || !history?.previous} aria-label="Previous view" title={actionHint('camera.view.previous', keymap)}
+        onClick={() => invokeAction('camera.focus.selection')} title={actionHint('camera.focus.selection', keymap)}>{t('inspector.locate')}</button>
+      {!playerOnly && <div className="segment" aria-label={t('map.camera')}>
+        <button disabled={!canNavigate || !history?.previous} aria-label={t('map.previous')} title={actionHint('camera.view.previous', keymap)}
           onClick={() => invokeAction('camera.view.previous')}>←</button>
-        <button disabled={!canNavigate || !history?.next} aria-label="Next view" title={actionHint('camera.view.next', keymap)}
+        <button disabled={!canNavigate || !history?.next} aria-label={t('map.next')} title={actionHint('camera.view.next', keymap)}
           onClick={() => invokeAction('camera.view.next')}>→</button>
         <button disabled={!canNavigate} title={actionHint('camera.goto.coordinate', keymap)}
-          onClick={() => invokeAction('camera.goto.coordinate')}>Go to</button>
+          onClick={() => invokeAction('camera.goto.coordinate')}>{t('map.goto')}</button>
         <button disabled={!canNavigate} title={actionHint('camera.fit.area', keymap)}
-          onClick={() => invokeAction('camera.fit.area')}>Area</button>
+          onClick={() => invokeAction('camera.fit.area')}>{t('map.area')}</button>
         <button type="button" aria-haspopup="menu" aria-expanded={Boolean(mapMenu)} disabled={!canNavigate}
-          title={actionHint('camera.menu.open', keymap)} onClick={() => invokeAction('camera.menu.open')}>Map actions</button>
+          title={actionHint('camera.menu.open', keymap)} onClick={() => invokeAction('camera.menu.open')}>{t('map.actions')}</button>
         <button disabled={!canNavigate} title={actionHint('camera.bookmarks.open', keymap)}
-          onClick={() => invokeAction('camera.bookmarks.open')}>Bookmarks</button>
+          onClick={() => invokeAction('camera.bookmarks.open')}>{t('map.bookmarks')}</button>
         <button disabled={!canNavigate || !canFocus} title={actionHint('camera.fit.selection', keymap)}
-          onClick={() => invokeAction('camera.fit.selection')}>Fit selection</button>
+          onClick={() => invokeAction('camera.fit.selection')}>{t('map.fitSelection')}</button>
       </div>}
       {connection.liveSession && <div className="segment perspective">
-        <button aria-pressed={!playerOnly} onClick={() => invokeAction('observation.global')}>Global View</button>
-        <button aria-pressed={playerOnly} disabled={!playerOnly && (detail?.kind !== 'player' || playerControl)}
-          onClick={() => invokeAction('observation.playerAOI')}>Player AOI</button>
+        <button aria-pressed={!playerOnly} title={t('observation.globalViewHelp')} onClick={() => invokeAction('observation.global')}>{t('observation.globalView')}</button>
+        <button aria-pressed={playerOnly} title={t('observation.playerAOIHelp')} disabled={!playerOnly && (detail?.kind !== 'player' || playerControl)}
+          onClick={() => invokeAction('observation.playerAOI')}>{t('observation.playerAOI')}</button>
         {!playerOnly && detail?.kind === 'player' && <button aria-pressed={playerTrail}
           onClick={() => invokeAction('layer.livePlayerTrail.toggle')} title={actionHint('layer.livePlayerTrail.toggle', keymap)}>
-          Player trail
+          {t('map.playerTrail')}
         </button>}
         <button aria-pressed={mapPaused} onClick={() => invokeAction('observation.pauseMap')} title={actionHint('observation.pauseMap', keymap)}>
-          {mapPaused ? 'Resume map display' : 'Pause map display'}
+          {t(mapPaused ? 'observation.resumeMap' : 'observation.pauseMap')}
         </button>
       </div>}
       {(connection.scenario?.playerPerspective || connection.scenario?.commands.includes('move')) && <div className="segment perspective">
-        <button aria-pressed={!playerOnly} onClick={() => useWorld.setState({ playerOnly: false })}>Admin</button>
+        <button aria-pressed={!playerOnly} onClick={() => useWorld.setState({ playerOnly: false })}>{t('map.admin')}</button>
         <button aria-pressed={playerOnly} onClick={() => {
           selectEntity(null)
           if (!playerOnly && connection.scenario?.playerPerspective === 'slg-fog') {
             useWorld.setState({ playerView: null })
           }
           useWorld.setState({ playerOnly: true, follow: false })
-        }}>{connection.scenario?.playerPerspective === 'slg-fog' ? 'Player fog view' : 'Player AOI'}</button>
+        }}>{connection.scenario?.playerPerspective === 'slg-fog' ? t('map.playerFog') : t('observation.playerAOI')}</button>
       </div>}
       {!playerOnly && supportsAutoLOD && <button className="tool-button" aria-pressed={autoLOD}
-        onClick={() => onAutoLOD(!autoLOD)}>Auto LOD</button>}
+        onClick={() => onAutoLOD(!autoLOD)}>{t('map.autoLod')}</button>}
       {canReadGhostDensity && <button className="tool-button" aria-pressed={showGhostDensity}
         title={actionHint('layer.ghostDensity.toggle', keymap)}
-        onClick={() => invokeAction('layer.ghostDensity.toggle')}>Ghost density</button>}
+        onClick={() => invokeAction('layer.ghostDensity.toggle')}>{t('map.ghostDensity')}</button>}
       {canFilterMovers && <button className="tool-button" aria-pressed={movers}
         title={actionHint('layer.spatial.movers.toggle', keymap)}
-        onClick={() => invokeAction('layer.spatial.movers.toggle')}>Mover density</button>}
+        onClick={() => invokeAction('layer.spatial.movers.toggle')}>{t('map.moverDensity')}</button>}
       {supportsAutoLOD && autoLOD && !playerOnly && !authority && !movers &&
         <button className="tool-button" disabled={!spatial.aggregate} aria-pressed={spatial.aggregate && localDetail}
-          title={spatial.aggregate ? actionHint('layer.spatial.detail.toggle', keymap) : 'Local detail is available in aggregate views.'}
-          onClick={() => invokeAction('layer.spatial.detail.toggle')}>Local detail</button>}
-      {authority && <button className="tool-button" onClick={() => showAuthority('')}>Clear authority filter</button>}
+          title={spatial.aggregate ? actionHint('layer.spatial.detail.toggle', keymap) : t('map.localDetailHint')}
+          onClick={() => invokeAction('layer.spatial.detail.toggle')}>{t('map.localDetail')}</button>}
+      {authority && <button className="tool-button" onClick={() => showAuthority('')}>{t('map.clearAuthority')}</button>}
       {!playerOnly && kind && indexedKind && <button className="tool-button" onClick={() => {
         onKind('')
         canvas()?.focus()
-      }}>Clear entity type filter</button>}
+      }}>{t('map.clearKind')}</button>}
       {canReadPlayerDensity && <button className="tool-button" aria-pressed={showPlayerDensity}
         title={actionHint('layer.playerObserverDensity.toggle', keymap)}
-        onClick={() => invokeAction('layer.playerObserverDensity.toggle')}>Player Observer density</button>}
+        onClick={() => invokeAction('layer.playerObserverDensity.toggle')}>{t('map.playerDensity')}</button>}
       {canReadObserverDensity && <button className="tool-button" aria-pressed={showObserverDensity}
         title={actionHint('layer.observerDensity.toggle', keymap)}
-        onClick={() => invokeAction('layer.observerDensity.toggle')}>Debug Observer density</button>}
+        onClick={() => invokeAction('layer.observerDensity.toggle')}>{t('map.debugDensity')}</button>}
       {canReadDensityRegion && (showPlayerDensity || showObserverDensity) && <button className="tool-button" aria-pressed={limitDensityToViewport}
         title={actionHint('layer.observerDensity.viewport.toggle', keymap)}
-        onClick={() => invokeAction('layer.observerDensity.viewport.toggle')}>Limit Observer density to the viewport</button>}
+        onClick={() => invokeAction('layer.observerDensity.viewport.toggle')}>{t('map.limitDensity')}</button>}
       {canReadWorkerLag && <button className="tool-button" aria-pressed={showWorkerLag}
         title={actionHint('layer.workerTickLag.toggle', keymap)}
-        onClick={() => invokeAction('layer.workerTickLag.toggle')}>Worker tick lag</button>}
+        onClick={() => invokeAction('layer.workerTickLag.toggle')}>{t('map.workerLag')}</button>}
       {canReadTimerHotspots && <button className="tool-button" aria-pressed={showTimerHotspots}
         title={actionHint('layer.timerHotspots.toggle', keymap)}
-        onClick={() => invokeAction('layer.timerHotspots.toggle')}>Timer hotspots</button>}
+        onClick={() => invokeAction('layer.timerHotspots.toggle')}>{t('map.timerHotspots')}</button>}
       {canReadPopulation && (space.cells.length > 1 || connection.spaces.length > 1 || connection.worldSpaceSources || connection.mode !== 'in-process') &&
           <WorldPopulation open={populationOpen} onOpen={setPopulationOpen} {...worldPopulation} space={space} onSpace={onSpace}
             authorized={connection.studioMode === 'production'} />}
       {!playerOnly && <div className="viewport-filters">
-        <input aria-label="Entity type filter" placeholder="Entity type" value={kind} onChange={(e) => onKind(e.currentTarget.value)}
+        <input aria-label={t('map.kindFilter')} placeholder={t('map.entityType')} value={kind} onChange={(e) => onKind(e.currentTarget.value)}
           list={tileKinds?.length ? 'spatial-tile-kinds' : undefined}
-          title={supportsAutoLOD && autoLOD && kind && !indexedKind ? 'This entity type uses the detailed viewport.' : undefined} />
+          title={supportsAutoLOD && autoLOD && kind && !indexedKind ? t('map.kindDetail') : undefined} />
         {!!tileKinds?.length && <datalist id="spatial-tile-kinds">
           {tileKinds.map((name) => <option key={name} value={name} />)}
         </datalist>}
-        <select aria-label="Cell filter" value={cell} onChange={(e) => onCell(e.currentTarget.value)}>
-          <option value="">All Cells</option>
+        <select aria-label={t('map.cellFilter')} value={cell} onChange={(e) => onCell(e.currentTarget.value)}>
+          <option value="">{t('map.allCells')}</option>
           {space.cells.map((tile) => <option key={tile.id} value={tile.id}>{tile.id}</option>)}
         </select>
-        {(canExpand || canUseWide) && <select aria-label="Viewport entity limit" value={viewportMode}
+        {(canExpand || canUseWide) && <select aria-label={t('map.entityLimit')} value={viewportMode}
           onChange={(event) => onViewportMode(event.currentTarget.value as ViewportMode)}>
-          <option value="standard">{standardViewportEntities.toLocaleString()} entities</option>
-          {canExpand && <option value="expanded">{maxViewportEntities.toLocaleString()} entities</option>}
-          {canUseWide && <option value="wide">{maxWideViewportEntities.toLocaleString()} entities</option>}
+          <option value="standard">{t('map.entitiesCount', { count: number(standardViewportEntities) })}</option>
+          {canExpand && <option value="expanded">{t('map.entitiesCount', { count: number(maxViewportEntities) })}</option>}
+          {canUseWide && <option value="wide">{t('map.entitiesCount', { count: number(maxWideViewportEntities) })}</option>}
         </select>}
       </div>}
     </div>
     <div className="map">
       <div ref={host} className="canvas-host" />
-      {mapMenu && <div ref={menuRef} className="map-menu" role="menu" aria-label="Map actions"
+      {mapMenu && <div ref={menuRef} className="map-menu" role="menu" aria-label={t('aggregate.mapActions')}
         style={{ left: mapMenu.x, top: mapMenu.y }}
         onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) closeMapMenu(false) }}
         onKeyDown={(event) => {
@@ -734,167 +763,168 @@ export function Explorer({ worldPopulation, requestWorldPopulation, recordMapDra
             items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
           }
         }}>
-        {mapMenu.entity && mapAction('camera.focus.selection', `Focus entity #${mapMenu.entity}`)}
-        {mapAction('camera.menu.center', 'Center map here', !insideBounds(mapMenu.coordinate, space.bounds))}
-        {mapAction('camera.fit.world', 'Fit world')}
-        {mapAction('camera.zoom.in', 'Zoom in')}
-        {mapAction('camera.zoom.out', 'Zoom out')}
-        {mapAction('selection.select.visible', 'Select loaded entities', Boolean(unavailableAction('selection.select.visible')))}
-        {mapAction('selection.clear', 'Clear selection', !selected)}
+        {mapMenu.entity && mapAction('camera.focus.selection', t('aggregate.focusEntity', { id: mapMenu.entity }))}
+        {mapAction('camera.menu.center', t('aggregate.centerHere'), !insideBounds(mapMenu.coordinate, space.bounds))}
+        {mapAction('camera.fit.world', t('aggregate.fitWorld'))}
+        {mapAction('camera.zoom.in', t('aggregate.zoomIn'))}
+        {mapAction('camera.zoom.out', t('aggregate.zoomOut'))}
+        {mapAction('selection.select.visible', t('aggregate.selectLoaded'), Boolean(unavailableAction('selection.select.visible')))}
+        {mapAction('selection.clear', t('aggregate.clear'), !selected)}
       </div>}
       {spatial.aggregate ? <div className={liveWorld ? "map-note live-world-map-note" : "map-note"} role="status">
         {spatial.stale && spatial.page
-          ? `Stale aggregates · ${spatial.transition === 'details' ? 'Loading detailed viewport…' :
-            spatial.error ?? 'Loading new tile window…'} · ${tileStatus(spatial.page)}`
-          : spatial.error ?? (spatial.page ? tileStatus(spatial.page) : 'Loading Runtime aggregates…')}
-        {spatial.page && !spatial.stale && (spatial.budgetRejected ? ' · Runtime detail budget exceeded; zoom in' :
-          spatial.densityLimited ? ' · Density above detailed viewport budget' : '')}
-        {spatial.page && spatial.renderLimited && ' · Browser render budget limits tile detail'}
-        {spatial.page && spatial.networkLimited && ' · Aggregate frame target limits tile detail'}
+          ? `${t('shell.stale')} · ${spatial.transition === 'details' ? t('aggregate.loadingDetail') :
+            spatial.error ?? t('aggregate.loadingNewWindow')} · ${tileStatus(spatial.page, i18n)}`
+          : spatial.error ?? (spatial.page ? tileStatus(spatial.page, i18n) : t('aggregate.loadingAggregates'))}
+        {spatial.page && !spatial.stale && (spatial.budgetRejected ? ' · ' + t('aggregate.detailBudget') :
+          spatial.densityLimited ? ' · ' + t('aggregate.detailDensity') : '')}
+        {spatial.page && spatial.renderLimited && ' · ' + t('aggregate.renderBudget')}
+        {spatial.page && spatial.networkLimited && ' · ' + t('aggregate.networkBudget')}
         {spatial.page && (spatial.stale || spatial.page.coverage === 'partial') && <div className="muted">
-          {spatial.stale && 'Single diagonal · Prior tile sample'}
+          {spatial.stale && t('aggregate.priorTile')}
           {spatial.stale && spatial.page.coverage === 'partial' && ' · '}
-          {spatial.page.coverage === 'partial' && 'Crossed region · Worker data unavailable'}
+          {spatial.page.coverage === 'partial' && t('aggregate.unavailableWorker')}
         </div>}
         {liveWorld ? <details className="live-world-aggregate-details">
-          <summary>Observation details</summary>
+          <summary>{t('aggregate.observationDetails')}</summary>
           {aggregateDetails}
         </details> : aggregateDetails}
         {spatial.localDetail && <div>{({
-          loading: 'Loading local detail…',
-          live: partial ? 'Partial detail within outlined area' : 'Live detail within outlined area',
-          limited: 'Local detail exceeds the budget or lacks coverage. Zoom in.',
-          'permission denied': 'Local detail permission denied.',
-          disconnected: 'Local detail disconnected.',
+          loading: t('aggregate.localLoading'),
+          live: partial ? t('aggregate.localPartial') : t('aggregate.localLive'),
+          limited: t('aggregate.localLimited'),
+          'permission denied': t('aggregate.localDenied'),
+          disconnected: t('aggregate.localDisconnected'),
         })[spatial.localDetail]}</div>}
       </div> : density.active ? <div className="map-density-note chunk-density-note" role="status">
-        {density.sample ? <>{density.sample.storageRevision ? 'Committed Chunk density' : 'Runtime Chunk density'} · {density.sample.chunks.length} Chunks ·{' '}
-          <time dateTime={density.sample.sampledAt}>{new Date(density.sample.sampledAt).toLocaleTimeString()}</time></> :
-          density.failure ? 'Viewport density · ' + density.failure : 'Loading Runtime Chunk density… · Showing viewport density'}
-      </div> : <div className="map-density-note">Viewport density · Click the map to zoom in</div>}
+        {density.sample ? <>{density.sample.storageRevision ? t('aggregate.chunkCommit') : t('aggregate.chunkRuntime')} · {t('aggregate.chunkCount', { count: number(density.sample.chunks.length) })} ·{' '}
+          <time dateTime={density.sample.sampledAt}>{new Date(density.sample.sampledAt).toLocaleTimeString(locale)}</time></> :
+          density.failure ? t('aggregate.viewportDensity') + ' · ' + density.failure : t('aggregate.chunkLoading')}
+      </div> : <div className="map-density-note">{t('aggregate.viewportZoom')}</div>}
       <div className="map-density-panels">
-      {canReadPlayerDensity && showPlayerDensity && <aside className="ghost-density player-observer-density" aria-label="Player Observer density">
-        {playerDensitySources.length > 1 ? <label>Player density source
+      {canReadPlayerDensity && showPlayerDensity && <aside className="ghost-density player-observer-density" aria-label={t('aggregate.playerDensity')}>
+        {playerDensitySources.length > 1 ? <label>{t('aggregate.playerDensitySource')}
           <select value={playerDensitySource?.id} onChange={(event) => setPlayerDensitySourceID(event.target.value)}>
             {playerDensitySources.map((source) => <option key={source.id} value={source.id}>{source.id}</option>)}
           </select>
-        </label> : playerDensitySource && <p>Source {playerDensitySource.id}</p>}
+        </label> : playerDensitySource && <p>{t('aggregate.sampleSource', { name: playerDensitySource.id })}</p>}
         {playerDensity.error ? <p role="alert">{playerDensity.error}</p> :
           playerDensity.sample ? <>
-            <p role="status">{playerDensity.sample.centers.total} sampled of {playerDensity.sample.openSessions} open Player Observer sessions</p>
-            {playerDensity.sample.centers.region && <p>{playerDensity.sample.centers.region.outside} sampled outside the viewport</p>}
-            {limitDensityToViewport && !playerRegionSupported && <p>This source reports the full Space.</p>}
-            {playerDensity.sample.unobservedSessions !== '0' && <p>{playerDensity.sample.unobservedSessions} without an available center</p>}
-            {playerDensity.sample.centers.unassigned !== '0' && <p>{playerDensity.sample.centers.unassigned} outside the Space</p>}
-            <dl aria-label="Player Observer centers by Cell">
+            <p role="status">{t('aggregate.playerCentersCount', { count: playerDensity.sample.centers.total, open: playerDensity.sample.openSessions })}</p>
+            {playerDensity.sample.centers.region && <p>{t('aggregate.outsideViewport', { count: playerDensity.sample.centers.region.outside })}</p>}
+            {limitDensityToViewport && !playerRegionSupported && <p>{t('aggregate.fullSpace')}</p>}
+            {playerDensity.sample.unobservedSessions !== '0' && <p>{t('aggregate.noCenter', { count: playerDensity.sample.unobservedSessions })}</p>}
+            {playerDensity.sample.centers.unassigned !== '0' && <p>{t('aggregate.outsideSpace', { count: playerDensity.sample.centers.unassigned })}</p>}
+            <dl aria-label={t('aggregate.playerCentersByCell')}>
               {playerDensity.sample.centers.cells.filter(({ count }) => count !== '0')
                 .map(({ cellId, count }) => <div key={cellId}><dt>{cellId}</dt><dd>{count}</dd></div>)}
             </dl>
-            {playerDensity.sample.centers.oldestSampleAt && <p>Oldest retained center{' '}
+            {playerDensity.sample.centers.oldestSampleAt && <p>{t('aggregate.oldestCenter')}{' '}
               <time dateTime={playerDensity.sample.centers.oldestSampleAt}>
-                {new Date(playerDensity.sample.centers.oldestSampleAt).toLocaleTimeString()}</time></p>}
-          </> : <p role="status">Reading retained Player Observer centers…</p>}
+                {new Date(playerDensity.sample.centers.oldestSampleAt).toLocaleTimeString(locale)}</time></p>}
+          </> : <p role="status">{t('aggregate.readingPlayerCenters')}</p>}
       </aside>}
-      {canReadObserverDensity && showObserverDensity && <aside className="ghost-density observer-density" aria-label="Debug Observer density">
-        {densitySources.length > 1 ? <label>Debug density source
+      {canReadObserverDensity && showObserverDensity && <aside className="ghost-density observer-density" aria-label={t('aggregate.debugDensity')}>
+        {densitySources.length > 1 ? <label>{t('aggregate.debugDensitySource')}
           <select value={densitySource?.id} onChange={(event) => setDensitySourceID(event.target.value)}>
             {densitySources.map((source) => <option key={source.id} value={source.id}>{source.id}</option>)}
           </select>
-        </label> : densitySource && <p>Source {densitySource.id}</p>}
+        </label> : densitySource && <p>{t('aggregate.sampleSource', { name: densitySource.id })}</p>}
         {observerDensityFailure ? <p role="alert">{observerDensityFailure}</p> :
-          observerDensity ? <><p role="status">{observerDensity.density.total} enabled Debug Observers
-            {observerDensity.density.unassigned !== '0' && ' · ' + observerDensity.density.unassigned + ' outside the Space'}</p>
-            {observerDensity.density.region && <p>{observerDensity.density.region.outside} sampled outside the viewport</p>}
-            {limitDensityToViewport && !debugRegionSupported && <p>This source reports the full Space.</p>}
-            {observerDensity.density.oldestSampleAt && <p>Oldest retained center <time dateTime={observerDensity.density.oldestSampleAt}>
-              {new Date(observerDensity.density.oldestSampleAt).toLocaleTimeString()}</time></p>}</> :
-          <p role="status">Reading retained Debug Observer centers…</p>}
+          observerDensity ? <><p role="status">{t('aggregate.enabledDebugObservers', { count: observerDensity.density.total })}
+            {observerDensity.density.unassigned !== '0' && ' · ' + t('aggregate.outsideSpace', { count: observerDensity.density.unassigned })}</p>
+            {observerDensity.density.region && <p>{t('aggregate.outsideViewport', { count: observerDensity.density.region.outside })}</p>}
+            {limitDensityToViewport && !debugRegionSupported && <p>{t('aggregate.fullSpace')}</p>}
+            {observerDensity.density.oldestSampleAt && <p>{t('aggregate.oldestCenter')} <time dateTime={observerDensity.density.oldestSampleAt}>
+              {new Date(observerDensity.density.oldestSampleAt).toLocaleTimeString(locale)}</time></p>}</> :
+          <p role="status">{t('aggregate.readingDebugCenters')}</p>}
       </aside>}
-      {canReadWorkerLag && showWorkerLag && <aside className="ghost-density worker-tick-lag" aria-label="Worker tick lag">
-        <p>Latest Worker tick lag · shown by Cell ownership</p>
+      {canReadWorkerLag && showWorkerLag && <aside className="ghost-density worker-tick-lag" aria-label={t('aggregate.workerLag')}>
+        <p>{t('aggregate.lagOwnership')}</p>
         {workerLag.error ? <p role="alert">{workerLag.error}</p> :
           workerLag.series ? <ul>{workerLag.series.workers.map(({ id, sample }) =>
             <li key={id} data-worker={id}>{id} · {sample ?
               <><span data-tick-lag-seconds={sample.seconds}>{(sample.seconds * 1000).toFixed(3)} ms</span>
-                {' · '}<time dateTime={sample.sampledAt}>{new Date(sample.sampledAt).toLocaleTimeString()}</time></> :
-              'Sample unavailable'}</li>)}</ul> :
-          <p role="status">Reading Worker tick lag…</p>}
+                {' · '}<time dateTime={sample.sampledAt}>{new Date(sample.sampledAt).toLocaleTimeString(locale)}</time></> :
+              t('aggregate.noSample')}</li>)}</ul> :
+          <p role="status">{t('aggregate.readingLag')}</p>}
       </aside>}
-      {canReadTimerHotspots && showTimerHotspots && <aside className="ghost-density timer-hotspots" aria-label="Runtime timer hotspots">
+      {canReadTimerHotspots && showTimerHotspots && <aside className="ghost-density timer-hotspots" aria-label={t('aggregate.timers')}>
         {worldPopulation.failure ? <p role="alert">{worldPopulation.failure}</p> :
-          !worldPopulation.overview ? <p role="status">Reading Runtime timers…</p> :
-          timerCount === undefined ? <p role="status">Positioned timer counts unavailable.</p> :
-          <p role="status">{BigInt(timerCount).toLocaleString()} {freshTimers?.persistentTimers ? 'committed pending timers' : 'positioned pending timers'}</p>}
+          !worldPopulation.overview ? <p role="status">{t('aggregate.readingTimers')}</p> :
+          timerCount === undefined ? <p role="status">{t('aggregate.noTimers')}</p> :
+          <p role="status">{t(freshTimers?.persistentTimers ? 'aggregate.committedTimers' : 'aggregate.positionedTimers', { count: number(BigInt(timerCount)) })}</p>}
       </aside>}
-      {canReadGhostDensity && showGhostDensity && <aside className="ghost-density" aria-label="Boundary Ghost density">
+      {canReadGhostDensity && showGhostDensity && <aside className="ghost-density" aria-label={t('aggregate.boundaryGhostDensity')}>
         {ghostRegionError ? <p role="alert">{ghostRegionError}</p> : ghostRegions ? <>
-          <div>Boundary Ghost strips</div>
+          <div>{t('aggregate.ghostStrips')}</div>
           <ul>{ghostRegions.regions.map((region) => <li key={region.replicaWorker + '/' + region.sourceCell}>
             {region.replicaWorker} ← {region.supplierWorker} / {region.sourceCell} · {region.replicaCount === undefined
-              ? 'Unavailable' : BigInt(region.replicaCount).toLocaleString() + (region.replicaCount === '1' ? ' replica' : ' replicas')}
+              ? t('common.unavailable') : t(region.replicaCount === '1' ? 'aggregate.replica' : 'aggregate.replicas', { count: number(BigInt(region.replicaCount)) })}
           </li>)}</ul>
-          {ghostRegions.sources.some((source) => source.status !== 'complete') && <div>Partial source coverage</div>}
-        </> : <div>Reading boundary Ghost strips…</div>}
+          {ghostRegions.sources.some((source) => source.status !== 'complete') && <div>{t('aggregate.partialSource')}</div>}
+        </> : <div>{t('aggregate.readingStrips')}</div>}
       </aside>}
       </div>
-      {renderPending && <div className="map-note" role="status">Loading the world map renderer…</div>}
+      {renderPending && <div className="map-note" role="status">{t('map.loading')}</div>}
       {renderError && <div className="map-note warning" role="alert">{renderError}</div>}
       {error && !renderError && !spatial.aggregate && <div className="map-note warning" role="status">{error}</div>}
-      {status === 'live' && count === 0 && !playerOnly && !spatial.aggregate && <div className="map-note">No entities in this viewport.</div>}
-      {partial && !playerOnly && !spatial.aggregate && <div className="map-note warning">Partial viewport. Zoom in or filter to inspect more entities.</div>}
+      {status === 'live' && count === 0 && !playerOnly && !spatial.aggregate && <div className="map-note">{t('map.emptyViewport')}</div>}
+      {partial && !playerOnly && !spatial.aggregate && <div className="map-note warning">{t('map.partialViewport')}</div>}
       {!playerOnly && <WorldOverview space={space} enabled={canNavigate}
         center={(point) => { if (camera?.center(point)) canvas()?.focus() }}
         openCoordinates={() => invokeAction('camera.goto.coordinate')} />}
       {playerOnly && connection.scenario?.playerPerspective === 'slg-fog' &&
-        <p className="map-note">Shaded area · Outside the Runtime observation bounds</p>}
+        <p className="map-note">{t('map.outsideObservation')}</p>}
       {(showBoundaryGhosts || showAOI && (playerExclusions || hasPlayerGeometry || playerOnly && connection.scenario?.playerPerspective !== 'slg-fog')) &&
         <p className="map-note">
-          {showAOI && hasPlayerGeometry && '◆ Sampled player anchor · Solid = Entry · Dashed = Exit'}
+          {showAOI && hasPlayerGeometry && t('map.sampledAnchor')}
           {showAOI && hasPlayerGeometry && (playerOnly || showBoundaryGhosts) && <br />}
-          {showAOI && playerOnly && 'AOI changes · Ring = Entered · × = Left at last visible position'}
-          {showBoundaryGhosts && '□ Visible via boundary Ghost'}
+          {showAOI && playerOnly && t('map.aoiChanges')}
+          {showBoundaryGhosts && t('map.boundaryGhost')}
           {showAOI && playerExclusions && <>
             {(hasPlayerGeometry || showBoundaryGhosts) && <br />}
             <span data-testid="map-player-observer-exclusions">
-              Excluded candidates · Region {playerExclusions.outsideEffectiveRegion} · Policy {playerExclusions.visibilityPolicy} · Limit {playerExclusions.entityLimit}
+              {t('map.excluded', { region: playerExclusions.outsideEffectiveRegion, policy: playerExclusions.visibilityPolicy, limit: playerExclusions.entityLimit })}
             </span>
           </>}
         </p>}
-      {selectionCount > 1 && <span className="selection-count">{selectionCount} selected</span>}
+      {selectionCount > 1 && <span className="selection-count">{t('map.selection', { count: number(selectionCount) })}</span>}
     </div>
-    <div ref={readout} hidden={playerOnly || !camera} className="map-coordinates" role="group" aria-label="Map coordinates in world units">
-      <div>Camera <span data-coordinate-value data-testid="map-camera-center">—</span></div>
-      <div>Cursor <span data-coordinate-value data-testid="map-cursor-coordinate">—</span></div>
-      <div>Zoom <span data-coordinate-value data-testid="map-camera-zoom">—</span></div>
+    <div ref={readout} hidden={playerOnly || !camera} className="map-coordinates" role="group" aria-label={t('map.coordinateLabel')}>
+      <div>{t('map.cameraReadout')} <span data-coordinate-value data-testid="map-camera-center">—</span></div>
+      <div>{t('map.cursor')} <span data-coordinate-value data-testid="map-cursor-coordinate">—</span></div>
+      <div>{t('map.zoom')} <span data-coordinate-value data-testid="map-camera-zoom">—</span></div>
     </div>
     {camera && cameraDialog === 'bookmarks' &&
       <CameraBookmarks scope={cameraBookmarkScope(connection, space.id)} bounds={space.bounds} camera={camera} close={closeCameraDialog} />}
     {camera && cameraDialog === 'area' && <FitArea key={scope(connection, space).toString() + space.topologyVersion}
       connection={connection} space={space} activeCell={cell} camera={camera} close={closeCameraDialog} />}
-    {camera && cameraDialog === 'coordinate' && <StudioDialog title="Go to coordinate" close={closeCameraDialog}>
+    {camera && cameraDialog === 'coordinate' && <StudioDialog title={t('map.coordinateDialog')} close={closeCameraDialog}>
       <form className="coordinate-form" onSubmit={(event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
         const X = Number(data.get('X')), Y = Number(data.get('Y'))
         if (camera.center({ X, Y })) closeCameraDialog()
       }}>
-        <label>X (world units)<input data-dialog-focus name="X" type="number" step="any" min={space.bounds.Min.X} max={space.bounds.Max.X} required /></label>
-        <label>Y (world units)<input name="Y" type="number" step="any" min={space.bounds.Min.Y} max={space.bounds.Max.Y} required /></label>
-        <button type="submit">Center map</button>
+        <label>{t('map.xCoordinate')}<input data-dialog-focus name="X" type="number" step="any" min={space.bounds.Min.X} max={space.bounds.Max.X} required /></label>
+        <label>{t('map.yCoordinate')}<input name="Y" type="number" step="any" min={space.bounds.Min.Y} max={space.bounds.Max.Y} required /></label>
+        <button type="submit">{t('map.center')}</button>
       </form>
     </StudioDialog>}
   </section>
 }
 
 export function EntityList({ playerOnly, wide }: { playerOnly: boolean; wide: boolean }) {
+  const { t, number } = useI18n()
   const [page, setPage] = useState(0)
   const entities = useWorld((s) => s.entities)
   const player = useWorld((s) => s.playerView)
   const selected = useWorld((s) => s.selected)
   if (playerOnly) return <section className="sidebar-section">
-    <h2>PLAYER VISIBILITY</h2>
+    <h2>{t('map.playerVisibility')}</h2>
     {player?.visible.map((e) => <div className="scene-row" key={e.id}><i />{e.kind}<small>#{e.id}</small></div>)}
-    {player?.visible.length === 0 && <p className="muted">No visible entities.</p>}
+    {player?.visible.length === 0 && <p className="muted">{t('map.noVisible')}</p>}
   </section>
   const pageSize = 128
   const lastPage = Math.max(0, Math.ceil(entities.size / pageSize) - 1)
@@ -902,11 +932,11 @@ export function EntityList({ playerOnly, wide }: { playerOnly: boolean; wide: bo
   const items = Array.from(entities.values())
   const rows = wide ? items.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize) : items
   return <section className="sidebar-section scene-list">
-    <h2>VIEWPORT ENTITIES <span>{entities.size}</span></h2>
-    {wide && lastPage > 0 && <div className="play-controls" aria-label="Viewport entity pages">
-      <button disabled={!visiblePage} onClick={() => setPage(visiblePage - 1)}>Previous</button>
+    <h2>{t('map.entities')} <span>{number(entities.size)}</span></h2>
+    {wide && lastPage > 0 && <div className="play-controls" aria-label={t('map.entityPages')}>
+      <button disabled={!visiblePage} onClick={() => setPage(visiblePage - 1)}>{t('map.previousPage')}</button>
       <span>{visiblePage + 1} / {lastPage + 1}</span>
-      <button disabled={visiblePage === lastPage} onClick={() => setPage(visiblePage + 1)}>Next</button>
+      <button disabled={visiblePage === lastPage} onClick={() => setPage(visiblePage + 1)}>{t('map.nextPage')}</button>
     </div>}
     {rows.map((e) => <button className="scene-row" key={e.id} aria-pressed={e.id === selected}
       onClick={() => selectEntity(e.id)}><i data-kind={e.kind} />{e.kind}<small>#{e.id}</small></button>)}

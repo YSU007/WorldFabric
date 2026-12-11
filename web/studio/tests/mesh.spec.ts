@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 
 test('renders and exports acknowledged migration events from real Workers', async ({ page, request }) => {
   test.setTimeout(45_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Event Timeline' }).click()
   const eventType = page.getByLabel('Event type', { exact: true })
@@ -326,7 +326,7 @@ test('inspects the selected Player Observer and its exact history from the real 
     }
     expect(frameBytes.get(first.entity)).toBeGreaterThan(0)
     expect(frameBytes.get(second.entity)).toBeGreaterThan(0)
-    await page.goto('/')
+    await page.goto('/#/world')
     await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
     const inspector = page.getByRole('complementary', { name: 'Entity Inspector' })
     const firstInspection = page.waitForResponse((response) => {
@@ -456,7 +456,7 @@ test('inspects the selected Player Observer and its exact history from the real 
 })
 
 test('records actual Worker events and trace references alongside viewport frames', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   await page.getByRole('button', { name: 'Replay', exact: true }).click()
   const replay = page.getByRole('region', { name: 'Observation Replay' })
@@ -493,7 +493,7 @@ test('records actual Worker events and trace references alongside viewport frame
 })
 
 test('filters native events and follows real rejection evidence to a focused Worker', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await request.get('/studio/v1/capabilities')).json()
   const headers = { Authorization: 'Bearer mesh-example-client-token' }
@@ -547,7 +547,7 @@ test('filters native events and follows real rejection evidence to a focused Wor
 })
 
 test('shows a native state write with its actual durable command receipt', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const capabilities = await (await request.get('/studio/v1/capabilities')).json()
   const east = 'http://127.0.0.1:8252'
@@ -594,7 +594,7 @@ test('marks real journal overwrite and resynchronizes the current viewport', asy
     if (suspendPoll && query.get('worker') === 'west') await pollBarrier
     await route.continue()
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const created = await request.post(west + '/v1/spawn', {
     headers, data: { Kind: 'viewport-resync-target', Position: { X: -8, Y: 0 } },
@@ -658,9 +658,9 @@ test('marks real journal overwrite and resynchronizes the current viewport', asy
 })
 
 test('correlates real Worker events with the matching sampled Profiler window', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
-  await page.getByRole('button', { name: 'Profiler' }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   await page.getByLabel('Metric', { exact: true }).selectOption('tick.attempts')
   await page.getByLabel('Runtime event source').selectOption('west')
   await page.getByLabel('Time window', { exact: true }).selectOption('30')
@@ -712,9 +712,9 @@ test('compares actual Worker timer, cross-authority RPC and replica pressure', a
       if (report) frames.push(report.metrics)
     }
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
-  await page.getByRole('button', { name: /^≋ Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const table = page.getByRole('table', { name: 'Worker pressure' })
   const workers = table.getByRole('rowheader')
   await expect(workers).toHaveCount(2)
@@ -831,7 +831,7 @@ test('plots real Cell density and current authority before and after a distribut
   const west = 'http://127.0.0.1:8251'
   const east = 'http://127.0.0.1:8252'
   const kind = 'profiler-cell-distribution-proof'
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByLabel('Entity type filter').fill(kind)
   await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const samples = page.getByRole('table', { name: 'Runtime metric samples' })
@@ -879,8 +879,8 @@ test('plots real Cell density and current authority before and after a distribut
 
 test('ranks actual Worker-owned boundary Ghost strips', async ({ page, request }) => {
   test.skip(process.env.WF_STUDIO_BOUNDARY_GHOST_E2E !== '1', 'Requires the boundary Ghost Mesh fixture configuration.')
-  await page.goto('/')
-  await page.getByRole('button', { name: /^≋ Profiler$/ }).click()
+  await page.goto('/#/world')
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const pressure = page.getByRole('table', { name: 'Worker pressure' })
   const west = pressure.getByRole('button', { name: 'Chart Boundary Ghosts for west' })
   const east = pressure.getByRole('button', { name: 'Chart Boundary Ghosts for east' })
@@ -921,8 +921,8 @@ test('ranks actual Worker-owned boundary Ghost strips', async ({ page, request }
 
 test('restores real Profiler history and filters it by the chosen time window', async ({ page }) => {
   test.setTimeout(60_000)
-  await page.goto('/')
-  await page.getByRole('button', { name: /^≋ Profiler$/ }).click()
+  await page.goto('/#/world')
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   await page.getByLabel('Metric', { exact: true }).selectOption('tick.attempts')
   const firstPlotted = page.getByLabel('Oldest plotted sample')
   await expect(firstPlotted).toBeVisible()
@@ -932,7 +932,7 @@ test('restores real Profiler history and filters it by the chosen time window', 
   }).toBeGreaterThan(31_000)
   await page.getByRole('button', { name: /^.*World Explorer$/ }).first().click()
   await expect(firstPlotted).toHaveCount(0)
-  await page.getByRole('button', { name: /^≋ Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const retained = page.waitForResponse((response) =>
     response.url().includes('historyMetric=tick.attempts') && response.ok())
   await page.getByLabel('Metric', { exact: true }).selectOption('tick.attempts')
@@ -947,7 +947,7 @@ test('restores real Profiler history and filters it by the chosen time window', 
 })
 
 test('shows actual acknowledged same-Cell motion batches', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await page.getByRole('button', { name: 'Event Timeline' }).click()
   await page.getByLabel('Event type', { exact: true }).selectOption('tick.motion.committed')
   await page.getByLabel('Event scope field').selectOption('workerId')
@@ -978,7 +978,7 @@ test('shows actual acknowledged same-Cell motion batches', async ({ page, reques
 })
 
 test('looks up three distinct durable receipts for the same operation ID', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
   const caps = await (await request.get('/studio/v1/capabilities')).json()
   expect(caps.queries).toContain('operation-receipt')

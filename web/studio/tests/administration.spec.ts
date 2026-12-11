@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('an authorized Production operator confirms a real durable topology cancellation', async ({ browser }) => {
+test('an authorized Production operator confirms a real durable topology cancellation', async ({ browser }, info) => {
   const origin = process.env.WF_STUDIO_PRODUCTION_ORIGIN!
   const change = process.env.WF_STUDIO_CONTROL_CHANGE!
   const client = await browser.newContext({
@@ -8,9 +8,14 @@ test('an authorized Production operator confirms a real durable topology cancell
     clientCertificates: [{ origin, certPath: process.env.WF_STUDIO_CONTROL_CERT!, keyPath: process.env.WF_STUDIO_CONTROL_KEY! }],
   })
   const page = await client.newPage()
-  await page.goto(origin)
-  await page.getByRole('button', { name: 'World Administration' }).click()
-  await expect(page.getByRole('heading', { name: 'World Administration' })).toBeVisible()
+  await page.goto(origin + '/')
+  await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Administration', exact: true }).click()
+  const connections = page.getByRole('list', { name: 'Connections' })
+  await connections.getByRole('button', { name: 'Select connection', exact: true }).first().click()
+  const target = page.getByRole('region', { name: 'Current operation target' })
+  await expect(target.locator('dd')).toHaveCount(3)
+  await target.getByRole('link', { name: 'World Administration', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'World Administration', level: 1 })).toBeVisible()
   const active = page.getByRole('region', { name: 'Active topology change' })
   const topology = '**/studio/v1/admin/topology?**'
   await page.route(topology, (route) => {
@@ -49,18 +54,32 @@ test('an authorized Production operator confirms a real durable topology cancell
   await active.getByRole('button', { name: 'Cancel topology change' }).click()
   const cancel = active.getByRole('button', { name: 'Confirm cancellation' })
   await expect(cancel).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('administration-operation-review-en.png') })
   await active.getByLabel('Type ' + change + ' to confirm').fill('different-target')
   await expect(cancel).toBeDisabled()
-  await active.getByLabel('Type ' + change + ' to confirm').fill(change)
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN')
+  const chineseActive = page.getByRole('region', { name: '正在执行的拓扑变更' })
+  const confirmation = chineseActive.getByLabel('输入 ' + change + ' 确认')
+  await expect(confirmation).toHaveValue('different-target')
+  const confirmCancel = chineseActive.getByRole('button', { name: '确认取消' })
+  await expect(confirmCancel).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('administration-operation-review-zh.png') })
+  await confirmation.fill(change)
   const outcome = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/admin/control?'))
-  await cancel.click()
+  await confirmCancel.click()
   expect((await outcome).status()).toBe(200)
+  await expect(page.getByText(/已取消.*中的变更/)).toContainText(change)
+  const chineseHistory = page.getByRole('region', { name: '操作审计' })
+  await expect(chineseHistory.getByRole('row').filter({ hasText: 'browser-operator' })).toContainText(change)
+  await page.screenshot({ path: info.outputPath('administration-audited-result-zh.png') })
+  await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en-US')
   await expect(page.getByText('Canceled ' + change, { exact: false })).toBeVisible()
   await expect(active.getByText('No active topology change.')).toBeVisible()
   const history = page.getByRole('region', { name: 'Operation history' })
   const row = history.getByRole('row').filter({ hasText: 'browser-operator' })
   await expect(row.getByText(change, { exact: true })).toBeVisible()
   await expect(row.getByText('200', { exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('administration-audited-result-en.png') })
 
   const audit = '**/studio/v1/admin/audit?**'
   await page.route(audit, (route) => {
@@ -94,7 +113,7 @@ test('an explicitly authorized Production operator confirms and traces a Sticky 
     clientCertificates: [{ origin, certPath: process.env.WF_STUDIO_OFFLOAD_VIEWER_CERT!, keyPath: process.env.WF_STUDIO_OFFLOAD_VIEWER_KEY! }],
   })
   const viewerPage = await legacy.newPage()
-  await viewerPage.goto(origin)
+  await viewerPage.goto(origin + '/#/world')
   await viewerPage.getByRole('button', { name: 'World Administration' }).click()
   await expect(viewerPage.getByText('Read-only access', { exact: true })).toBeVisible()
   await expect(viewerPage.getByRole('region', { name: 'Sticky authority offload' })).toHaveCount(0)
@@ -112,7 +131,7 @@ test('an explicitly authorized Production operator confirms and traces a Sticky 
   await legacy.close()
 
   const page = await operator.newPage()
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   await page.getByRole('button', { name: 'World Administration' }).click()
   const operation = page.getByRole('region', { name: 'Sticky authority offload' })
   await expect(operation).toBeVisible()
@@ -175,7 +194,7 @@ test('drains a Worker in Production with exact confirmation and a native topolog
     }],
   })
   const legacyPage = await legacy.newPage()
-  await legacyPage.goto(origin)
+  await legacyPage.goto(origin + '/#/world')
   await legacyPage.getByRole('button', { name: 'World Administration' }).click()
   await expect(legacyPage.getByRole('region', { name: 'Worker maintenance' })).toHaveCount(0)
   const denied = await legacyPage.evaluate(async (expectedVersion) => {
@@ -191,7 +210,7 @@ test('drains a Worker in Production with exact confirmation and a native topolog
   await legacy.close()
 
   const page = await operator.newPage()
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   await page.getByRole('button', { name: 'World Administration' }).click()
   const maintenance = page.getByRole('region', { name: 'Worker maintenance' })
   await expect(maintenance).toBeVisible()
@@ -254,7 +273,7 @@ test('removes a confirmed entity in Production and keeps its durable receipt', a
     expect(denied.status()).toBe(403)
 
     const page = await operator.newPage()
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     await page.getByRole('button', { name: 'World Administration' }).click()
     const removal = page.getByRole('region', { name: 'Entity removal' })
     await removal.getByLabel('Entity ID').fill(entityId)
@@ -293,7 +312,7 @@ test('opens an authorized limited trace capture and shows the Worker receipt', a
     clientCertificates: [{ origin, certPath: process.env.WF_STUDIO_TRACE_OTHER_CERT!, keyPath: process.env.WF_STUDIO_TRACE_OTHER_KEY! }],
   })
   const restricted = await ungranted.newPage()
-  await restricted.goto(origin)
+  await restricted.goto(origin + '/#/world')
   await restricted.getByRole('button', { name: 'World Administration' }).click()
   await expect(restricted.getByRole('region', { name: 'Worker trace capture' })).toHaveCount(0)
   const denied = await restricted.evaluate(async () => {
@@ -311,7 +330,7 @@ test('opens an authorized limited trace capture and shows the Worker receipt', a
   await ungranted.close()
 
   const page = await operator.newPage()
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   await page.getByRole('button', { name: 'World Administration' }).click()
   const capture = page.getByRole('region', { name: 'Worker trace capture' })
   await expect(capture.getByRole('button', { name: 'Start trace capture' })).toBeDisabled()
@@ -345,7 +364,7 @@ test('verifies a production observation archive and opens the real Replay', asyn
   })
   try {
     const restricted = await other.newPage()
-    await restricted.goto(origin)
+    await restricted.goto(origin + '/#/world')
     await restricted.getByRole('button', { name: 'World Administration' }).click()
     await expect(restricted.getByRole('region', { name: 'Worker observation recording' })).toHaveCount(0)
     const status = await restricted.evaluate(async () => {
@@ -360,7 +379,7 @@ test('verifies a production observation archive and opens the real Replay', asyn
     expect(status).toBe(403)
 
     const page = await operator.newPage()
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     await page.getByRole('button', { name: 'World Administration' }).click()
     const capture = page.getByRole('region', { name: 'Worker observation recording' })
     const submit = capture.getByRole('button', { name: 'Capture observation' })
@@ -401,7 +420,7 @@ test('replaces a failed topology target in Production with an independently gran
       keyPath: process.env.WF_STUDIO_RETARGET_RESTRICTED_KEY! }],
   })
   const blocked = await restricted.newPage()
-  await blocked.goto(origin)
+  await blocked.goto(origin + '/#/world')
   await blocked.getByRole('button', { name: 'World Administration' }).click()
   await expect(blocked.getByText(changeId, { exact: true })).toBeVisible()
   await expect(blocked.getByRole('region', { name: 'Replace topology target' })).toHaveCount(0)
@@ -419,7 +438,7 @@ test('replaces a failed topology target in Production with an independently gran
     clientCertificates: [{ origin, certPath: process.env.WF_STUDIO_CONTROL_CERT!, keyPath: process.env.WF_STUDIO_CONTROL_KEY! }],
   })
   const page = await operator.newPage()
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   await page.getByRole('button', { name: 'World Administration' }).click()
   await expect(page.getByText(changeId, { exact: true })).toBeVisible()
   expect(await page.evaluate(async (target) => {
@@ -468,7 +487,7 @@ test('publishes a reviewed topology plan with explicit confirmation and an opera
       keyPath: process.env.WF_STUDIO_RETARGET_RESTRICTED_KEY! }],
   })
   const other = await restricted.newPage()
-  await other.goto(origin)
+  await other.goto(origin + '/#/world')
   await other.getByRole('button', { name: 'World Administration' }).click()
   await expect(other.getByRole('region', { name: 'Publish topology' })).toHaveCount(0)
   const denied = await other.evaluate(async (plan) => {
@@ -490,7 +509,7 @@ test('publishes a reviewed topology plan with explicit confirmation and an opera
     clientCertificates: [{ origin, certPath: process.env.WF_STUDIO_CONTROL_CERT!, keyPath: process.env.WF_STUDIO_CONTROL_KEY! }],
   })
   const page = await operator.newPage()
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   await page.getByRole('button', { name: 'World Administration' }).click()
   const form = page.getByRole('region', { name: 'Publish topology' })
   await form.getByLabel('Topology plan JSON').fill(source)
@@ -544,7 +563,7 @@ test('reserves an exact Worker placement with durable Runtime admission and audi
   })
   try {
     const page = await restricted.newPage()
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     await page.getByRole('button', { name: 'World Administration' }).click()
     await expect(page.getByRole('region', { name: 'Admit Worker' })).toHaveCount(0)
   } finally {
@@ -556,7 +575,7 @@ test('reserves an exact Worker placement with durable Runtime admission and audi
   })
   try {
     const page = await operator.newPage()
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     await page.getByRole('button', { name: 'World Administration' }).click()
     const panel = page.getByRole('region', { name: 'Admit Worker' })
     await panel.getByLabel('New Worker ID').fill(target.workerId)
@@ -594,7 +613,7 @@ test('permanently retires a detached Worker in Production and keeps its audit', 
   })
   try {
     const page = await restricted.newPage()
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     await page.getByRole('button', { name: 'World Administration' }).click()
     await expect(page.getByRole('region', { name: 'Retire Worker' })).toHaveCount(0)
   } finally {
@@ -606,7 +625,7 @@ test('permanently retires a detached Worker in Production and keeps its audit', 
   })
   try {
     const page = await operator.newPage()
-    await page.goto(origin)
+    await page.goto(origin + '/#/world')
     await page.getByRole('button', { name: 'World Administration' }).click()
     const panel = page.getByRole('region', { name: 'Retire Worker' })
     await expect(panel.getByText('Retirement permanently fences the Worker identity.', { exact: false })).toBeVisible()

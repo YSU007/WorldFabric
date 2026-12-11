@@ -12,7 +12,7 @@ test('shows a complete World population and opens another actual Space', async (
   })
   try {
     const page = await client.newPage()
-    await page.goto(origin!)
+    await page.goto(origin! + '/#/world')
     const count = page.getByTestId('world-population')
     const spaces = page.getByRole('combobox', { name: 'Active space' })
     await expect(spaces).toHaveValue('east')

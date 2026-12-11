@@ -6,7 +6,7 @@ import { watchTiles } from '../src/spatialTileStream'
 
 test('shows committed world tiles and preserves counts across a real Worker outage', async ({ page, request }, info) => {
   test.setTimeout(60_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.locator('.connection-status')).toHaveText('Live connection', { timeout: 15_000 })
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   const population = explorer.getByText('World population', { exact: true })
@@ -141,7 +141,7 @@ test('shows committed world tiles and preserves counts across a real Worker outa
   await regional.click()
   const regionalTimers = aggregate.getByText('Tile window pending timers', { exact: true })
   await regionalTimers.click()
-  await expect(aggregate.getByTestId('regional-persistent-timers')).toHaveText(eastTimers)
+  await expect(aggregate.getByTestId('regional-persistent-timers')).toHaveText(eastTimers + ' pending committed timers in these tiles')
   await regionalTimers.click()
   const classification = aggregate.getByText('Entity type distribution', { exact: true })
   await classification.click()
@@ -178,7 +178,7 @@ test('shows committed world tiles and preserves counts across a real Worker outa
   await explorer.getByRole('button', { name: 'Clear authority filter', exact: true }).click()
   await expect(aggregate).toContainText('Provider west')
   await aggregate.getByText('Committed authority distribution', { exact: true }).click()
-  await page.getByRole('button', { name: /Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const metrics = page.getByRole('table', { name: 'Runtime metric samples' })
   const committedIndex = metrics.getByRole('row').filter({ has: page.getByRole('cell', { name: 'spatial.committed.tiles.active', exact: true }) })
     .filter({ has: page.getByRole('cell', { name: 'west', exact: true }) })
@@ -285,7 +285,7 @@ test('observes the entire committed large Space without detailed entity traffic'
     return url.pathname === '/studio/v1/spatial/tiles/watch' && response.ok() &&
       url.searchParams.get('width') === '16' && url.searchParams.get('height') === '16'
   })
-  await page.goto('/')
+  await page.goto('/#/world')
   const explorer = page.getByRole('region', { name: 'World Explorer' })
   await expect(explorer.getByTitle('Runtime tick cadence')).toHaveText('Tick per Worker')
   const canvas = explorer.getByLabel('Live world map')
@@ -492,8 +492,8 @@ test('samples sustained observation in two browsers on a durable Mesh', async ({
   let cycles = 0
   let measurementsStarted: number | undefined
   try {
-    await page.goto(origin)
-    await peer.goto(origin)
+    await page.goto(origin + '/#/world')
+    await peer.goto(origin + '/#/world')
     await expect(currentWorld(page)).toBeVisible()
     await expect(currentWorld(peer)).toBeVisible()
     await expect.poll(async () => (await studioStreams()).tiles).toBe(2)
@@ -603,7 +603,7 @@ test('renders committed planned movement from a real SLG Worker pair', async ({ 
   const march = process.env.WF_STUDIO_COMMITTED_PLAN_MARCH
   test.skip(!march, 'Requires the actual persistent EventDriven SLG fixture.')
   test.setTimeout(60_000)
-  await page.goto('/')
+  await page.goto('/#/world')
   const caps = await request.get('/studio/v1/capabilities')
   await expect(caps).toBeOK()
   expect((await caps.json()).queries).toContain('committed-spatial-tile-plan-movers')

@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { detailSchema, request, type Detail, type Space } from './protocol'
@@ -24,13 +26,14 @@ export function AuthorityOffload({ query, space, onComplete, onEvents }: {
   onComplete: () => void
   onEvents?: (id: string) => void
 }) {
+  const { t } = useI18n()
   const [entityId, setEntityId] = useState('')
   const [entity, setEntity] = useState<Detail>()
   const [destination, setDestination] = useState('')
   const [intent, setIntent] = useState<OffloadIntent>()
   const [confirmation, setConfirmation] = useState('')
   const [receipt, setReceipt] = useState<OffloadReceipt>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const active = useRef<AbortController>(undefined)
   useEffect(() => () => active.current?.abort(), [])
@@ -48,12 +51,12 @@ export function AuthorityOffload({ query, space, onComplete, onEvents }: {
     setEntity(undefined)
     setDestination('')
     setReceipt(undefined)
-    setError('')
+    setError(undefined)
     try {
       const next = await request('/entity/' + entityId + '?' + query, detailSchema, { signal: controller.signal })
       if (!controller.signal.aborted) setEntity(next)
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Entity inspection failed.')
+      if (!controller.signal.aborted) setError(cause)
     } finally {
       if (!controller.signal.aborted) {
         active.current = undefined
@@ -70,7 +73,7 @@ export function AuthorityOffload({ query, space, onComplete, onEvents }: {
     })
     setConfirmation('')
     setReceipt(undefined)
-    setError('')
+    setError(undefined)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -79,7 +82,7 @@ export function AuthorityOffload({ query, space, onComplete, onEvents }: {
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError('')
+    setError(undefined)
     const { migrationId, ...target } = intent
     try {
       const result = await request('/admin/authority-offload?' + query, receiptSchema, {
@@ -94,7 +97,7 @@ export function AuthorityOffload({ query, space, onComplete, onEvents }: {
       setConfirmation('')
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'The Runtime did not confirm the offload result.')
+        setError(cause)
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -105,10 +108,10 @@ export function AuthorityOffload({ query, space, onComplete, onEvents }: {
     }
   }
 
-  return <section aria-label="Sticky authority offload">
-    <h4>Sticky authority offload</h4>
+  return <section aria-label={t('offload.title')}>
+    <h4>{t('offload.title')}</h4>
     <form className="admin-confirmation" onSubmit={find}>
-      <label>Entity ID
+      <label>{t('inspector.id')}
         <input value={entityId} inputMode="numeric" autoComplete="off" maxLength={20}
           disabled={busy || !!intent} onChange={(event) => {
             setEntityId(event.currentTarget.value)
@@ -116,38 +119,38 @@ export function AuthorityOffload({ query, space, onComplete, onEvents }: {
             setDestination('')
           }} />
       </label>
-      <button type="submit" disabled={busy || !!intent || !positiveDecimal.safeParse(entityId).success}>Inspect authority</button>
+      <button type="submit" disabled={busy || !!intent || !positiveDecimal.safeParse(entityId).success}>{t('offload.inspect')}</button>
     </form>
     {entity && <dl className="admin-scope">
-      <div><dt>Current Worker</dt><dd>{entity.authorityWorker ?? 'Unavailable'}</dd></div>
-      <div><dt>Authority Cell</dt><dd>{entity.authorityCell}</dd></div>
-      <div><dt>Spatial Cell</dt><dd>{entity.spatialCell}</dd></div>
-      <div><dt>Epoch</dt><dd>{entity.epoch}</dd></div>
+      <div><dt>{t('offload.currentWorker')}</dt><dd>{entity.authorityWorker ?? t('common.unavailable')}</dd></div>
+      <div><dt>{t('offload.authorityCell')}</dt><dd>{entity.authorityCell}</dd></div>
+      <div><dt>{t('offload.spatialCell')}</dt><dd>{entity.spatialCell}</dd></div>
+      <div><dt>{t('offload.epoch')}</dt><dd>{entity.epoch}</dd></div>
     </dl>}
     {entity?.authorityWorker && !intent && (destinations.length ? <div className="admin-confirmation">
-      <label>Destination Cell and Worker
+      <label>{t('offload.destination')}
         <select value={destination} disabled={busy} onChange={(event) => setDestination(event.currentTarget.value)}>
-          <option value="">Select an assignment</option>
+          <option value="">{t('offload.selectAssignment')}</option>
           {destinations.map((cell) => <option key={cell.id} value={cell.id}>{cell.id} · {cell.worker}</option>)}
         </select>
       </label>
-      <button type="button" disabled={!candidate || busy} onClick={prepare}>Prepare authority offload</button>
-    </div> : <p>No other Worker assignment is available.</p>)}
+      <button type="button" disabled={!candidate || busy} onClick={prepare}>{t('offload.prepare')}</button>
+    </div> : <p>{t('offload.noAlternative')}</p>)}
     {intent && <form className="admin-confirmation" onSubmit={submit}>
-      <p>The Runtime changes this entity’s authority and fences the current owner. Commands can be delayed during transfer.</p>
-      <label>Type {confirmationText} to confirm
+      <p>{t('offload.impact')}</p>
+      <label>{t('admin.confirmInput', { id: confirmationText })}
         <input value={confirmation} autoComplete="off" disabled={busy} onChange={(event) => setConfirmation(event.currentTarget.value)} />
       </label>
-      <button type="submit" disabled={busy || confirmation !== confirmationText}>Confirm offload</button>
-      <button type="button" disabled={busy} onClick={() => { setIntent(undefined); setError('') }}>Close confirmation</button>
+      <button type="submit" disabled={busy || confirmation !== confirmationText}>{t('offload.confirm')}</button>
+      <button type="button" disabled={busy} onClick={() => { setIntent(undefined); setError(undefined) }}>{t('admin.closeConfirm')}</button>
     </form>}
-    {busy && <p role="status">{intent ? 'Waiting for the durable result…' : 'Reading current authority…'}</p>}
-    {error && <p role="alert" className="warning">{error}{intent && ' Retrying this confirmation uses the same migration ID.'}</p>}
+    {busy && <p role="status">{t(intent ? 'offload.waiting' : 'offload.reading')}</p>}
+    {Boolean(error) && <StudioError reason={error} notice={intent ? 'offload.retry' : undefined} />}
     {receipt && <div>
       <p role="status">{receipt.outcome === 'committed'
-        ? `Entity ${receipt.entityId} moved to ${receipt.targetWorker} at Epoch ${receipt.targetEpoch}.`
-        : `Authority offload for entity ${receipt.entityId} was aborted.`} Revision {receipt.revision}.</p>
-      {onEvents && <button onClick={() => onEvents(receipt.runtimeMigrationId)}>Inspect migration events</button>}
+        ? t('offload.moved', { entity: receipt.entityId, worker: receipt.targetWorker, epoch: receipt.targetEpoch ?? '—', revision: receipt.revision })
+        : t('offload.aborted', { entity: receipt.entityId, revision: receipt.revision })}</p>
+      {onEvents && <button onClick={() => onEvents(receipt.runtimeMigrationId)}>{t('offload.events')}</button>}
     </div>}
   </section>
 }

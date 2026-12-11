@@ -1,3 +1,4 @@
+import { getLocale, translate } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { gameDirections, type GameDirection } from './actions'
 import { isStudioModalOpen, useActionGroup } from './interaction'
@@ -149,8 +150,8 @@ export function usePlayerControl(mode: string, scenario: Scenario | undefined, b
   useActionGroup({
     focused: (element) => active && canvas() === element,
     handlers: {
-      'game.control.enter': { unavailable: () => canEnter ? undefined : 'Select a compatible Sandbox scenario and close other editing tools.', run: () => void enter() },
-      'game.control.exit': { unavailable: () => current.current ? undefined : 'Player Control is inactive.',
+      'game.control.enter': { unavailable: () => canEnter ? undefined : translate(getLocale(), 'availability.gameEnter'), run: () => void enter() },
+      'game.control.exit': { unavailable: () => current.current ? undefined : translate(getLocale(), 'availability.gameExit'),
         run: () => { if (current.current) close(current.current) } },
       ...Object.fromEntries((Object.keys(gameDirections) as GameDirection[]).map((id) => [id, {
         run: () => undefined,

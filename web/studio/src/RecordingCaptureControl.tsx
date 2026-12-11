@@ -1,3 +1,5 @@
+import { StudioError } from './i18n/StudioError'
+import { useI18n } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { request, scope, vec, type Connected, type Space } from './protocol'
@@ -16,11 +18,12 @@ const intervalMillis = 250
 export function RecordingCaptureControl({ connection, space, worker, onReplay }: {
   connection: Connected; space: Space; worker: string; onReplay: () => void
 }) {
+  const { t } = useI18n()
   const [viewport, setViewport] = useState('')
   const [frames, setFrames] = useState(4)
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>()
   const active = useRef<AbortController | undefined>(undefined)
   useEffect(() => () => active.current?.abort(), [])
 
@@ -38,7 +41,7 @@ export function RecordingCaptureControl({ connection, space, worker, onReplay }:
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    setError('')
+    setError(undefined)
     const target = { workerId: worker, bounds: { Min: { X: minX, Y: minY }, Max: { X: maxX, Y: maxY } }, frames, intervalMillis }
     const requestId = crypto.randomUUID()
     try {
@@ -58,7 +61,7 @@ export function RecordingCaptureControl({ connection, space, worker, onReplay }:
       showRecording(inspected, replayScope(connection, space))
       onReplay()
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Observation recording unavailable.')
+      if (!controller.signal.aborted) setError(failure)
     } finally {
       if (active.current === controller) {
         active.current = undefined
@@ -67,24 +70,24 @@ export function RecordingCaptureControl({ connection, space, worker, onReplay }:
     }
   }
 
-  return <section aria-label="Worker observation recording">
-    <h4>Worker observation recording</h4>
-    <p>Capture the published viewport on <strong>{worker}</strong>. Samples are 250 ms apart. The archive opens in Replay.</p>
+  return <section aria-label={t('recordingCapture.title')}>
+    <h4>{t('recordingCapture.title')}</h4>
+    <p>{t('recordingCapture.description', { worker })}</p>
     <form className="admin-confirmation" onSubmit={capture}>
-      <label>Viewport bounds
+      <label>{t('recordingCapture.bounds')}
         <input value={viewport} placeholder="minX,minY,maxX,maxY" onChange={(event) => setViewport(event.currentTarget.value)} disabled={busy} />
       </label>
-      <label>Frames<input type="number" min={2} max={6} required value={Number.isFinite(frames) ? frames : ''}
+      <label>{t('recordingCapture.frames')}<input type="number" min={2} max={6} required value={Number.isFinite(frames) ? frames : ''}
         onChange={(event) => setFrames(event.currentTarget.valueAsNumber)} disabled={busy} /></label>
-      {inBounds && <label>Type {expected} to confirm
+      {inBounds && <label>{t('admin.confirmInput', { id: expected })}
         <input value={confirmation} onChange={(event) => setConfirmation(event.currentTarget.value)} autoComplete="off" disabled={busy} />
       </label>}
-      <button type="submit" disabled={!confirmed || busy}>Capture observation</button>
+      <button type="submit" disabled={!confirmed || busy}>{t('recordingCapture.capture')}</button>
       {busy && <button type="button" onClick={() => { active.current?.abort(); active.current = undefined; setBusy(false) }}>
-        Cancel capture
+        {t('recordingCapture.cancel')}
       </button>}
     </form>
-    {busy && <p role="status">Recording the Worker viewport…</p>}
-    {error && <p className="warning" role="alert">{error}</p>}
+    {busy && <p role="status">{t('recordingCapture.capturing')}</p>}
+    {Boolean(error) && <StudioError reason={error} />}
   </section>
 }

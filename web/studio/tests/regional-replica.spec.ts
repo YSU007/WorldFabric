@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 test('links native regional Ghost events by the actual replica hold', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByText('Live connection', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Event Timeline' }).click()
   await page.getByLabel('Event scope field').selectOption('entityId')
@@ -28,7 +28,7 @@ test('links native regional Ghost events by the actual replica hold', async ({ p
 test("shows the actual player's attributed boundary Ghost", async ({ page }, info) => {
   const player = process.env.WF_STUDIO_REGIONAL_REPLICA_PLAYER
   test.skip(!player, 'Requires the isolated live Gateway attribution fixture.')
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByText('Live connection', { exact: true })).toBeVisible()
   await page.getByLabel('Entity ID', { exact: true }).fill(player!)
   const sample = page.waitForResponse((response) => {
@@ -79,7 +79,7 @@ test('compares actual Player Observer replica read costs', async ({ page }, info
   const player = process.env.WF_STUDIO_REGIONAL_REPLICA_PLAYER
   const secondPlayer = process.env.WF_STUDIO_REGIONAL_REPLICA_COMPARE
   test.skip(!player || !secondPlayer || secondPlayer === '0', 'Requires two real retained Gateway Player Observers.')
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByText('Live connection', { exact: true })).toBeVisible()
   const canvas = page.getByLabel('Live world map')
   const inspector = page.getByRole('complementary', { name: 'Entity Inspector' })
@@ -119,9 +119,9 @@ test('compares actual Player Observer replica read costs', async ({ page }, info
 
 test('shows actual Worker boundary replication payload metrics', async ({ page }, info) => {
   test.skip(process.env.WF_STUDIO_BOUNDARY_PAYLOAD_BROWSER !== '1', 'Requires the isolated boundary replication fixture.')
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByText('Live connection', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: /^≋ Profiler$/ }).click()
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const pressure = page.getByRole('table', { name: 'Worker pressure' })
   const metric = pressure.getByRole('button', { name: 'Chart Boundary Ghost payload for west', exact: true })
   await expect(metric).toHaveText(/^[1-9][0-9.,]* B\/s$/, { timeout: 12_000 })
@@ -136,7 +136,7 @@ test('reports actual candidates excluded by the Runtime', async ({ page }, info)
   const player = process.env.WF_STUDIO_REGIONAL_REPLICA_PLAYER
   test.skip(!player || process.env.WF_STUDIO_REGIONAL_REPLICA_CASE !== 'reports actual candidates excluded by the Runtime',
     'Requires an actual retained projection with an excluded candidate.')
-  await page.goto('/')
+  await page.goto('/#/world')
   await expect(page.getByText('Live connection', { exact: true })).toBeVisible()
   await page.getByLabel('Entity ID', { exact: true }).fill(player!)
   const sample = page.waitForResponse((response) => {

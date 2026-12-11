@@ -14,7 +14,7 @@ test('switches safely between matching Worlds in two real durable clusters', asy
   })
   const page = await client.newPage()
   const alphaStream = nextSnapshot(page, 'alpha')
-  await page.goto(origin)
+  await page.goto(origin + '/#/world')
   const alpha = await alphaStream
   expect(alpha.snapshot.entities).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: entityId, position: { X: -8, Y: 0 }, authorityWorker: 'west' }),
@@ -88,7 +88,7 @@ test('switches safely between matching Worlds in two real durable clusters', asy
 
   const alphaPage = await client.newPage()
   const alphaAgain = nextSnapshot(alphaPage, 'alpha')
-  await alphaPage.goto(origin)
+  await alphaPage.goto(origin + '/#/world')
   const previous = await alphaAgain
   const original = previous.snapshot.entities.find(({ id }: { id: string }) => id === entityId)
   expect(original.epoch).toBe('1')

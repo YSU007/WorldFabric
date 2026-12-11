@@ -1,3 +1,5 @@
+import { useI18n } from './i18n'
+import { StudioError } from './i18n/StudioError'
 import { ObserverLocation } from './ObserverLocation'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -15,11 +17,11 @@ type DebugMutation = 'create' | 'configure' | 'reset' | 'resync' | 'remove'
 
 
 const periodicSamplingLabels = {
-  scheduled: 'Waiting for next periodic sample',
-  succeeded: 'Latest periodic sample succeeded',
-  timed_out: 'Periodic sample timed out · showing last successful results',
-  unavailable: 'Periodic sample unavailable · showing last successful results',
-}
+  scheduled: 'debugObserver.scheduled',
+  succeeded: 'debugObserver.succeeded',
+  timed_out: 'debugObserver.timedOut',
+  unavailable: 'debugObserver.unavailable',
+} as const
 
 const defaults: DebugObserverConfiguration = {
   shape: 'circle', radius: 12, width: 0, height: 0, hysteresis: 2, offset: { X: 0, Y: 0 }, maxEntities: 64, enabled: true,
@@ -28,6 +30,7 @@ const defaults: DebugObserverConfiguration = {
 export function DebugObserverPanel({ connection, space, source, observerSource, onEvents, allowEditing }: {
   connection: Connected; space: Space; source?: ObserverSource; observerSource?: PlayerObserverSource; onEvents?: (id: string) => void; allowEditing: boolean
 }) {
+  const { t, locale, number } = useI18n()
   const remoteEditable = connection.studioMode === 'production' && source?.canConfigure === true
   const sandboxEditable = !source && connection.studioMode === 'sandbox' && connection.control.includes('debug-observer')
   const editable = allowEditing && (remoteEditable || sandboxEditable)
@@ -55,8 +58,8 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
   const [history, setHistory] = useState<ConfigurationHistory<DebugOverride> & { observerId: string }>()
   const activeHistory = history && observer && history.observerId === observer.id && history.revision === observer.revision ? history : undefined
   const [pending, setPending] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [failure, setFailure] = useState('')
+  const [notice, setNotice] = useState<{ revision: string; entered: string; left: string } | 'closed'>()
+  const [failure, setFailure] = useState<unknown>()
   const [refreshFailure, setRefreshFailure] = useState('')
   const periodic = connection.queries.includes('debug-observer-periodic')
   const liveInterval = observer?.effective.enabled ? observer.effective.updateIntervalMs ?? 0 : 0
@@ -89,7 +92,7 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
     setRefreshFailure('')
     setSelected('')
     setPending(true)
-    setFailure('')
+    setFailure(undefined)
     void request(`${location}?${params}`, debugObserverResultSchema, { signal: abort.signal }).then((result) => {
       if (abort.signal.aborted) return
       verifyScope(result)
@@ -98,7 +101,7 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
       setLoadedList(listKey)
       setSelected((previous) => previous && result.ids?.includes(previous) ? previous : result.ids?.[0] ?? '')
     }).catch((error: unknown) => {
-      if (!abort.signal.aborted) setFailure(message(error))
+      if (!abort.signal.aborted) setFailure(error)
     }).finally(() => { if (!abort.signal.aborted) setPending(false) })
     return () => {
       abort.abort()
@@ -110,9 +113,9 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
   async function inspect(id: string) {
     setSelected(id)
     useWorld.setState({ debugObserver: null, debugObserverSource: null, observerDraft: null })
-    setFailure('')
+    setFailure(undefined)
     setRefreshFailure('')
-    setNotice('')
+    setNotice(undefined)
     const signal = lifetime.current?.signal
     if (!id || !signal) return
     setPending(true)
@@ -126,7 +129,7 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
         useWorld.setState({ debugObserver: result.observer, debugObserverSource: source ?? null })
       }
     } catch (error) {
-      if (!signal.aborted) setFailure(message(error))
+      if (!signal.aborted) setFailure(error)
     } finally { if (!signal.aborted) setPending(false) }
   }
 
@@ -176,13 +179,13 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
 
   function writeUnavailable(action: DebugMutation) {
     const state = useWorld.getState()
-    if (!editable) return 'Requires permission to manage Debug Observers in this Space.'
-    if (!open) return 'Open Debug Observers in the Inspector.'
-    if (!listReady || !lifetime.current || lifetime.current.signal.aborted) return 'Waiting for the scoped Observer list.'
-    if (pending || state.observerWritePending) return 'Wait for the Runtime operation to finish.'
-    if (state.playerOnly || state.playerControl || state.playerAOIDraft) return 'Finish the active player interaction first.'
-    if ((action === 'create' || action === 'remove') && state.observerDraft) return 'Finish the active AOI edit first.'
-    if (action !== 'create' && !observer?.leaseExpiresAt) return 'Inspect a temporary Debug Observer first.'
+    if (!editable) return t('debugObserver.requiresManage')
+    if (!open) return t('debugObserver.openInspector')
+    if (!listReady || !lifetime.current || lifetime.current.signal.aborted) return t('debugObserver.waitingList')
+    if (pending || state.observerWritePending) return t('debugObserver.waitingOperation')
+    if (state.playerOnly || state.playerControl || state.playerAOIDraft) return t('debugObserver.finishPlayer')
+    if ((action === 'create' || action === 'remove') && state.observerDraft) return t('debugObserver.finishAOI')
+    if (action !== 'create' && !observer?.leaseExpiresAt) return t('debugObserver.inspectTemporary')
   }
 
   async function mutate(action: DebugMutation, restored?: { action: HistoryAction; value: DebugOverride }) {
@@ -193,8 +196,8 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
       !window.confirm(`Remove temporary Debug Observer #${observer?.id} on ${source?.id}?`)) return
     setPending(true)
     useWorld.setState({ observerWritePending: true, observerComparison: null })
-    setFailure('')
-    setNotice('')
+    setFailure(undefined)
+    setNotice(undefined)
     const bounds = space.bounds
     const anchor = { X: bounds.Min.X + (bounds.Max.X - bounds.Min.X) / 2, Y: bounds.Min.Y + (bounds.Max.Y - bounds.Min.Y) / 2 }
     const command = action === 'create'
@@ -218,9 +221,11 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
       if (action === 'create') setIDs((previous) => previous.includes(result.id) ? previous : [...previous, result.id])
       if (action === 'remove') setIDs((previous) => previous.filter((id) => id !== result.id))
       setSelected(action === 'remove' ? '' : result.id)
-      setNotice(action === 'remove' ? 'Observer closed.' : `Runtime revision ${result.observer?.revision}. Entered: ${result.entered.join(', ') || '—'}. Left: ${result.left.join(', ') || '—'}.`)
+      setNotice(action === 'remove' ? 'closed' : {
+        revision: result.observer?.revision ?? '—', entered: result.entered.join(', ') || '—', left: result.left.join(', ') || '—',
+      })
     } catch (error) {
-      if (!signal.aborted) setFailure(error instanceof APIError && error.code === 'conflict' ? 'This revision changed. Inspect the Observer again before applying.' : message(error))
+      if (!signal.aborted) setFailure(error)
     } finally {
       if (!signal.aborted) {
         useWorld.setState({ observerWritePending: false })
@@ -232,9 +237,9 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
   const hasLease = Boolean(observer?.leaseExpiresAt)
   const exportCatalog = editable && observer && hasLease && debugObserverScenario(connection.scenario, observer)
   function exportUnavailable() {
-    if (!exportCatalog || !open || useWorld.getState().playerOnly) return 'Select a managed Debug Observer from a built-in Sandbox scenario.'
+    if (!exportCatalog || !open || useWorld.getState().playerOnly) return t('debugObserver.exportRequires')
     const state = useWorld.getState()
-    if (pending || state.observerDraft || state.playerAOIDraft || state.observerWritePending) return 'Finish the active Observer edit first.'
+    if (pending || state.observerDraft || state.playerAOIDraft || state.observerWritePending) return t('debugObserver.exportFinish')
   }
   function adjust(direction: number, { shiftKey, altKey }: { shiftKey: boolean; altKey: boolean }) {
     const current = useWorld.getState().observerDraft
@@ -245,16 +250,16 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
     useWorld.setState({ observerDraft: { ...current, [field]: size } })
   }
   function cannotEdit() {
-    if (useWorld.getState().playerAOIDraft) return 'Finish the Player Observer edit first.'
-    if (!editable || !hasLease) return 'Requires permission to edit this managed Debug Observer.'
-    if (!open || useWorld.getState().playerOnly) return 'Open Debug Observers in the Inspector.'
-    if (pending || useWorld.getState().observerWritePending) return 'Wait for the Runtime operation to finish.'
+    if (useWorld.getState().playerAOIDraft) return t('debugObserver.finishPlayerObserver')
+    if (!editable || !hasLease) return t('debugObserver.requiresEdit')
+    if (!open || useWorld.getState().playerOnly) return t('debugObserver.openInspector')
+    if (pending || useWorld.getState().observerWritePending) return t('debugObserver.waitingOperation')
   }
   function canUseDraft() {
-    return cannotEdit() ?? (!useWorld.getState().observerDraft ? 'Start an AOI edit first.' : undefined)
+    return cannotEdit() ?? (!useWorld.getState().observerDraft ? t('debugObserver.beginEdit') : undefined)
   }
   function historyUnavailable(action: HistoryAction) {
-    return cannotEdit() ?? (useWorld.getState().observerDraft ? 'Finish the active AOI edit first.' :
+    return cannotEdit() ?? (useWorld.getState().observerDraft ? t('debugObserver.finishAOI') :
       !activeHistory?.[action].length ? 'No matching changes in this Observer session.' : undefined)
   }
   function restoreHistory(action: HistoryAction) {
@@ -275,7 +280,7 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
         run: () => { if (exportCatalog) downloadDebugObserverScenario(exportCatalog) },
       },
       'aoi.edit.begin': {
-        unavailable: () => cannotEdit() ?? (useWorld.getState().observerDraft ? 'AOI editing is active.' : undefined),
+        unavailable: () => cannotEdit() ?? (useWorld.getState().observerDraft ? t('debugObserver.editing') : undefined),
         run: () => { if (observer) useWorld.setState({ observerDraft: observer.effective }) },
       },
       'aoi.edit.cancel': { unavailable: canUseDraft, run: () => useWorld.setState({ observerDraft: null }) },
@@ -289,114 +294,114 @@ export function DebugObserverPanel({ connection, space, source, observerSource, 
     if (!expanded) setLoadedList(undefined)
     setOpen(expanded)
   }}>
-    <summary>Debug Observers</summary>
+    <summary>{t('debugObserver.observers')}</summary>
     {editable && <button type="button" disabled={Boolean(writeUnavailable('create'))} onClick={() => invokeAction('aoi.debug.create')}
       title={actionHint('aoi.debug.create', keymap)}>
-      {target ? `Create for entity #${target}` : 'Create at Space center'}
+      {target ? t('debugObserver.createFor', { id: target }) : t('debugObserver.center')}
     </button>}
     {supportsTarget && <label><input type="checkbox" checked={filterTarget && !!target} disabled={!target || pending || Boolean(draft)}
-      onChange={(event) => setFilterTarget(event.currentTarget.checked)} /> Observers for selected entity</label>}
-    <input aria-label="Search Debug Observers" placeholder="Filter by Observer ID" value={search} maxLength={21}
+      onChange={(event) => setFilterTarget(event.currentTarget.checked)} / > {t('debugObserver.selectedOnly')}</label>}
+    <input aria-label={t('debugObserver.search')} placeholder={t('debugObserver.filter')} value={search} maxLength={21}
       disabled={pending || Boolean(draft)} onChange={(event) => {
         setSearch(event.currentTarget.value)
         setSelected('')
         useWorld.setState({ debugObserver: null, debugObserverSource: null })
       }} />
-    {!pending && !!search && displayed.length === 0 && <p role="status">No matching Debug Observers.</p>}
+    {!pending && !!search && displayed.length === 0 && <p role="status">{t('debugObserver.noMatch')}</p>}
     <form className="find-entity" onSubmit={(event) => { event.preventDefault(); void inspect(selected) }}>
-      <select aria-label="Debug Observer" value={selected} disabled={pending || Boolean(draft)}
+      <select aria-label={t('debugObserver.observer')} value={selected} disabled={pending || Boolean(draft)}
         onChange={(event) => setSelected(event.currentTarget.value)}>
-        <option value="">Select an Observer</option>
+        <option value="">{t('debugObserver.choose')}</option>
         {displayed.map((id) => <option key={id} value={id}>#{id}</option>)}
       </select>
-      <button disabled={!displayed.includes(selected) || pending || Boolean(draft)}>Inspect</button>
+      <button disabled={!displayed.includes(selected) || pending || Boolean(draft)}>{t('debugObserver.inspect')}</button>
     </form>
     {open && connection.queries.includes('debug-observer-comparison') &&
       <ObserverComparisonPanel key={serialized} query={serialized} ids={ids} blocked={pending || Boolean(draft) || playerEdit}
         player={player ? { entityId: player, source: observerSource } : undefined}
         world={connection.worldId} instance={connection.instanceId} debugInstance={source?.instanceId} space={space.id} />}
-    {!editable && <p className="muted">Read-only diagnostic access.</p>}
-    {source && <p className="muted">Source {source.id} · retained Mesh samples</p>}
-    {remoteEditable && <p className="warning">Changes apply to temporary Debug Observers on {source?.id}.</p>}
-    {failure && <p className="warning" role="alert">{failure}</p>}
-    {refreshFailure && <p className="warning" role="alert">Observer refresh: {refreshFailure}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {!editable && <p className="muted">{t('debugObserver.readOnly')}</p>}
+    {source && <p className="muted">{t('debugObserver.retained', { node: source.id })}</p>}
+    {remoteEditable && <p className="warning">{t('debugObserver.temporaryChanges', { node: source?.id ?? '' })}</p>}
+    {Boolean(failure) && <StudioError reason={failure} notice={failure instanceof APIError && failure.code === 'conflict' ? 'debugObserver.revisionConflict' : undefined} />}
+    {refreshFailure && <StudioError reason={refreshFailure} fallback="debugObserver.refresh" />}
+    {notice && <p role="status">{notice === 'closed' ? t('debugObserver.closed') : t('debugObserver.publication', notice)}</p>}
     {observer && <dl>
-      <dt>Observer / revision</dt><dd>#{observer.id} / <span data-testid="observer-revision">{observer.revision}</span></dd>
-      <dt>Type</dt><dd>Debug Observer</dd>
-      <dt>World</dt><dd>{connection.worldId}</dd>
-      <dt>Space</dt><dd>{space.id}</dd>
+      <dt>{t('debugObserver.revision')}</dt><dd>#{observer.id} / <span data-testid="observer-revision">{observer.revision}</span></dd>
+      <dt>{t('debugObserver.type')}</dt><dd>{t('debugObserver.observer')}</dd>
+      <dt>{t('debugObserver.world')}</dt><dd>{connection.worldId}</dd>
+      <dt>{t('debugObserver.space')}</dt><dd>{space.id}</dd>
       <ObserverLocation connection={connection} space={space} source={source} target={observer.target} />
-      <dt>Anchor</dt><dd>{observer.target ? `Entity #${observer.target}` : 'Fixed World position'}</dd>
-      <dt>Policy</dt><dd>Management inspection scope</dd>
-      <dt>Configuration source</dt><dd>{observer.overridden ? 'Observer override' : 'Creation defaults'}</dd>
-      <dt>Default shape</dt><dd>{observer.defaults.shape}</dd>
-      <dt>Effective shape</dt><dd>{observer.effective.shape} · {observer.effective.enabled ? 'Enabled' : 'Disabled'}</dd>
-      <dt>Effective size</dt><dd>{observer.effective.shape === 'circle' ? observer.effective.radius : `${observer.effective.width} × ${observer.effective.height}`}</dd>
-      <dt>Exit margin</dt><dd>{observer.effective.hysteresis} world units</dd>
-      {(periodic || !!observer.effective.updateIntervalMs) && <><dt>Update interval</dt><dd data-testid="observer-cadence">
-        {observer.effective.updateIntervalMs ? observer.effective.updateIntervalMs + ' ms' : 'Manual'}</dd></>}
-      {observer.sampling && <><dt>Periodic sampling</dt><dd data-testid="observer-periodic-status">
-        {periodicSamplingLabels[observer.sampling.status]}
+      <dt>{t('debugObserver.anchor')}</dt><dd>{observer.target ? t('inspector.entityName', { id: observer.target }) : t('debugObserver.fixed')}</dd>
+      <dt>{t('debugObserver.policy')}</dt><dd>{t('debugObserver.scope')}</dd>
+      <dt>{t('debugObserver.configurationSource')}</dt><dd>{t(observer.overridden ? 'timeline.observerOverride' : 'timeline.creationDefaults')}</dd>
+      <dt>{t('debugObserver.defaultShape')}</dt><dd>{t(observer.defaults.shape === 'circle' ? 'debugObserver.circle' : 'debugObserver.rectangle')}</dd>
+      <dt>{t('debugObserver.effectiveShape')}</dt><dd>{t(observer.effective.shape === 'circle' ? 'debugObserver.circle' : 'debugObserver.rectangle')} · {t(observer.effective.enabled ? 'timeline.enabled' : 'timeline.disabled')}</dd>
+      <dt>{t('debugObserver.effectiveSize')}</dt><dd>{observer.effective.shape === 'circle' ? observer.effective.radius : `${observer.effective.width} × ${observer.effective.height}`}</dd>
+      <dt>{t('debugObserver.exitMargin')}</dt><dd>{t('observation.units', { value: number(observer.effective.hysteresis) })}</dd>
+      {(periodic || !!observer.effective.updateIntervalMs) && <><dt>{t('debugObserver.updateInterval')}</dt><dd data-testid="observer-cadence">
+        {observer.effective.updateIntervalMs ? observer.effective.updateIntervalMs + ' ms' : t('debugObserver.manual')}</dd></>}
+      {observer.sampling && <><dt>{t('debugObserver.periodicSampling')}</dt><dd data-testid="observer-periodic-status">
+        {t(periodicSamplingLabels[observer.sampling.status])}
         {observer.sampling.lastAttemptAt && <> · <time dateTime={observer.sampling.lastAttemptAt}>
-          {new Date(observer.sampling.lastAttemptAt).toLocaleTimeString()}</time></>}</dd></>}
-      <dt>Membership reconciliation</dt><dd data-testid="observer-reconciliation-ns">
-        {observer.diagnostics?.membershipReconciliationNs ? observer.diagnostics.membershipReconciliationNs + ' ns' : 'Unavailable'}</dd>
-      <dt>Sampled</dt><dd><time data-testid="observer-sampled-at" dateTime={observer.sampledAt}>{new Date(observer.sampledAt).toLocaleTimeString()}</time></dd>
-      {observer.leaseExpiresAt && <><dt>Lease expires</dt><dd><time dateTime={observer.leaseExpiresAt}>{new Date(observer.leaseExpiresAt).toLocaleTimeString()}</time></dd></>}
-      <dt>Visible entities</dt><dd data-testid="observer-members">{observer.membership.join(', ') || '—'}</dd>
+          {new Date(observer.sampling.lastAttemptAt).toLocaleTimeString(locale)}</time></>}</dd></>}
+      <dt>{t('debugObserver.reconciliation')}</dt><dd data-testid="observer-reconciliation-ns">
+        {observer.diagnostics?.membershipReconciliationNs ? observer.diagnostics.membershipReconciliationNs + ' ns' : t('common.unavailable')}</dd>
+      <dt>{t('debugObserver.sampled')}</dt><dd><time data-testid="observer-sampled-at" dateTime={observer.sampledAt}>{new Date(observer.sampledAt).toLocaleTimeString(locale)}</time></dd>
+      {observer.leaseExpiresAt && <><dt>{t('debugObserver.lease')}</dt><dd><time dateTime={observer.leaseExpiresAt}>{new Date(observer.leaseExpiresAt).toLocaleTimeString(locale)}</time></dd></>}
+      <dt>{t('debugObserver.visible')}</dt><dd data-testid="observer-members">{observer.membership.join(', ') || '—'}</dd>
     </dl>}
     {observer && onEvents && connection.queries.includes('debug-observer-events') &&
-      <button type="button" onClick={() => onEvents(observer.id)}>Find Observer events</button>}
+      <button type="button" onClick={() => onEvents(observer.id)}>{t('debugObserver.events')}</button>}
     {observer && editable && (!draft ? <div className="debug-observer-actions">
-      <button type="button" disabled={pending || !observer.leaseExpiresAt || playerEdit} onClick={() => invokeAction('aoi.edit.begin')} title={actionHint('aoi.edit.begin', keymap)}>Edit AOI</button>
-      <button type="button" disabled={pending || !observer.leaseExpiresAt} onClick={() => void mutate('resync')}>Resample</button>
-      <button type="button" disabled={pending || !hasLease || !observer.overridden} onClick={() => void mutate('reset')}>Reset</button>
+      <button type="button" disabled={pending || !observer.leaseExpiresAt || playerEdit} onClick={() => invokeAction('aoi.edit.begin')} title={actionHint('aoi.edit.begin', keymap)}>{t('debugObserver.edit')}</button>
+      <button type="button" disabled={pending || !observer.leaseExpiresAt} onClick={() => void mutate('resync')}>{t('debugObserver.resample')}</button>
+      <button type="button" disabled={pending || !hasLease || !observer.overridden} onClick={() => void mutate('reset')}>{t('debugObserver.reset')}</button>
       <button type="button" disabled={Boolean(writeUnavailable('remove'))} onClick={() => invokeAction('aoi.debug.remove')}
-        title={actionHint('aoi.debug.remove', keymap)}>Close Observer</button>
+        title={actionHint('aoi.debug.remove', keymap)}>{t('debugObserver.close')}</button>
       {history && <button type="button" disabled={Boolean(historyUnavailable('undo'))}
-        onClick={() => invokeAction('aoi.debug.undo')} title={actionHint('aoi.debug.undo', keymap)}>Undo Debug AOI</button>}
+        onClick={() => invokeAction('aoi.debug.undo')} title={actionHint('aoi.debug.undo', keymap)}>{t('debugObserver.undo')}</button>}
       {history && <button type="button" disabled={Boolean(historyUnavailable('redo'))}
-        onClick={() => invokeAction('aoi.debug.redo')} title={actionHint('aoi.debug.redo', keymap)}>Redo Debug AOI</button>}
+        onClick={() => invokeAction('aoi.debug.redo')} title={actionHint('aoi.debug.redo', keymap)}>{t('debugObserver.redo')}</button>}
       {exportCatalog && <button type="button" disabled={Boolean(exportUnavailable())} onClick={() => invokeAction('aoi.debug.export')}
-        title={actionHint('aoi.debug.export', keymap)}>Export AOI scenario</button>}
+        title={actionHint('aoi.debug.export', keymap)}>{t('debugObserver.export')}</button>}
     </div> : <form ref={editor} className="debug-observer-editor" onSubmit={(event) => { event.preventDefault(); void mutate('configure') }}>
-      <p>AOI preview · drag a square map handle or enter world units. The outer line marks the exit boundary.</p>
-      <label>Shape<select aria-label="AOI shape" value={draft.shape} disabled={pending} onChange={(event) => {
+      <p>{t('debugObserver.preview')}</p>
+      <label>{t('debugObserver.shape')}<select aria-label={t('debugObserver.aoiShape')} value={draft.shape} disabled={pending} onChange={(event) => {
         const circle = event.currentTarget.value === 'circle'
         useWorld.setState({ observerDraft: { ...draft, shape: circle ? 'circle' : 'rectangle',
           radius: circle ? 12 : 0, width: circle ? 0 : 24, height: circle ? 0 : 16 } })
-      }}><option value="circle">Circle</option><option value="rectangle">Rectangle</option></select></label>
+      }}><option value="circle">{t('debugObserver.circle')}</option><option value="rectangle">{t('debugObserver.rectangle')}</option></select></label>
       {draft.shape === 'circle'
-        ? <NumberField name="Radius" min={.01} value={draft.radius} disabled={pending} update={(radius) => useWorld.setState({ observerDraft: { ...draft, radius } })} />
+        ? <NumberField name={t('debugObserver.radius')} min={.01} value={draft.radius} disabled={pending} update={(radius) => useWorld.setState({ observerDraft: { ...draft, radius } })} />
         : <>
-          <NumberField name="Width" min={.01} value={draft.width} disabled={pending} update={(width) => useWorld.setState({ observerDraft: { ...draft, width } })} />
-          <NumberField name="Height" min={.01} value={draft.height} disabled={pending} update={(height) => useWorld.setState({ observerDraft: { ...draft, height } })} />
+          <NumberField name={t('debugObserver.width')} min={.01} value={draft.width} disabled={pending} update={(width) => useWorld.setState({ observerDraft: { ...draft, width } })} />
+          <NumberField name={t('debugObserver.height')} min={.01} value={draft.height} disabled={pending} update={(height) => useWorld.setState({ observerDraft: { ...draft, height } })} />
         </>}
-      <label>Keyboard size step<select value={step} onChange={(event) => setStep(Number(event.currentTarget.value))}>
-        {[.1, .5, 1, 5].map((option) => <option key={option} value={option}>{option} world units</option>)}
+      <label>{t('debugObserver.sizeStep')}<select value={step} onChange={(event) => setStep(Number(event.currentTarget.value))}>
+        {[.1, .5, 1, 5].map((option) => <option key={option} value={option}>{t('observation.units', { value: number(option) })}</option>)}
       </select></label>
-      {draft.shape === 'rectangle' && <label>Keyboard size axis<select value={axis} onChange={(event) => setAxis(event.currentTarget.value as typeof axis)}>
-        <option value="width">Width</option><option value="height">Height</option>
+      {draft.shape === 'rectangle' && <label>{t('debugObserver.sizeAxis')}<select value={axis} onChange={(event) => setAxis(event.currentTarget.value as typeof axis)}>
+        <option value="width">{t('debugObserver.width')}</option><option value="height">{t('debugObserver.height')}</option>
       </select></label>}
-      <NumberField name="Hysteresis" min={0} value={draft.hysteresis} disabled={pending} update={(hysteresis) => useWorld.setState({ observerDraft: { ...draft, hysteresis } })} />
-      <NumberField name="Offset X" value={draft.offset.X} disabled={pending} update={(X) => useWorld.setState({ observerDraft: { ...draft, offset: { ...draft.offset, X } } })} />
-      <NumberField name="Offset Y" value={draft.offset.Y} disabled={pending} update={(Y) => useWorld.setState({ observerDraft: { ...draft, offset: { ...draft.offset, Y } } })} />
-      <NumberField name="Membership limit" min={1} max={512} step={1} value={draft.maxEntities} disabled={pending}
+      <NumberField name={t('debugObserver.hysteresis')} min={0} value={draft.hysteresis} disabled={pending} update={(hysteresis) => useWorld.setState({ observerDraft: { ...draft, hysteresis } })} />
+      <NumberField name={t('debugObserver.offsetX')} value={draft.offset.X} disabled={pending} update={(X) => useWorld.setState({ observerDraft: { ...draft, offset: { ...draft.offset, X } } })} />
+      <NumberField name={t('debugObserver.offsetY')} value={draft.offset.Y} disabled={pending} update={(Y) => useWorld.setState({ observerDraft: { ...draft, offset: { ...draft.offset, Y } } })} />
+      <NumberField name={t('debugObserver.limit')} min={1} max={512} step={1} value={draft.maxEntities} disabled={pending}
         update={(maxEntities) => useWorld.setState({ observerDraft: { ...draft, maxEntities } })} />
-      {periodic && <label>Update interval<select value={draft.updateIntervalMs ?? 0} disabled={pending} onChange={(event) => {
+      {periodic && <label>{t('debugObserver.updateInterval')}<select value={draft.updateIntervalMs ?? 0} disabled={pending} onChange={(event) => {
         const interval = Number(event.currentTarget.value)
         useWorld.setState({ observerDraft: { ...draft, updateIntervalMs: interval || undefined } })
       }}>
-        <option value={0}>Manual</option>
+        <option value={0}>{t('debugObserver.manual')}</option>
         {[...new Set([250, 500, 1000, 2000, 5000, draft.updateIntervalMs].filter((interval): interval is number => !!interval))]
           .sort((a, b) => a - b).map((interval) => <option key={interval} value={interval}>{interval} ms</option>)}
       </select></label>}
       <label><input type="checkbox" checked={draft.enabled} disabled={pending}
-        onChange={(event) => useWorld.setState({ observerDraft: { ...draft, enabled: event.currentTarget.checked } })} /> Enabled</label>
+        onChange={(event) => useWorld.setState({ observerDraft: { ...draft, enabled: event.currentTarget.checked } })} / > {t('debugObserver.enabled')}</label>
       <div className="debug-observer-actions">
-        <button type="submit" disabled={pending} title={actionHint('aoi.edit.apply', keymap)}>Apply AOI</button>
-        <button type="button" disabled={pending} onClick={() => invokeAction('aoi.edit.cancel')} title={actionHint('aoi.edit.cancel', keymap)}>Cancel edit</button>
+        <button type="submit" disabled={pending} title={actionHint('aoi.edit.apply', keymap)}>{t('debugObserver.apply')}</button>
+        <button type="button" disabled={pending} onClick={() => invokeAction('aoi.edit.cancel')} title={actionHint('aoi.edit.cancel', keymap)}>{t('debugObserver.cancel')}</button>
       </div>
     </form>)}
   </details>

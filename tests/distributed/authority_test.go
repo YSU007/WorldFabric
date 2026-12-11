@@ -346,21 +346,30 @@ func startTimedAuthorityCluster(t *testing.T, westStoreEndpoint func(string) str
 		t.Fatal(err)
 	}
 	coordinator, world := buildServices(t, ctx, root, work)
-	addresses := authorityAddresses(t, 5)
+	listeners := reserveAuthorityListeners(t, 5)
+	directoryPort, westPort, eastPort := listeners[0], listeners[1], listeners[2]
+	etcdClientPort, etcdPeerPort := listeners[3], listeners[4]
 	cluster := &authorityCluster{
 		t: t, ctx: ctx, client: mesh.NewHTTPClient(), config: config,
-		configPath: configPath, work: work, world: world, coordinator: coordinator, directory: "http://" + addresses[0],
-		west: "http://" + addresses[1], east: "http://" + addresses[2], store: "http://" + addresses[3],
-		storePeer: "http://" + addresses[4], etcd: etcd,
+		configPath: configPath, work: work, world: world, coordinator: coordinator,
+		directory: "http://" + directoryPort.Addr().String(),
+		west:      "http://" + westPort.Addr().String(), east: "http://" + eastPort.Addr().String(),
+		store: "http://" + etcdClientPort.Addr().String(), storePeer: "http://" + etcdPeerPort.Addr().String(), etcd: etcd,
 	}
+	// Keep the Worker ports reserved while etcd, the coordinator and the proxy start.
+	_ = etcdClientPort.Close()
+	_ = etcdPeerPort.Close()
 	cluster.storeProcess = cluster.startEtcdInDirectory("etcd", filepath.Join(work, "etcd-data"), storeFlags...)
+	_ = directoryPort.Close()
 	cluster.dirProcess = cluster.startCoordinator("coordinator")
 	cluster.eastProxy = startReadyProxy(t, cluster.east)
 	westStore := cluster.store
 	if westStoreEndpoint != nil {
 		westStore = westStoreEndpoint(cluster.store)
 	}
+	_ = westPort.Close()
 	cluster.westProcess = cluster.startWorkerAtStore("west", "west", westStore)
+	_ = eastPort.Close()
 	cluster.eastProcess = cluster.startWorker("east", "east")
 	return cluster
 }
@@ -379,16 +388,27 @@ func (c *authorityCluster) startCoordinator(name string, extra ...string) *servi
 
 func authorityAddresses(t *testing.T, count int) []string {
 	t.Helper()
+	listeners := reserveAuthorityListeners(t, count)
 	addresses := make([]string, count)
-	for i := range addresses {
+	for i, listener := range listeners {
+		addresses[i] = listener.Addr().String()
+		_ = listener.Close()
+	}
+	return addresses
+}
+
+func reserveAuthorityListeners(t *testing.T, count int) []net.Listener {
+	t.Helper()
+	listeners := make([]net.Listener, 0, count)
+	for range count {
 		listener, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer listener.Close()
-		addresses[i] = listener.Addr().String()
+		t.Cleanup(func() { _ = listener.Close() })
+		listeners = append(listeners, listener)
 	}
-	return addresses
+	return listeners
 }
 
 func (c *authorityCluster) startEtcd(name string) *serviceProcess {

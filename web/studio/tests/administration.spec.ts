@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import type { RuntimeEvent } from '../src/protocol'
 
 test('an authorized Production operator confirms a real durable topology cancellation', async ({ browser }, info) => {
   const origin = process.env.WF_STUDIO_PRODUCTION_ORIGIN!
@@ -233,15 +234,48 @@ test('drains a Worker in Production with exact confirmation and a native topolog
   await expect(history.getByRole('row').filter({ hasText: 'drain-operator' })).toContainText('drained')
   await maintenance.getByRole('button', { name: 'View drain event' }).click()
   await expect(page.getByLabel('Event scope filter')).toHaveValue(receipt.changeId)
-  const published = page.locator('details.event > summary').filter({ hasText: 'topology.geometry.published' })
+  // The Worker that reconciles the staged drain can publish before the control issuer.
+  const connections = ['drain', 'drain-observer-west']
+  const eventSources = await Promise.all(connections.map(async (connection) => {
+    const capabilities = await page.request.get(origin + '/studio/v1/capabilities?' + new URLSearchParams({ connection }))
+    await expect(capabilities).toBeOK()
+    const { instanceId, worldId, spaces } = await capabilities.json()
+    const query = new URLSearchParams({
+      connection, instance: instanceId, world: worldId, space: spaces[0].id,
+      type: 'topology.geometry.published', correlation: receipt.changeId,
+    })
+    return { connection, url: origin + '/studio/v1/events?' + query }
+  }))
+  let publisher = ''
+  await expect.poll(async () => {
+    for (const source of eventSources) {
+      const response = await page.request.get(source.url)
+      if (!response.ok()) continue
+      const { events } = await response.json() as { events?: RuntimeEvent[] }
+      if (events?.some((event) => event.type === 'topology.geometry.published' &&
+        event.eventOrigin === 'native.runtime' && event.correlationId === receipt.changeId)) {
+        publisher = source.connection
+        return publisher
+      }
+    }
+    return ''
+  }).toBeTruthy()
   if (process.env.WF_STUDIO_DRAIN_RECOVERY_WRITER === '1') {
-    await page.getByRole('combobox', { name: 'Management connection' }).selectOption('drain-observer-west')
-    await expect(published.getByText('Runtime', { exact: true })).toBeVisible()
-    await published.click()
-    await expect(page.locator('details.event[open] pre').filter({ hasText: receipt.changeId })).toHaveCount(1)
-  } else {
-    await expect(published.getByText('Runtime', { exact: true })).toBeVisible()
+    expect(publisher).toBe('drain-observer-west')
   }
+  if (publisher !== 'drain') {
+    await page.getByRole('combobox', { name: 'Management connection' }).selectOption(publisher)
+    await page.getByLabel('Event scope field').selectOption('correlationId')
+    await page.getByLabel('Event scope filter').fill(receipt.changeId)
+  }
+  const published = page.locator('details.event').filter({
+    has: page.locator('summary').getByText('topology.geometry.published', { exact: true }),
+  })
+  await expect(published.getByText('Runtime', { exact: true })).toBeVisible()
+  await published.locator('summary').click()
+  expect(JSON.parse((await published.locator('pre').textContent())!)).toMatchObject({
+    eventOrigin: 'native.runtime', correlationId: receipt.changeId, topologyVersion: receipt.topologyVersion,
+  })
   await operator.close()
 })
 

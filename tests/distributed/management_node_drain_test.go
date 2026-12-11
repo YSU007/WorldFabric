@@ -162,14 +162,14 @@ func TestProductionManagementDrainsAWorkerThroughDurableStagedMerge(t *testing.T
 		publicationGate.armed.Store(true)
 		go func() {
 			defer publicationGate.allow()
-			observe, cancel := context.WithTimeout(cluster.ctx, 8*time.Second)
-			defer cancel()
 			select {
 			case <-publicationGate.reached:
-			case <-observe.Done():
-				done <- observe.Err()
+			case <-cluster.ctx.Done():
+				done <- cluster.ctx.Err()
 				return
 			}
+			observe, cancel := context.WithTimeout(cluster.ctx, 8*time.Second)
+			defer cancel()
 			ticker := time.NewTicker(50 * time.Millisecond)
 			defer ticker.Stop()
 			for {

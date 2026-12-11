@@ -294,7 +294,7 @@ function TopBar({ active, space, page, mode, issue, sources, sourcesError, sourc
   const { t } = useI18n()
   const label = issue?.status === 'permission denied' ? t('shell.permissionDenied') :
     issue?.status === 'unsupported' ? t('shell.unsupported') : issue?.status === 'error' ? t('shell.connectionError') :
-    issue ? t('shell.disconnected') : !active ? t('shell.waiting') : active.liveSession && playerAOI ?
+    issue && !partial ? t('shell.disconnected') : !active ? t('shell.waiting') : active.liveSession && playerAOI ?
       t(playerAOI === 'live' ? 'shell.playerAOILive' : 'shell.waitingPlayerAOI') : partial ? t('shell.partial') : status === 'live' ? t('shell.live') :
     status === 'stale' ? t('shell.stale') : status === 'error' ? t('shell.streamError') : status === 'connecting' ? t('shell.connecting') :
     status === 'reconnecting' ? t('shell.reconnecting') : status === 'permission denied' ? t('shell.permissionDenied') :
@@ -327,7 +327,7 @@ function TopBar({ active, space, page, mode, issue, sources, sourcesError, sourc
     </button>}
     <LocaleSelect />
     <StudioCommands />
-    <div className="connection-status" role="status"><i className={partial ? 'dot partial' : (status === 'live' || active?.liveSession && playerAOI === 'live') && !issue ? 'dot live' : 'dot'} />{label}</div>
+    <div className="connection-status" role="status" title={issue?.message}><i className={partial ? 'dot partial' : (status === 'live' || active?.liveSession && playerAOI === 'live') && !issue ? 'dot live' : 'dot'} />{label}</div>
   </header>
 }
 

@@ -922,7 +922,12 @@ test('ranks actual Worker-owned boundary Ghost strips', async ({ page, request }
 test('restores real Profiler history and filters it by the chosen time window', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/#/world')
-  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
+  const diagnostics = page.getByRole('navigation', { name: 'Workspaces' })
+    .getByRole('link', { name: 'Diagnostics', exact: true })
+  const profiler = page.getByRole('navigation', { name: 'Workspace tools' })
+    .getByRole('link', { name: 'Profiler', exact: true })
+  await diagnostics.click()
+  await profiler.click()
   await page.getByLabel('Metric', { exact: true }).selectOption('tick.attempts')
   const firstPlotted = page.getByLabel('Oldest plotted sample')
   await expect(firstPlotted).toBeVisible()
@@ -930,11 +935,13 @@ test('restores real Profiler history and filters it by the chosen time window', 
   await expect.poll(() => Date.now() - Date.parse(original), {
     timeout: 40_000, intervals: [500],
   }).toBeGreaterThan(31_000)
-  await page.getByRole('button', { name: /^.*World Explorer$/ }).first().click()
+  await page.getByRole('button', { name: 'Return to World', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'World Explorer', exact: true })).toBeVisible()
   await expect(firstPlotted).toHaveCount(0)
-  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
   const retained = page.waitForResponse((response) =>
     response.url().includes('historyMetric=tick.attempts') && response.ok())
+  await diagnostics.click()
+  await profiler.click()
   await page.getByLabel('Metric', { exact: true }).selectOption('tick.attempts')
   const report = await (await retained).json()
   expect(report.history).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'tick.attempts', scope: 'west' })]))

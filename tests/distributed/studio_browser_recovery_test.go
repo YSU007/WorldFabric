@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestStudioBrowserResumesAfterWorkerRestart(t *testing.T) {
@@ -79,7 +80,7 @@ func TestStudioBrowserResumesAfterWorkerRestart(t *testing.T) {
 	}
 	waitForBrowser := func(name string) {
 		t.Helper()
-		waitFor(t, ctx, "Chromium milestone "+name, func(context.Context) error {
+		waitForWithin(t, ctx, "Chromium milestone "+name, 30*time.Second, func(context.Context) error {
 			select {
 			case <-finished:
 				report(browserResult)

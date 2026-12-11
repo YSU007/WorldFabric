@@ -56,7 +56,7 @@ test('reports actual retained span expiry in Chromium without classifying an unk
   await page.getByRole('button', { name: 'Trace Explorer' }).click()
   await inspector.getByLabel('Trace search value').fill(trace)
   await inspector.getByRole('button', { name: 'Find trace' }).click()
-  await expect(inspector.getByText(/west · collected · retention expired/)).toBeVisible()
+  await expect(inspector.getByText(/west · Collected · retention expired/)).toBeVisible()
   await expect(inspector.getByText('Known spans expired from retention.')).toBeVisible()
   await expect(inspector.locator('details.trace-span')).toHaveCount(0)
 

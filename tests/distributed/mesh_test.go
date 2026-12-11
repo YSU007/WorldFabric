@@ -493,7 +493,12 @@ func healthy(ctx context.Context, client *http.Client, endpoint string) error {
 
 func waitFor(t *testing.T, ctx context.Context, name string, probe func(context.Context) error) {
 	t.Helper()
-	deadline, cancel := context.WithTimeout(ctx, 12*time.Second)
+	waitForWithin(t, ctx, name, 12*time.Second, probe)
+}
+
+func waitForWithin(t *testing.T, ctx context.Context, name string, timeout time.Duration, probe func(context.Context) error) {
+	t.Helper()
+	deadline, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	ticker := time.NewTicker(25 * time.Millisecond)
 	defer ticker.Stop()

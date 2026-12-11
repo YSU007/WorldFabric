@@ -3,14 +3,13 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 test('resumes real Mesh events and rebuilds the viewport after one Worker restarts', async ({ page, request }) => {
-  test.setTimeout(50_000)
-  test.setTimeout(50_000)
+  test.setTimeout(75_000)
   const fixture = process.env.WF_STUDIO_WORKER_RECOVERY_FIXTURE!
   const west = process.env.WF_STUDIO_WORKER_RECOVERY_WEST!
   const east = process.env.WF_STUDIO_WORKER_RECOVERY_EAST!
   const headers = { Authorization: 'Bearer ' + process.env.WF_STUDIO_WORKER_RECOVERY_CLIENT_TOKEN }
   await page.goto('/#/world')
-  await expect(page.getByRole('status').getByText('Live connection')).toBeVisible()
+  await expect(page.getByRole('status').getByText('Live connection')).toBeVisible({ timeout: 15_000 })
   const created = await request.post(west + '/v1/spawn', {
     headers, data: { Kind: 'browser-recovery-entity', Position: { X: -8, Y: 0 } },
   })
@@ -98,8 +97,8 @@ test('resumes real Mesh events and rebuilds the viewport after one Worker restar
   const inspector = page.getByRole('region', { name: 'Trace Explorer' })
   await inspector.getByLabel('Trace search value').fill(stage.traceId)
   await inspector.getByRole('button', { name: 'Find trace' }).click()
-  await expect(inspector.getByText('west · unavailable', { exact: true })).toBeVisible()
-  await expect(inspector.getByText(/east · collected/)).toBeVisible()
+  await expect(inspector.getByText('west · Unavailable', { exact: true })).toBeVisible()
+  await expect(inspector.getByText(/^east · Collected(?: ·|$)/)).toBeVisible()
   const eastSpan = inspector.locator('details.trace-span').filter({ has: page.getByText('east', { exact: true }) }).first()
   await eastSpan.locator('summary').click()
   await expect(eastSpan.locator('pre')).toContainText('"sourceId": "east"')

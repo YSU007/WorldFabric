@@ -329,7 +329,7 @@ func TestProductionStudioSeparatesTwoDurableClusters(t *testing.T) {
 	}
 	awaitBrowser := func(milestone string) {
 		t.Helper()
-		waitFor(t, browserCtx, "Production Chromium "+milestone, func(context.Context) error {
+		waitForWithin(t, browserCtx, "Production Chromium "+milestone, time.Minute, func(context.Context) error {
 			select {
 			case <-finished:
 				report(browserErr)

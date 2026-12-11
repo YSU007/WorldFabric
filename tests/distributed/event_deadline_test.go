@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -107,6 +108,28 @@ func testNativeSLGDeadlineIndexAndProjection(t *testing.T, pages bool) {
 	})
 	assertTimerHandoffWriterFenced(t, c.ctx, store, planned)
 	assertTimerHandoffWriterFenced(t, c.ctx, store, city)
+	var sourceFeed mesh.ReplicaRequest
+	if pages {
+		topology, err := store.Topology(c.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sourceFeed = mesh.ReplicaRequest{Bounds: topology.Bounds, TopologyVersion: topology.Version}
+		waitFor(t, c.ctx, "source replica feed includes the troop before the deadline", func(ctx context.Context) error {
+			var frame mesh.ReplicaFrame
+			if err := mesh.Call(ctx, c.client, c.west, "/internal/v1/replica", c.config.Secret, sourceFeed, &frame); err != nil {
+				return err
+			}
+			if !frame.Reset || frame.Generation != recovered.Authority.Incarnation ||
+				!slices.ContainsFunc(frame.Changes, func(change mesh.ReplicaChange) bool {
+					return change.ID == troop.Authority.Entity && change.Replica != nil && change.Replica.Epoch == recovered.Authority.Epoch
+				}) {
+				return fmt.Errorf("awaiting projected troop at the recovered epoch: %+v", frame)
+			}
+			sourceFeed.Generation, sourceFeed.After = frame.Generation, frame.Sequence
+			return nil
+		})
+	}
 	arrived := awaitHybridHandoff(t, c, store, recovered, goal)
 	var dueCount, fullCount, acknowledged uint64
 	waitFor(t, c.ctx, "source exports sparse scheduling and independent projection proof", func(ctx context.Context) error {
@@ -144,25 +167,36 @@ func testNativeSLGDeadlineIndexAndProjection(t *testing.T, pages bool) {
 			t.Fatalf("timer and spatial events did not share the persisted arrival: %+v", fired.Events[0])
 		}
 		t.Logf("target emitted the timer and spatial crossing at revision %d", revision)
-		waitFor(t, c.ctx, "source publishes the delegated departure with bounded Tick catch-up", func(ctx context.Context) error {
-			const metric = "dwe_world_event_projection_patch_total"
-			published, err := nativeMotionStat(ctx, c.client, ops, metric+`{kind="publications"}`)
-			if err != nil || published == 0 {
-				return fmt.Errorf("paged publications: %d %v", published, err)
+		// The sparse tick and the full inventory refresh can each publish the
+		// departure first. Either must retire the troop in the live replica feed.
+		waitFor(t, c.ctx, "source publishes the delegated departure in its replica stream", func(ctx context.Context) error {
+			var frame mesh.ReplicaFrame
+			if err := mesh.Call(ctx, c.client, c.west, "/internal/v1/replica", c.config.Secret, sourceFeed, &frame); err != nil {
+				return err
 			}
-			confirmed, err := nativeMotionStat(ctx, c.client, ops, `dwe_world_timer_target_finalize_total{kind="confirmed"}`)
-			if err != nil || confirmed != 1 {
-				return fmt.Errorf("target finalization confirmed: %d %v", confirmed, err)
+			if frame.Reset || frame.Generation != sourceFeed.Generation || frame.Base != sourceFeed.After ||
+				!slices.ContainsFunc(frame.Changes, func(change mesh.ReplicaChange) bool {
+					return change.ID == troop.Authority.Entity && change.Replica == nil
+				}) {
+				return fmt.Errorf("awaiting troop removal in the same source replica stream: %+v", frame)
 			}
-			saved, err := nativeMotionStat(ctx, c.client, ops, `dwe_world_timer_topology_hint_total{kind="avoided_reads"}`)
-			if err != nil || saved != 1 {
-				return fmt.Errorf("source omitted topology route reads: %d %v", saved, err)
+			t.Logf("source published the troop removal at feed sequence %d", frame.Sequence)
+			return nil
+		})
+		waitFor(t, c.ctx, "source confirms target finalization with bounded Tick catch-up", func(ctx context.Context) error {
+			const confirmed = `dwe_world_timer_target_finalize_total{kind="confirmed"}`
+			const saved = `dwe_world_timer_topology_hint_total{kind="avoided_reads"}`
+			const retained = "dwe_world_tick_catchup_max_retained"
+			const patches = `dwe_world_event_projection_patch_total{kind="publications"}`
+			stats, err := nativeMotionStats(ctx, c.client, ops, confirmed, saved, retained, patches)
+			if err != nil {
+				return err
 			}
-			retained, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_tick_catchup_max_retained")
-			if err != nil || retained != 2 {
-				return fmt.Errorf("unexpected catch-up bound: %d %v", retained, err)
+			if stats[confirmed] != 1 || stats[saved] != 1 || stats[retained] != 2 {
+				return fmt.Errorf("target confirmations=%d, avoided topology reads=%d, catch-up bound=%d",
+					stats[confirmed], stats[saved], stats[retained])
 			}
-			t.Logf("source published %d sparse page patch(es) after the handoff", published)
+			t.Logf("source observed %d sparse page patch publications", stats[patches])
 			return nil
 		})
 	}
